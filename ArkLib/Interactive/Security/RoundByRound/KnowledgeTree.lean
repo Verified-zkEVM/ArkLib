@@ -590,7 +590,7 @@ theorem oracleVerifier_rbrKnowledgeSoundnessUsing {protocol : OracleProtocolSpec
     (build : ∀ stmt, RBRKnowledgeCert oracleRoles protocol WitIn
       (fun w => (stmt, w) ∈ inputRelation) (fun _ => WitOut)
       (fun tr w => V.validAcceptance stmt tr {stmtOut | (stmtOut, w) ∈ outputRelation}) draw ε) :
-    V.rbrKnowledgeSoundnessUsing inputRelation outputRelation draw ε := by
+    V.rbrKnowledgeSoundnessUsing draw inputRelation outputRelation ε := by
   rw [OracleVerifier.rbrKnowledgeSoundnessUsing_iff]
   exact toRbrKnowledgeSoundnessUsing (fun stmt w => (stmt, w) ∈ inputRelation) _
     draw ε build

@@ -171,7 +171,7 @@ def run (p : Input F 2 2) (τ : Fin 2 → F) :
 
 /-- Perfect completeness of `drawEqPoint` over `G`, with no prover state. -/
 example (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (eqPointProtocolSpec F 2))) :
-    (Choreo.oracleReduction (G.drawEqPoint 2)).completeness oracle
+    (Choreo.oracleReduction (G.drawEqPoint 2)).completenessWithOracle oracle
       (G.zeroCheckRelation (⊤ : (k : ℕ) → G.Stmt k → (G.Oracle k).Data → Unit → Prop) 2)
       (G.eqWeighted.relation ![0, 1] (fun k x o w => (⊤ : (k : ℕ) → G.Stmt k →
         (G.Oracle k).Data → Unit → Prop) k x.1 o w) 2) 0 :=
@@ -179,8 +179,9 @@ example (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (eqPointPro
 
 /-- **Round-by-round soundness of `drawEqPoint` over `G`** with error `2 / 17`. -/
 theorem drawEqPoint_rbrSoundnessUsing_two_div :
-    (Choreo.oracleVerifier (G.drawEqPoint 2)).rbrSoundnessUsing (G.zeroCheckLanguage 2)
-      (G.eqWeighted.language ![0, 1] 2) ⟨eqPointDraw F 2⟩
+    (Choreo.oracleVerifier (G.drawEqPoint 2)).rbrSoundnessUsing ⟨eqPointDraw F 2⟩
+      (G.zeroCheckLanguage 2)
+      (G.eqWeighted.language ![0, 1] 2)
       (fun _ => ((2 / 17 : ℝ≥0) : ℝ≥0∞)) := by
   have h := G.drawEqPoint_rbrSoundnessUsing 2
   simp only [ZMod.card, Nat.cast_ofNat] at h

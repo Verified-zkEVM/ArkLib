@@ -471,7 +471,6 @@ makes the verifier accept with probability at most `(7N - 3) / |F|`. The errors 
 `plonk_rbrSoundness` sum to this bound along every path (`sum_plonkError_le`). -/
 theorem plonk_nonAdaptiveSoundness :
     (oracleVerifier (plonk ix)).nonAdaptiveSoundness
-      (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
       (wireRelation ix).language Set.univ
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=
   nonAdaptiveSoundness_of_rbrSoundnessUsing_le (plonk_rbrSoundness ix) (sum_plonkError_le ix)
@@ -545,7 +544,7 @@ theorem nonAdaptiveKnowledgeSoundnessWithExtractor_of_extractAlong {WitIn : Type
     (hK : K.LocallyBounded ⟨uniformDraw (plonkProtocolSpec ix)⟩ (plonkError ix))
     (e : (Fin ix.ℓ → F) × OracleBundle.empty.Data → OracleTranscript (plonkProtocolSpec ix) → WitIn)
     (hext : ∀ stmt tr, K.extractAlong stmt tr () = some (e stmt tr)) :
-    V.nonAdaptiveKnowledgeSoundnessWithExtractor (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
+    V.nonAdaptiveKnowledgeSoundnessWithExtractor
       inputRelation plonkOutputRelation (Extractor.OutputDecoder.unit (ProverOut := fun _ => Unit))
       (fun stmt tr _ => OptionT.mk (pure (some (e stmt tr))))
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) := by
@@ -557,6 +556,8 @@ theorem nonAdaptiveKnowledgeSoundnessWithExtractor_of_extractAlong {WitIn : Type
     funext stmt tr out
     cases out
     simp only [KnowledgeStateFunction.oracleStraightLineExtractor, hext]
+  unfold OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor
+  unfold OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractorUsing at h ⊢
   erw [hE, OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff] at h
   rw [OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff]
   exact AdversaryModel.knowledgeSoundnessWithExtractor_mono h (iSup_le (sum_plonkError_le ix))
@@ -572,7 +573,6 @@ state function of `plonk_extractAlong`, whose extractor returns `tr.1`. The boun
 sum of the node errors along each path. -/
 theorem plonk_nonAdaptiveKnowledgeSoundnessWithExtractor :
     (oracleVerifier (plonk ix)).nonAdaptiveKnowledgeSoundnessWithExtractor
-      (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
       (wireRelation ix) plonkOutputRelation
       (Extractor.OutputDecoder.unit (ProverOut := fun _ => Unit)) (plonkExtractor ix)
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) := by
@@ -584,7 +584,6 @@ challenges are uniform (D20, section 6.2). It forgets the extractor of
 `plonk_nonAdaptiveKnowledgeSoundnessWithExtractor`. -/
 theorem plonk_nonAdaptiveKnowledgeSoundness :
     (oracleVerifier (plonk ix)).nonAdaptiveKnowledgeSoundness
-      (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
       (wireRelation ix) plonkOutputRelation
       (Extractor.OutputDecoder.unit (ProverOut := fun _ => Unit))
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=

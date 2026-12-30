@@ -33,8 +33,8 @@ example (h : Agrees V V')
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ENNReal) :
-    V.rbrSoundnessUsing inputLanguage outputLanguage draw ε ↔
-      V'.rbrSoundnessUsing inputLanguage outputLanguage draw ε :=
+    V.rbrSoundnessUsing draw inputLanguage outputLanguage ε ↔
+      V'.rbrSoundnessUsing draw inputLanguage outputLanguage ε :=
   h.rbrSoundnessUsing_iff inputLanguage outputLanguage draw ε
 
 example {WitIn WitOut : Type} (h : Agrees V V')
@@ -42,8 +42,8 @@ example {WitIn WitOut : Type} (h : Agrees V V')
     (relOut : Set (OracleVerifier.Output StmtOut outputOracles × WitOut))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ENNReal) :
-    V.rbrKnowledgeSoundnessUsing relIn relOut draw ε ↔
-      V'.rbrKnowledgeSoundnessUsing relIn relOut draw ε :=
+    V.rbrKnowledgeSoundnessUsing draw relIn relOut ε ↔
+      V'.rbrKnowledgeSoundnessUsing draw relIn relOut ε :=
   h.rbrKnowledgeSoundnessUsing_iff relIn relOut draw ε
 
 -- These applications specialize the Cast APIs before any tree equality is supplied.

@@ -948,7 +948,6 @@ theorem acfy24_nonAdaptiveKnowledgeSoundnessWithResources {k c n : ℕ} (P : ACF
     (dec : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (ExtractOutput (acfy24WhirSpec P)) DecodedWit) :
     (oracleVerifier (acfy24Whir P)).nonAdaptiveKnowledgeSoundnessWithResources
-      (.ofStateless ⟨uniformDraw (whirSpec (acfy24WhirSpec P))⟩)
       (whirInRel (foldedCode P.domain c) k cs.thr) outputRelation dec
       (whirStraightLineExtractor (acfy24WhirSpec P) (acfy24WhirBounds P cs)
         (acfy24WhirErrors P cs).mark (acfy24WhirSecurity P cs h).terminal)

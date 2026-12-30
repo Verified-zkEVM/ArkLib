@@ -53,7 +53,8 @@ error.
   from `Verifier.rbrKnowledgeSoundnessUsing`.
 * `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing` and
   `OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`: the same for oracle
-  verifiers, with the extractor `F.oracleStraightLineExtractor`.
+  verifiers, with the extractor `F.oracleStraightLineExtractor`. Both conclusions use the `Using`
+  form with the draw from the hypothesis.
 * The `_uniform` forms bound the error by `k • e` when every node error is at most `e` and every
   path meets at most `k` challenges.
 * `Verifier.prEvent_experiment_le_of_escape`: the union bound for the non-adaptive experiment of a
@@ -525,9 +526,10 @@ theorem OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledg
     (F : V.KnowledgeStateFunction inputRelation outputRelation) (bounded : F.LocallyBounded draw ε)
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (OracleVerifier.Output StmtOut outputOracles) DecodedWit) :
-    V.nonAdaptiveKnowledgeSoundnessWithExtractor (.ofStateless draw) inputRelation outputRelation D
+    V.nonAdaptiveKnowledgeSoundnessWithExtractorUsing draw inputRelation outputRelation D
       F.oracleStraightLineExtractor
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c) := by
+  unfold OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractorUsing
   rw [OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff]
   simp only [OracleVerifier.nonAdaptiveStraightLine, OracleVerifier.nonAdaptiveModel,
     AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff]
@@ -563,10 +565,10 @@ output decoder `D` it is non-adaptively knowledge sound between the same relatio
 drawn by `draw`. The error is the supremum over paths of the protocol spec of the summed node
 errors. -/
 theorem OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing
-    (h : V.rbrKnowledgeSoundnessUsing inputRelation outputRelation draw ε)
+    (h : V.rbrKnowledgeSoundnessUsing draw inputRelation outputRelation ε)
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (OracleVerifier.Output StmtOut outputOracles) DecodedWit) :
-    V.nonAdaptiveKnowledgeSoundness (.ofStateless draw) inputRelation outputRelation D
+    V.nonAdaptiveKnowledgeSoundnessUsing draw inputRelation outputRelation D
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c) := by
   obtain ⟨F, bounded⟩ := (V.rbrKnowledgeSoundnessUsing_iff inputRelation outputRelation draw ε).mp h
   exact (OracleVerifier.nonAdaptiveKnowledgeSoundness_iff V _ inputRelation outputRelation D
@@ -580,11 +582,11 @@ challenge nodes, round-by-round knowledge soundness of an oracle verifier implie
 knowledge soundness with error `k • e`. -/
 theorem OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform
     {e : ℝ≥0∞} {k : ℕ}
-    (h : V.rbrKnowledgeSoundnessUsing inputRelation outputRelation draw ε)
+    (h : V.rbrKnowledgeSoundnessUsing draw inputRelation outputRelation ε)
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (OracleVerifier.Output StmtOut outputOracles) DecodedWit)
     (hε : ∀ c, ε c ≤ e) (hcount : ∀ path, (challengeNodesOn oracleRoles protocol path).card ≤ k) :
-    V.nonAdaptiveKnowledgeSoundness (.ofStateless draw) inputRelation outputRelation D (k • e) :=
+    V.nonAdaptiveKnowledgeSoundnessUsing draw inputRelation outputRelation D (k • e) :=
   AdversaryModel.knowledgeSoundness_mono
     (nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing h D)
     (iSup_sum_challengeNodesOn_le_nsmul hε hcount)

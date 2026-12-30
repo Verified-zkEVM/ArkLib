@@ -313,8 +313,9 @@ home_page/            site assets and assembled website root
   wire oracle, the copy fingerprint, the grand product, the power batch and the zero test on the
   `N`-th roots of unity. It proves the read-back theorems `Plonk.eval_plonk` (the decision in
   terms of the evaluations at `ζ`) and `Plonk.eval_plonk_residuals` (the decision in terms of the
-  residual polynomials). `Security.lean` proves round-by-round soundness
-  (`Plonk.plonk_rbrSoundness`), soundness with error `(7N - 3) / |F|` (`Plonk.plonk_nonAdaptiveSoundness`),
+  residual polynomials). The PLONK verifier and reduction draw fresh uniform challenges.
+  `Security.lean` proves round-by-round soundness (`Plonk.plonk_rbrSoundness`), soundness with
+  error `(7N - 3) / |F|` (`Plonk.plonk_nonAdaptiveSoundness`),
   round-by-round knowledge soundness (`Plonk.plonk_rbrKnowledgeSoundness`) and knowledge
   soundness with the straight-line extractor `Plonk.plonkExtractor`
   (`Plonk.plonk_nonAdaptiveKnowledgeSoundnessWithExtractor`) by composing the theorems of the

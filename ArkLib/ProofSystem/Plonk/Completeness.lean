@@ -276,7 +276,7 @@ The proof applies `Choreo.CompleteOutside.completeness` to `plonk_completeOutsid
 `plonkBadEvents_bounded`, and sums the errors along each path with
 `sum_plonkCompletenessError_le`. -/
 theorem plonk_completeness :
-    (oracleReduction (plonk ix)).completeness (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
+    (oracleReduction (plonk ix)).completeness
       (wireRelation ix) Set.univ
       ((((3 * ix.N : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=
   OracleReduction.completeness_mono

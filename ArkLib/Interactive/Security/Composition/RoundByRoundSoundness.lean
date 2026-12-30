@@ -706,10 +706,12 @@ theorem OracleVerifier.rbrSoundnessUsing_append
       QueryImpl (challengeSpec oracleRoles (protocol₂ path)) ProbComp}
     {ε₁ : ChallengeNode oracleRoles protocol₁ → ℝ≥0∞}
     {ε₂ : (path : Path protocol₁) → ChallengeNode oracleRoles (protocol₂ path) → ℝ≥0∞}
-    (h₁ : V₁.rbrSoundnessUsing inputLanguage midLanguage draw₁ ε₁)
-    (h₂ : ∀ path, (V₂ path).rbrSoundnessUsing midLanguage outputLanguage (draw₂ path) (ε₂ path)) :
-    (V₁.append V₂ compatible).rbrSoundnessUsing inputLanguage outputLanguage
+    (h₁ : V₁.rbrSoundnessUsing draw₁ inputLanguage midLanguage ε₁)
+    (h₂ : ∀ path, (V₂ path).rbrSoundnessUsing
+      (draw₂ path) midLanguage outputLanguage (ε₂ path)) :
+    (V₁.append V₂ compatible).rbrSoundnessUsing
       ⟨combineDraw oracleRoles protocol₁ protocol₂ draw₁ (fun path => draw₂ path)⟩
+      inputLanguage outputLanguage
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles protocol₁ protocol₂ ε₁ ε₂) := by
   rw [OracleVerifier.rbrSoundnessUsing_iff] at h₁ ⊢
   let gate (tr₁ : OracleTranscript protocol₁) (stmt : StmtIn × inputOracles.Data) : Prop :=
@@ -868,11 +870,12 @@ theorem OracleVerifier.rbrKnowledgeSoundnessUsing_append {WitIn WitMid WitOut : 
       QueryImpl (challengeSpec oracleRoles (protocol₂ path)) ProbComp}
     {ε₁ : ChallengeNode oracleRoles protocol₁ → ℝ≥0∞}
     {ε₂ : (path : Path protocol₁) → ChallengeNode oracleRoles (protocol₂ path) → ℝ≥0∞}
-    (h₁ : V₁.rbrKnowledgeSoundnessUsing inputRelation midRelation draw₁ ε₁)
-    (h₂ : ∀ path, (V₂ path).rbrKnowledgeSoundnessUsing midRelation outputRelation
-      (draw₂ path) (ε₂ path)) :
-    (V₁.append V₂ compatible).rbrKnowledgeSoundnessUsing inputRelation outputRelation
+    (h₁ : V₁.rbrKnowledgeSoundnessUsing draw₁ inputRelation midRelation ε₁)
+    (h₂ : ∀ path, (V₂ path).rbrKnowledgeSoundnessUsing
+      (draw₂ path) midRelation outputRelation (ε₂ path)) :
+    (V₁.append V₂ compatible).rbrKnowledgeSoundnessUsing
       ⟨combineDraw oracleRoles protocol₁ protocol₂ draw₁ (fun path => draw₂ path)⟩
+      inputRelation outputRelation
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles protocol₁ protocol₂ ε₁ ε₂) := by
   obtain ⟨F₁, hF₁⟩ := (V₁.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mp h₁
   choose F₂ hF₂ using fun path =>
@@ -944,7 +947,7 @@ inductive StageChain.RbrSoundnessStages {StmtOut : Type} {outputOracles : Oracle
       {Lmid : Set (OracleVerifier.Output StmtMid middle)}
       (L : Set (StmtIn × B.Data)) (acc : V.Accepts)
       (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞)
-      (sound : V.rbrSoundnessUsing L Lmid ⟨draw⟩ ε)
+      (sound : V.rbrSoundnessUsing ⟨draw⟩ L Lmid ε)
       (next : (path : Path protocol) → StageChain.RbrSoundnessStages finalLang (rest path) Lmid) :
       StageChain.RbrSoundnessStages finalLang (.cons protocol V draw rest) L
 
@@ -970,7 +973,7 @@ private theorem nil_rbrSoundnessUsing
     (draw : QueryImpl (challengeSpec oracleRoles
       (StageChain.nil (StmtIn := StmtOut) outputOracles).protocolSpec) ProbComp) :
     (StageChain.nilVerifier (StmtIn := StmtOut) outputOracles).rbrSoundnessUsing
-      finalLang finalLang draw (fun ch => ch.val.elim) := by
+      draw finalLang finalLang (fun ch => ch.val.elim) := by
   rw [OracleVerifier.rbrSoundnessUsing_iff]
   refine ⟨{ toFun := fun _ _ stmt => stmt ∈ finalLang
             emptyTranscript := fun _ h => h
@@ -989,7 +992,7 @@ round-by-round sound for `c.verifier e` with error `S.error` and draws `c.draw`.
 theorem rbrSoundnessUsing : {StmtIn : Type} → {B : OracleBundle} →
     {c : StageChain StmtIn B StmtOut outputOracles} → {L : Set (StmtIn × B.Data)} →
     (S : StageChain.RbrSoundnessStages finalLang c L) → (e : c.Compatibility) →
-    (c.verifier e).rbrSoundnessUsing L finalLang ⟨c.draw⟩ S.error
+    (c.verifier e).rbrSoundnessUsing ⟨c.draw⟩ L finalLang S.error
   | _, _, .nil _, _, .nil, _ => nil_rbrSoundnessUsing finalLang _
   | _, _, .cons _protocol V _draw rest, _, .cons L acc _ε sound next, e =>
       OracleVerifier.rbrSoundnessUsing_append V (fun path => (rest path).verifier (e.1 path))
@@ -1000,7 +1003,7 @@ theorem rbrSoundnessUsing : {StmtIn : Type} → {B : OracleBundle} →
 theorem composed {StmtIn : Type} {B : OracleBundle}
     (c : StageChain.Composed StmtIn B StmtOut outputOracles)
     {L : Set (StmtIn × B.Data)} (S : StageChain.RbrSoundnessStages finalLang c.chain L) :
-    c.verifier.rbrSoundnessUsing L finalLang ⟨c.chain.draw⟩ S.error :=
+    c.verifier.rbrSoundnessUsing ⟨c.chain.draw⟩ L finalLang S.error :=
   S.rbrSoundnessUsing c.compatibility
 
 /-- Iterated RBR soundness stages for `StageChain.Composed.iterate n seg tail`. -/
@@ -1028,7 +1031,7 @@ def ofFinThen (n : ℕ) {S : Fin (n + 1) → Type} {B : Fin (n + 1) → OracleBu
     (L : (i : Fin (n + 1)) → Set (S i × (B i).Data))
     (ε : (i : Fin n) → ChallengeNode oracleRoles (st i).protocol → ℝ≥0∞)
     (hsound : ∀ i : Fin n,
-      (st i).verifier.rbrSoundnessUsing (L i.castSucc) (L i.succ) ⟨(st i).draw⟩ (ε i))
+      (st i).verifier.rbrSoundnessUsing ⟨(st i).draw⟩ (L i.castSucc) (L i.succ) (ε i))
     (tail : StageChain.Composed (S (Fin.last n)) (B (Fin.last n)) StmtOut outputOracles)
     (tailS : StageChain.RbrSoundnessStages finalLang tail.chain (L (Fin.last n))) :
     StageChain.RbrSoundnessStages finalLang (StageChain.Composed.ofFinThen n st tail).chain
@@ -1068,7 +1071,7 @@ theorem nonAdaptiveSoundness {StmtIn : Type} {B : OracleBundle}
     (S : StageChain.RbrSoundnessStages finalLang c.chain L) {e : ℝ≥0∞} {k : ℕ}
     (he : S.StageErrorsLE e)
     (hcount : ∀ path, (challengeNodesOn oracleRoles c.chain.protocolSpec path).card ≤ k) :
-    c.verifier.nonAdaptiveSoundness (.ofStateless ⟨c.chain.draw⟩) L finalLang (k • e) :=
+    c.verifier.nonAdaptiveSoundnessUsing ⟨c.chain.draw⟩ L finalLang (k • e) :=
   OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform (S.composed c) (S.error_le he)
     hcount
 
@@ -1112,7 +1115,8 @@ covers both `StageChain.Composed.append` and `StageChain.Composed.appendFree`. -
 theorem rbrSoundnessUsing_append (S₁ : StageChain.RbrSoundnessStages Lmid c₁.chain L)
     (S₂ : StageChain.RbrSoundnessStages finalLang c₂.chain Lmid)
     (e : (c₁.append c₂).chain.Compatibility) :
-    ((c₁.append c₂).chain.verifier e).rbrSoundnessUsing L finalLang ⟨(c₁.append c₂).chain.draw⟩
+    ((c₁.append c₂).chain.verifier e).rbrSoundnessUsing
+      ⟨(c₁.append c₂).chain.draw⟩ L finalLang
       (S₁.append S₂).error :=
   (S₁.append S₂).rbrSoundnessUsing e
 
@@ -1127,8 +1131,8 @@ theorem nonAdaptiveSoundness_append {e : ℝ≥0∞} {k₁ k₂ : ℕ}
     (hcount₁ : ∀ path, (challengeNodesOn oracleRoles c₁.chain.protocolSpec path).card ≤ k₁)
     (hcount₂ : ∀ path, (challengeNodesOn oracleRoles c₂.chain.protocolSpec path).card ≤ k₂)
     (e' : (c₁.append c₂).chain.Compatibility) :
-    ((c₁.append c₂).chain.verifier e').nonAdaptiveSoundness
-      (.ofStateless ⟨(c₁.append c₂).chain.draw⟩) L finalLang ((k₁ + k₂) • e) :=
+    ((c₁.append c₂).chain.verifier e').nonAdaptiveSoundnessUsing
+      ⟨(c₁.append c₂).chain.draw⟩ L finalLang ((k₁ + k₂) • e) :=
   OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform
     (rbrSoundnessUsing_append S₁ S₂ e')
     ((S₁.append S₂).error_le (stageErrorsLE_append S₁ S₂ he₁ he₂))
@@ -1201,7 +1205,7 @@ inductive StageChain.RbrKnowledgeStages {StmtOut : Type} {outputOracles : Oracle
       (rel : Set (OracleVerifier.Output StmtIn B × Win))
       (acc : V.Accepts)
       (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞)
-      (ks : V.rbrKnowledgeSoundnessUsing rel relMid ⟨draw⟩ ε)
+      (ks : V.rbrKnowledgeSoundnessUsing ⟨draw⟩ rel relMid ε)
       (next : (path : Path protocol) →
         StageChain.RbrKnowledgeStages relFin (rest path) Wmid relMid) :
       StageChain.RbrKnowledgeStages relFin (.cons protocol V draw rest) Win rel
@@ -1227,8 +1231,8 @@ private theorem nil_rbrKnowledgeSoundnessUsing
     (relFin : Set (OracleVerifier.Output StmtOut outputOracles × Wfin))
     (draw : QueryImpl (challengeSpec oracleRoles
       (StageChain.nil (StmtIn := StmtOut) outputOracles).protocolSpec) ProbComp) :
-    (StageChain.nilVerifier (StmtIn := StmtOut) outputOracles).rbrKnowledgeSoundnessUsing relFin
-      relFin draw (fun ch => ch.val.elim) := by
+    (StageChain.nilVerifier (StmtIn := StmtOut) outputOracles).rbrKnowledgeSoundnessUsing
+      draw relFin relFin (fun ch => ch.val.elim) := by
   rw [OracleVerifier.rbrKnowledgeSoundnessUsing_iff]
   let F : KnowledgeStateFunction oracleRoles
       (StageChain.nil (StmtIn := StmtOut) outputOracles).protocolSpec
@@ -1257,7 +1261,7 @@ theorem rbrKnowledgeSoundnessUsing : {StmtIn : Type} → {B : OracleBundle} →
     {c : StageChain StmtIn B StmtOut outputOracles} → {Win : Type} →
     {rel : Set (OracleVerifier.Output StmtIn B × Win)} →
     (K : StageChain.RbrKnowledgeStages relFin c Win rel) → (e : c.Compatibility) →
-    (c.verifier e).rbrKnowledgeSoundnessUsing rel relFin ⟨c.draw⟩ K.error
+    (c.verifier e).rbrKnowledgeSoundnessUsing ⟨c.draw⟩ rel relFin K.error
   | _, _, .nil _, _, _, .nil, _ => nil_rbrKnowledgeSoundnessUsing relFin _
   | _, _, .cons _protocol V _draw rest, _, _, .cons _ acc _ε ks next, e =>
       OracleVerifier.rbrKnowledgeSoundnessUsing_append
@@ -1270,7 +1274,7 @@ theorem composed {StmtIn : Type} {B : OracleBundle}
     (c : StageChain.Composed StmtIn B StmtOut outputOracles) {Win : Type}
     {rel : Set (OracleVerifier.Output StmtIn B × Win)}
     (K : StageChain.RbrKnowledgeStages relFin c.chain Win rel) :
-    c.verifier.rbrKnowledgeSoundnessUsing rel relFin ⟨c.chain.draw⟩ K.error :=
+    c.verifier.rbrKnowledgeSoundnessUsing ⟨c.chain.draw⟩ rel relFin K.error :=
   K.rbrKnowledgeSoundnessUsing c.compatibility
 
 /-- Iterated RBR knowledge-soundness stages for `StageChain.Composed.iterate n seg tail`. -/
@@ -1300,7 +1304,7 @@ def ofFinThen (n : ℕ) {S : Fin (n + 1) → Type} {B : Fin (n + 1) → OracleBu
     (R : (i : Fin (n + 1)) → Set (OracleVerifier.Output (S i) (B i) × W i))
     (ε : (i : Fin n) → ChallengeNode oracleRoles (st i).protocol → ℝ≥0∞)
     (hks : ∀ i : Fin n,
-      (st i).verifier.rbrKnowledgeSoundnessUsing (R i.castSucc) (R i.succ) ⟨(st i).draw⟩ (ε i))
+      (st i).verifier.rbrKnowledgeSoundnessUsing ⟨(st i).draw⟩ (R i.castSucc) (R i.succ) (ε i))
     (tail : StageChain.Composed (S (Fin.last n)) (B (Fin.last n)) StmtOut outputOracles)
     (tailK : StageChain.RbrKnowledgeStages relFin tail.chain (W (Fin.last n)) (R (Fin.last n))) :
     StageChain.RbrKnowledgeStages relFin (StageChain.Composed.ofFinThen n st tail).chain
@@ -1343,8 +1347,8 @@ theorem rbrKnowledgeSoundnessUsing_append
     (K₁ : StageChain.RbrKnowledgeStages relMid c₁.chain Win rel)
     (K₂ : StageChain.RbrKnowledgeStages relFin c₂.chain Wmid relMid)
     (e : (c₁.append c₂).chain.Compatibility) :
-    ((c₁.append c₂).chain.verifier e).rbrKnowledgeSoundnessUsing rel relFin
-      ⟨(c₁.append c₂).chain.draw⟩ (K₁.append K₂).error :=
+    ((c₁.append c₂).chain.verifier e).rbrKnowledgeSoundnessUsing
+      ⟨(c₁.append c₂).chain.draw⟩ rel relFin (K₁.append K₂).error :=
   (K₁.append K₂).rbrKnowledgeSoundnessUsing e
 
 end append

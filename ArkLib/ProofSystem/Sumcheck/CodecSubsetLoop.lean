@@ -305,7 +305,7 @@ theorem sumcheckWithSubset_completeness (hC : C.Lawful (Rule.grid D)) (n : ℕ) 
     (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariantOn ι inv)
     (oracle : StatefulOracle unifSpec
       (challengeSpec oracleRoles (C.subsetSumcheckProtocolSpec Ch n))) :
-    (Choreo.oracleReduction (S.sumcheckWithSubset D C ι n W)).completeness oracle
+    (Choreo.oracleReduction (S.sumcheckWithSubset D C ι n W)).completenessWithOracle oracle
       (S.relation D inv n) (S.relation D inv 0) 0 :=
   (S.sumcheckWithSubset_perfectlyComplete D C ι hC n inv hinv).completeness oracle
 
@@ -338,7 +338,7 @@ every codec, when `R` is a finite commutative semiring satisfying `IsDomain R` a
 every path (`Codec.sum_challengeNodesOn_subsetSumcheckRbrError_le`). -/
 theorem sumcheckWithSubset_nonAdaptiveSoundness (n : ℕ) :
     (Choreo.oracleVerifier (S.sumcheckWithSubset D C ι n)).nonAdaptiveSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (C.subsetSumcheckProtocolSpec Ch n)⟩) (S.language D n)
+      (S.language D n)
       (S.language D 0) ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card Ch : ℝ≥0) : ℝ≥0∞)) :=
   Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le (S.sumcheckWithSubset_rbrSoundness D C ι n)
     (C.sum_challengeNodesOn_subsetSumcheckRbrError_le Ch n)

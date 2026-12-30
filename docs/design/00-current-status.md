@@ -398,6 +398,14 @@ old-layer security modules to these modules.
 | Measured state-restoration and Fiat–Shamir extraction | `StateRestoration/Measured` (`Verifier.srKnowledgeSoundnessWithResources`, `srGame_countedQueries_le`); `StateRestoration/MeasuredOfRoundByRound` (`MeasuredKnowledgeStateFunction.srProgram`, `Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` and its `_uniform` form); `FiatShamir/MeasuredKnowledgeSoundness` (`FiatShamir.extractorProgram`, `Verifier.fiatShamir_knowledgeSoundnessWithResources_of_sr`, `Verifier.fiatShamir_knowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`) | this branch |
 | Agreeing oracle verifiers | `Agreement` | #1484 |
 
+**Challenge sampling.** `OracleReduction.completeness` and the non-adaptive and round-by-round
+notions on `OracleVerifier` draw fresh uniform challenges. Their `Using` forms take a draw before
+the input and output languages or relations. For instance, the oracle soundness implication
+takes `V.rbrSoundnessUsing draw L M err` to `V.nonAdaptiveSoundnessUsing draw L M ε` for the same
+draw. Completeness and non-adaptive security also have `WithOracle` forms for stateful challenge
+oracles. Both `Summand.sumcheck_completeness` and `Fri.fri_completeness` prove
+`OracleReduction.completenessWithOracle` for every such oracle.
+
 The state-restoration row covers `StateRestoration/Notions` (`Verifier.srSoundness`,
 `Verifier.srKnowledgeSoundness`) and `StateRestoration/OfRoundByRound`
 (`Verifier.srSoundness_of_rbrSoundness`, `Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness`

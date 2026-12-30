@@ -367,8 +367,8 @@ state across the oracle message `g` (`oracleKeep`), and the challenge makes the 
 true only when `z ≠ c₀`. A transcript is then accepted only if the answer `g z` to the verifier's
 query equals both `f z` and `true`, so a false final state rejects whichever answer `g z` gives. -/
 theorem oracleMessage_rbrSoundnessUsing [Fintype C] [SampleableType C] :
-    (Choreo.oracleVerifier (oracleMessageChoreo C)).rbrSoundnessUsing (oracleMessageLang C) Set.univ
-      (oracleMessageDraw C)
+    (Choreo.oracleVerifier (oracleMessageChoreo C)).rbrSoundnessUsing
+      (oracleMessageDraw C) (oracleMessageLang C) Set.univ
       (fun _ => ((Fintype.card C - 1 : ℕ) : ℝ≥0∞) / Fintype.card C) := by
   refine RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing _ _ _ _ _ ?_
   classical

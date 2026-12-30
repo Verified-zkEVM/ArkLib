@@ -341,7 +341,6 @@ every prover makes the verifier accept with at most this probability. The errors
 `spartan_rbrSoundness` sum to this bound along every path (`sum_spartanError_le`). -/
 theorem spartan_nonAdaptiveSoundness :
     (Choreo.oracleVerifier (spartan R pp)).nonAdaptiveSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩)
       (r1csRelation R pp).language Set.univ
       (((4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
   Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le (spartan_rbrSoundness R pp)
@@ -387,13 +386,14 @@ accepting run, regardless of the prover's output. -/
 theorem spartan_nonAdaptiveKnowledgeSoundness
     {ProverOut : OracleTranscript (spartanProtocolSpec R pp) → Type} :
     (Choreo.oracleVerifier (spartan R pp)).nonAdaptiveKnowledgeSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩)
       (r1csRelation R pp) Set.univ (Extractor.OutputDecoder.unit (ProverOut := ProverOut))
       (((4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
   have hF := (Choreo.rbrKnowledgeSoundness_iff_uniformDraw _ _ _ _).mp
     (spartan_rbrKnowledgeSoundness R pp)
   have h := OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing hF
     (Extractor.OutputDecoder.unit (ProverOut := ProverOut))
+  unfold OracleVerifier.nonAdaptiveKnowledgeSoundness
+  unfold OracleVerifier.nonAdaptiveKnowledgeSoundnessUsing at h ⊢
   rw [OracleVerifier.nonAdaptiveKnowledgeSoundness_iff] at h ⊢
   exact AdversaryModel.knowledgeSoundness_mono h (iSup_le (sum_spartanError_le R pp))
 
@@ -417,7 +417,6 @@ theorem spartan_nonAdaptiveKnowledgeSoundnessWithExtractor
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (OracleVerifier.Output Unit OracleBundle.empty) DecodedWit) :
     (Choreo.oracleVerifier (spartan R pp)).nonAdaptiveKnowledgeSoundnessWithExtractor
-      (.ofStateless ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩)
       (r1csRelation R pp) Set.univ D (spartanStraightLineExtractor R pp)
       (((4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
   obtain ⟨F, hF, hext⟩ := spartan_extractAlong R pp
@@ -435,6 +434,8 @@ theorem spartan_nonAdaptiveKnowledgeSoundnessWithExtractor
     unfold K KnowledgeStateFunction.oracleStraightLineExtractor spartanStraightLineExtractor
     erw [KnowledgeStateFunction.extractAlong_weakenInput, KnowledgeStateFunction.extractAlong_comap,
       hext, Option.map_some]
+  unfold OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor
+  unfold OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractorUsing at h ⊢
   rw [hE, OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff] at h
   rw [OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff]
   exact AdversaryModel.knowledgeSoundnessWithExtractor_mono h (iSup_le (sum_spartanError_le R pp))

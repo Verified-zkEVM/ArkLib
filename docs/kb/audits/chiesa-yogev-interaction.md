@@ -46,13 +46,13 @@ their composition, state-restoration knowledge soundness, and measured extractio
 [execution design](../../design/03-adversarial-oracle-execution.md).
 
 The relative Sum-check (`Sumcheck.Relative.Summand.sumcheck`) has a soundness theorem for every
-prover, with error `k * deg / |R|`. It starts from a false claim with `k` variables left about a
-summand that the verifier sees through public statements and oracles, and it bounds the
-probability that the verifier outputs a true final claim (`sumcheck_nonAdaptiveSoundness`). The final claim
-is an output claim about virtual oracles, not an extra verifier query performed at the end;
-`checkedSumcheck` adds that query. `sumcheck_rbrSoundness` gives round-by-round error `deg / |R|`
-at every challenge, and `sumcheck_completeness` gives perfect completeness for every challenge
-oracle, stateful or stateless (`StatefulOracle`). `scripts/SumcheckRuntime.lean` runs the loop
+prover under fresh uniform challenges. From a false claim with `k` variables left,
+`sumcheck_nonAdaptiveSoundness` bounds the probability of a true final claim by
+`k * deg / |R|`. The verifier sees the summand through public statements and oracles.
+The final claim concerns virtual oracles. `checkedSumcheck` adds the final verifier query.
+`sumcheck_rbrSoundness` gives error `deg / |R|` at every challenge. `sumcheck_completeness`
+proves `OracleReduction.completenessWithOracle` with zero error for every challenge oracle,
+including stateful ones. `scripts/SumcheckRuntime.lean` runs the loop
 over `ZMod 17`; running it is not an efficiency claim. The claims carry no witness. These theorems
 therefore do not extract a hidden polynomial.
 

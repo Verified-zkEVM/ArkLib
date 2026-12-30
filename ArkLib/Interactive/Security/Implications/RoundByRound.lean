@@ -26,7 +26,7 @@ Each such challenge has probability at most its error.
 
 * `Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing` proves `Verifier.nonAdaptiveSoundness` for
   plain verifiers. `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing` proves
-  `OracleVerifier.nonAdaptiveSoundness` for oracle verifiers. The error is
+  `OracleVerifier.nonAdaptiveSoundnessUsing` with the same draw. The error is
   `⨆ path, ∑ c ∈ challengeNodesOn roles protocol path, ε c`, where `roles` is `plainRoles` for a
   plain verifier and `oracleRoles` for an oracle verifier. A protocol may branch on the prover's
   messages. The sum therefore runs over the challenge nodes of one path of the protocol spec, and
@@ -1194,11 +1194,11 @@ drawn fresh from `draw`. The error is the supremum, over paths of the protocol s
 the node errors along the path. Acceptance is the verifier's decision on the input data and the
 run's oracle messages, with its output read through the verifier's output oracle map. -/
 theorem OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing
-    (h : V.rbrSoundnessUsing inputLanguage outputLanguage draw ε) :
-    V.nonAdaptiveSoundness (.ofStateless draw) inputLanguage outputLanguage
+    (h : V.rbrSoundnessUsing draw inputLanguage outputLanguage ε) :
+    V.nonAdaptiveSoundnessUsing draw inputLanguage outputLanguage
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c) := by
   obtain ⟨F, hF⟩ := (V.rbrSoundnessUsing_iff inputLanguage outputLanguage draw ε).mp h
-  rw [OracleVerifier.nonAdaptiveSoundness_iff]
+  rw [OracleVerifier.nonAdaptiveSoundnessUsing, OracleVerifier.nonAdaptiveSoundness_iff]
   intro ProverOut stmt hlang p
   let : MeasurableSpace
       (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut outputOracles)) := ⊤
@@ -1210,10 +1210,10 @@ theorem OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing
 /-- Round-by-round soundness of an oracle verifier implies its soundness with the sum of all node
 errors. -/
 theorem OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_tsum
-    (h : V.rbrSoundnessUsing inputLanguage outputLanguage draw ε) :
-    V.nonAdaptiveSoundness (.ofStateless draw) inputLanguage outputLanguage (∑' c, ε c) := by
+    (h : V.rbrSoundnessUsing draw inputLanguage outputLanguage ε) :
+    V.nonAdaptiveSoundnessUsing draw inputLanguage outputLanguage (∑' c, ε c) := by
   have hs := nonAdaptiveSoundness_of_rbrSoundnessUsing h
-  rw [OracleVerifier.nonAdaptiveSoundness_iff] at hs ⊢
+  rw [OracleVerifier.nonAdaptiveSoundnessUsing, OracleVerifier.nonAdaptiveSoundness_iff] at hs ⊢
   intro ProverOut stmt hlang p
   exact (hs ProverOut stmt hlang p).trans (iSup_sum_challengeNodesOn_le_tsum ε)
 
@@ -1221,11 +1221,11 @@ theorem OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_tsum
 challenge nodes, round-by-round soundness of an oracle verifier implies its soundness with error
 `k • e`. -/
 theorem OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform {e : ℝ≥0∞} {k : ℕ}
-    (h : V.rbrSoundnessUsing inputLanguage outputLanguage draw ε) (hε : ∀ c, ε c ≤ e)
+    (h : V.rbrSoundnessUsing draw inputLanguage outputLanguage ε) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn oracleRoles protocol path).card ≤ k) :
-    V.nonAdaptiveSoundness (.ofStateless draw) inputLanguage outputLanguage (k • e) := by
+    V.nonAdaptiveSoundnessUsing draw inputLanguage outputLanguage (k • e) := by
   have hs := nonAdaptiveSoundness_of_rbrSoundnessUsing h
-  rw [OracleVerifier.nonAdaptiveSoundness_iff] at hs ⊢
+  rw [OracleVerifier.nonAdaptiveSoundnessUsing, OracleVerifier.nonAdaptiveSoundness_iff] at hs ⊢
   intro ProverOut stmt hlang p
   exact (hs ProverOut stmt hlang p).trans (iSup_sum_challengeNodesOn_le_nsmul hε hcount)
 

@@ -45,8 +45,10 @@ returns zero, it is not non-adaptively sound with any error below 1.
   an adaptive model the adversary chooses the statement. The non-adaptive model uses
   `AdversaryModel.ofFamily` to tag each prover strategy with its fixed input. The prover can use
   private state. The verifier-level definitions quantify over every prover output type.
-* **The challenges.** The supplied oracle answers both ambient and challenge queries. The
-  public-coin verifier can use `world.prod (.fresh _)` to sample independent uniform challenges.
+* **The challenges.** A plain verifier takes an oracle for ambient and challenge queries, such
+  as `world.prod (.fresh _)`. For oracle verifiers, `OracleVerifier.nonAdaptiveSoundness` draws
+  fresh uniform challenges. Use `nonAdaptiveSoundnessUsing` for a supplied draw and
+  `nonAdaptiveSoundnessWithOracle` for a stateful challenge oracle.
 * **The event.** For the statement `stmt` and the outcome `obs`, the event is
   `stmt ∉ inputLanguage ∧ ∃ stmtOut, verdict obs = some stmtOut ∧ stmtOut ∈ outputLanguage`.
   Rejection gives verdict `none`, and a failed run contributes no mass.
@@ -360,13 +362,32 @@ variable {σ : Type} {StmtIn : Type} {protocol : OracleProtocolSpec}
 `Verifier.nonAdaptiveSoundness` for `V.toPlain`, with the challenge at each plain node drawn by
 `oracle` at the erased node. Each prover receives a fixed input. `nonAdaptiveSoundness_iff`
 states it for the runs of `V`. -/
-abbrev nonAdaptiveSoundness
+abbrev nonAdaptiveSoundnessWithOracle
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (inputLanguage : Set (StmtIn × inputOracles.Data))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (ε : ℝ≥0∞) : Prop :=
   V.toPlain.nonAdaptiveSoundness (oracle.route (OracleProtocolSpec.routeChallenges protocol))
+    inputLanguage outputLanguage ε
+
+/-- Non-adaptive soundness of the oracle verifier with the supplied challenge draw `draw`. -/
+abbrev nonAdaptiveSoundnessUsing
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
+    (inputLanguage : Set (StmtIn × inputOracles.Data))
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
+    (ε : ℝ≥0∞) : Prop :=
+  V.nonAdaptiveSoundnessWithOracle (.ofStateless draw) inputLanguage outputLanguage ε
+
+/-- Non-adaptive soundness of the oracle verifier with fresh uniform challenges. -/
+abbrev nonAdaptiveSoundness
+    [∀ c, SampleableType (challengeSpec oracleRoles protocol c)]
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (inputLanguage : Set (StmtIn × inputOracles.Data))
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
+    (ε : ℝ≥0∞) : Prop :=
+  V.nonAdaptiveSoundnessUsing (challengeQueryImpl oracleRoles protocol)
     inputLanguage outputLanguage ε
 
 /-- Non-adaptive soundness bounds the outcome distribution separately for every statement outside
@@ -377,7 +398,7 @@ theorem nonAdaptiveSoundness_iff
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (inputLanguage : Set (StmtIn × inputOracles.Data))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)) (ε : ℝ≥0∞) :
-    V.nonAdaptiveSoundness oracle inputLanguage outputLanguage ε ↔
+    V.nonAdaptiveSoundnessWithOracle oracle inputLanguage outputLanguage ε ↔
       ∀ (ProverOut : OracleTranscript protocol → Type),
         letI : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output
           StmtOut outputOracles)) := ⊤
@@ -388,7 +409,7 @@ theorem nonAdaptiveSoundness_iff
                   (OracleVerifier.Output StmtOut outputOracles) |
                 ∃ stmtOut, decision = some stmtOut ∧ stmtOut ∈ outputLanguage} ≤
               ε := by
-  rw [nonAdaptiveSoundness, Verifier.nonAdaptiveSoundness_iff]
+  rw [nonAdaptiveSoundnessWithOracle, Verifier.nonAdaptiveSoundness_iff]
   constructor
   · intro h ProverOut stmt hstmt prover
     let : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
@@ -422,7 +443,7 @@ theorem nonAdaptiveSoundness_iff_nonAdaptiveModel
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (inputLanguage : Set (StmtIn × inputOracles.Data))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)) (ε : ℝ≥0∞) :
-    V.nonAdaptiveSoundness oracle inputLanguage outputLanguage ε ↔
+    V.nonAdaptiveSoundnessWithOracle oracle inputLanguage outputLanguage ε ↔
       ∀ ProverOut : OracleTranscript protocol → Type,
         (V.nonAdaptiveModel (ProverOut := ProverOut) oracle).soundness inputLanguage outputLanguage
           (fun obs => obs.2.2) ε := by

@@ -119,9 +119,10 @@ The results now live in these modules under `ArkLib/Interactive/Security/`, whic
 [current status](../../design/00-current-status.md#interaction-layer-security) lists with the
 pull requests that landed them:
 
-- ordinary soundness from round-by-round soundness: `Implications`
-  (`OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform`, and `Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le`
-  for Choreo blocks, which `Sumcheck.Summand.sumcheck_nonAdaptiveSoundness` applies);
+- `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform` in `Implications` preserves
+  the supplied draw in `nonAdaptiveSoundnessUsing`. The uniform bound concerns node errors.
+  `Sumcheck.Summand.sumcheck_nonAdaptiveSoundness` applies
+  `Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le` with fresh uniform challenges.
 - backward extraction and knowledge composition: `RoundByRound` (`KnowledgeStateFunction`),
   `RoundByRound/Extraction`, `Composition/RoundByRoundKnowledge` and
   `Composition/KnowledgeStateFunction`;

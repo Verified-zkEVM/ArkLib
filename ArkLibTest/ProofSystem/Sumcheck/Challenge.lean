@@ -221,7 +221,8 @@ theorem not_inImage_isFixInvariant : ¬ S.recordChallenges.IsFixInvariant inImag
 fixing a variable keeps only at the points of the image of `ι`. -/
 example (n : ℕ) (oracle : StatefulOracle unifSpec
       (challengeSpec oracleRoles (C.subsetSumcheckProtocolSpec (Fin 3) n))) :
-    (Choreo.oracleReduction (S.recordChallenges.sumcheckWithSubset D C ι n)).completeness oracle
+    (Choreo.oracleReduction (S.recordChallenges.sumcheckWithSubset D C ι n)).completenessWithOracle
+      oracle
       (S.recordChallenges.relation D inImage n) (S.recordChallenges.relation D inImage 0) 0 :=
   S.recordChallenges.sumcheckWithSubset_completeness D C ι (Codec.plain_lawful _) n inImage
     inImage_isFixInvariantOn oracle
@@ -239,7 +240,7 @@ example (t : F) (o : (S.Oracle 2).Data) (msg : C.Msg) (c : Fin 3) :
 rule. -/
 example (n : ℕ) (oracle : StatefulOracle unifSpec
       (challengeSpec oracleRoles (C.subsetSumcheckProtocolSpec (Fin 3) n))) :
-    (Choreo.oracleReduction (S.sumcheckWithSubset D C ι n)).completeness oracle
+    (Choreo.oracleReduction (S.sumcheckWithSubset D C ι n)).completenessWithOracle oracle
       (S.relation D (W := Unit) ⊤ n) (S.relation D ⊤ 0) 0 :=
   S.sumcheckWithSubset_completeness D C ι (Codec.plain_lawful _) n ⊤
     (IsFixInvariant.top.isFixInvariantOn ι) oracle
@@ -247,7 +248,7 @@ example (n : ℕ) (oracle : StatefulOracle unifSpec
 /-- **Soundness of the loop with challenges from `ι`**, with error `n * 1 / 3`. -/
 example (n : ℕ) :
     (Choreo.oracleVerifier (S.sumcheckWithSubset D C ι n)).nonAdaptiveSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (C.subsetSumcheckProtocolSpec (Fin 3) n)⟩) (S.language D n)
+      (S.language D n)
       (S.language D 0) ((n : ℝ≥0∞) * (((1 : ℝ≥0) / 3 : ℝ≥0) : ℝ≥0∞)) := by
   simpa only [Fintype.card_fin, Nat.cast_one, Nat.cast_ofNat] using
     S.sumcheckWithSubset_nonAdaptiveSoundness D C ι n
@@ -260,7 +261,7 @@ example (n : ℕ) : C.subsetSumcheckRbrError F n = C.sumcheckRbrError n :=
 `sumcheckWith_nonAdaptiveSoundness`, with error `n * deg / |R|`. -/
 example (n : ℕ) :
     (Choreo.oracleVerifier (S.sumcheckWith D C n)).nonAdaptiveSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩) (S.language D n)
+      (S.language D n)
       (S.language D 0) ((n : ℝ≥0∞) * ((((1 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) :=
   S.sumcheckWithSubset_nonAdaptiveSoundness D C (Function.Embedding.refl F) n
 

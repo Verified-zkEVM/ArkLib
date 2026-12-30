@@ -281,8 +281,9 @@ challenge node, when `R` is a finite integral domain and `τ` is drawn uniformly
 (`CoreDefinitions.prob_dotProduct_eqGenerator_eq_zero_le`) is the error of the challenge
 (`Batching.IsGeneratorBatch.rbrSoundness`). -/
 theorem drawEqFactoredPoint_rbrSoundnessUsing [IsDomain R] [Fintype R] [SampleableType R] (k : ℕ) :
-    (Choreo.oracleVerifier (G.drawEqFactoredPoint k)).rbrSoundnessUsing (G.zeroCheckLanguage k)
-      (G.eqFactored.language k) ⟨eqPointDraw R k⟩
+    (Choreo.oracleVerifier (G.drawEqFactoredPoint k)).rbrSoundnessUsing ⟨eqPointDraw R k⟩
+      (G.zeroCheckLanguage k)
+      (G.eqFactored.language k)
       (fun _ => (((k : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   rw [← uniformDraw_eqPointProtocolSpec]
   refine (G.isGeneratorBatch_drawEqFactoredPoint k).rbrSoundness fun v hv => ?_
@@ -342,7 +343,7 @@ It is `gruenZeroCheckReduction_perfectlyComplete` with the invariant `⊤`. -/
 theorem gruenZeroCheckReduction_completeness (hC : ∀ α : R, C.Lawful (Rule.gruen α)) (n : ℕ)
     (oracle : StatefulOracle unifSpec
       (challengeSpec oracleRoles (C.gruenZeroCheckReductionProtocolSpec n))) :
-    (Choreo.oracleReduction (G.gruenZeroCheckReduction C n)).completeness oracle
+    (Choreo.oracleReduction (G.gruenZeroCheckReduction C n)).completenessWithOracle oracle
       {q | q.1 ∈ G.zeroCheckLanguage n} {q | q.1 ∈ G.eqFactored.language 0} 0 := by
   have h := (G.gruenZeroCheckReduction_perfectlyComplete C hC n (W := Unit) ⊤
     IsFixInvariant.top).completeness oracle
@@ -379,7 +380,6 @@ output a true final claim about `G.eqFactored` with at most this probability
 (`Codec.sum_challengeNodesOn_gruenZeroCheckReductionRbrError_le`). -/
 theorem gruenZeroCheckReduction_nonAdaptiveSoundness (n : ℕ) :
     (Choreo.oracleVerifier (G.gruenZeroCheckReduction C n)).nonAdaptiveSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (C.gruenZeroCheckReductionProtocolSpec n)⟩)
       (G.zeroCheckLanguage n) (G.eqFactored.language 0)
       ((((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) +
         (n : ℝ≥0∞) * (((degG : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
@@ -461,7 +461,7 @@ vanishes on the cube, the verifier accepts (`gruenZeroCheck_perfectlyComplete` w
 theorem gruenZeroCheck_completeness (hC : ∀ α : R, C.Lawful (Rule.gruen α)) (n : ℕ)
     (oracle : StatefulOracle unifSpec
       (challengeSpec oracleRoles (C.gruenZeroCheckProtocolSpec n))) :
-    (Choreo.oracleReduction (G.gruenZeroCheck C E n)).completeness oracle
+    (Choreo.oracleReduction (G.gruenZeroCheck C E n)).completenessWithOracle oracle
       {q | q.1 ∈ G.zeroCheckLanguage n} Set.univ 0 := by
   have h := (G.gruenZeroCheck_perfectlyComplete C E hC n (W := Unit) ⊤
     IsFixInvariant.top).completeness oracle
@@ -475,8 +475,8 @@ theorem gruenZeroCheck_omitCoeff_zero_completeness (n : ℕ)
     (oracle : StatefulOracle unifSpec
       (challengeSpec oracleRoles
         ((Codec.omitCoeff 0 : Codec R degG).gruenZeroCheckProtocolSpec n))) :
-    (Choreo.oracleReduction (G.gruenZeroCheck (Codec.omitCoeff 0) E n)).completeness oracle
-      {q | q.1 ∈ G.zeroCheckLanguage n} Set.univ 0 :=
+    (Choreo.oracleReduction (G.gruenZeroCheck (Codec.omitCoeff 0) E n)).completenessWithOracle
+      oracle {q | q.1 ∈ G.zeroCheckLanguage n} Set.univ 0 :=
   G.gruenZeroCheck_completeness _ E Codec.omitCoeff_zero_lawful_gruen n oracle
 
 end Defs
@@ -511,7 +511,6 @@ that does not vanish on the cube, every prover makes the verifier accept with at
 probability (`Codec.sum_challengeNodesOn_gruenZeroCheckRbrError_le`). -/
 theorem gruenZeroCheck_nonAdaptiveSoundness (n : ℕ) :
     (Choreo.oracleVerifier (G.gruenZeroCheck C E n)).nonAdaptiveSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (C.gruenZeroCheckProtocolSpec n)⟩)
       (G.zeroCheckLanguage n) Set.univ
       ((((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) +
         (n : ℝ≥0∞) * (((degG : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=

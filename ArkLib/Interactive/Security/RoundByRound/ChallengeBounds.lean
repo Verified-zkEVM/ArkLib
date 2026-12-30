@@ -147,8 +147,9 @@ theorem OracleVerifier.rbrKnowledgeSoundnessUsing_mono {StmtIn StmtOut : Type}
     {outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × WitOut)}
     {draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp}
     {ε ε' : ChallengeNode oracleRoles protocol → ℝ≥0∞}
-    (h : V.rbrKnowledgeSoundnessUsing inputRelation outputRelation draw ε) (hε : ∀ c, ε c ≤ ε' c) :
-    V.rbrKnowledgeSoundnessUsing inputRelation outputRelation draw ε' := by
+    (h : V.rbrKnowledgeSoundnessUsing draw inputRelation outputRelation ε)
+    (hε : ∀ c, ε c ≤ ε' c) :
+    V.rbrKnowledgeSoundnessUsing draw inputRelation outputRelation ε' := by
   rw [V.rbrKnowledgeSoundnessUsing_iff] at h ⊢
   exact Interactive.rbrKnowledgeSoundnessUsing_mono h hε
 
@@ -274,7 +275,7 @@ theorem OracleVerifier.not_rbrKnowledgeSoundnessUsing_of_noChallenge {StmtIn Stm
     (tr : OracleTranscript protocol) (w : WitOut)
     (hacc : V.validAcceptance stmt tr {out | (out, w) ∈ outputRelation})
     (hno : challengeNodesOn oracleRoles protocol tr.path = ∅) :
-    ¬ V.rbrKnowledgeSoundnessUsing inputRelation outputRelation draw ε := by
+    ¬ V.rbrKnowledgeSoundnessUsing draw inputRelation outputRelation ε := by
   rw [V.rbrKnowledgeSoundnessUsing_iff]
   exact Interactive.not_rbrKnowledgeSoundnessUsing_of_noChallenge stmt hin tr w hacc hno
 

@@ -72,10 +72,10 @@ example {I : Type} {StmtIn : Type}
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞)
-    (h : V.rbrSoundnessUsing inputLanguage outputLanguage draw ε) :
-    V.nonAdaptiveSoundness (.ofStateless draw) inputLanguage outputLanguage
+    (h : V.rbrSoundnessUsing draw inputLanguage outputLanguage ε) :
+    V.nonAdaptiveSoundnessUsing draw inputLanguage outputLanguage
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c) ∧
-    V.nonAdaptiveSoundness (.ofStateless draw) inputLanguage outputLanguage (∑' c, ε c) :=
+    V.nonAdaptiveSoundnessUsing draw inputLanguage outputLanguage (∑' c, ε c) :=
   ⟨OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing h,
     OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_tsum h⟩
 
@@ -89,8 +89,8 @@ example {I : Type} {StmtIn : Type}
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp) (e : ℝ≥0∞) (k : ℕ)
     (hcount : ∀ path, (challengeNodesOn oracleRoles protocol path).card ≤ k)
-    (h : V.rbrSoundnessUsing inputLanguage outputLanguage draw fun _ => e) :
-    V.nonAdaptiveSoundness (.ofStateless draw) inputLanguage outputLanguage (k • e) :=
+    (h : V.rbrSoundnessUsing draw inputLanguage outputLanguage fun _ => e) :
+    V.nonAdaptiveSoundnessUsing draw inputLanguage outputLanguage (k • e) :=
   OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform h (fun _ => le_rfl) hcount
 
 -- The oracle implication takes any input bundle, as `OracleVerifier.run` does; the examples above
@@ -104,8 +104,8 @@ example {StmtIn : Type}
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞)
-    (h : V.rbrSoundnessUsing inputLanguage outputLanguage draw ε) :
-    V.nonAdaptiveSoundness (.ofStateless draw) inputLanguage outputLanguage (∑' c, ε c) :=
+    (h : V.rbrSoundnessUsing draw inputLanguage outputLanguage ε) :
+    V.nonAdaptiveSoundnessUsing draw inputLanguage outputLanguage (∑' c, ε c) :=
   OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_tsum h
 
 -- The oracle conclusion is the model soundness of the non-adaptive oracle model, with acceptance
@@ -119,7 +119,7 @@ example {I : Type} {StmtIn : Type}
     (inputLanguage : Set (StmtIn × (∀ i, A i)))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (ε : ℝ≥0∞) :
-    V.nonAdaptiveSoundness oracle inputLanguage outputLanguage ε ↔
+    V.nonAdaptiveSoundnessWithOracle oracle inputLanguage outputLanguage ε ↔
       ∀ ProverOut : OracleTranscript protocol → Type,
         (V.nonAdaptiveModel (ProverOut := ProverOut) oracle).soundness inputLanguage outputLanguage
           (fun obs => obs.2.2) ε :=

@@ -658,8 +658,9 @@ theorem liftContext_nonAdaptiveSoundness
     {innerOutputLanguage : Set (OracleVerifier.Output InnerOut Out)} {ε : ℝ≥0∞}
     (hlens : (L.toOracleStatementLens p Out).toStatementLens.IsSound outerLanguage innerLanguage
       outerOutputLanguage innerOutputLanguage (oracleVerifier s).Compatible)
-    (h : (oracleVerifier s).nonAdaptiveSoundness oracle innerLanguage innerOutputLanguage ε) :
-    (oracleVerifier (liftContext s L)).nonAdaptiveSoundness oracle outerLanguage
+    (h : (oracleVerifier s).nonAdaptiveSoundnessWithOracle
+      oracle innerLanguage innerOutputLanguage ε) :
+    (oracleVerifier (liftContext s L)).nonAdaptiveSoundnessWithOracle oracle outerLanguage
       outerOutputLanguage ε :=
   ((oracleVerifier_liftContext_agrees s L).oracleVerifier_nonAdaptiveSoundness_iff oracle _ _ ε).mpr
     (OracleVerifier.liftContext_nonAdaptiveSoundness _ _ oracle hlens h)
@@ -677,8 +678,9 @@ theorem liftContext_rbrSoundnessUsing (s : InnerIn → Choreo .oracle (.base In'
     {ε : ChallengeNode oracleRoles p → ℝ≥0∞}
     (hlens : (L.toOracleStatementLens p Out).toStatementLens.IsSound outerLanguage innerLanguage
       outerOutputLanguage innerOutputLanguage (oracleVerifier s).Compatible)
-    (h : (oracleVerifier s).rbrSoundnessUsing innerLanguage innerOutputLanguage draw ε) :
-    (oracleVerifier (liftContext s L)).rbrSoundnessUsing outerLanguage outerOutputLanguage draw ε :=
+    (h : (oracleVerifier s).rbrSoundnessUsing draw innerLanguage innerOutputLanguage ε) :
+    (oracleVerifier (liftContext s L)).rbrSoundnessUsing
+      draw outerLanguage outerOutputLanguage ε :=
   ((oracleVerifier_liftContext_agrees s L).rbrSoundnessUsing_iff _ _ draw ε).mpr
     (OracleVerifier.liftContext_rbrSoundnessUsing _ _ hlens h)
 
@@ -716,8 +718,8 @@ theorem liftContext_rbrKnowledgeSoundnessUsing
       (fun x w => (x, w) ∈ relInO) (fun x w => (x, w) ∈ relInI)
       (fun _ _ t w => (t, w) ∈ relOutO) (fun _ _ t w => (t, w) ∈ relOutI)
       (oracleVerifier s).Compatible)
-    (h : (oracleVerifier s).rbrKnowledgeSoundnessUsing relInI relOutI draw ε) :
-    (oracleVerifier (liftContext s L)).rbrKnowledgeSoundnessUsing relInO relOutO draw ε :=
+    (h : (oracleVerifier s).rbrKnowledgeSoundnessUsing draw relInI relOutI ε) :
+    (oracleVerifier (liftContext s L)).rbrKnowledgeSoundnessUsing draw relInO relOutO ε :=
   ((oracleVerifier_liftContext_agrees s L).rbrKnowledgeSoundnessUsing_iff _ _ draw ε).mpr
     (OracleVerifier.liftContext_rbrKnowledgeSoundnessUsing _ witOutProj witInLift _ hlens h)
 
@@ -739,8 +741,8 @@ theorem liftContext_completeness (s : InnerIn → Choreo .oracle (.base In') Out
       ((OutputJudgement.ofPair (roles := oracleRoles) (protocol := p)).honest relOutO)
       ((OutputJudgement.ofPair (roles := oracleRoles) (protocol := p)).honest relOutI)
       (oracleVerifier s).Compatible)
-    (h : (oracleReduction s).completeness oracle relInI relOutI ε) :
-    (oracleReduction (liftContext s L)).completeness oracle relInO relOutO ε := by
+    (h : (oracleReduction s).completenessWithOracle oracle relInI relOutI ε) :
+    (oracleReduction (liftContext s L)).completenessWithOracle oracle relInO relOutO ε := by
   intro stmt w hrel
   dsimp only
   rw [oracleReduction_liftContext_runOutcome]

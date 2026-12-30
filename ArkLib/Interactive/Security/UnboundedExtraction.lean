@@ -208,7 +208,7 @@ theorem OracleVerifier.nonAdaptiveKnowledgeSoundness_iff_relationSoundness
     {outputRelation : Set (Output StmtOut outputOracles × DecodedWit)}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (Output StmtOut outputOracles) DecodedWit) {ε : ℝ≥0∞} :
-    V.nonAdaptiveKnowledgeSoundness oracle inputRelation outputRelation D ε ↔
+    V.nonAdaptiveKnowledgeSoundnessWithOracle oracle inputRelation outputRelation D ε ↔
       (V.toPlain.nonAdaptiveModel
         (oracle.route (OracleProtocolSpec.routeChallenges protocol))).relationSoundness
           inputRelation outputRelation (fun _ => D.toPlain.judgement) ε :=

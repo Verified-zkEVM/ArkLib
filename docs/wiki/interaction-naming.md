@@ -382,8 +382,9 @@ meaning.
 
 | Suffix | The caller supplies | Examples |
 | --- | --- | --- |
-| None | No extra component; a round-by-round notion draws fresh uniform challenges | `rbrSoundness`, `rbrKnowledgeSoundness`, `Verifier.nonAdaptiveSoundness` |
-| `Using` | A challenge draw, one distribution per challenge node | `rbrSoundnessUsing`, `rbrKnowledgeSoundnessUsing` |
+| None | Default challenge draw for oracle notions | `OracleReduction.completeness` |
+| `Using` | A draw for each challenge node | `OracleVerifier.nonAdaptiveSoundnessUsing` |
+| `WithOracle` | A stateful challenge oracle | `OracleReduction.completenessWithOracle` |
 | `WithExtractor` | A named extractor | `Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor`, `Verifier.srKnowledgeSoundnessWithExtractor`, `NARG.Verifier.knowledgeSoundnessWithExtractor` |
 | `WithResources` | A named extractor, the measured program that it runs and a cost budget | `Verifier.nonAdaptiveKnowledgeSoundnessWithResources`, `Verifier.srKnowledgeSoundnessWithResources` |
 | `WithSimulator` | A named simulator | `Reduction.hvzkWithSimulator`, `NARG.zeroKnowledgeWithSimulator` |
@@ -391,12 +392,35 @@ meaning.
 | `WithHandler` | A handler that answers only ambient queries when the verifier checks a completed transcript | `Verifier.validAcceptanceWithHandler` |
 | `WithRun` | A map that runs the verifier's computation in a monad with a probability semantics | `Verifier.nonAdaptiveSoundnessWithRun`, `Verifier.validAcceptanceWithRun` |
 
-The non-adaptive notions without a suffix, such as `Verifier.nonAdaptiveSoundness` and
-`Verifier.nonAdaptiveKnowledgeSoundness`, still take an oracle that also answers the challenge
-queries. A theorem about a notion with a suffix keeps the suffix in its name, as
-`Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness` does. Operations that are
-not security notions, such as `completeWith`, `verifyWith`, `runWithCoins` and `extractWith`, are
-outside this rule.
+### Choosing challenges for oracle reductions and verifiers
+
+`OracleReduction.completeness` and the non-adaptive and round-by-round notions on
+`OracleVerifier` draw fresh uniform challenges by default. The sampler is
+`challengeQueryImpl oracleRoles protocol`. Only the default forms require a `SampleableType`
+instance for every challenge node.
+
+Append `Using` to the full name to pass a draw immediately after the reduction or verifier.
+For completeness and non-adaptive security, append `WithOracle` to pass a stateful oracle in
+the same position. For example, the following soundness statements use input language `L`,
+output language `M` and error `ε`.
+
+```lean
+V.nonAdaptiveSoundness L M ε
+V.nonAdaptiveSoundnessUsing draw L M ε
+V.nonAdaptiveSoundnessWithOracle oracle L M ε
+```
+
+Round-by-round soundness takes a node error function `err`, as in
+`V.rbrSoundnessUsing draw L M err`. The fixed and measured extractor forms follow the same
+argument order. For example, `V.nonAdaptiveKnowledgeSoundnessWithResourcesUsing draw I O D E ε
+program budget` uses decoder `D` and extractor `E` between relations `I` and `O`. The projection,
+monotonicity and cost lemmas in `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources`
+apply to all three choices of challenge source.
+
+For plain reductions and verifiers, `Reduction.completeness`, `Verifier.nonAdaptiveSoundness`
+and `Verifier.nonAdaptiveKnowledgeSoundness` take a joint oracle for ambient and challenge
+queries. Operations such as `completeWith`, `verifyWith`, `runWithCoins` and `extractWith` are
+outside the naming rule for security notions.
 
 ## Round-by-round security names
 

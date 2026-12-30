@@ -90,7 +90,7 @@ example (draw : QueryImpl (challengeSpec oracleRoles
       (OracleProtocolSpec.message ℕ fun _ => OracleProtocolSpec.done)) ProbComp)
     (ε : ChallengeNode oracleRoles (OracleProtocolSpec.message ℕ fun _ => OracleProtocolSpec.done) →
       ℝ≥0∞) :
-    (oracleVerifier sqrtStep).rbrKnowledgeSoundnessUsing sqrtRel eqRel draw ε :=
+    (oracleVerifier sqrtStep).rbrKnowledgeSoundnessUsing draw sqrtRel eqRel ε :=
   sendChecked_rbrKnowledgeSoundnessUsing sqrt_reflect draw ε
 
 /-- The extractor of the checked square root returns the output witness, here `3` along the
@@ -117,8 +117,8 @@ example (draw : QueryImpl (challengeSpec oracleRoles
     (ε : ChallengeNode oracleRoles (OracleProtocolSpec.message ℕ fun _ => OracleProtocolSpec.done) →
       ℝ≥0∞) :
     ¬ (oracleVerifier openStep).rbrKnowledgeSoundnessUsing
-      (∅ : Set ((ℕ × OracleBundle.empty.Data) × ℕ))
-      eqRel draw ε :=
+      draw (∅ : Set ((ℕ × OracleBundle.empty.Data) × ℕ))
+      eqRel ε :=
   sendChecked_not_rbrKnowledgeSoundnessUsing 0 () (fun _ h => h) 0 rfl 0 rfl
 
 /-- Every knowledge state function of `sqrtStep` reflects a passing message: the square root `3`
@@ -216,9 +216,9 @@ example {draw : QueryImpl (challengeSpec oracleRoles
     {ε : ChallengeNode oracleRoles (OracleProtocolSpec.challenge Bool OracleProtocolSpec.done) →
       ℝ≥0∞}
     (h : (oracleVerifier echoStep).rbrKnowledgeSoundnessUsing
+      draw
       (∅ : Set ((Bool × OracleBundle.empty.Data) × Unit))
-      (Set.univ : Set ((Bool × OracleBundle.empty.Data) × Unit))
-      draw ε) :
+      (Set.univ : Set ((Bool × OracleBundle.empty.Data) × Unit)) ε) :
     1 ≤ ε ⟨.inl ⟨⟩, rfl⟩ :=
   sampleChallenge_one_le h false () (fun _ h => h) rfl fun _ => ⟨(), trivial⟩
 
@@ -292,9 +292,9 @@ example {relIn : Set ((Unit × OracleBundle.empty.Data) × Unit)}
       (OracleProtocolSpec.message ℕ fun _ => OracleProtocolSpec.done)) ProbComp}
     {ε' : ChallengeNode oracleRoles
       (OracleProtocolSpec.message ℕ fun _ => OracleProtocolSpec.done) → ℝ≥0∞}
-    (h : (oracleVerifier (sendFirst Bool sendTrue afterBit)).rbrKnowledgeSoundnessUsing relIn
-      relOut draw ε) :
-    (oracleVerifier wireStep).rbrKnowledgeSoundnessUsing relIn relOut draw' ε' :=
+    (h : (oracleVerifier (sendFirst Bool sendTrue afterBit)).rbrKnowledgeSoundnessUsing draw relIn
+      relOut ε) :
+    (oracleVerifier wireStep).rbrKnowledgeSoundnessUsing draw' relIn relOut ε' :=
   sendDecoded_rbrKnowledgeSoundnessUsing
     (fun _ _ => QueryImpl.ext fun q => PEmpty.elim q.val)
     (fun _ _ => funext fun q => PEmpty.elim q.val) h

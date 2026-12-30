@@ -81,7 +81,7 @@ theorem rbrSoundness_iff_uniformDraw [HasUniformChallenges p]
     (outputLanguage : Set (OracleVerifier.Output StmtOut Out))
     (ε : ChallengeNode oracleRoles p → ℝ≥0∞) :
     V.rbrSoundness inputLanguage outputLanguage ε ↔
-      V.rbrSoundnessUsing inputLanguage outputLanguage ⟨uniformDraw p⟩ ε :=
+      V.rbrSoundnessUsing ⟨uniformDraw p⟩ inputLanguage outputLanguage ε :=
   Iff.rfl
 
 end uniform
@@ -108,12 +108,12 @@ theorem rbrSoundnessUsing_bindPath {p₁ : OracleProtocolSpec} {p₂ : Path p₁
     {draw₂ : (path : Path p₁) → QueryImpl (challengeSpec oracleRoles (p₂ path)) ProbComp}
     {ε₁ : ChallengeNode oracleRoles p₁ → ℝ≥0∞}
     {ε₂ : (path : Path p₁) → ChallengeNode oracleRoles (p₂ path) → ℝ≥0∞}
-    (h₁ : (oracleVerifier s₁).rbrSoundnessUsing inputLanguage midLanguage draw₁ ε₁)
-    (h₂ : ∀ path, (oracleVerifier (s₂ path)).rbrSoundnessUsing midLanguage outputLanguage
-      (draw₂ path) (ε₂ path)) :
-    (oracleVerifier fun stmt => (s₁ stmt).bindPath s₂).rbrSoundnessUsing inputLanguage
-      outputLanguage
+    (h₁ : (oracleVerifier s₁).rbrSoundnessUsing draw₁ inputLanguage midLanguage ε₁)
+    (h₂ : ∀ path, (oracleVerifier (s₂ path)).rbrSoundnessUsing
+      (draw₂ path) midLanguage outputLanguage (ε₂ path)) :
+    (oracleVerifier fun stmt => (s₁ stmt).bindPath s₂).rbrSoundnessUsing
       ⟨combineDraw oracleRoles p₁ p₂ draw₁ fun path => draw₂ path⟩
+      inputLanguage outputLanguage
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles p₁ p₂ ε₁ ε₂) :=
   let compat := OracleVerifier.OutputCompatibility.ofAccepts (oracleVerifier s₁)
     (fun path => oracleVerifier (s₂ path)) (oracleAccepts s₁)
@@ -134,10 +134,11 @@ theorem rbrSoundnessUsing_bind {p₁ p₂ : OracleProtocolSpec}
     {draw₁ : QueryImpl (challengeSpec oracleRoles p₁) ProbComp}
     {draw₂ : QueryImpl (challengeSpec oracleRoles p₂) ProbComp}
     {ε₁ : ChallengeNode oracleRoles p₁ → ℝ≥0∞} {ε₂ : ChallengeNode oracleRoles p₂ → ℝ≥0∞}
-    (h₁ : (oracleVerifier s₁).rbrSoundnessUsing inputLanguage midLanguage draw₁ ε₁)
-    (h₂ : (oracleVerifier s₂).rbrSoundnessUsing midLanguage outputLanguage draw₂ ε₂) :
-    (oracleVerifier fun stmt => (s₁ stmt).bind s₂).rbrSoundnessUsing inputLanguage outputLanguage
-      ⟨combineDraw oracleRoles p₁ (fun _ => p₂) draw₁ fun _ => draw₂⟩
+    (h₁ : (oracleVerifier s₁).rbrSoundnessUsing draw₁ inputLanguage midLanguage ε₁)
+    (h₂ : (oracleVerifier s₂).rbrSoundnessUsing draw₂ midLanguage outputLanguage ε₂) :
+    (oracleVerifier fun stmt => (s₁ stmt).bind s₂).rbrSoundnessUsing
+      ⟨combineDraw oracleRoles p₁ (fun _ => p₂) draw₁ fun _ =>
+      draw₂⟩ inputLanguage outputLanguage
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles p₁ (fun _ => p₂) ε₁ fun _ => ε₂) :=
   rbrSoundnessUsing_bindPath (p₂ := fun _ => p₂) s₁ (fun _ => s₂) h₁ fun _ => h₂
 
@@ -167,10 +168,10 @@ theorem rbrSoundnessUsing_repeatUp (n : ℕ) {q : OracleProtocolSpec}
     {drawTail : QueryImpl (challengeSpec oracleRoles q) ProbComp}
     {εTail : ChallengeNode oracleRoles q → ℝ≥0∞}
     (hbody : ∀ i : Fin n,
-      (oracleVerifier (body i)).rbrSoundnessUsing (lang i) (lang (i + 1)) (draw i) (ε i))
-    (htail : (oracleVerifier tail).rbrSoundnessUsing (lang n) outputLanguage drawTail εTail) :
-    (oracleVerifier (repeatUp n body tail)).rbrSoundnessUsing (lang 0) outputLanguage
-      ⟨repeatNodes n q (fun i => draw i) drawTail⟩
+      (oracleVerifier (body i)).rbrSoundnessUsing (draw i) (lang i) (lang (i + 1)) (ε i))
+    (htail : (oracleVerifier tail).rbrSoundnessUsing drawTail (lang n) outputLanguage εTail) :
+    (oracleVerifier (repeatUp n body tail)).rbrSoundnessUsing
+      ⟨repeatNodes n q (fun i => draw i) drawTail⟩ (lang 0) outputLanguage
       (repeatNodes (M := fun _ => ℝ≥0∞) n q ε εTail) := by
   induction n generalizing q with
   | zero => exact htail
@@ -223,10 +224,10 @@ theorem rbrSoundnessUsing_repeatDown (n : ℕ) {q : OracleProtocolSpec}
     {drawTail : QueryImpl (challengeSpec oracleRoles q) ProbComp}
     {εTail : ChallengeNode oracleRoles q → ℝ≥0∞}
     (hbody : ∀ k : Fin n,
-      (oracleVerifier (body k)).rbrSoundnessUsing (lang (k + 1)) (lang k) (draw k) (ε k))
-    (htail : (oracleVerifier tail).rbrSoundnessUsing (lang 0) outputLanguage drawTail εTail) :
-    (oracleVerifier (repeatDown n body tail)).rbrSoundnessUsing (lang n) outputLanguage
-      ⟨repeatDownNodes n q (fun k => draw k) drawTail⟩
+      (oracleVerifier (body k)).rbrSoundnessUsing (draw k) (lang (k + 1)) (lang k) (ε k))
+    (htail : (oracleVerifier tail).rbrSoundnessUsing drawTail (lang 0) outputLanguage εTail) :
+    (oracleVerifier (repeatDown n body tail)).rbrSoundnessUsing
+      ⟨repeatDownNodes n q (fun k => draw k) drawTail⟩ (lang n) outputLanguage
       (repeatDownNodes (M := fun _ => ℝ≥0∞) n q ε εTail) := by
   induction n with
   | zero => exact htail
@@ -361,18 +362,18 @@ variable {StmtIn : Type} {protocol : OracleProtocolSpec} {StmtOut : Type}
 
 /-- **Soundness from round-by-round soundness and a path bound.** Suppose the errors sum to at
 most `E` along every path of the protocol. Then round-by-round soundness gives soundness with
-error `E`, for the stateless challenge oracle of the same sampler. -/
+error `E` under the same draw. -/
 theorem nonAdaptiveSoundness_of_rbrSoundnessUsing_le
     {V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles}
     {inputLanguage : Set (StmtIn × inputOracles.Data)}
     {outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)}
     {draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp}
     {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞} {E : ℝ≥0∞}
-    (h : V.rbrSoundnessUsing inputLanguage outputLanguage draw ε)
+    (h : V.rbrSoundnessUsing draw inputLanguage outputLanguage ε)
     (hE : ∀ path, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c ≤ E) :
-    V.nonAdaptiveSoundness (.ofStateless draw) inputLanguage outputLanguage E := by
+    V.nonAdaptiveSoundnessUsing draw inputLanguage outputLanguage E := by
   have hs := OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing h
-  rw [OracleVerifier.nonAdaptiveSoundness_iff] at hs ⊢
+  rw [OracleVerifier.nonAdaptiveSoundnessUsing, OracleVerifier.nonAdaptiveSoundness_iff] at hs ⊢
   intro ProverOut stmt hlang prover
   exact (hs ProverOut stmt hlang prover).trans (iSup_le hE)
 
@@ -383,7 +384,7 @@ variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : �
 `rbrSoundnessUsing_repeatUp`. Suppose the errors of round `i` sum to at most `e i` along every path
 of its protocol. Suppose the errors of the tail sum to at most `eTail` along every path of the
 tail's protocol. Then the loop is sound from `lang 0` to `outputLanguage` with error
-`∑ i, e i + eTail`. The soundness is for the stateless challenge oracle of the combined sampler. -/
+`∑ i, e i + eTail`. The loop uses the combined draw. -/
 theorem nonAdaptiveSoundness_repeatUp (n : ℕ) {q : OracleProtocolSpec}
     (body : (i : Fin n) → T i →
       Choreo .oracle (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i))
@@ -395,12 +396,12 @@ theorem nonAdaptiveSoundness_repeatUp (n : ℕ) {q : OracleProtocolSpec}
     {drawTail : QueryImpl (challengeSpec oracleRoles q) ProbComp}
     {εTail : ChallengeNode oracleRoles q → ℝ≥0∞} (e : Fin n → ℝ≥0∞) (eTail : ℝ≥0∞)
     (hbody : ∀ i : Fin n,
-      (oracleVerifier (body i)).rbrSoundnessUsing (lang i) (lang (i + 1)) (draw i) (ε i))
-    (htail : (oracleVerifier tail).rbrSoundnessUsing (lang n) outputLanguage drawTail εTail)
+      (oracleVerifier (body i)).rbrSoundnessUsing (draw i) (lang i) (lang (i + 1)) (ε i))
+    (htail : (oracleVerifier tail).rbrSoundnessUsing drawTail (lang n) outputLanguage εTail)
     (he : ∀ (i : Fin n) path, ∑ c ∈ challengeNodesOn oracleRoles (p i) path, ε i c ≤ e i)
     (heTail : ∀ path, ∑ c ∈ challengeNodesOn oracleRoles q path, εTail c ≤ eTail) :
-    (oracleVerifier (repeatUp n body tail)).nonAdaptiveSoundness
-      (.ofStateless ⟨repeatNodes n q (fun i => draw i) drawTail⟩) (lang 0) outputLanguage
+    (oracleVerifier (repeatUp n body tail)).nonAdaptiveSoundnessUsing
+      ⟨repeatNodes n q (fun i => draw i) drawTail⟩ (lang 0) outputLanguage
       (∑ i, e i + eTail) :=
   nonAdaptiveSoundness_of_rbrSoundnessUsing_le
     (rbrSoundnessUsing_repeatUp n body tail lang draw ε hbody htail)
@@ -410,8 +411,7 @@ theorem nonAdaptiveSoundness_repeatUp (n : ℕ) {q : OracleProtocolSpec}
 `rbrSoundnessUsing_repeatDown`. Suppose the errors of round `k` sum to at most `e k` along every
 path of its protocol. Suppose the errors of the tail sum to at most `eTail` along every path of the
 tail's protocol. Then the loop is sound from `lang n` to `outputLanguage` with error
-`∑ k, e k + eTail`. The soundness is for the stateless challenge oracle of the combined
-sampler. -/
+`∑ k, e k + eTail`. The loop uses the combined draw. -/
 theorem nonAdaptiveSoundness_repeatDown (n : ℕ) {q : OracleProtocolSpec}
     (body : (k : Fin n) → T (k + 1) →
       Choreo .oracle (.base (B (k + 1))) (B k) (W (k + 1)) (W k) (T k) (p k))
@@ -423,12 +423,12 @@ theorem nonAdaptiveSoundness_repeatDown (n : ℕ) {q : OracleProtocolSpec}
     {drawTail : QueryImpl (challengeSpec oracleRoles q) ProbComp}
     {εTail : ChallengeNode oracleRoles q → ℝ≥0∞} (e : Fin n → ℝ≥0∞) (eTail : ℝ≥0∞)
     (hbody : ∀ k : Fin n,
-      (oracleVerifier (body k)).rbrSoundnessUsing (lang (k + 1)) (lang k) (draw k) (ε k))
-    (htail : (oracleVerifier tail).rbrSoundnessUsing (lang 0) outputLanguage drawTail εTail)
+      (oracleVerifier (body k)).rbrSoundnessUsing (draw k) (lang (k + 1)) (lang k) (ε k))
+    (htail : (oracleVerifier tail).rbrSoundnessUsing drawTail (lang 0) outputLanguage εTail)
     (he : ∀ (k : Fin n) path, ∑ c ∈ challengeNodesOn oracleRoles (p k) path, ε k c ≤ e k)
     (heTail : ∀ path, ∑ c ∈ challengeNodesOn oracleRoles q path, εTail c ≤ eTail) :
-    (oracleVerifier (repeatDown n body tail)).nonAdaptiveSoundness
-      (.ofStateless ⟨repeatDownNodes n q (fun k => draw k) drawTail⟩) (lang n) outputLanguage
+    (oracleVerifier (repeatDown n body tail)).nonAdaptiveSoundnessUsing
+      ⟨repeatDownNodes n q (fun k => draw k) drawTail⟩ (lang n) outputLanguage
       (∑ k, e k + eTail) :=
   nonAdaptiveSoundness_of_rbrSoundnessUsing_le
     (rbrSoundnessUsing_repeatDown n body tail lang draw ε hbody htail)

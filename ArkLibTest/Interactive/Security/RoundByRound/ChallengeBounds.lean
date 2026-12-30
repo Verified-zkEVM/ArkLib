@@ -86,7 +86,7 @@ full output relation, on a transcript with no challenge. So it is not knowledge 
 example (draw : QueryImpl (challengeSpec oracleRoles natSpec) ProbComp)
     (ε : ChallengeNode oracleRoles natSpec → ℝ≥0∞) :
     ¬ (oracleVerifier openStep).rbrKnowledgeSoundnessUsing
-      (∅ : Set (_ × Unit)) (Set.univ : Set (_ × Unit)) draw ε :=
+      draw (∅ : Set (_ × Unit)) (Set.univ : Set (_ × Unit)) ε :=
   OracleVerifier.not_rbrKnowledgeSoundnessUsing_of_noChallenge (0, ()) (fun _ h => h)
     ⟨(7 : ℕ), ⟨⟩⟩ () (by
       rw [openStep, oracleVerifier_validAcceptance_iff, eval_sendChecked]

@@ -298,7 +298,7 @@ theorem sendChecked_rbrKnowledgeSoundnessUsing
     (ε : ChallengeNode oracleRoles (OracleProtocolSpec.message M fun _ => OracleProtocolSpec.done) →
       ℝ≥0∞) :
     (oracleVerifier (sendChecked M honest check out)).rbrKnowledgeSoundnessUsing
-      relIn relOut draw ε :=
+      draw relIn relOut ε :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded _ _ _ _ _).mpr
     ⟨_, sendCheckedKnowledgeStateFunction_locallyBounded h draw ε⟩
 
@@ -331,7 +331,7 @@ theorem sendChecked_not_rbrKnowledgeSoundnessUsing
     (s : StmtIn) (d : In.Data) (hin : ∀ w, ((s, d), w) ∉ relIn) (m : M) (hc : check s m = true)
     (w : Wit) (hout : ((out s m, d), w) ∈ relOut) :
     ¬ (oracleVerifier (sendChecked M honest check out)).rbrKnowledgeSoundnessUsing
-      relIn relOut draw ε := by
+      draw relIn relOut ε := by
   rw [OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded]
   rintro ⟨F, _⟩
   obtain ⟨w', hw'⟩ := sendChecked_reflect F s d m hc w hout
@@ -515,7 +515,7 @@ theorem sampleChallenge_prEvent_escape_le
     {ε : ChallengeNode oracleRoles (OracleProtocolSpec.challenge C OracleProtocolSpec.done) →
       ℝ≥0∞}
     (hsound : (oracleVerifier (sampleChallenge (Wit := Wit) C check f)).rbrKnowledgeSoundnessUsing
-      relIn relOut draw ε)
+      draw relIn relOut ε)
     (s : StmtIn) (d : In.Data) (hin : ∀ w, ((s, d), w) ∉ relIn) (hc : check s = true) :
     Pr{let c ← @id (ProbComp C) (draw ⟨.inl ⟨⟩, rfl⟩)}[∃ w, ((f s c, d), w) ∈ relOut] ≤
       ε ⟨.inl ⟨⟩, rfl⟩ := by
@@ -538,7 +538,7 @@ theorem sampleChallenge_one_le
     {ε : ChallengeNode oracleRoles (OracleProtocolSpec.challenge C OracleProtocolSpec.done) →
       ℝ≥0∞}
     (hsound : (oracleVerifier (sampleChallenge (Wit := Wit) C check f)).rbrKnowledgeSoundnessUsing
-      relIn relOut draw ε)
+      draw relIn relOut ε)
     (s : StmtIn) (d : In.Data) (hin : ∀ w, ((s, d), w) ∉ relIn) (hc : check s = true)
     (hesc : ∀ c, ∃ w, ((f s c, d), w) ∈ relOut) :
     1 ≤ ε ⟨.inl ⟨⟩, rfl⟩ := by
@@ -863,10 +863,10 @@ theorem sendDecoded_rbrKnowledgeSoundnessUsing
     {ε' : ChallengeNode oracleRoles (OracleProtocolSpec.message M' fun _ => rest) → ℝ≥0∞}
     (hdraw : ∀ m' m, drawChild oracleRoles draw' m' = drawChild oracleRoles draw m)
     (herr : ∀ m' m, errChild oracleRoles ε' m' = errChild oracleRoles ε m)
-    (h : (oracleVerifier (sendFirst M msg k)).rbrKnowledgeSoundnessUsing relIn
-      relOut draw ε) :
-    (oracleVerifier (sendDecoded M' enc dec msg k)).rbrKnowledgeSoundnessUsing relIn
-      relOut draw' ε' := by
+    (h : (oracleVerifier (sendFirst M msg k)).rbrKnowledgeSoundnessUsing draw relIn
+      relOut ε) :
+    (oracleVerifier (sendDecoded M' enc dec msg k)).rbrKnowledgeSoundnessUsing draw' relIn
+      relOut ε' := by
   obtain ⟨F, hF⟩ :=
     (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded _ _ _ _ _).mp h
   exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded _ _ _ _ _).mpr

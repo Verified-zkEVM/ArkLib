@@ -221,7 +221,6 @@ example : (Choreo.oracleVerifier (spartan F pp)).rbrKnowledgeSoundness
   spartan_rbrKnowledgeSoundness F pp
 
 example : (Choreo.oracleVerifier (spartan F pp)).nonAdaptiveSoundness
-    (.ofStateless ⟨Choreo.uniformDraw (spartanProtocolSpec F pp)⟩)
     (r1csRelation F pp).language Set.univ
     (((4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=
   spartan_nonAdaptiveSoundness F pp
@@ -241,7 +240,6 @@ example : (13 / 17 : ℝ≥0∞) < 1 := by
 straight-line extractor and error `13 / 17`. The runs in which the verifier accepts and the
 first-message table fails R1CS for the instance have probability at most `13 / 17`. -/
 example : (Choreo.oracleVerifier (spartan F pp)).nonAdaptiveKnowledgeSoundnessWithExtractor
-    (.ofStateless ⟨Choreo.uniformDraw (spartanProtocolSpec F pp)⟩)
     (r1csRelation F pp) Set.univ unitDecoder (spartanStraightLineExtractor F pp)
     (13 / 17) := by
   rw [← error_eq]
@@ -249,7 +247,6 @@ example : (Choreo.oracleVerifier (spartan F pp)).nonAdaptiveKnowledgeSoundnessWi
 
 /-- The unit decoder gives the same error bound without requiring a prover claim. -/
 example : (Choreo.oracleVerifier (spartan F pp)).nonAdaptiveKnowledgeSoundness
-    (.ofStateless ⟨Choreo.uniformDraw (spartanProtocolSpec F pp)⟩)
     (r1csRelation F pp) Set.univ (Extractor.OutputDecoder.unit (ProverOut := ProverOut))
     (13 / 17) := by
   rw [← error_eq]

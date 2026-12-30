@@ -237,7 +237,7 @@ oracle `oracle`: from a true claim with `n` variables left, the verifier accepts
 theorem checkedSumcheck_completeness (n : ℕ)
     (oracle : StatefulOracle unifSpec
       (challengeSpec oracleRoles (checkedSumcheckProtocolSpec R deg n))) :
-    (Choreo.oracleReduction (S.checkedSumcheck D E n)).completeness oracle
+    (Choreo.oracleReduction (S.checkedSumcheck D E n)).completenessWithOracle oracle
       {q | q.1 ∈ S.language D n} Set.univ 0 := by
   have h := (S.checkedSumcheck_perfectlyComplete D E n (W := Unit) ⊤
     IsFixInvariant.top).completeness oracle
@@ -273,7 +273,7 @@ makes the verifier accept with probability at most `n * deg / |R|`. The errors o
 (`sum_challengeNodesOn_checkedSumcheckRbrError_le`). -/
 theorem checkedSumcheck_nonAdaptiveSoundness (n : ℕ) :
     (Choreo.oracleVerifier (S.checkedSumcheck D E n)).nonAdaptiveSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (checkedSumcheckProtocolSpec R deg n)⟩) (S.language D n)
+      (S.language D n)
       Set.univ ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le (S.checkedSumcheck_rbrSoundness D E n)
     (sum_challengeNodesOn_checkedSumcheckRbrError_le R deg n)
@@ -350,7 +350,7 @@ theorem zeroCheck_perfectlyComplete (n : ℕ) {W : Type}
 theorem zeroCheck_completeness (n : ℕ)
     (oracle : StatefulOracle unifSpec
       (challengeSpec oracleRoles (zeroCheckProtocolSpec R degG n))) :
-    (Choreo.oracleReduction (G.zeroCheck E n)).completeness oracle
+    (Choreo.oracleReduction (G.zeroCheck E n)).completenessWithOracle oracle
       {q | q.1 ∈ G.zeroCheckLanguage n} Set.univ 0 := by
   have h := (G.zeroCheck_perfectlyComplete E n (W := Unit) ⊤
     IsFixInvariant.top).completeness oracle
@@ -385,7 +385,6 @@ errors of `zeroCheck_rbrSoundness` sum to this bound along every path
 (`sum_challengeNodesOn_zeroCheckRbrError_le`). -/
 theorem zeroCheck_nonAdaptiveSoundness (n : ℕ) :
     (Choreo.oracleVerifier (G.zeroCheck E n)).nonAdaptiveSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (zeroCheckProtocolSpec R degG n)⟩)
       (G.zeroCheckLanguage n) Set.univ
       ((((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) +
         (n : ℝ≥0∞) * ((((degG + 1 : ℕ) : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=

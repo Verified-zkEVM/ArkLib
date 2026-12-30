@@ -427,7 +427,7 @@ theorem OracleVerifier.rbrKnowledgeSoundnessUsing_of_badEvents {protocol : Oracl
     (hbound : ∀ x, (bad x).Bounded draw ε)
     (hterminal : ∀ x tr w, V.validAcceptance x tr {stmtOut | (stmtOut, w) ∈ outputRelation} →
       (x, leaf x tr w) ∈ inputRelation ∨ (bad x).Occurs tr) :
-    V.rbrKnowledgeSoundnessUsing inputRelation outputRelation draw ε :=
+    V.rbrKnowledgeSoundnessUsing draw inputRelation outputRelation ε :=
   (V.rbrKnowledgeSoundnessUsing_iff inputRelation outputRelation draw ε).mpr
     (Interactive.rbrKnowledgeSoundnessUsing_of_badEvents oracleRoles
       (fun stmt w => (stmt, w) ∈ inputRelation) _ draw ε bad leaf hbound hterminal)

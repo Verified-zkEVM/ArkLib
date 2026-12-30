@@ -209,7 +209,7 @@ theorem sumcheckRound_perfectCompleteness {R : Type} [CommRing R] [DecidableEq R
       fun f _ => PolyVec.linear (f.eval ![0]) (f.eval ![1])
     let red := Interactive.Choreo.oracleReduction
       (sumcheckRoundScript (polyVecCarrier R 1) 1 roundFn (OracleMap.id _))
-    red.completeness (StatefulOracle.ofStateless draw) (mlInRel R) (mlOutRel R) 0 := by
+    red.completenessUsing draw (mlInRel R) (mlOutRel R) 0 := by
   intro roundFn red ⟨stmt, f⟩ ⟨⟩ hrel
   rcases hrel with ⟨hempty, hsum, hml⟩
   dsimp only at hempty hsum hml
@@ -219,7 +219,8 @@ theorem sumcheckRound_perfectCompleteness {R : Type} [CommRing R] [DecidableEq R
         (sumcheckRoundScript (polyVecCarrier R 1) 1 roundFn (OracleMap.id _))
         stmt f () :=
     Interactive.Choreo.oracleReduction_runOutcome_eq_jointRun _ stmt f ()
-  dsimp only [OracleReduction.completeness, completeness]
+  dsimp only [OracleReduction.completenessUsing, OracleReduction.completenessWithOracle,
+    completeness]
   rw [hproj]
   let proto := OracleProtocolSpec.oracle (PolyVec R 1) (polyVecCarrier R 1).toInterface
     (OracleProtocolSpec.challenge R OracleProtocolSpec.done)

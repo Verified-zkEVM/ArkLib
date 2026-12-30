@@ -251,7 +251,7 @@ therefore the constant one. Every path meets one challenge, and the path sum of 
 `d / |F|`. -/
 theorem zeroTest_nonAdaptiveKnowledgeSoundnessWithExtractor (hcard : D.points.card ≤ d) :
     (oracleVerifier (zeroTest P D)).nonAdaptiveKnowledgeSoundnessWithExtractor
-      (.ofStateless ⟨uniformDraw _⟩) (P.language D.points).unitRelation Set.univ
+      (P.language D.points).unitRelation Set.univ
       (Extractor.OutputDecoder.unit (ProverOut := fun _ => Unit))
       (fun _ _ _ => OptionT.mk (pure (some ())))
       ((d : ℝ≥0∞) / Fintype.card F) := by
@@ -269,6 +269,8 @@ theorem zeroTest_nonAdaptiveKnowledgeSoundnessWithExtractor (hcard : D.points.ca
     funext stmt tr out
     simp only [KnowledgeStateFunction.oracleStraightLineExtractor,
       StateFunction.extractAlong_toKnowledgeStateFunction]
+  unfold OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor
+  unfold OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractorUsing at h ⊢
   erw [hE, OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff] at h
   rw [OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff]
   refine AdversaryModel.knowledgeSoundnessWithExtractor_mono h (iSup_le fun path => ?_)
@@ -281,7 +283,7 @@ theorem zeroTest_nonAdaptiveKnowledgeSoundnessWithExtractor (hcard : D.points.ca
 `zeroTest_nonAdaptiveKnowledgeSoundnessWithExtractor`. -/
 theorem zeroTest_nonAdaptiveKnowledgeSoundness (hcard : D.points.card ≤ d) :
     (oracleVerifier (zeroTest P D)).nonAdaptiveKnowledgeSoundness
-      (.ofStateless ⟨uniformDraw _⟩) (P.language D.points).unitRelation
+      (P.language D.points).unitRelation
       Set.univ
       (Extractor.OutputDecoder.unit (ProverOut := fun _ => Unit)) ((d : ℝ≥0∞) / Fintype.card F) :=
   (OracleVerifier.nonAdaptiveKnowledgeSoundness_iff _ _ _ _ _ _).mpr

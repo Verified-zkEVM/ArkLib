@@ -90,7 +90,7 @@ theorem OracleVerifier.nonAdaptiveSoundness_of_badEvents {protocol : OracleProto
     (hbound : ∀ x ∉ inputLanguage, (bad x).Bounded draw ε)
     (hterminal : ∀ x ∉ inputLanguage, ∀ tr,
       V.validAcceptance x tr outputLanguage → (bad x).Occurs tr) :
-    V.nonAdaptiveSoundness (.ofStateless draw) inputLanguage outputLanguage
+    V.nonAdaptiveSoundnessUsing draw inputLanguage outputLanguage
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c) :=
   OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing
     (V.rbrSoundnessUsing_of_badEvents inputLanguage outputLanguage draw ε bad hbound hterminal)
@@ -160,7 +160,7 @@ theorem oracleVerifier_rbrSoundnessUsing_of_badEvents {In Out : OracleBundle}
       (∀ chk ∈ ((s x.1).eval x.2 tr).1, chk.holds = true) →
       (((s x.1).eval x.2 tr).2.1, ((s x.1).eval x.2 tr).2.2) ∈ outputLanguage →
       (bad x).Occurs tr) :
-    (oracleVerifier s).rbrSoundnessUsing inputLanguage outputLanguage draw ε :=
+    (oracleVerifier s).rbrSoundnessUsing draw inputLanguage outputLanguage ε :=
   OracleVerifier.rbrSoundnessUsing_of_badEvents _ inputLanguage outputLanguage draw ε bad hbound
     fun x hx tr hacc =>
       have hiff := oracleVerifier_validAcceptance_iff s x.1 x.2 tr outputLanguage
@@ -183,7 +183,7 @@ theorem oracleVerifier_nonAdaptiveSoundness_of_badEvents {In Out : OracleBundle}
       (∀ chk ∈ ((s x.1).eval x.2 tr).1, chk.holds = true) →
       (((s x.1).eval x.2 tr).2.1, ((s x.1).eval x.2 tr).2.2) ∈ outputLanguage →
       (bad x).Occurs tr) :
-    (oracleVerifier s).nonAdaptiveSoundness (.ofStateless draw) inputLanguage outputLanguage
+    (oracleVerifier s).nonAdaptiveSoundnessUsing draw inputLanguage outputLanguage
       (⨆ path : Path p, ∑ c ∈ challengeNodesOn oracleRoles p path, ε c) :=
   OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing
     (oracleVerifier_rbrSoundnessUsing_of_badEvents s inputLanguage outputLanguage draw ε bad hbound

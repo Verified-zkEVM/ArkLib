@@ -167,7 +167,6 @@ theorem fri_nonAdaptiveKnowledgeSoundnessWithResources
       (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle)
       DecodedWit) :
     (oracleVerifier (fri ω s hs d l)).nonAdaptiveKnowledgeSoundnessWithResources
-      (.ofStateless ⟨uniformDraw (friProtocolSpec F n k l)⟩)
       (proximityRelation ω s d δ) outputRelation D
       (friStraightLineExtractor ω s hs d l θ δ)
       (⨆ path : Path (friProtocolSpec F n k l),
@@ -200,12 +199,12 @@ theorem fri_nonAdaptiveKnowledgeSoundnessWithResources_le
       (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle)
       DecodedWit) :
     (oracleVerifier (fri ω s hs d l)).nonAdaptiveKnowledgeSoundnessWithResources
-      (.ofStateless ⟨uniformDraw (friProtocolSpec F n k l)⟩)
       (proximityRelation ω s d δ) outputRelation D
       (friStraightLineExtractor ω s hs d l θ δ)
       (∑ j, (foldingError (ω := ω) s d θ j : ℝ≥0∞) + ENNReal.ofReal (1 - min θ δ) ^ l)
       (friStraightLineProgram ω s hs d l θ δ) (fun _ _ => extractCostBound n s d d) :=
-  (fri_nonAdaptiveKnowledgeSoundnessWithResources ω s hs d l θ δ outputRelation D).mono
+  OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources.mono
+    (fri_nonAdaptiveKnowledgeSoundnessWithResources ω s hs d l θ δ outputRelation D)
     (iSup_le (sum_challengeNodesOn_friRbrError_le ω s d l θ δ)) fun _ _ => le_rfl
 
 end Fri

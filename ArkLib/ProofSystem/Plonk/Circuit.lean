@@ -195,7 +195,6 @@ The proof maps the circuit relation into `wireRelation ix` with `honestWireTable
 errors are those of `plonk_completeness`. -/
 theorem plonk_completeness_circuit :
     (oracleReduction (plonkCircuit ix)).completeness
-      (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
       (circuitRelation ix) Set.univ
       ((((3 * ix.N : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=
   OracleReduction.completeness_mono
@@ -228,7 +227,6 @@ every prover makes the verifier accept with probability at most `(7N - 3) / |F|`
 `plonk_nonAdaptiveSoundness` for the same verifier and the same input language. -/
 theorem plonk_circuit_nonAdaptiveSoundness :
     (oracleVerifier (plonkCircuit ix)).nonAdaptiveSoundness
-      (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
       (circuitRelation ix).language Set.univ
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) := by
   rw [oracleVerifier_plonkCircuit, circuitLanguage_eq]
@@ -279,7 +277,6 @@ prover and every public input, the probability that the verifier accepts but
 the knowledge state function of `plonk_circuit_extractAlong`. -/
 theorem plonk_circuit_nonAdaptiveKnowledgeSoundnessWithExtractor :
     (oracleVerifier (plonkCircuit ix)).nonAdaptiveKnowledgeSoundnessWithExtractor
-      (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
       (circuitRelation ix) plonkOutputRelation
       (Extractor.OutputDecoder.unit (ProverOut := fun _ => Unit))
       (plonkCircuitExtractor ix)
@@ -293,7 +290,6 @@ theorem plonk_circuit_nonAdaptiveKnowledgeSoundnessWithExtractor :
 `plonk_circuit_nonAdaptiveKnowledgeSoundnessWithExtractor`. -/
 theorem plonk_circuit_nonAdaptiveKnowledgeSoundness :
     (oracleVerifier (plonkCircuit ix)).nonAdaptiveKnowledgeSoundness
-      (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
       (circuitRelation ix) plonkOutputRelation
       (Extractor.OutputDecoder.unit (ProverOut := fun _ => Unit))
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=

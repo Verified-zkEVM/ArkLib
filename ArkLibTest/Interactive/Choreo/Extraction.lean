@@ -141,12 +141,14 @@ theorem commitStep_nonAdaptiveKnowledgeSoundnessWithExtractor
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (OracleVerifier.Output F (Committed F)) Unit) :
     (oracleVerifier (commitStep (F := F))).nonAdaptiveKnowledgeSoundnessWithExtractor
-      (.ofStateless ⟨uniformDraw (commitProtocolSpec F)⟩) {z | squareRel z.1 z.2}
+      {z | squareRel z.1 z.2}
       committedLang.unitRelation D commitExtractor 0 := by
   have h := OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing
     (V := oracleVerifier (commitStep (F := F))) (inputRelation := {z | squareRel z.1 z.2})
     (outputRelation := committedLang.unitRelation)
     commitKnowledge commitKnowledge_bounded D
+  unfold OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor
+  unfold OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractorUsing at h ⊢
   rw [OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff] at h ⊢
   exact AdversaryModel.knowledgeSoundnessWithExtractor_mono h
     (iSup_le fun _ => (Finset.sum_eq_zero fun _ _ => rfl).le)
@@ -291,7 +293,7 @@ theorem commitStep_nonAdaptiveKnowledgeSoundnessWithResources
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (OracleVerifier.Output F (Committed F)) Unit) :
     (oracleVerifier (commitStep (F := F))).nonAdaptiveKnowledgeSoundnessWithResources
-      (.ofStateless ⟨uniformDraw (commitProtocolSpec F)⟩) {z | squareRel z.1 z.2}
+      {z | squareRel z.1 z.2}
       committedLang.unitRelation D commitExtractor 0 commitProgram commitBudget := by
   have h := nonAdaptiveKnowledgeSoundnessWithResources_of_locallyBounded (k := 0) (e := 0)
     (inputRelation := {z | squareRel z.1 z.2}) (outputRelation := committedLang.unitRelation)
@@ -314,7 +316,7 @@ theorem toy_nonAdaptiveKnowledgeSoundness
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (OracleVerifier.Output (F × F) (Committed F)) Unit) :
     (oracleVerifier (toy (F := F))).nonAdaptiveKnowledgeSoundness
-      (.ofStateless ⟨uniformDraw (toyProtocolSpec F)⟩) {z | squareRel z.1 z.2}
+      {z | squareRel z.1 z.2}
       outLang.unitRelation D 0 :=
   AdversaryModel.knowledgeSoundness_mono
     (nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness _ D toy_rbrKnowledgeSoundness_uniform
@@ -369,7 +371,6 @@ theorem sumcheck_nonAdaptiveKnowledgeSoundness
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (OracleVerifier.Output (ZMod 17 × Unit) ((oracleSummand (ZMod 17) 1).Oracle 0)) Unit) :
     (oracleVerifier ((oracleSummand (ZMod 17) 1).sumcheck ![0, 1] 2)).nonAdaptiveKnowledgeSoundness
-      (.ofStateless ⟨uniformDraw sumcheckTwo⟩)
       ((oracleSummand (ZMod 17) 1).language ![0, 1] 2).unitRelation
       ((oracleSummand (ZMod 17) 1).language ![0, 1] 0).unitRelation D (2 / 17) := by
   refine AdversaryModel.knowledgeSoundness_mono

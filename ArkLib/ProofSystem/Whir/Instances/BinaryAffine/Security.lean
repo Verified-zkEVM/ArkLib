@@ -970,7 +970,6 @@ theorem binaryAffine_nonAdaptiveKnowledgeSoundnessWithResources (P : BinaryAffin
       (OracleVerifier.Output (LinearClaim F P.nf × (Fin (2 ^ P.nf) → F))
         (wordSlot F P.Nf.D.carrier P.kf).bundle) DecodedWit) :
     (oracleVerifier (binaryAffineWhir P)).nonAdaptiveKnowledgeSoundnessWithResources
-      (.ofStateless ⟨uniformDraw (whirSpec (binaryAffineWhirSpec P))⟩)
       (whirInRel N.code k Ain) outputRelation dec
       (whirStraightLineExtractor (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
         (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal)
@@ -978,9 +977,10 @@ theorem binaryAffine_nonAdaptiveKnowledgeSoundnessWithResources (P : BinaryAffin
       (whirStraightLineProgram (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
         (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal)
       (fun _ tr => whirExtractCostBound (binaryAffineWhirSpec P) tr) :=
-  (whir_nonAdaptiveKnowledgeSoundnessWithResources_le (binaryAffineWhirSpec P)
-    (binaryAffineBounds P Ain cs) (binaryAffineErrors P Ain cs)
-    (binaryAffineSecure_whirSecurity P h) outputRelation houtRel dec).mono
+  OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources.mono
+    (whir_nonAdaptiveKnowledgeSoundnessWithResources_le (binaryAffineWhirSpec P)
+      (binaryAffineBounds P Ain cs) (binaryAffineErrors P Ain cs)
+      (binaryAffineSecure_whirSecurity P h) outputRelation houtRel dec)
     (binaryAffineWhirErrorSum_le P Ain cs) fun _ _ => le_rfl
 
 omit [SampleableType F] [CharP F 2] in
