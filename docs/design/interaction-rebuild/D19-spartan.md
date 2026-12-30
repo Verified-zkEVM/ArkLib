@@ -5,8 +5,9 @@
 [#1756](https://github.com/Verified-zkEVM/ArkLib/pull/1756) (branch
 `feat/spartan-protocol-blocks`).
 **Scope:** Spartan for R1CS written in the `protocol` notation (D15). ArkLib proves its perfect
-completeness, its round-by-round soundness, its round-by-round knowledge soundness, its soundness
-and its knowledge soundness with a straight-line extractor. The whole protocol is one
+completeness, its round-by-round soundness, its round-by-round knowledge soundness, its soundness,
+its knowledge soundness with a straight-line extractor, and its state-restoration and
+Fiat–Shamir knowledge soundness with named extractors. The whole protocol is one
 `protocol` block with one line per stage. The files are in the folder
 `ArkLib/ProofSystem/Spartan/`:
 
@@ -24,6 +25,9 @@ and its knowledge soundness with a straight-line extractor. The whole protocol i
 - `Security.lean`: the input relation `Spartan.r1csRelation`, the round-by-round errors, the
   straight-line extractor `Spartan.spartanStraightLineExtractor`, and the security theorems of
   the whole protocol.
+- `FiatShamir.lean`: the state-restoration error `Spartan.spartanSRError`, the extractors
+  `Spartan.spartanSRExtractor` and `Spartan.spartanFiatShamirExtractor`, and the
+  state-restoration and Fiat–Shamir knowledge soundness of the plain verifier.
 
 The executable tests are in `ArkLibTest/ProofSystem/Spartan/`: `FirstSumcheck.lean`,
 `SecondSumcheck.lean` and `Spartan.lean`. The Sum-check loop, the zero-check round, the final
@@ -207,7 +211,32 @@ because the output relation is `Set.univ`.
 
 The witness step and the row values draw no challenge and add no error. Along every path the
 errors sum to at most `(4 ℓ_m + 2 ℓ_n + 1) / |R|` (`Spartan.sum_spartanError_le`), which is the
-bound `Spartan.totalError ℓ_m ℓ_n |R|` (`Spartan.error_ledger`).
+bound `Spartan.totalError ℓ_m ℓ_n |R|` (`Spartan.error_ledger`). Every node error is at most
+`max ℓ_m 3 / |R|` (`Spartan.spartanError_le`): `τ` contributes `ℓ_m` and the first Sum-check
+contributes `3`.
+
+`Spartan/FiatShamir.lean` applies `Choreo.toPlain_srKnowledgeSoundnessWith` and
+`Choreo.toPlain_fiatShamir_knowledgeSoundnessWith` to the knowledge state function of
+`spartan_extractAlong`, with the output-witness decoder that returns `()`. Both theorems hold for
+every world of the empty ambient spec with a nonempty state, every output relation and every query
+budget `Q`, when every keyed challenge query counts toward `Q`, with the error
+`spartanSRError R pp Q`:
+
+- `spartan_srKnowledgeSoundnessWith`: the plain verifier
+  `(Choreo.oracleVerifier (spartan R pp)).toPlain` is state-restoration knowledge sound
+  (`srKnowledgeSoundnessWith`) with the extractor `spartanSRExtractor R pp`.
+- `spartan_fiatShamir_knowledgeSoundnessWith`: its Fiat–Shamir transform is knowledge sound
+  (`NARG.Verifier.knowledgeSoundnessWith`) over `world.prod (.cached _)`, for every output decoder
+  `dec`, with the extractor `spartanFiatShamirExtractor R pp`.
+
+`spartan_srKnowledgeSoundness` and `spartan_fiatShamir_knowledgeSoundness` state that an
+extractor exists, and the `_uniform` forms bound the error by `(Q + spartanChallenges pp) * e`
+when every node error is at most `e`. `spartanSRError R pp Q` is at most
+`Q * max ℓ_m 3 / |R| + (4 ℓ_m + 2 ℓ_n + 1) / |R|` (`spartanSRError_le`).
+
+`Spartan.spartanSRExtractor` makes no queries and returns `spartanExtract` of the oracle transcript
+of the completed view. The Fiat–Shamir extractor reconstructs that view from the verifier log and
+fails if an entry is missing.
 
 ## 6. Proof map
 
@@ -354,7 +383,6 @@ implementation departs from it as follows.
 
 The following are intended, not existing.
 
-- **Fiat–Shamir and state restoration.** No theorem instantiates them for Spartan.
 - **Arbitrary R1CS sizes.** The block takes power-of-two sizes. A padding front end from
   arbitrary sizes, which the deleted legacy development did inside its witness step, is a later
   PR.

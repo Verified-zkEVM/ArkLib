@@ -1446,6 +1446,7 @@ public import ArkLib.ProofSystem.Spartan.Batching.Relation
 public import ArkLib.ProofSystem.Spartan.Context
 public import ArkLib.ProofSystem.Spartan.Error
 public import ArkLib.ProofSystem.Spartan.Evaluation.Relation
+public import ArkLib.ProofSystem.Spartan.FiatShamir
 public import ArkLib.ProofSystem.Spartan.FirstSumcheck
 public import ArkLib.ProofSystem.Spartan.Protocol
 public import ArkLib.ProofSystem.Spartan.RowValues

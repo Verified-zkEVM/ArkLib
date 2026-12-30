@@ -226,8 +226,9 @@ home_page/            site assets and assembled website root
   ([D19](../design/interaction-rebuild/D19-spartan.md)). `FirstSumcheck.lean` and
   `SecondSumcheck.lean` define the two Sum-check summands, `RowValues.lean` the row-values and
   batching blocks, `Protocol.lean` the whole protocol `Spartan.spartan` as one `protocol` block
-  with its read-back `Spartan.eval_spartan`, and `Security.lean` its completeness, round-by-round
-  knowledge soundness and soundness with error `(4 * ℓ_m + 2 * ℓ_n + 1) / |R|`. None of these
+  with its read-back `Spartan.eval_spartan`, `Security.lean` its completeness, round-by-round
+  knowledge soundness and soundness with error `(4 * ℓ_m + 2 * ℓ_n + 1) / |R|`, and
+  `FiatShamir.lean` its state-restoration and Fiat–Shamir knowledge soundness. None of these
   files imports the legacy layer.
 - `ProofSystem/Sumcheck/Impl/Representation.lean` connects finite coefficient computations to the
   mathematical polynomial representations, and `Impl/IndexedProjection.lean` enumerates the

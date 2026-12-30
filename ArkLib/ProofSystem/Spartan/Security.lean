@@ -8,6 +8,7 @@ module
 public import ArkLib.Interactive.Security.Implications.KnowledgeSoundness
 public import ArkLib.ProofSystem.Spartan.Protocol
 public import ArkLib.ProofSystem.Spartan.Error
+import ArkLib.Interactive.Choreo.Moves
 
 /-!
 # Security of Spartan
@@ -47,6 +48,7 @@ straight-line extractor `Spartan.spartanStraightLineExtractor`, which returns
 * `Spartan.r1csRelation`: the input relation of Spartan.
 * `Spartan.spartanAfterWitnessError`, `Spartan.spartanError`: the round-by-round errors of the
   part after step 1 and of the whole protocol.
+* `Spartan.spartanChallenges`: the number of challenges on a path.
 * `Spartan.spartanStraightLineExtractor`: the straight-line extractor, which draws no coins and
   returns the witness table sent in step 1.
 
@@ -62,6 +64,9 @@ straight-line extractor `Spartan.spartanStraightLineExtractor`, which returns
 * `Spartan.spartan_rbrKnowledgeSoundness`: round-by-round knowledge soundness from
   `r1csRelation`, as a corollary.
 * `Spartan.sum_spartanError_le`: the errors along a path sum to `(4 ℓ_m + 2 ℓ_n + 1) / |R|`.
+* `Spartan.spartanError_le`: every node error is at most `max ℓ_m 3 / |R|`.
+* `Spartan.card_challengeNodesOn_le_spartanChallenges`: every path meets at most
+  `spartanChallenges pp` challenges.
 * `Spartan.spartan_nonAdaptiveSoundness`: soundness with that error.
 * `Spartan.spartan_nonAdaptiveKnowledgeSoundness`: non-adaptive knowledge soundness with that error
   and the extractor `Spartan.spartanStraightLineExtractor`.
@@ -190,7 +195,85 @@ theorem sum_spartanError_le (path : Path (spartanProtocolSpec R pp)) :
     Finset.sum_const_zero, zero_add]
   exact sum_spartanAfterWitnessError_le R pp _
 
+omit [CommRing R] [DecidableEq R] in
+/-- Dividing by `|R|` keeps the order of the numerators. -/
+private theorem coe_div_card_le {a b : ℝ≥0} (h : a ≤ b) :
+    ((a / Fintype.card R : ℝ≥0) : ℝ≥0∞) ≤ ((b / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
+  ENNReal.coe_le_coe.mpr (by gcongr)
+
+omit [DecidableEq R] in
+/-- **A bound on every node error of Spartan.** Every challenge node has error at most
+`max ℓ_m 3 / |R|`. -/
+theorem spartanError_le (c : ChallengeNode oracleRoles (spartanProtocolSpec R pp)) :
+    spartanError R pp c ≤ (((max pp.ℓ_m 3 : ℕ) : ℝ≥0) / Fintype.card R : ℝ≥0) := by
+  have h₃ := coe_div_card_le R (a := ((2 + 1 : ℕ) : ℝ≥0)) (b := ((max pp.ℓ_m 3 : ℕ) : ℝ≥0))
+    (Nat.cast_le.mpr (by omega))
+  have h₂ := coe_div_card_le R (a := ((2 : ℕ) : ℝ≥0)) (b := ((max pp.ℓ_m 3 : ℕ) : ℝ≥0))
+    (Nat.cast_le.mpr (by omega))
+  have h₁ := coe_div_card_le R (a := ((1 : ℕ) : ℝ≥0)) (b := ((max pp.ℓ_m 3 : ℕ) : ℝ≥0))
+    (Nat.cast_le.mpr (by omega))
+  have hτ := coe_div_card_le R (a := (pp.ℓ_m : ℝ≥0)) (b := ((max pp.ℓ_m 3 : ℕ) : ℝ≥0))
+    (Nat.cast_le.mpr (le_max_left _ _))
+  rw [Nat.cast_one] at h₁
+  refine combineDraw_le oracleRoles _ _ _ _ (fun _ => bot_le) (fun _ => ?_) c
+  refine combineDraw_le oracleRoles _ _ _ _ (fun _ => hτ) (fun _ => ?_)
+  refine combineDraw_le oracleRoles _ _ _ _
+    (fun c => (sumcheckRbrError_le R (2 + 1) pp.ℓ_m c).trans h₃) (fun _ => ?_)
+  refine combineDraw_le oracleRoles _ _ _ _ (fun _ => bot_le) (fun _ => ?_)
+  exact combineDraw_le oracleRoles _ _ _ _ (fun _ => h₁)
+    (fun _ c => (checkedSumcheckRbrError_le R 2 pp.ℓ_n c).trans h₂)
+
 end Error
+
+/-! ### The challenges -/
+
+section Counts
+
+variable (R : Type) [CommRing R] (pp : PublicParams)
+
+/-- **The challenges of Spartan**: the zero-check challenge `τ`, the `ℓ_m` challenges of the first
+Sum-check, the batching challenge `ρ` and the `ℓ_n` challenges of the second Sum-check. Every path
+of `spartanProtocolSpec R pp` meets at most this many challenges
+(`card_challengeNodesOn_le_spartanChallenges`). -/
+def spartanChallenges : ℕ :=
+  pp.ℓ_m + pp.ℓ_n + 2
+
+/-- Every path of the `n`-round Sum-check loop meets at most `n` challenges, one in each round. -/
+private theorem card_challengeNodesOn_sumcheckProtocolSpec_le (deg n : ℕ)
+    (path : Path (sumcheckProtocolSpec R deg n)) :
+    (challengeNodesOn oracleRoles (sumcheckProtocolSpec R deg n) path).card ≤ n :=
+  (Choreo.card_challengeNodesOn_repeatDownProtocolSpec_le (p := fun _ => roundProtocolSpec R deg)
+    n _ (fun _ => 1) 0
+    (fun _ => Choreo.card_challengeNodesOn_sender_le (by rfl) fun _ =>
+      Choreo.card_challengeNodesOn_receiver_le (by rfl) fun _ =>
+        Choreo.card_challengeNodesOn_pure_le ())
+    (Choreo.card_challengeNodesOn_pure_le ()) path).trans_eq (by simp)
+
+/-- **Every path of Spartan meets at most `spartanChallenges pp` challenges**: step 1 and the row
+values have none, `τ` and `ρ` one each, and the two Sum-checks one in each round. This is the
+challenge count of the uniform form of the state-restoration error. -/
+theorem card_challengeNodesOn_le_spartanChallenges (path : Path (spartanProtocolSpec R pp)) :
+    (challengeNodesOn oracleRoles (spartanProtocolSpec R pp) path).card ≤ spartanChallenges pp :=
+  Choreo.card_challengeNodesOn_append_le
+    (Choreo.card_challengeNodesOn_sender_le (by rfl) fun _ =>
+      Choreo.card_challengeNodesOn_pure_le ()) (fun _ =>
+  Choreo.card_challengeNodesOn_append_le
+    (Choreo.card_challengeNodesOn_receiver_le (by rfl) fun _ =>
+      Choreo.card_challengeNodesOn_pure_le ()) (fun _ =>
+  Choreo.card_challengeNodesOn_append_le
+    (card_challengeNodesOn_sumcheckProtocolSpec_le R (2 + 1) pp.ℓ_m) (fun _ =>
+  Choreo.card_challengeNodesOn_append_le
+    (Choreo.card_challengeNodesOn_sender_le (by rfl) fun _ =>
+      Choreo.card_challengeNodesOn_pure_le ()) (fun _ =>
+  Choreo.card_challengeNodesOn_append_le
+    (Choreo.card_challengeNodesOn_receiver_le (by rfl) fun _ =>
+      Choreo.card_challengeNodesOn_pure_le ()) (fun _ =>
+  Choreo.card_challengeNodesOn_append_le
+    (card_challengeNodesOn_sumcheckProtocolSpec_le R 2 pp.ℓ_n) (fun _ =>
+      Choreo.card_challengeNodesOn_pure_le ()) le_rfl) le_rfl) le_rfl) le_rfl) le_rfl)
+    (by unfold spartanChallenges; omega) path
+
+end Counts
 
 /-! ### Completeness -/
 

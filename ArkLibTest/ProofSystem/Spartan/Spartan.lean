@@ -3,6 +3,7 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
+import ArkLib.ProofSystem.Spartan.FiatShamir
 import ArkLib.ProofSystem.Spartan.Security
 import ArkLibTest.ProofSystem.Spartan.FirstSumcheck
 
@@ -26,13 +27,26 @@ challenges `2` and `7`, the coefficients `ρ = (2, 3, 5)` and the column challen
   the run with the failing witness: two different oracle payloads give two different
   extractions. The straight-line extractor `Spartan.spartanStraightLineExtractor` returns the
   same tables. `unitDecoder` is an output decoder that returns an output witness on every
-  accepted run.
+  accepted run. The state-restoration extractor `Spartan.spartanSRExtractor` returns the same
+  tables from the completed plain views of the two runs. The Fiat–Shamir extractor
+  `Spartan.spartanFiatShamirExtractor` returns the table of the honest run when the verifier log
+  reconstructs its view, and fails on the empty verifier log.
 * **The expansion.** `rfl` checks the expansion of `spartan` into `Choreo.bind` of the stages.
 * **The security theorems.** The examples instantiate the security theorems at this instance.
   The knowledge-soundness example uses `unitDecoder` at the error `13 / 17`, which is below `1`.
+  The largest node error is `3 / 17`, so the state-restoration error `Spartan.spartanSRError` is
+  at most `3 / 17 + 13 / 17 = 16 / 17` at query budget `1`, which is below `1`. The examples at
+  query budget `1` have this error; the Fiat–Shamir form with one extractor has the error
+  `spartanSRError F pp`. Over `ZMod 17` the uniform form has the error `(Q + 6) * 3 / 17`, which is
+  above `1`, so the uniform examples run over `ZMod 19`, where the error `(Q + 6) * 3 / 19` is
+  `18 / 19` at query budget `0`.
   A check with `Lean.collectAxioms` confirms that the round-by-round knowledge soundness theorem,
-  the extractor theorem and the knowledge soundness theorem use no axiom beyond `propext`,
-  `Classical.choice` and `Quot.sound`.
+  the extractor theorem, the knowledge soundness theorem, the node-error bound, the challenge
+  count, the bounds of the state-restoration error, the results of the extractors and the
+  state-restoration and Fiat–Shamir theorems use no axiom beyond `propext`, `Classical.choice` and
+  `Quot.sound`.
+
+Parts of this file were produced with Claude (Anthropic).
 -/
 
 namespace Spartan.SpartanTest
@@ -191,6 +205,23 @@ def straightLineExtract (w : R1CS.Witness F pp.toSizeR1CS) : Option (List F) :=
 #guard_msgs in
 #eval (straightLineExtract good, straightLineExtract bad)
 
+/-- Run the state-restoration extractor of Spartan on the instance and the completed plain view
+of the run with the witness `w`, with empty logs. The handler fails on every query, so the outer
+`some` shows that the extractor makes none. -/
+def srExtract (w : R1CS.Witness F pp.toSizeR1CS) : Option (Option (List F)) :=
+  let tr := (spartanProtocolSpec F pp).toPlainTranscript (run w).1
+  (simulateQ (⟨fun _ => none⟩ : QueryImpl (unifSpec + (spartanAmbient +
+      keyedChallengeSpec (ExtractInput F pp) (spartanProtocolSpec F pp).toPlain)) Option)
+    ((spartanSRExtractor F pp (WitOut := fun _ _ => Unit)).extract (x, encodeMatrices M) tr.path
+      ⟨tr, rfl⟩ () [] []).run).map (Option.map fun z => List.ofFn (z : Fin 2 → F))
+
+-- The state-restoration extractor returns the table of the first message on both completed plain
+-- views, without queries: `(3, 9)` on the honest run and `(3, 8)` on the run with the failing
+-- witness.
+/-- info: (some (some [3, 9]), some (some [3, 8])) -/
+#guard_msgs in
+#eval (srExtract good, srExtract bad)
+
 /-! ### The expansion -/
 
 example : spartan F pp = fun x =>
@@ -251,10 +282,344 @@ example : (Choreo.oracleVerifier (spartan F pp)).nonAdaptiveKnowledgeSoundnessWi
   rw [← error_eq]
   exact spartan_nonAdaptiveKnowledgeSoundness F pp unitDecoder
 
--- The three theorems rest on the standard axioms only. The check accepts any subset of them.
+/-! ### State restoration and Fiat–Shamir -/
+
+section Transfers
+
+/-- Equality of the input claims, for proofs only. The Fiat–Shamir cache keys its entries by
+input claim and challenge node. -/
+noncomputable local instance : DecidableEq (ExtractInput F pp) := Classical.decEq _
+
+/-- Equality of the plain challenge nodes, for proofs only. -/
+noncomputable local instance :
+    DecidableEq (ChallengeNode plainRoles (spartanProtocolSpec F pp).toPlain) :=
+  Classical.decEq _
+
+/-- At this instance the node bound is `max 2 3 / 17 = 3 / 17`, the error of the challenges of
+the first Sum-check. -/
+theorem nodeError_eq :
+    ((((max pp.ℓ_m 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) = 3 / 17 := by
+  rw [show max pp.ℓ_m 3 = 3 from rfl, ZMod.card, ENNReal.coe_div (by norm_num)]
+  norm_num
+
+/-- The challenge node of the first round of the first Sum-check after the round message `0`. The
+oracle message of step 1 and the challenge `τ` have one branch each. -/
+def firstSumcheckNode : ChallengeNode oracleRoles (spartanProtocolSpec F pp) :=
+  ⟨Sum.inr ⟨(), Sum.inr ⟨(), Sum.inr ⟨Impl.Representation.Message.ofFn fun _ => 0,
+    Sum.inl PUnit.unit⟩⟩⟩, rfl⟩
+
+/-- At this instance the node bound `3 / 17` is the largest node error: `firstSumcheckNode` has
+error `3 / 17`. -/
+example : ⨆ c, spartanError F pp c = 3 / 17 := by
+  refine le_antisymm (iSup_le fun c => (spartanError_le F pp c).trans_eq nodeError_eq) ?_
+  refine le_iSup_of_le firstSumcheckNode (le_of_eq ?_)
+  rw [show spartanError F pp firstSumcheckNode =
+      ((((2 + 1 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) from rfl, ZMod.card,
+    ENNReal.coe_div (by norm_num)]
+  norm_num
+
+/-- At this instance every path meets `2 + 2 + 2 = 6` challenges: `τ`, `ρ` and two in each
+Sum-check. -/
+example : spartanChallenges pp = 6 := rfl
+
+/-- At query budget `1` the state-restoration error is at most `3 / 17 + 13 / 17 = 16 / 17`, by
+the closed bound `spartanSRError_le`. -/
+theorem srError_one_le : spartanSRError F pp 1 ≤ 16 / 17 := by
+  refine (spartanSRError_le F pp 1).trans_eq ?_
+  rw [nodeError_eq, error_eq, Nat.cast_one, one_mul, ENNReal.div_add_div_same]
+  norm_num
+
+/-- The state-restoration error at query budget `1` is below `1`. -/
+example : spartanSRError F pp 1 < 1 := by
+  refine srError_one_le.trans_lt ?_
+  rw [ENNReal.div_lt_iff (by norm_num) (by norm_num)]
+  norm_num
+
+/-- With no queries the state-restoration error is at most the path bound `13 / 17`. -/
+example : spartanSRError F pp 0 ≤ 13 / 17 :=
+  (spartanSRError_zero_le F pp).trans_eq error_eq
+
+/-- The completed plain view of the honest run. -/
+abbrev honestView : Transcript (spartanProtocolSpec F pp).toPlain :=
+  (spartanProtocolSpec F pp).toPlainTranscript (run good).1
+
+/-- With a verifier log that reconstructs the completed plain view of the honest run, the
+Fiat–Shamir extractor returns the table of the first message of that run, `(3, 9)` by the
+evaluations above. The example is conditional on the hypothesis `h` that the log reconstructs the
+view: it does not construct such a log. -/
+example (proverLog verifyLog : QueryLog (spartanAmbient +
+      keyedChallengeSpec (ExtractInput F pp) (spartanProtocolSpec F pp).toPlain))
+    (h : completeFromLog (x, encodeMatrices M) honestView.path verifyLog =
+      some ⟨honestView, rfl⟩) :
+    (spartanFiatShamirExtractor F pp (WitOut := fun _ => Unit) (x, encodeMatrices M)
+      ⟨honestView.path, ()⟩ () proverLog verifyLog).run =
+      pure (some (spartanExtract (run good).1)) := by
+  rw [run_spartanFiatShamirExtractor F pp _ _ _ _ _ _ h,
+    OracleProtocolSpec.ofPlainTranscript_toPlainTranscript]
+
+/-- The empty verifier log has no entry for the challenge `τ`, so the Fiat–Shamir extractor fails
+on the path of the honest run. -/
+example (proverLog : QueryLog (spartanAmbient +
+      keyedChallengeSpec (ExtractInput F pp) (spartanProtocolSpec F pp).toPlain)) :
+    spartanFiatShamirExtractor F pp (WitOut := fun _ => Unit) (x, encodeMatrices M)
+      ⟨honestView.path, ()⟩ () proverLog [] = failure :=
+  spartanFiatShamirExtractor_missing F pp (WitOut := fun _ => Unit) _ _ () proverLog [] rfl
+
+/-- **State-restoration knowledge soundness at this instance**, over the empty world, at query
+budget `1`, with every keyed challenge query counted, the extractor `spartanSRExtractor`, the
+output relation `Set.univ` and error `16 / 17`. The output witness types and readers are
+arbitrary. -/
+example {DecodedWit : Type}
+    {Payload WitOut : ExtractInput F pp → PFunctor.FreeM.Path (spartanProtocolSpec F pp).toPlain →
+      Type}
+    {statement : SROutcome spartanAmbient (ExtractInput F pp) (spartanProtocolSpec F pp).toPlain
+      Payload ExtractOutput → Option ExtractOutput}
+    {witness : ∀ stmt path, TranscriptAt plainRoles (spartanProtocolSpec F pp).toPlain path →
+      ExtractOutput → Payload stmt path → Option DecodedWit}
+    {readWitness : ∀ stmt path, ExtractOutput → DecodedWit → WitOut stmt path} :
+    (Choreo.oracleVerifier (spartan F pp)).toPlain.srKnowledgeSoundnessWith (Out := Payload)
+      (StatefulOracle.empty (I := unifSpec)) (fun _ => True) {q | r1csRelation F pp q.1 q.2}
+      Set.univ statement witness readWitness (spartanSRExtractor F pp) 1 (16 / 17) :=
+  (Choreo.oracleVerifier (spartan F pp)).toPlain.srKnowledgeSoundnessWith_mono _ _
+    (spartan_srKnowledgeSoundnessWith F pp _ 1 fun _ => trivial) le_rfl srError_one_le
+
+/-- **Fiat–Shamir knowledge soundness at this instance**, over the empty world and the cache of
+the keyed challenge oracle, at query budget `1`, with every keyed challenge query counted, the
+extractor `spartanFiatShamirExtractor`, an arbitrary output decoder `dec`, the output relation
+`Set.univ` and error `16 / 17`. -/
+example {DecodedWit : Type}
+    {ProverOut WitOut : Transcript (ProtocolSpec.narg
+      (PFunctor.FreeM.Path (spartanProtocolSpec F pp).toPlain)) → Type}
+    (dec : ExtractInput F pp → Extractor.OutputDecoder
+      (protocol := ProtocolSpec.narg (PFunctor.FreeM.Path (spartanProtocolSpec F pp).toPlain))
+      (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut) ExtractOutput DecodedWit) :
+    NARG.Verifier.knowledgeSoundnessWith (Choreo.oracleVerifier (spartan F pp)).toPlain.fiatShamir
+      ((StatefulOracle.empty (I := unifSpec)).prod (.cached _)) (fun _ => True)
+      {q | r1csRelation F pp q.1 q.2} Set.univ 1 dec (spartanFiatShamirExtractor F pp)
+      (16 / 17) := fun adv =>
+  have h := spartan_fiatShamir_knowledgeSoundnessWith F pp _ dec (fun _ => trivial) 1 adv
+  ⟨h.1, h.2.1, h.2.2.trans srError_one_le⟩
+
+/-- **State-restoration knowledge soundness at this instance**, in the form with one extractor:
+over the empty world, at query budget `1`, with every keyed challenge query counted, the trivial
+read of output witnesses, the output relation `Set.univ` and error `16 / 17`. -/
+example {DecodedWit : Type}
+    {Payload : ExtractInput F pp → PFunctor.FreeM.Path (spartanProtocolSpec F pp).toPlain → Type}
+    {statement : SROutcome spartanAmbient (ExtractInput F pp) (spartanProtocolSpec F pp).toPlain
+      Payload ExtractOutput → Option ExtractOutput}
+    {witness : ∀ stmt path, TranscriptAt plainRoles (spartanProtocolSpec F pp).toPlain path →
+      ExtractOutput → Payload stmt path → Option DecodedWit} :
+    (Choreo.oracleVerifier (spartan F pp)).toPlain.srKnowledgeSoundness (Out := Payload)
+      (StatefulOracle.empty (I := unifSpec)) (fun _ => True) {q | r1csRelation F pp q.1 q.2}
+      (Set.univ : Set (ExtractOutput × DecodedWit)) statement witness (fun _ _ _ _ => ()) 1
+      (16 / 17) :=
+  (Choreo.oracleVerifier (spartan F pp)).toPlain.srKnowledgeSoundness_mono _ _
+    (spartan_srKnowledgeSoundness F pp _ 1 fun _ => trivial) le_rfl srError_one_le
+
+/-- **Fiat–Shamir knowledge soundness at this instance**, in the form with one extractor: over the
+empty world and the cache of the keyed challenge oracle, with every keyed challenge query counted,
+an arbitrary output decoder `dec`, the output relation `Set.univ` and error `spartanSRError F pp Q`
+at every query budget `Q`, which is at most `16 / 17` at budget `1` (`srError_one_le`). -/
+example {DecodedWit : Type}
+    {ProverOut WitOut : Transcript (ProtocolSpec.narg
+      (PFunctor.FreeM.Path (spartanProtocolSpec F pp).toPlain)) → Type}
+    (dec : ExtractInput F pp → Extractor.OutputDecoder
+      (protocol := ProtocolSpec.narg (PFunctor.FreeM.Path (spartanProtocolSpec F pp).toPlain))
+      (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut) ExtractOutput DecodedWit) :
+    NARG.Verifier.knowledgeSoundness (Choreo.oracleVerifier (spartan F pp)).toPlain.fiatShamir
+      ((StatefulOracle.empty (I := unifSpec)).prod (.cached _)) (fun _ => True)
+      {q | r1csRelation F pp q.1 q.2} Set.univ dec (spartanSRError F pp) :=
+  spartan_fiatShamir_knowledgeSoundness F pp _ dec fun _ => trivial
+
+/-! #### The uniform bound over `ZMod 19`
+
+Over `ZMod 17` the uniform error `(Q + 6) * 3 / 17` is above `1` at every budget. Over `ZMod 19`
+it is `18 / 19` at query budget `0`. -/
+
+/-- The field of the uniform examples, `ZMod 19`. -/
+abbrev F19 := ZMod 19
+
+/-- `19` is prime. -/
+instance : Fact (Nat.Prime 19) := ⟨by decide⟩
+
+/-- The uniform sampler of `ZMod 19`, the one of `Fin 19`. -/
+instance : SampleableType F19 := inferInstanceAs (SampleableType (Fin 19))
+
+/-- Equality of the input claims over `ZMod 19`, for proofs only. -/
+noncomputable local instance : DecidableEq (ExtractInput F19 pp) := Classical.decEq _
+
+/-- Equality of the plain challenge nodes over `ZMod 19`, for proofs only. -/
+noncomputable local instance :
+    DecidableEq (ChallengeNode plainRoles (spartanProtocolSpec F19 pp).toPlain) :=
+  Classical.decEq _
+
+/-- Over `ZMod 19` the node bound is `max 2 3 / 19 = 3 / 19`. -/
+theorem nodeError19_eq :
+    ((((max pp.ℓ_m 3 : ℕ) : ℝ≥0) / Fintype.card F19 : ℝ≥0) : ℝ≥0∞) = 3 / 19 := by
+  rw [show max pp.ℓ_m 3 = 3 from rfl, ZMod.card, ENNReal.coe_div (by norm_num)]
+  norm_num
+
+/-- At query budget `0` the uniform error over `ZMod 19` is `(0 + 6) * 3 / 19 = 18 / 19`. -/
+theorem uniformError19_zero_eq :
+    ((0 + spartanChallenges pp : ℕ) : ℝ≥0∞) * (3 / 19) = 18 / 19 := by
+  rw [show 0 + spartanChallenges pp = 6 from rfl, ← mul_div_assoc]
+  norm_num
+
+/-- The uniform error `18 / 19` at query budget `0` is below `1`. -/
+example : ((0 + spartanChallenges pp : ℕ) : ℝ≥0∞) * (3 / 19) < 1 := by
+  rw [uniformError19_zero_eq, ENNReal.div_lt_iff (by norm_num) (by norm_num)]
+  norm_num
+
+/-- **Fiat–Shamir knowledge soundness over `ZMod 19` with the uniform node bound** `3 / 19`, over
+the empty world and the cache of the keyed challenge oracle, at every query budget `Q`, with error
+`(Q + spartanChallenges pp) * 3 / 19`. At query budget `0` that error is `18 / 19`, below `1`
+(`uniformError19_zero_eq`). -/
+example {DecodedWit : Type}
+    {ProverOut WitOut : Transcript (ProtocolSpec.narg
+      (PFunctor.FreeM.Path (spartanProtocolSpec F19 pp).toPlain)) → Type}
+    (dec : ExtractInput F19 pp → Extractor.OutputDecoder
+      (protocol := ProtocolSpec.narg (PFunctor.FreeM.Path (spartanProtocolSpec F19 pp).toPlain))
+      (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut) ExtractOutput DecodedWit) :
+    NARG.Verifier.knowledgeSoundness (Choreo.oracleVerifier (spartan F19 pp)).toPlain.fiatShamir
+      ((StatefulOracle.empty (I := unifSpec)).prod (.cached _)) (fun _ => True)
+      {q | r1csRelation F19 pp q.1 q.2} Set.univ dec
+      (fun Q => (Q + spartanChallenges pp : ℕ) * (3 / 19)) :=
+  spartan_fiatShamir_knowledgeSoundness_uniform F19 pp _ dec (fun _ => trivial)
+    fun c => (spartanError_le F19 pp c).trans_eq nodeError19_eq
+
+/-- **State-restoration knowledge soundness over `ZMod 19` with the uniform node bound** `3 / 19`,
+over the empty world, at query budget `0`, with every keyed challenge query counted, the trivial
+read of output witnesses, the output relation `Set.univ` and error `18 / 19`
+(`uniformError19_zero_eq`). -/
+example {DecodedWit : Type}
+    {Payload : ExtractInput F19 pp → PFunctor.FreeM.Path (spartanProtocolSpec F19 pp).toPlain →
+      Type}
+    {statement : SROutcome spartanAmbient (ExtractInput F19 pp)
+      (spartanProtocolSpec F19 pp).toPlain Payload ExtractOutput → Option ExtractOutput}
+    {witness : ∀ stmt path, TranscriptAt plainRoles (spartanProtocolSpec F19 pp).toPlain path →
+      ExtractOutput → Payload stmt path → Option DecodedWit} :
+    (Choreo.oracleVerifier (spartan F19 pp)).toPlain.srKnowledgeSoundness (Out := Payload)
+      (StatefulOracle.empty (I := unifSpec)) (fun _ => True) {q | r1csRelation F19 pp q.1 q.2}
+      (Set.univ : Set (ExtractOutput × DecodedWit)) statement witness (fun _ _ _ _ => ()) 0
+      (18 / 19) := by
+  have h := spartan_srKnowledgeSoundness_uniform F19 pp (outputRelation := Set.univ)
+    (counts := fun _ => True)
+    (statement := statement) (witness := witness) (StatefulOracle.empty (I := unifSpec)) 0
+    (fun _ => trivial) fun c => (spartanError_le F19 pp c).trans_eq nodeError19_eq
+  rwa [uniformError19_zero_eq] at h
+
+end Transfers
+
+/--
+info: 'Spartan.card_challengeNodesOn_le_spartanChallenges' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms card_challengeNodesOn_le_spartanChallenges
+
+/--
+info: 'Spartan.spartanError_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms spartanError_le
+
+/--
+info: 'Spartan.spartanSRError_le_uniform' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms spartanSRError_le_uniform
+
+/--
+info: 'Spartan.spartanSRError_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms spartanSRError_le
+
+/--
+info: 'Spartan.spartanSRError_zero_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms spartanSRError_zero_le
+
+/--
+info: 'Spartan.run_spartanSRExtractor' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms run_spartanSRExtractor
+
+/--
+info: 'Spartan.run_spartanFiatShamirExtractor' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms run_spartanFiatShamirExtractor
+
+/--
+info: 'Spartan.spartanFiatShamirExtractor_missing' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms spartanFiatShamirExtractor_missing
+
+/--
+info: 'Spartan.spartan_srKnowledgeSoundnessWith' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms spartan_srKnowledgeSoundnessWith
+
+/--
+info: 'Spartan.spartan_srKnowledgeSoundness' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms spartan_srKnowledgeSoundness
+
+/--
+info: 'Spartan.spartan_srKnowledgeSoundness_uniform' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms spartan_srKnowledgeSoundness_uniform
+
+/--
+info: 'Spartan.spartan_fiatShamir_knowledgeSoundnessWith' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms spartan_fiatShamir_knowledgeSoundnessWith
+
+/--
+info: 'Spartan.spartan_fiatShamir_knowledgeSoundness' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms spartan_fiatShamir_knowledgeSoundness
+
+/--
+info: 'Spartan.spartan_fiatShamir_knowledgeSoundness_uniform' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms spartan_fiatShamir_knowledgeSoundness_uniform
+
+-- The theorems rest on the standard axioms only. The check accepts any subset of them.
 run_cmd do
   for decl in [``Spartan.spartan_rbrKnowledgeSoundness, ``Spartan.spartan_extractAlong,
-      ``Spartan.spartan_nonAdaptiveKnowledgeSoundness] do
+      ``Spartan.spartan_nonAdaptiveKnowledgeSoundness, ``Spartan.spartanError_le,
+      ``Spartan.card_challengeNodesOn_le_spartanChallenges, ``Spartan.spartanSRError_le_uniform,
+      ``Spartan.spartanSRError_le, ``Spartan.spartanSRError_zero_le,
+      ``Spartan.run_spartanSRExtractor, ``Spartan.run_spartanFiatShamirExtractor,
+      ``Spartan.spartanFiatShamirExtractor_missing, ``Spartan.spartan_srKnowledgeSoundnessWith,
+      ``Spartan.spartan_srKnowledgeSoundness, ``Spartan.spartan_srKnowledgeSoundness_uniform,
+      ``Spartan.spartan_fiatShamir_knowledgeSoundnessWith,
+      ``Spartan.spartan_fiatShamir_knowledgeSoundness,
+      ``Spartan.spartan_fiatShamir_knowledgeSoundness_uniform] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"
