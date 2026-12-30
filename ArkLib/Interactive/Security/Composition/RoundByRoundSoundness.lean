@@ -646,18 +646,22 @@ variable {StmtIn : Type} {protocol₁ : OracleProtocolSpec}
     {protocol₂ : Path protocol₁ → OracleProtocolSpec}
   {StmtMid StmtOut : Type} {inputOracles middle outputOracles : OracleBundle}
 
-private theorem oracle_decompose_append
+/-- A valid output of the composed oracle verifier splits at the seam. If the composed verifier
+accepts `append tr₁ tr₂` with an output in `outputSet`, then `V₁` accepts the first transcript
+`tr₁` with the claim `acc₁.claim stmt tr₁`, and `V₂ tr₁.path` accepts `tr₂` from that claim with
+an output in `outputSet`. -/
+theorem OracleVerifier.validAcceptance_append_split
     (V₁ : OracleVerifier protocol₁ StmtIn StmtMid inputOracles middle)
     (V₂ : (path : Path protocol₁) → OracleVerifier (protocol₂ path) StmtMid StmtOut
       middle outputOracles)
     (compatible : V₁.OutputCompatibility V₂) (acc₁ : V₁.Accepts)
+    (outputSet : Set (OracleVerifier.Output StmtOut outputOracles))
     (stmt : StmtIn × inputOracles.Data) (tr₁ : OracleTranscript protocol₁)
     (tr₂ : OracleTranscript (protocol₂ tr₁.path))
-    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (h : (V₁.append V₂ compatible).validAcceptance stmt
-      (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) outputLanguage) :
+      (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) outputSet) :
     V₁.validAcceptance stmt tr₁ {y | y = acc₁.claim stmt tr₁} ∧
-      (V₂ tr₁.path).validAcceptance (acc₁.claim stmt tr₁) tr₂ outputLanguage := by
+      (V₂ tr₁.path).validAcceptance (acc₁.claim stmt tr₁) tr₂ outputSet := by
   obtain ⟨out, hr, ho⟩ := (OracleVerifier.validAcceptance_iff_verifyWith ..).mp h
   change (V₁.append V₂ compatible).verifyOn stmt.1 stmt.2
       (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) = some out at hr
@@ -679,7 +683,7 @@ private theorem oracle_decompose_append
     rw [← hmid]
     exact hs
   · change (out, (V₂ tr₁.path).outputOn (acc₁.claim stmt tr₁).1 (acc₁.claim stmt tr₁).2 tr₂) ∈
-      outputLanguage
+      outputSet
     rw [← hout]
     exact ho
 
@@ -717,10 +721,11 @@ theorem OracleVerifier.rbrSoundnessUsing_append
     obtain ⟨F, hF⟩ := (OracleVerifier.rbrSoundnessUsing_iff ..).mp (h₂ tr₁.path)
     let Fext := F.extendToLanguage
     let G := Fext.comap (fun stmt => acc₁.claim stmt tr₁)
-      (fun stmt tr₂ h => (oracle_decompose_append V₁ V₂ compatible acc₁ stmt tr₁ tr₂
-        outputLanguage h).2)
+      (fun stmt tr₂ h => (V₁.validAcceptance_append_split V₂ compatible acc₁ outputLanguage
+        stmt tr₁ tr₂ h).2)
     refine ⟨G.condition (gate tr₁) (fun stmt tr₂ h =>
-      ⟨(oracle_decompose_append V₁ V₂ compatible acc₁ stmt tr₁ tr₂ outputLanguage h).1, h⟩), ?_⟩
+      ⟨(V₁.validAcceptance_append_split V₂ compatible acc₁ outputLanguage
+        stmt tr₁ tr₂ h).1, h⟩), ?_⟩
     intro stmt _
     exact StateFunction.BoundedAt.condition
       (StateFunction.BoundedAt.comap
@@ -728,24 +733,6 @@ theorem OracleVerifier.rbrSoundnessUsing_append
   · rintro tr₁ stmt ⟨hg, hmid⟩
     obtain ⟨y, hy, rfl⟩ := hg
     exact ⟨acc₁.claim stmt tr₁, hy, hmid⟩
-
-/-- A valid output of the composed oracle verifier splits at the seam. If the composed verifier
-accepts `append tr₁ tr₂` with an output in `outputSet`, then `V₁` accepts the first transcript
-`tr₁` with the claim `acc₁.claim stmt tr₁`, and `V₂ tr₁.path` accepts `tr₂` from that claim with
-an output in `outputSet`. -/
-theorem OracleVerifier.validAcceptance_append_split
-    (V₁ : OracleVerifier protocol₁ StmtIn StmtMid inputOracles middle)
-    (V₂ : (path : Path protocol₁) → OracleVerifier (protocol₂ path) StmtMid StmtOut
-      middle outputOracles)
-    (compatible : V₁.OutputCompatibility V₂) (acc₁ : V₁.Accepts)
-    (outputSet : Set (OracleVerifier.Output StmtOut outputOracles))
-    (stmt : StmtIn × inputOracles.Data) (tr₁ : OracleTranscript protocol₁)
-    (tr₂ : OracleTranscript (protocol₂ tr₁.path))
-    (h : (V₁.append V₂ compatible).validAcceptance stmt
-      (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) outputSet) :
-    V₁.validAcceptance stmt tr₁ {y | y = acc₁.claim stmt tr₁} ∧
-      (V₂ tr₁.path).validAcceptance (acc₁.claim stmt tr₁) tr₂ outputSet :=
-  oracle_decompose_append V₁ V₂ compatible acc₁ stmt tr₁ tr₂ outputSet h
 
 namespace OracleVerifier
 

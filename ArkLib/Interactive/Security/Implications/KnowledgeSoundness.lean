@@ -287,10 +287,10 @@ def extractOutcome
   | none => none
   | some t => (D.witness obs t h).bind (F.extractAlong stmt obs.1)
 
-/-- Suppose that the verdict `verdict` accepts, that the decoder `D` reads an output witness in the
-output relation from the prover's output `out`, and that every such witness is a valid output
-witness of `F` (`hvalid`). If extraction at the outcome then finds no valid input witness, the bad
-challenges of `F` escape along the transcript. -/
+/-- Suppose the verifier accepts and `D` returns a witness related to the accepted output.
+The premise `hvalid` asks for validity only when `D` returns such a witness.
+If extraction finds no valid input witness, the bad challenges of `F` escape along the
+transcript. -/
 theorem escapeAlong_of_extractOutcome
     (F : KnowledgeStateFunction roles protocol StmtIn (fun _ _ => DecodedWit) (fun _ => WitIn)
       relIn validOutput)
@@ -298,7 +298,9 @@ theorem escapeAlong_of_extractOutcome
       StmtOut DecodedWit)
     {outputRelation : Set (StmtOut × DecodedWit)} (stmt : StmtIn)
     (tr : Generic.Transcript roles protocol) (out : ProverOut tr) (verdict : Option StmtOut)
-    (hvalid : ∀ t w, verdict = some t → (t, w) ∈ outputRelation → validOutput stmt tr w)
+    (hvalid : ∀ t w, verdict = some t →
+      D.witness ⟨tr, out, some t⟩ t rfl = some w →
+      (t, w) ∈ outputRelation → validOutput stmt tr w)
     (valid : D.judgement.valid outputRelation ⟨tr, out, verdict⟩)
     (fail : ∀ wit ∈ F.extractOutcome D stmt ⟨tr, out, verdict⟩, ¬ relIn stmt wit) :
     EscapeAlong roles protocol (fun pathPrefix history => F.BadSeen stmt pathPrefix history)
@@ -310,7 +312,7 @@ theorem escapeAlong_of_extractOutcome
     obtain rfl := Option.some.inj ht
     change D.witness ⟨tr, out, some verdict⟩ verdict rfl = some w at hw
     refine F.escapeAlong_of_badChallengeAlong stmt tr w
-      (F.extraction_failure_implies_badChallengeAlong stmt tr w (hvalid verdict w rfl related)
+      (F.extraction_failure_implies_badChallengeAlong stmt tr w (hvalid verdict w rfl hw related)
         fun wit hwit hin => ?_)
     refine fail wit ?_ hin
     change (D.witness _ verdict rfl).bind (F.extractAlong stmt tr) = some wit
@@ -325,7 +327,6 @@ section Plain
 
 variable {ι : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtIn StmtOut : Type}
   {WitIn DecodedWit : Type} {ProverOut : Transcript protocol → Type}
-  {W : StmtIn → Transcript protocol → Type}
 
 /-- The straight-line extractor of a knowledge state function `F` whose output witnesses have the
 decoded type `DecodedWit`. It runs backward extraction (`KnowledgeStateFunction.extractAlong`)
@@ -449,7 +450,7 @@ theorem Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSound
       F.prEvent_badSeen_flip_le (bounded stmt) a next pathPrefix h history) stmt _ ?_ prover
   rintro tr out verdict accepts ⟨valid, fail⟩
   refine F.escapeAlong_of_extractOutcome D stmt tr out verdict
-    (fun t w ht related => ?_) valid fail
+    (fun t w ht _ related => ?_) valid fail
   obtain ⟨state, accepted, final, hv, heq⟩ :=
     (V.validAcceptance_iff_support ..).mp (accepts t ht)
   exact (V.validAcceptance_iff_support ..).mpr ⟨state, accepted, final, hv, heq.symm ▸ related⟩
@@ -553,7 +554,7 @@ theorem OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledg
       F.prEvent_badSeen_flip_le (bounded stmt) a next pathPrefix h history) stmt _
     (fun tr out event => ?_) prover
   exact F.escapeAlong_of_extractOutcome D stmt tr out (V.decisionOn stmt tr)
-    (fun t _ ht related => ⟨t, ht, related⟩) event.1 event.2
+    (fun t _ ht _ related => ⟨t, ht, related⟩) event.1 event.2
 
 /-- **Round-by-round knowledge soundness of an oracle verifier implies its knowledge soundness.**
 If the oracle verifier `V` is round-by-round knowledge sound from `inputRelation` to
