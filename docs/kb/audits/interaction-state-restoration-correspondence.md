@@ -52,8 +52,8 @@ and the witness interface changed, as the last items record.
   works at the budget. The soundness conclusions quantify universally over output families and
   bounded provers. For the named plain extractor
   `KnowledgeStateFunction.srExtractor`,
-  `Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness` gives the same `Q * sup + sup`
-  bound, and `srError_le_uniform` weakens it to `(Q + k) * e`.
+  `Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness` gives the same
+  `Q * sup + sup` bound, and `srError_le_uniform` weakens it to `(Q + k) * e`.
 - **Witness and decoder.** The removed theorems allowed an input witness type that depends on
   the statement, and their output relation could inspect the selected input, the transcript and
   the raw witness. The tree knowledge notion fixes one `WitIn : Type`, an input relation on pairs

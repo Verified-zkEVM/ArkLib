@@ -264,7 +264,7 @@ theorem Agrees.nonAdaptiveKnowledgeSoundness_iff (h : Agrees V V') {ProverOut Wi
   intro E
   change Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn WitOut at E
   simp only [OracleVerifier.nonAdaptiveStraightLine, OracleVerifier.nonAdaptiveModel,
-    AdversaryModel.knowledgeSoundnessWith_ofFamily_iff, h.run_eq, h.extractionGame_eq]
+    AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff, h.run_eq, h.extractionGame_eq]
 
 /-- Agreeing verifiers satisfy `OracleVerifier.nonAdaptiveSoundness` together via `toPlain_eq`. -/
 theorem Agrees.oracleVerifier_nonAdaptiveSoundness_iff (h : Agrees V V')

@@ -42,7 +42,7 @@ whose key is already in the cache (`hcounts`). The check `GrindingCheck.powWord 
   `Verifier.srKnowledgeSoundness_withGrinding_uniform`,
   `Verifier.srKnowledgeSoundness_withGrinding_of_le_bits`: state-restoration knowledge soundness
   of `V.withGrinding g Nonce`.
-* `Verifier.srKnowledgeSoundnessWith_withGrinding`: the same for the extractor
+* `Verifier.srKnowledgeSoundnessWithExtractor_withGrinding`: the same for the extractor
   `F.srExtractorOfInserted (fun _ x => x.2) decode` built from a knowledge state function `F` of
   `V`, which runs `F` along the transcript without grinding.
 
@@ -140,7 +140,7 @@ where `δ c = Pr[(g c).pass w]` is the pass probability of the check `g c`, when
 prover query counts toward `Q`, including a query whose key is already in the cache. The
 extractor decodes the output witness and runs `F` backwards along the transcript without
 grinding. It takes no error bound (`KnowledgeStateFunction.srExtractorOfInserted`). -/
-theorem Verifier.srKnowledgeSoundnessWith_withGrinding
+theorem Verifier.srKnowledgeSoundnessWithExtractor_withGrinding
     (F : KnowledgeStateFunction plainRoles p StmtIn W (fun _ => WitIn)
       (fun stmt wit => (stmt, wit) ∈ inputRelation)
       fun stmt tr w => V.validAcceptance world.impl stmt tr {t | relOut stmt tr t w})
@@ -153,13 +153,14 @@ theorem Verifier.srKnowledgeSoundnessWith_withGrinding
       ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧
         relOut stmt (Transcript.dropGrinding tr) t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (Q : ℕ) :
-    (V.withGrinding g Nonce).srKnowledgeSoundnessWith (Out := Out) world counts inputRelation
-      outputRelation statement witness readWitness
+    (V.withGrinding g Nonce).srKnowledgeSoundnessWithExtractor (Out := Out) world counts
+      inputRelation outputRelation statement witness readWitness
       (F.srExtractorOfInserted (fun _ x => x.2) decode) Q
       (Q * (⨆ c, ε c * Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true]) +
         ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path,
           ε c * Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true]) :=
-  V.srKnowledgeSoundnessWith_ofInserted F bounded _ _ prEvent_pass_and_le decode hrel hcounts Q
+  V.srKnowledgeSoundnessWithExtractor_ofInserted F bounded _ _ prEvent_pass_and_le decode hrel
+    hcounts Q
 
 /-- **State-restoration knowledge soundness with grinding.** Let `V` be round-by-round knowledge
 sound with uniform challenges and error `ε c` at each challenge node `c`. Let the decoder `decode`
@@ -171,8 +172,8 @@ that satisfies `relOut` on the transcript without grinding (`hrel`). Then
 
 where `δ c = Pr[(g c).pass w]` is the pass probability of the check `g c`, when every keyed prover
 query counts toward `Q`, including a query whose key is already in the cache. The extractor is that
-of `Verifier.srKnowledgeSoundnessWith_withGrinding`: it decodes the output witness and runs the
-extractor of `V` backwards along the transcript without grinding. -/
+of `Verifier.srKnowledgeSoundnessWithExtractor_withGrinding`: it decodes the output witness and runs
+the extractor of `V` backwards along the transcript without grinding. -/
 theorem Verifier.srKnowledgeSoundness_withGrinding [Nonempty world.State]
     (h : V.rbrKnowledgeSoundness world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
       relOut ε)
@@ -190,7 +191,7 @@ theorem Verifier.srKnowledgeSoundness_withGrinding [Nonempty world.State]
         ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path,
           ε c * Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true]) := by
   obtain ⟨F, bounded⟩ := h
-  exact ⟨_, V.srKnowledgeSoundnessWith_withGrinding F bounded decode hrel hcounts Q⟩
+  exact ⟨_, V.srKnowledgeSoundnessWithExtractor_withGrinding F bounded decode hrel hcounts Q⟩
 
 /-- **State-restoration knowledge soundness with grinding, uniform form.** With
 `ε c * Pr[(g c).pass w] ≤ e` at every challenge node of `p` and at most `k` challenge nodes on

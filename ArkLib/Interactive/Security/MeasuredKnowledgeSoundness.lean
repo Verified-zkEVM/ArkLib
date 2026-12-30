@@ -20,8 +20,8 @@ extractor's result, and a budget on every execution path of each program.
 
 [ChiesaYogev2024] Definition 23.1.6 asks for an extractor `E` with error `κ` and extraction time
 `et(x)`. `Verifier.nonAdaptiveKnowledgeSoundnessWithResources` states the error for the named
-extractor `E` as `Verifier.nonAdaptiveKnowledgeSoundnessWith` does. In place of `et`, it bounds the
-sum of the declared prices of a named program that computes what `E` returns.
+extractor `E` as `Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor` does. In place of `et`, it
+bounds the sum of the declared prices of a named program that computes what `E` returns.
 
 ## Main definitions
 
@@ -37,8 +37,8 @@ sum of the declared prices of a named program that computes what `E` returns.
 
 ## Main statements
 
-* `Verifier.nonAdaptiveKnowledgeSoundnessWithResources.nonAdaptiveKnowledgeSoundnessWith` and
-  `.nonAdaptiveKnowledgeSoundness` forget the programs. The oracle forms are the same.
+* `Verifier.nonAdaptiveKnowledgeSoundnessWithResources.nonAdaptiveKnowledgeSoundnessWithExtractor`
+  and `.nonAdaptiveKnowledgeSoundness` forget the programs. The oracle forms are the same.
 * `Verifier.nonAdaptiveKnowledgeSoundnessWithResources.mono` and its oracle form keep the statement
   for every larger error and budget.
 * `Verifier.nonAdaptiveKnowledgeSoundnessWithResources.mapCost` and its oracle form map the prices
@@ -135,9 +135,10 @@ variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
   {ProverOut WitOut : Transcript protocol → Type} {ω : Type}
 
 /-- **Knowledge soundness with a measured extractor.** The straight-line extractor `E` makes `V`
-non-adaptively knowledge sound with error `ε` (`Verifier.nonAdaptiveKnowledgeSoundnessWith`), `E`
-returns the run of `program stmt tr` at every statement `stmt` and transcript `tr`, and every
-execution path of `program stmt tr` costs at most `budget stmt tr`.
+non-adaptively knowledge sound with error `ε`
+(`Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor`), `E` returns the run of `program stmt tr` at
+every statement `stmt` and transcript `tr`, and every execution path of `program stmt tr` costs at
+most `budget stmt tr`.
 
 The budget bounds the sum of the declared prices of `program` only. It bounds the number of
 operations if `ω` is a counting cost type (`PFunctor.CountCost`) and no price is `0`. It does not
@@ -162,8 +163,8 @@ def Verifier.nonAdaptiveKnowledgeSoundnessWithResources [Add ω] [Zero ω] [LE �
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     Prop :=
-  V.nonAdaptiveKnowledgeSoundnessWith oracle inputRelation outputRelation D E ε embedding lawful
-      injective ∧
+  V.nonAdaptiveKnowledgeSoundnessWithExtractor oracle inputRelation outputRelation D E ε embedding
+      lawful injective ∧
     E.RealizedBy program ∧ ∀ stmt tr, (program stmt tr).CostAtMost (budget stmt tr)
 
 namespace Verifier.nonAdaptiveKnowledgeSoundnessWithResources
@@ -181,11 +182,11 @@ variable {V : Verifier verifierSpec protocol StmtIn StmtOut}
 
 /-- Knowledge soundness with a measured extractor gives knowledge soundness for the same
 extractor. -/
-theorem nonAdaptiveKnowledgeSoundnessWith [Add ω] [Zero ω] [LE ω]
+theorem nonAdaptiveKnowledgeSoundnessWithExtractor [Add ω] [Zero ω] [LE ω]
     (h : V.nonAdaptiveKnowledgeSoundnessWithResources oracle inputRelation outputRelation D E ε
       program budget embedding lawful injective) :
-    V.nonAdaptiveKnowledgeSoundnessWith oracle inputRelation outputRelation D E ε embedding lawful
-      injective :=
+    V.nonAdaptiveKnowledgeSoundnessWithExtractor oracle inputRelation outputRelation D E ε embedding
+      lawful injective :=
   h.1
 
 /-- Knowledge soundness with a measured extractor gives knowledge soundness. -/
@@ -204,7 +205,7 @@ theorem mono [Add ω] [Zero ω] [Preorder ω]
     (hbudget : ∀ stmt tr, budget stmt tr ≤ budget' stmt tr) :
     V.nonAdaptiveKnowledgeSoundnessWithResources oracle inputRelation outputRelation D E ε'
       program budget' embedding lawful injective :=
-  ⟨AdversaryModel.knowledgeSoundnessWith_mono h.1 herror, h.2.1,
+  ⟨AdversaryModel.knowledgeSoundnessWithExtractor_mono h.1 herror, h.2.1,
     fun stmt tr => (h.2.2 stmt tr).mono (hbudget stmt tr)⟩
 
 /-- **Change of cost model.** Map every price of the program and the budget by a monotone additive
@@ -233,10 +234,10 @@ variable {protocol : OracleProtocolSpec} {StmtIn WitIn : Type} {StmtOut DecodedW
 
 /-- **Knowledge soundness of an oracle verifier with a measured extractor.** The straight-line
 oracle extractor `E` makes `V` non-adaptively knowledge sound with error `ε`
-(`OracleVerifier.nonAdaptiveKnowledgeSoundnessWith`), `E` returns the run of `program stmt tr` at
-every input `stmt` and oracle transcript `tr`, and every execution path of `program stmt tr`
-costs at most `budget stmt tr`. The input is a statement together with the data of the input
-oracles, and the oracle transcript contains the prover's oracle messages.
+(`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor`), `E` returns the run of
+`program stmt tr` at every input `stmt` and oracle transcript `tr`, and every execution path of
+`program stmt tr` costs at most `budget stmt tr`. The input is a statement together with the data of
+the input oracles, and the oracle transcript contains the prover's oracle messages.
 
 The budget bounds the sum of the declared prices of `program` only, with the exclusions of
 `Verifier.nonAdaptiveKnowledgeSoundnessWithResources`. It bounds the number of operations under the
@@ -253,7 +254,7 @@ def nonAdaptiveKnowledgeSoundnessWithResources [Add ω] [Zero ω] [LE ω]
     (program : Extractor.StraightLineProgram oracleRoles protocol (StmtIn × inputOracles.Data)
       WitIn WitOut ω)
     (budget : StmtIn × inputOracles.Data → OracleTranscript protocol → ω) : Prop :=
-  V.nonAdaptiveKnowledgeSoundnessWith oracle inputRelation outputRelation D E ε ∧
+  V.nonAdaptiveKnowledgeSoundnessWithExtractor oracle inputRelation outputRelation D E ε ∧
     E.RealizedBy program ∧ ∀ stmt tr, (program stmt tr).CostAtMost (budget stmt tr)
 
 namespace nonAdaptiveKnowledgeSoundnessWithResources
@@ -272,10 +273,10 @@ variable {V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles}
 
 /-- Knowledge soundness of an oracle verifier with a measured extractor gives its knowledge
 soundness for the same extractor. -/
-theorem nonAdaptiveKnowledgeSoundnessWith [Add ω] [Zero ω] [LE ω]
+theorem nonAdaptiveKnowledgeSoundnessWithExtractor [Add ω] [Zero ω] [LE ω]
     (h : V.nonAdaptiveKnowledgeSoundnessWithResources oracle inputRelation outputRelation D E ε
       program budget) :
-    V.nonAdaptiveKnowledgeSoundnessWith oracle inputRelation outputRelation D E ε :=
+    V.nonAdaptiveKnowledgeSoundnessWithExtractor oracle inputRelation outputRelation D E ε :=
   h.1
 
 /-- Knowledge soundness of an oracle verifier with a measured extractor gives its knowledge
@@ -295,7 +296,7 @@ theorem mono [Add ω] [Zero ω] [Preorder ω]
     (herror : ε ≤ ε') (hbudget : ∀ stmt tr, budget stmt tr ≤ budget' stmt tr) :
     V.nonAdaptiveKnowledgeSoundnessWithResources oracle inputRelation outputRelation D E ε'
       program budget' :=
-  ⟨AdversaryModel.knowledgeSoundnessWith_mono h.1 herror, h.2.1,
+  ⟨AdversaryModel.knowledgeSoundnessWithExtractor_mono h.1 herror, h.2.1,
     fun stmt tr => (h.2.2 stmt tr).mono (hbudget stmt tr)⟩
 
 /-- **Change of cost model.** Map every price of the program and the budget by a monotone additive

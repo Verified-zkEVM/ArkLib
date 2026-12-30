@@ -88,7 +88,7 @@ private theorem chosenGame_tv_le {δ : Nat} (protocol : ProtocolSpec)
       (Proof U δ protocol) Output)
     (ambImpl : QueryImpl ambient ProbComp)
     (viewSimulator : HonestVerifierSimulator ambient StmtIn protocol) (hvzkError : ℝ≥0)
-    (hvzk : R.hvzkWith (StatefulOracle.ofStateless ambImpl) inputRelation viewSimulator
+    (hvzk : R.hvzkWithSimulator (StatefulOracle.ofStateless ambImpl) inputRelation viewSimulator
       (fun _ => (hvzkError : ℝ≥0∞)))
     [SampleableType U] (bias : Codec.PathBias protocol codec)
     (hsampler : SamplesUniformPreimages codec sampler)
@@ -143,7 +143,7 @@ theorem programmedHonestGame_tv_zkSimExp_le {δ : Nat} (protocol : ProtocolSpec)
       (Proof U δ protocol) Output)
     (ambImpl : QueryImpl ambient ProbComp)
     (viewSimulator : HonestVerifierSimulator ambient StmtIn protocol) (hvzkError : ℝ≥0)
-    (hvzk : R.hvzkWith (StatefulOracle.ofStateless ambImpl) inputRelation viewSimulator
+    (hvzk : R.hvzkWithSimulator (StatefulOracle.ofStateless ambImpl) inputRelation viewSimulator
       (fun _ => (hvzkError : ℝ≥0∞)))
     [SampleableType U] (bias : Codec.PathBias protocol codec)
     (hsampler : SamplesUniformPreimages codec sampler)

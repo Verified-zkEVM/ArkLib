@@ -214,7 +214,7 @@ run_cmd do
   for decl in [``VanishingCheck.Univariate.zeroTest_perfectlyComplete,
       ``VanishingCheck.Univariate.zeroTest_rbrSoundness,
       ``VanishingCheck.Univariate.zeroTest_rbrKnowledgeSoundness,
-      ``VanishingCheck.Univariate.zeroTest_nonAdaptiveKnowledgeSoundnessWith,
+      ``VanishingCheck.Univariate.zeroTest_nonAdaptiveKnowledgeSoundnessWithExtractor,
       ``VanishingCheck.Univariate.zeroTest_nonAdaptiveKnowledgeSoundness] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

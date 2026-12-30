@@ -66,9 +66,9 @@ grinding, which would run the search at every node, or prove its completeness.
 * `Verifier.fiatShamir_knowledgeSoundness_withGrinding`,
   `Verifier.fiatShamir_knowledgeSoundness_withGrinding_of_le_bits`: Fiat–Shamir knowledge
   soundness of `V.withGrinding g Nonce` from round-by-round knowledge soundness of `V`.
-* `Verifier.fiatShamir_knowledgeSoundnessWith_withGrinding`: the same for the extractor built from
-  a knowledge state function `F` of `V`, which runs `F` along the transcript without grinding
-  (`KnowledgeStateFunction.srExtractorOfInserted`).
+* `Verifier.fiatShamir_knowledgeSoundnessWithExtractor_withGrinding`: the same for the extractor
+  built from a knowledge state function `F` of `V`, which runs `F` along the transcript without
+  grinding (`KnowledgeStateFunction.srExtractorOfInserted`).
 * `FiatShamir.prEvent_searchNonce_eq_none`: the nonce search with `T` distinct fresh nonces fails
   with probability `(1 - δ) ^ T`, where `δ` is the pass probability of the check. It holds for
   any uniform samplers of the challenges of `p.withGrinding g Nonce`.
@@ -148,7 +148,7 @@ meets the error `(Q + k) * e` with the extractor `KnowledgeStateFunction.srExtra
 which decodes the output witness and runs `F` backwards along the transcript without grinding.
 The extractor takes no error bound and runs for concrete clients. Every keyed prover query counts
 toward `Q`, including a query whose key is already in the cache. -/
-theorem Verifier.fiatShamir_knowledgeSoundnessWith_withGrinding
+theorem Verifier.fiatShamir_knowledgeSoundnessWithExtractor_withGrinding
     {inputRelation : Set (StmtIn × WitIn)}
     (D : StmtIn → Extractor.OutputDecoder
       (protocol := ProtocolSpec.narg (Path (p.withGrinding g Nonce))) (roles := plainRoles)
@@ -170,23 +170,23 @@ theorem Verifier.fiatShamir_knowledgeSoundnessWith_withGrinding
     (hcounts : ∀ key, counts (.inr (.inr key)))
     (hε : ∀ c, ε c * Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true] ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) (Q : ℕ) :
-    NARG.Verifier.knowledgeSoundnessWith (V.withGrinding g Nonce).fiatShamir
+    NARG.Verifier.knowledgeSoundnessWithExtractor (V.withGrinding g Nonce).fiatShamir
       (world.prod (.cached _)) counts inputRelation outputRelation Q D
       (F.srExtractorOfInserted (fun _ x => x.2)
         (WitOut := fun _ path => WitOut ⟨path, ()⟩) decode).toNARG ((Q + k : ℕ) * e) := by
-  apply ((V.withGrinding g Nonce).fiatShamir_knowledgeSoundness_iff_sr world counts Q
+  apply ((V.withGrinding g Nonce).fiatShamir_knowledgeSoundnessWithExtractor_iff_sr world counts Q
     inputRelation D _ _).mpr
   rw [SRExtractor.toSR_toNARG, ← F.srExtractor_ofInserted (S := Nonce)
     (Ch := fun c => (g c).Word × challengeSpec plainRoles p c) bounded (fun _ x => x.2)
     (fun c x => (g c).pass x.1) ProtocolSpec.InsertBound.withGrinding]
-  have hs := Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness
+  have hs := Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness
     (V := V.withGrinding g Nonce) (world := world) (inputRelation := inputRelation)
     (outputRelation := outputRelation) (statement := FiatShamir.srClaim D)
     (witness := FiatShamir.srWitness D) (readWitness := FiatShamir.srReadOut D)
     (WitOut := fun _ path => WitOut ⟨path, ()⟩) _
     (F.locallyBounded_ofInserted bounded _ _ ProtocolSpec.InsertBound.withGrinding) decode
     hrel hcounts Q
-  exact (V.withGrinding g Nonce).srKnowledgeSoundnessWith_mono world counts hs le_rfl
+  exact (V.withGrinding g Nonce).srKnowledgeSoundnessWithExtractor_mono world counts hs le_rfl
     (srError_le_uniform (fun c => hε c.original)
       fun path => (card_challengeNodesOn_insertMessages path).trans_le (hcount _))
 
@@ -198,8 +198,8 @@ decoder `decode` give, from a valid compiled output witness of an accepted run o
 grinding (`hrel`). Then the Fiat–Shamir transform of `V.withGrinding g Nonce` has one extractor
 with error `(Q + k) * e` at every budget `Q`, when every keyed prover query counts toward `Q`,
 including a query whose key is already in the cache. The extractor is that of
-`Verifier.fiatShamir_knowledgeSoundnessWith_withGrinding`: it decodes the output witness and runs
-the extractor of `V` backwards along the transcript without grinding. -/
+`Verifier.fiatShamir_knowledgeSoundnessWithExtractor_withGrinding`: it decodes the output witness
+and runs the extractor of `V` backwards along the transcript without grinding. -/
 theorem Verifier.fiatShamir_knowledgeSoundness_withGrinding [Nonempty world.State]
     {inputRelation : Set (StmtIn × WitIn)}
     (D : StmtIn → Extractor.OutputDecoder
@@ -223,8 +223,8 @@ theorem Verifier.fiatShamir_knowledgeSoundness_withGrinding [Nonempty world.Stat
     NARG.Verifier.knowledgeSoundness (V.withGrinding g Nonce).fiatShamir (world.prod (.cached _))
       counts inputRelation outputRelation D (fun q => (q + k : ℕ) * e) := by
   obtain ⟨F, bounded⟩ := h
-  exact ⟨_, V.fiatShamir_knowledgeSoundnessWith_withGrinding world counts D F bounded decode hrel
-    hcounts hε hcount⟩
+  exact ⟨_, V.fiatShamir_knowledgeSoundnessWithExtractor_withGrinding world counts D F bounded
+    decode hrel hcounts hε hcount⟩
 
 /-- **Fiat–Shamir knowledge soundness with grinding, minimum bit count.** With `ε c ≤ e` and a
 pass probability `Pr[(g c).pass w]` of at most `(2 ^ bits)⁻¹` at every challenge node of `p`, and

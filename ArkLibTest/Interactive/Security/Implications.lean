@@ -23,8 +23,8 @@ open scoped ENNReal
 
 
 -- These ordinary imports expose both non-adaptive specialization lemmas for plain verifiers.
-#check Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessUsing
-#check Verifier.validAcceptance_iff_validAcceptanceUsing
+#check Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessWithRun
+#check Verifier.validAcceptance_iff_validAcceptanceWithRun
 
 #check runPrefixChallenges_eq_run
 #check prEvent_runPrefixChallenges_le
@@ -849,10 +849,10 @@ example {m : Type → Type 1} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) (fresh : FreshChallenges H draw)
     (h : rbrSoundnessUsing plainRoles protocol inputLanguage
-      (V.validAcceptanceWith ⟨fun q => H (.inl q)⟩ outputLanguage)
+      (V.validAcceptanceWithHandler ⟨fun q => H (.inl q)⟩ outputLanguage)
         draw ε) :
-    V.nonAdaptiveSoundnessWith H inputLanguage outputLanguage (∑' c, ε c) :=
-  Verifier.nonAdaptiveSoundnessWith_of_rbrSoundnessUsing_tsum fresh h
+    V.nonAdaptiveSoundnessWithHandler H inputLanguage outputLanguage (∑' c, ε c) :=
+  Verifier.nonAdaptiveSoundnessWithHandler_of_rbrSoundnessUsing_tsum fresh h
 
 /-- The optional handler keeps the challenge draw separate from ambient failure. -/
 def optionalHandler : QueryImpl (counter + challengeSpec plainRoles coin) (OptionT ProbComp) :=
@@ -872,7 +872,7 @@ def optionalVerifier : Verifier counter coin Bool Nat where
 
 /-- The optional verifier has the same acceptance condition as the counter verifier. -/
 theorem optionalAcceptance (stmt : Bool) (tr : Transcript coin) :
-    optionalVerifier.validAcceptanceWith optionalAmbient anyOutput.language
+    optionalVerifier.validAcceptanceWithHandler optionalAmbient anyOutput.language
       stmt tr ↔
       coinVerifier.validAcceptance tick stmt tr
         anyOutput.language := by
@@ -882,14 +882,14 @@ theorem optionalAcceptance (stmt : Bool) (tr : Transcript coin) :
   have key : simulateQ optionalAmbient (optionalVerifier.verify stmt
       ⟨x, ⟨⟩⟩).run =
         (pure (if (stmt || x) = true then some 0 else none) : OptionT ProbComp (Option Nat)) := rfl
-  rw [Verifier.validAcceptanceWith, Verifier.validAcceptanceUsing, key, prEvent_pure]
+  rw [Verifier.validAcceptanceWithHandler, Verifier.validAcceptanceWithRun, key, prEvent_pure]
   cases stmt <;> cases x <;>
     simp [anyOutput]
 
 /-- The one-challenge certificate applies to the optional handler without a state encoding. -/
 theorem optional_rbrSoundnessUsing :
     rbrSoundnessUsing plainRoles coin (boolRelation.language)
-      (optionalVerifier.validAcceptanceWith optionalAmbient anyOutput.language) draw
+      (optionalVerifier.validAcceptanceWithHandler optionalAmbient anyOutput.language) draw
       (fun _ => 1 / 2) := by
   obtain ⟨F, hF⟩ := coin_rbrSoundnessUsing
   refine ⟨{
@@ -902,10 +902,10 @@ theorem optional_rbrSoundnessUsing :
 
 /-- Generic soundness applies in `OptionT ProbComp`, where ambient queries lose mass. -/
 theorem optional_nonAdaptiveSoundness :
-    optionalVerifier.nonAdaptiveSoundnessWith optionalHandler
+    optionalVerifier.nonAdaptiveSoundnessWithHandler optionalHandler
       boolRelation.language anyOutput.language (1 / 2) := by
   simpa only [one_nsmul] using
-    Verifier.nonAdaptiveSoundnessWith_of_rbrSoundnessUsing_uniform optionalHandler_fresh
+    Verifier.nonAdaptiveSoundnessWithHandler_of_rbrSoundnessUsing_uniform optionalHandler_fresh
       optional_rbrSoundnessUsing
       (fun _ => le_rfl) coin_card
 
@@ -1023,10 +1023,10 @@ run_cmd do
       ``Interactive.Verifier.prEvent_run_le_of_local,
       ``Interactive.Verifier.prEvent_run_le_of_escape,
       ``Interactive.OracleVerifier.prEvent_run_le_of_escape,
-      ``Interactive.Verifier.nonAdaptiveSoundnessUsing_of_localSoundness,
-      ``Interactive.Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessUsing,
-      ``Interactive.Verifier.validAcceptance_iff_validAcceptanceUsing,
-      ``Interactive.Verifier.nonAdaptiveSoundnessWith_of_rbrSoundnessUsing,
+      ``Interactive.Verifier.nonAdaptiveSoundnessWithRun_of_localSoundness,
+      ``Interactive.Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessWithRun,
+      ``Interactive.Verifier.validAcceptance_iff_validAcceptanceWithRun,
+      ``Interactive.Verifier.nonAdaptiveSoundnessWithHandler_of_rbrSoundnessUsing,
       ``Interactive.ImplicationsTests.optional_nonAdaptiveSoundness,
       ``Interactive.ImplicationsTests.optionalAmbient_mass,
       ``Interactive.ImplicationsTests.EmptyResponse.interpreted_action,

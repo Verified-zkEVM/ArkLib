@@ -72,7 +72,7 @@ scheme or its compiler theorem has been formalized.
   specialization of the paper's experiment. With the named extractor
   `KnowledgeStateFunction.srExtractor`, which runs the backward maps along the completed
   transcript as in Construction B.5, the bound is
-  `Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`. Its witness interface is
+  `Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness`. Its witness interface is
   narrower: one input witness type and a decoded output witness. The closed-oracle form has a
   partial counterpart through `OracleVerifier.toPlain` and
   `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness`. See the

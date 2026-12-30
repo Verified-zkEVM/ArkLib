@@ -200,8 +200,8 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
       (liftExtractor firstMessage) ⟨stmt, cheatK⟩
       {z | (knowledgeOutputDecoder (pSpec := twoWay)).judgement.valid relOut z.2.1 ∧
         ∀ wit ∈ z.2.2, (z.1, wit) ∉ relIn} ≤ ε :=
-  ((nonAdaptiveKnowledgeSoundnessWith_iff world lastIfTrue relIn relOut firstMessage ε).mpr h
-    ⟨stmt, cheatK⟩).2.2
+  ((nonAdaptiveKnowledgeSoundnessWithExtractor_iff world lastIfTrue relIn relOut firstMessage ε).mpr
+    h ⟨stmt, cheatK⟩).2.2
 
 private def firstMessageCoinFree : _root_.Extractor.Straightline []ₒ Nat Nat Nat twoWay :=
   fun _ _ tr _ _ => pure (show Nat from tr 0)
@@ -218,7 +218,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
       (liftExtractor firstMessageCoinFree.withCoins) ⟨stmt, cheatK⟩
       {z | (knowledgeOutputDecoder (pSpec := twoWay)).judgement.valid relOut z.2.1 ∧
         ∀ wit ∈ z.2.2, (z.1, wit) ∉ relIn} ≤ ε :=
-  (nonAdaptiveKnowledgeSoundnessWith_of_legacy world lastIfTrue h ⟨stmt, cheatK⟩).2.2
+  (nonAdaptiveKnowledgeSoundnessWithExtractor_of_legacy world lastIfTrue h ⟨stmt, cheatK⟩).2.2
 
 /-- Interaction-layer knowledge soundness of `lastIfTrue`, embedded. -/
 def coreKnowledge (samples : ∀ i, SampleableType (twoWay.Challenge i))

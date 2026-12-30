@@ -13,7 +13,8 @@ public import ArkLib.Interactive.Security.KnowledgeSoundness
 
 This is the second file in the reading order of the `StateRestoration` folder, after `Game` and
 before `OfRoundByRound`. It states soundness (`Verifier.srSoundness`) and knowledge soundness
-(`Verifier.srKnowledgeSoundness` and `Verifier.srKnowledgeSoundnessWith`) for the game of `Game`.
+(`Verifier.srKnowledgeSoundness` and `Verifier.srKnowledgeSoundnessWithExtractor`) for the game of
+`Game`.
 
 The adaptive model restricts the prover by its query budget. Completion and verification run
 after the prover, and extraction continues from the state left by verification.
@@ -166,7 +167,7 @@ joint distribution of the statement and outcome. The probability of an
 accepted output with a valid decoded witness and no valid extracted witness is at most `ε`. The
 definition places no resource bound on `E`. `Verifier.srKnowledgeSoundnessWithResources` bounds
 the declared operations of a program that `E` realizes. That bound is not a running-time bound. -/
-def Verifier.srKnowledgeSoundnessWith (inputRelation : Set (StmtIn × WitIn))
+def Verifier.srKnowledgeSoundnessWithExtractor (inputRelation : Set (StmtIn × WitIn))
     (outputRelation : Set (StmtOut × DecodedWit))
     (statement : (obs : RunOutcome) → Option StmtOut)
     (witness : ∀ stmt path, TranscriptAt plainRoles protocol path → StmtOut →
@@ -174,7 +175,7 @@ def Verifier.srKnowledgeSoundnessWith (inputRelation : Set (StmtIn × WitIn))
     (readWitness : ∀ stmt path, StmtOut → DecodedWit → WitOut stmt path)
     (E : SRExtractor ambient StmtIn protocol WitIn WitOut) (queryBound : ℕ)
       (ε : ℝ≥0∞) : Prop :=
-  AdversaryModel.knowledgeSoundnessWith (V.srModel world counts queryBound) inputRelation
+  AdversaryModel.knowledgeSoundnessWithExtractor (V.srModel world counts queryBound) inputRelation
     outputRelation
     (fun _ => SROutcome.outputJudgement statement witness)
     (V.srExtractionInterface world counts queryBound witness readWitness) E ε
@@ -205,12 +206,12 @@ variable {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut 
   {q q' : ℕ} {ε ε' : ℝ≥0∞}
 
 /-- The same extractor works for a smaller prover budget and a larger knowledge error. -/
-theorem Verifier.srKnowledgeSoundnessWith_mono {E : SRExtractor ambient StmtIn protocol
+theorem Verifier.srKnowledgeSoundnessWithExtractor_mono {E : SRExtractor ambient StmtIn protocol
     WitIn WitOut}
-    (h : V.srKnowledgeSoundnessWith world counts inputRelation outputRelation statement witness
-      readWitness E q ε)
+    (h : V.srKnowledgeSoundnessWithExtractor world counts inputRelation outputRelation statement
+      witness readWitness E q ε)
     (hq : q' ≤ q) (hε : ε ≤ ε') :
-    V.srKnowledgeSoundnessWith world counts inputRelation outputRelation statement witness
+    V.srKnowledgeSoundnessWithExtractor world counts inputRelation outputRelation statement witness
       readWitness E q' ε' := by
   intro adv
   obtain ⟨hm, hc, hb⟩ := h ⟨adv.val, adv.property.mono hq⟩
@@ -224,6 +225,6 @@ theorem Verifier.srKnowledgeSoundness_mono
     V.srKnowledgeSoundness world counts inputRelation outputRelation statement witness readWitness
       q' ε' := by
   obtain ⟨E, hE⟩ := h
-  exact ⟨E, V.srKnowledgeSoundnessWith_mono world counts hE hq hε⟩
+  exact ⟨E, V.srKnowledgeSoundnessWithExtractor_mono world counts hE hq hε⟩
 
 end Interactive

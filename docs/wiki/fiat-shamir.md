@@ -298,12 +298,12 @@ along every protocol branch. `HonestBudget.runProverFromStartTagged_bound` adds
 
 ### Adaptive zero knowledge
 
-`Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith` in
+`Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator` in
 `ZeroKnowledge.lean` adapts [CO25, Theorem 7.1] to a single-proof adaptive game;
-`duplexSpongeFiatShamir_zeroKnowledgeWith_of_chooserBound` exposes the chooser-only query bound
-without constraining the distinguisher's second stage, and `duplexSpongeFiatShamir_zeroKnowledge`
-packages the single `Q`-independent simulator as `NARG.zeroKnowledge` (matching
-[CO25, Definition 7.4]). The theorem uses a stateless ambient handler
+`duplexSpongeFiatShamir_zeroKnowledgeWithSimulator_of_chooserBound` exposes the chooser-only query
+bound without constraining the distinguisher's second stage, and
+`duplexSpongeFiatShamir_zeroKnowledge` packages the single `Q`-independent simulator as
+`NARG.zeroKnowledge` (matching [CO25, Definition 7.4]). The theorem uses a stateless ambient handler
 (`StatefulOracle.ofStateless ambImpl`, which excludes stateful or programmable random-oracle IOPs
 such as BCS/WHIR/leanVM and multi-proof adaptive signing queries), an honest-verifier simulator, a
 uniform salt, and uniform decoder preimages. The codec must satisfy `NondegenerateRounds` along
@@ -314,10 +314,10 @@ honest-verifier error and the total decoder bias to the first-hybrid bound cappe
 
 The first hybrid also admits a full-salt estimate
 `min 1 (Q / |U|^δ + (Q + H)² / |U|^C)`.
-`Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_fullSalt` (and its existential form
+`Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator_fullSalt` (and its existential form
 `duplexSpongeFiatShamir_zeroKnowledge_fullSalt`) takes its minimum with the
 first-block estimate. For a protocol starting with a prover message and an empty salt,
-`Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_firstMessageBound` (and
+`Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator_firstMessageBound` (and
 `duplexSpongeFiatShamir_zeroKnowledge_firstMessageBound`) uses
 `min 1 (Q * μ + (Q + H)² / |U|^C)` when every first-message value has probability at most
 `μ` on each related input. Both estimates use the full encoded prefix, including across
@@ -333,10 +333,10 @@ failure of the source simulator.
 
 `Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir_soundness`, in
 `DuplexSponge/Soundness.lean`, is adapted from [CO25, Theorem 6.1].
-`Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith` and its `_of_sr`
-corollary, in `DuplexSponge/KnowledgeSoundness.lean`, are adapted from the straight-line case of
-[CO25, Theorem 6.2] (with no extractor running-time bound). Knowledge soundness also needs every
-verifier message to have positive encoded length. The proof uses a static codec
+`Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWithExtractor` and its
+`_of_sr` corollary, in `DuplexSponge/KnowledgeSoundness.lean`, are adapted from the straight-line
+case of [CO25, Theorem 6.2] (with no extractor running-time bound). Knowledge soundness also needs
+every verifier message to have positive encoded length. The proof uses a static codec
 (`Interactive.DuplexSponge.StaticCodec`) with rate-aligned verifier messages and a per-position
 decoder bias. The compiler itself takes a general protocol tree. The premise concerns the salted
 verifier `Interactive.DuplexSponge.prependSaltVerifier V δ`, which receives one salt as its first

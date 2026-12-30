@@ -118,7 +118,8 @@ entry says so, the specification is not claimed to be executable.
 - **Spartan** ([`ProofSystem/Spartan/`](ArkLib/ProofSystem/Spartan/)): Spartan
   for R1CS on the interaction layer, written as one `protocol` block, `Spartan.spartan`, with
   `Spartan.spartan_perfectlyComplete`, `Spartan.spartan_rbrKnowledgeSoundness`,
-  `Spartan.spartan_nonAdaptiveSoundness` and `Spartan.spartan_nonAdaptiveKnowledgeSoundness`, the last two with error
+  `Spartan.spartan_nonAdaptiveSoundness` and
+  `Spartan.spartan_nonAdaptiveKnowledgeSoundnessWithExtractor`. The last two theorems give error
   `(4 ℓ_m + 2 ℓ_n + 1) / |R|` over a finite field. The knowledge-soundness extractor is
   `Spartan.spartanStraightLineExtractor`. The block takes power-of-two R1CS sizes. ArkLib
   deleted the legacy seven-stage oracle reduction (`Spartan.oracleReduction`).
@@ -128,8 +129,8 @@ entry says so, the specification is not claimed to be executable.
   `Plonk.circuitRelation`. Over a finite field with `N` rows and uniform challenges:
   `Plonk.plonk_completeness`, with error `3N / |F|`; `Plonk.plonk_rbrKnowledgeSoundness`, with
   the error of each challenge node; `Plonk.plonk_nonAdaptiveSoundness` and
-  `Plonk.plonk_nonAdaptiveKnowledgeSoundnessWith`, with error `(7N - 3) / |F|`; and the same theorems for
-  `Plonk.plonkCircuit`. The prover, the verifier, the sampler and the extractors
+  `Plonk.plonk_nonAdaptiveKnowledgeSoundnessWithExtractor`, with error `(7N - 3) / |F|`; and the
+  same theorems for `Plonk.plonkCircuit`. The prover, the verifier, the sampler and the extractors
   `Plonk.plonkExtractor` and `Plonk.plonkCircuitExtractor` are executable.
 - **Toy problem** ([`ProofSystem/ToyProblem/`](ArkLib/ProofSystem/ToyProblem/)):
   `ToyProblem.Spec.oracleReduction_perfectCompleteness`;

@@ -321,8 +321,8 @@ with the round-trip law that parsing an encoded message returns that message.
   soundness error \(\IPSRKnowledgeSoundnessError\) of the salted verifier, for the extractor built
   from a state-restoration extractor.
   \lean{Interactive.DuplexSponge.prEvent_extractionProgram_duplexSpongeFiatShamir_le,
-    Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith,
-    Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith_of_sr}
+    Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWithExtractor,
+    Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWithExtractor_of_sr}
   \leanok
   \uses{def:dsfs_interaction_extractor, def:dsfs_interaction_soundness_budget,
     def:dsfs_interaction_salted_verifier}
@@ -346,7 +346,7 @@ with the round-trip law that parsing an encoded message returns that message.
     \item The theorem covers straight-line (non-rewinding) extractors only (the non-rewinding
       corollary of \cite[Theorem~6.2]{CO25}, rather than its rewinding case). The headline extractor
       \texttt{d2sExtractor} makes no public sponge query and forwards only \(E\)'s ambient queries,
-      while \texttt{NARG.Verifier.knowledgeSoundnessWith} is unmeasured (no running-time or
+      while \texttt{NARG.Verifier.knowledgeSoundnessWithExtractor} is unmeasured (no running-time or
       resource-cost bound, and no standalone ambient-query or private-coin bound lemma is stated
       for \texttt{d2sExtractor}).
       Moreover, \cite[Definition~3.6]{CO25} defines a deterministic extractor without the

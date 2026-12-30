@@ -173,7 +173,7 @@ soundness.** Let `M` be a locally bounded measured knowledge state function of `
 `world.impl` with node errors `ε` under uniform challenges, and stage budgets at most `rootBound`,
 `stepBound` and `leafBound`. Let `decodeProgram` compute `decode` within `decodeBound stmt` on
 every transcript, let every transcript have at most `moves` moves, and let `decode` satisfy the
-condition `hrel` of `Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`.
+condition `hrel` of `Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness`.
 
 Then the one extractor `M.srExtractor decode` makes `V` state-restoration knowledge sound at every
 query budget `Q`, with the error of `OfRoundByRound`. It returns the run of
@@ -196,8 +196,8 @@ theorem Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness
       (fun Q => Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c)
       (M.srProgram decodeProgram)
       (fun _ stmt => decodeBound stmt + (leafBound + moves • stepBound + rootBound)) :=
-  ⟨fun Q => srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness M.toKnowledgeStateFunction bounded
-      decode hrel hcounts Q,
+  ⟨fun Q => srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness M.toKnowledgeStateFunction
+      bounded decode hrel hcounts Q,
     M.srExtractor_realizedBy decodeProgram,
     fun stmt path view => (M.srProgram_costAtMost decodeProgram budget hdecode hmoves stmt path
       view).costWithin _⟩

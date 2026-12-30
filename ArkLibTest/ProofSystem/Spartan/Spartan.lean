@@ -244,17 +244,17 @@ example : (13 / 17 : ℝ≥0∞) < 1 := by
 /-- **Knowledge soundness at this instance**, with the total decoder `unitDecoder`, the
 straight-line extractor and error `13 / 17`. The runs in which the verifier accepts and the
 first-message table fails R1CS for the instance have probability at most `13 / 17`. -/
-example : (Choreo.oracleVerifier (spartan F pp)).nonAdaptiveKnowledgeSoundnessWith
+example : (Choreo.oracleVerifier (spartan F pp)).nonAdaptiveKnowledgeSoundnessWithExtractor
     (.ofStateless ⟨Choreo.uniformDraw (spartanProtocolSpec F pp)⟩)
     {q | r1csRelation F pp q.1 q.2} Set.univ unitDecoder (spartanStraightLineExtractor F pp)
     (13 / 17) := by
   rw [← error_eq]
-  exact spartan_nonAdaptiveKnowledgeSoundness F pp unitDecoder
+  exact spartan_nonAdaptiveKnowledgeSoundnessWithExtractor F pp unitDecoder
 
 -- The three theorems rest on the standard axioms only. The check accepts any subset of them.
 run_cmd do
   for decl in [``Spartan.spartan_rbrKnowledgeSoundness, ``Spartan.spartan_extractAlong,
-      ``Spartan.spartan_nonAdaptiveKnowledgeSoundness] do
+      ``Spartan.spartan_nonAdaptiveKnowledgeSoundnessWithExtractor] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"

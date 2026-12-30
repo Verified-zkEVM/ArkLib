@@ -168,7 +168,7 @@ example : (fun obs : Record => (obs.path.1, obs.verdict.map Sigma.fst)) <$>
     srGame branchVerifier (bounded true).val = pure (true, some true) := rfl
 
 example (E : SRExtractor emptySpec Unit protocolSpec Unit Payload)
-    (h : branchVerifier.srKnowledgeSoundnessWith world counts input branchOutput claim
+    (h : branchVerifier.srKnowledgeSoundnessWithExtractor world counts input branchOutput claim
       branchDecode (fun _ _ _ w => w) E 0 0) :
     branchVerifier.srKnowledgeSoundness world counts input branchOutput claim branchDecode
       (fun _ _ _ w => w) 0 0 :=
@@ -269,8 +269,8 @@ private theorem bad_probability (payload : Bool) :
 
 /-- At budget zero, one half is the sharp SR knowledge error for the failing extractor. -/
 example (ε : ℝ≥0∞) :
-    accept.srKnowledgeSoundnessWith world counts input output (SROutcome.verdict : Record → _)
-      decode (fun _ _ _ _ => ()) failExtract 0 ε ↔ 1 / 2 ≤ ε := by
+    accept.srKnowledgeSoundnessWithExtractor world counts input output
+      (SROutcome.verdict : Record → _) decode (fun _ _ _ _ => ()) failExtract 0 ε ↔ 1 / 2 ≤ ε := by
   let : MeasurableSpace Result := ⊤
   have hbad : MeasurableSet {z : Result | bad z} := MeasurableSpace.measurableSet_top
   have hmeasure (adv : SRProver emptySpec Unit protocolSpec Payload) :

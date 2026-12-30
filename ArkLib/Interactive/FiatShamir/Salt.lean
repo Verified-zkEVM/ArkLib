@@ -38,8 +38,8 @@ one whose challenge makes the verifier accept.
   round-by-round soundness of `V`.
 * `Verifier.fiatShamir_knowledgeSoundness_ignoreSalt`: Fiat–Shamir knowledge soundness of
   `V.ignoreSalt S` from round-by-round knowledge soundness of `V`.
-* `Verifier.fiatShamir_knowledgeSoundnessWith_ignoreSalt`: the same for the extractor built from a
-  knowledge state function `F` of `V`, which runs `F` along the transcript without salts
+* `Verifier.fiatShamir_knowledgeSoundnessWithExtractor_ignoreSalt`: the same for the extractor built
+  from a knowledge state function `F` of `V`, which runs `F` along the transcript without salts
   (`KnowledgeStateFunction.srExtractorOfInserted`).
 
 ## References
@@ -102,7 +102,7 @@ extractor `KnowledgeStateFunction.srExtractorOfInserted`, which decodes the outp
 `F` backwards along the transcript without salts. The extractor takes no error bound and runs for
 concrete clients. Every keyed prover query counts toward `Q`, including a query whose key is
 already in the cache. -/
-theorem Verifier.fiatShamir_knowledgeSoundnessWith_ignoreSalt
+theorem Verifier.fiatShamir_knowledgeSoundnessWithExtractor_ignoreSalt
     {inputRelation : Set (StmtIn × WitIn)}
     (D : StmtIn → Extractor.OutputDecoder (protocol := ProtocolSpec.narg (Path (p.salt S)))
       (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut) StmtOut DecodedWit)
@@ -122,22 +122,23 @@ theorem Verifier.fiatShamir_knowledgeSoundnessWith_ignoreSalt
         relOut stmt (Transcript.unsalt tr) t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) (Q : ℕ) :
-    NARG.Verifier.knowledgeSoundnessWith (V.ignoreSalt S).fiatShamir (world.prod (.cached _))
-      counts inputRelation outputRelation Q D
+    NARG.Verifier.knowledgeSoundnessWithExtractor (V.ignoreSalt S).fiatShamir
+      (world.prod (.cached _)) counts inputRelation outputRelation Q D
       (F.srExtractorOfInserted (fun _ x => x)
         (WitOut := fun _ path => WitOut ⟨path, ()⟩) decode).toNARG ((Q + k : ℕ) * e) := by
-  apply ((V.ignoreSalt S).fiatShamir_knowledgeSoundness_iff_sr world counts Q inputRelation D
-    _ _).mpr
+  apply ((V.ignoreSalt S).fiatShamir_knowledgeSoundnessWithExtractor_iff_sr world counts Q
+    inputRelation D _ _).mpr
   rw [SRExtractor.toSR_toNARG, ← F.srExtractor_ofInserted (S := S)
     (Ch := challengeSpec plainRoles p) bounded (fun _ x => x) (fun _ _ => true)
     ProtocolSpec.InsertBound.salt]
-  have hs := Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness (V := V.ignoreSalt S)
+  have hs := Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness
+    (V := V.ignoreSalt S)
     (world := world) (inputRelation := inputRelation) (outputRelation := outputRelation)
     (statement := FiatShamir.srClaim D) (witness := FiatShamir.srWitness D)
     (readWitness := FiatShamir.srReadOut D) (WitOut := fun _ path => WitOut ⟨path, ()⟩)
     _ (F.locallyBounded_ofInserted bounded _ _ ProtocolSpec.InsertBound.salt) decode hrel
     hcounts Q
-  exact (V.ignoreSalt S).srKnowledgeSoundnessWith_mono world counts hs le_rfl
+  exact (V.ignoreSalt S).srKnowledgeSoundnessWithExtractor_mono world counts hs le_rfl
     (srError_le_uniform (fun c => hε c.unsalt)
       fun path => (card_challengeNodesOn_insertMessages path).trans_le (hcount _))
 
@@ -148,8 +149,8 @@ witness of an accepted run of `V.ignoreSalt S` on `tr`, a witness that satisfies
 transcript without salts (`hrel`). Then the Fiat–Shamir transform of `V.ignoreSalt S` has one
 extractor with error `(Q + k) * e` at every budget `Q`, when every keyed prover query counts toward
 `Q`, including a query whose key is already in the cache. The extractor is that of
-`Verifier.fiatShamir_knowledgeSoundnessWith_ignoreSalt`: it decodes the output witness and runs
-the extractor of `V` backwards along the transcript without salts. -/
+`Verifier.fiatShamir_knowledgeSoundnessWithExtractor_ignoreSalt`: it decodes the output witness and
+runs the extractor of `V` backwards along the transcript without salts. -/
 theorem Verifier.fiatShamir_knowledgeSoundness_ignoreSalt [Nonempty world.State]
     {inputRelation : Set (StmtIn × WitIn)}
     (D : StmtIn → Extractor.OutputDecoder (protocol := ProtocolSpec.narg (Path (p.salt S)))
@@ -171,7 +172,7 @@ theorem Verifier.fiatShamir_knowledgeSoundness_ignoreSalt [Nonempty world.State]
     NARG.Verifier.knowledgeSoundness (V.ignoreSalt S).fiatShamir (world.prod (.cached _)) counts
       inputRelation outputRelation D (fun q => (q + k : ℕ) * e) := by
   obtain ⟨F, bounded⟩ := h
-  exact ⟨_, V.fiatShamir_knowledgeSoundnessWith_ignoreSalt world counts D F bounded decode hrel
-    hcounts hε hcount⟩
+  exact ⟨_, V.fiatShamir_knowledgeSoundnessWithExtractor_ignoreSalt world counts D F bounded decode
+    hrel hcounts hε hcount⟩
 
 end Interactive

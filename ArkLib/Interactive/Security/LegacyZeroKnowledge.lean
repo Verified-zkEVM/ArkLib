@@ -264,13 +264,13 @@ theorem honestVerifierView_embedReduction [∀ i, Fintype (pSpec.Challenge i)]
 
 /-- Encoding a legacy simulator's transcript and running the embedded verifier's logged
 decision preserves the legacy simulator's error bound under the stateless handler. -/
-theorem hvzkWith_embedReduction [∀ i, Fintype (pSpec.Challenge i)]
+theorem hvzkWithSimulator_embedReduction [∀ i, Fintype (pSpec.Challenge i)]
     [∀ i, Inhabited (pSpec.Challenge i)] (impl : QueryImpl ambient ProbComp)
     (R : _root_.Reduction ambient StmtIn W T U pSpec)
     (sim : _root_.Reduction.HonestVerifierSimulator StmtIn pSpec) (rel : Set (StmtIn × W))
     (error : StmtIn → ℝ≥0∞)
     (h : _root_.Reduction.honestVerifierZeroKnowledgeWithSimulator impl R.prover sim rel error) :
-    (embedReduction R).hvzkWith (.ofStateless impl) rel
+    (embedReduction R).hvzkWithSimulator (.ofStateless impl) rel
       (fun stmt => some <$> (sim stmt >>= encodeVerifierView impl R stmt)) error := by
   intro stmt wit hw
   apply le_trans _ (h stmt wit hw)

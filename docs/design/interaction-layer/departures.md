@@ -149,12 +149,12 @@ path data and output maps rather than a run.
   give `embedOracleVerifier_rbrSoundnessUsing`, `rbrSoundness_of_embedOracleVerifier`,
   `embedOracleVerifier_rbrKnowledgeSoundnessUsing` and
   `rbrKnowledgeSoundness_of_embedOracleVerifier`.
-- `oracleNonAdaptiveKnowledgeSoundnessWith_iff` and `oracleNonAdaptiveKnowledgeSoundness_iff` transfer straight-line
-  knowledge soundness, with the same relations, error, rejection semantics and explicit
-  extraction failure. They rest on the logged form of the oracle correspondence
-  (`runEq_ambientLogged_oracleProver`, `oracleExtractionGame_embed`): specialized to legacy spec
-  `[]ₒ`, the decoded transcript, outputs and (empty) shared-oracle logs agree with the legacy
-  knowledge game.
+- `oracleNonAdaptiveKnowledgeSoundnessWithExtractor_iff` and
+  `oracleNonAdaptiveKnowledgeSoundness_iff` transfer straight-line knowledge soundness, with the
+  same relations, error, rejection semantics and explicit extraction failure. They rest on the
+  logged form of the oracle correspondence (`runEq_ambientLogged_oracleProver`,
+  `oracleExtractionGame_embed`): specialized to legacy spec `[]ₒ`, the decoded transcript, outputs
+  and (empty) shared-oracle logs agree with the legacy knowledge game.
 - `OracleMap.ofLegacySimulation` turns a legacy output-oracle simulation into an oracle map, and
   `legacyOutputMap` is defined through it.
 

@@ -89,13 +89,13 @@ variable {WitOut : Transcript (ProtocolSpec.narg ProofType) → Type}
 statement and outcome. The probability of a valid output witness decoded for
 that statement and no valid extracted input witness is at most `ε`. The extractor can use private
 coins, query the shared world and read both parties' public logs. -/
-def knowledgeSoundnessWith
+def knowledgeSoundnessWithExtractor
     (decoder : StmtIn → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       (WitOut := WitOut)
       StmtOut DecodedWit)
     (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn WitOut)
     (ε : ℝ≥0∞) : Prop :=
-  Interactive.Verifier.knowledgeSoundnessWith V world
+  Interactive.Verifier.knowledgeSoundnessWithExtractor V world
     (fun adv : BoundedProver ambient StmtIn ProofType ProverOut counts queryBound => adv.val)
     inputRelation outputRelation decoder E ε
 
@@ -106,8 +106,8 @@ def knowledgeSoundness
       Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
         StmtOut DecodedWit)
     (error : ℕ → ℝ≥0∞) : Prop :=
-  ∃ E, ∀ queryBound, knowledgeSoundnessWith V world counts inputRelation outputRelation queryBound
-    decoder E
+  ∃ E, ∀ queryBound, knowledgeSoundnessWithExtractor V world counts inputRelation outputRelation
+    queryBound decoder E
     (error queryBound)
 
 /-- The output relation for unit-output proofs. The accepting verdict `()` has witness `()` at
@@ -119,13 +119,13 @@ abbrev proofOutput : Set (Unit × Unit) :=
 statement and outcome. The probability that the verifier accepts and `E`
 returns no valid input witness is at most `ε`. The decoder supplies the canonical unit witness for
 every accepting verdict. -/
-def proofKnowledgeSoundnessWith
+def proofKnowledgeSoundnessWithExtractor
     (V : NARG.Verifier ambient StmtIn ProofType Unit)
     (world : StatefulOracle unifSpec ambient) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
     {WitIn : Type} (inputRelation : Set (StmtIn × WitIn)) (queryBound : ℕ)
     (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn (fun _ => Unit))
     (ε : ℝ≥0∞) : Prop :=
-  knowledgeSoundnessWith (ProverOut := fun _ => Unit) V world counts inputRelation
+  knowledgeSoundnessWithExtractor (ProverOut := fun _ => Unit) V world counts inputRelation
     proofOutput
     queryBound (fun _ => ⟨fun _ _ => some (), fun _ _ _ => some (), fun _ _ _ => ()⟩) E ε
 
@@ -135,7 +135,7 @@ def proofKnowledgeSoundness
     (V : NARG.Verifier ambient StmtIn ProofType Unit)
     (world : StatefulOracle unifSpec ambient) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
     {WitIn : Type} (inputRelation : Set (StmtIn × WitIn)) (error : ℕ → ℝ≥0∞) : Prop :=
-  ∃ E, ∀ queryBound, proofKnowledgeSoundnessWith V world counts inputRelation queryBound E
+  ∃ E, ∀ queryBound, proofKnowledgeSoundnessWithExtractor V world counts inputRelation queryBound E
     (error queryBound)
 
 end Verifier
