@@ -253,9 +253,7 @@ theorem foldZeroTest_nonAdaptiveSoundness :
     (zeroLanguage R d)
     Set.univ (foldZeroDraw R d) (foldZeroErr R d) (foldZeroBad R d) foldZeroBad_bounded
     fun x _ tr hchecks _ => foldZeroBad_occurs x tr hchecks
-  rw [OracleVerifier.nonAdaptiveSoundnessUsing, OracleVerifier.nonAdaptiveSoundness_iff] at hs ⊢
-  intro ProverOut stmt hlang p
-  exact (hs ProverOut stmt hlang p).trans iSup_sum_foldZeroErr_le
+  exact OracleVerifier.nonAdaptiveSoundnessWithOracle_mono hs iSup_sum_foldZeroErr_le
 
 /-! ### Over `ZMod 5` -/
 

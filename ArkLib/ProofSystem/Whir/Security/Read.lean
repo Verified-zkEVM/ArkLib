@@ -100,6 +100,13 @@ def readInRel : Set ((ReadStmt R × B.Data) × (Fin (2 ^ (k' + c')) → F)) :=
   {q | q ∈ CandidateRel C' k' A' gword (fun y => y.1.claims) ∧
     ∀ p ∈ q.1.1.positions, C₀.enc q.2 p = vword q.1 p}
 
+@[simp]
+theorem mem_readInRel_iff (x : ReadStmt R × B.Data) (m : Fin (2 ^ (k' + c')) → F) :
+    (x, m) ∈ readInRel R C' A' gword C₀ vword ↔
+      (x, m) ∈ CandidateRel C' k' A' gword (fun y => y.1.claims) ∧
+        ∀ p ∈ x.1.positions, C₀.enc m p = vword x p :=
+  Iff.rfl
+
 omit [DecidableEq F] in
 /-- The set of pairs whose candidate satisfies the extended list of claims,
 including the claims for the read columns. -/

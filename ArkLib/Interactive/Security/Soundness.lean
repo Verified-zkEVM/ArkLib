@@ -465,6 +465,20 @@ theorem nonAdaptiveSoundness_iff
       evalDist_map_apply _ measurable_from_top (MeasurableSpace.measurableSet_top)]
     exact bound
 
+/-- For any stateful challenge oracle, non-adaptive soundness holds at every larger error. -/
+theorem nonAdaptiveSoundnessWithOracle_mono
+    {V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles}
+    {oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol)}
+    {inputLanguage : Set (StmtIn × inputOracles.Data)}
+    {outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)}
+    {ε ε' : ℝ≥0∞}
+    (h : V.nonAdaptiveSoundnessWithOracle oracle inputLanguage outputLanguage ε)
+    (hε : ε ≤ ε') :
+    V.nonAdaptiveSoundnessWithOracle oracle inputLanguage outputLanguage ε' := by
+  rw [nonAdaptiveSoundness_iff] at h ⊢
+  intro ProverOut stmt hlang prover
+  exact (h ProverOut stmt hlang prover).trans hε
+
 /-- Non-adaptive soundness of an oracle verifier is `AdversaryModel.soundness` for its
 non-adaptive model `V.nonAdaptiveModel oracle`, for every prover output type. -/
 theorem nonAdaptiveSoundness_iff_nonAdaptiveModel

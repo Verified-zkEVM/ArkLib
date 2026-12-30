@@ -135,8 +135,8 @@ round-by-round error charged to each challenge of that line, where $q = |\mathbb
     \]
     Under the assumptions of Theorem~\ref{thm:spartan_rbr}, the Spartan verifier is sound with
     error $(4\ell_m + 2\ell_n + 1)/q$ for the instances that have no satisfying witness. The
-    soundness game draws a fresh uniform challenge at every challenge node
-    (\texttt{.ofStateless}). The proof applies the interaction-layer theorem
+    soundness game draws a fresh uniform challenge at every challenge node. The proof applies
+    the interaction-layer theorem
     \texttt{Interactive.Choreo.nonAdaptiveSoundness\_of\_rbrSoundnessUsing\_le}: if a verifier is round-by-round
     sound and the errors along every path sum to at most $E$, it is sound with error $E$.
 \end{theorem}
@@ -147,8 +147,8 @@ round-by-round error charged to each challenge of that line, where $q = |\mathbb
 Spartan.spartanStraightLineExtractor,
 Spartan.spartan_nonAdaptiveKnowledgeSoundness,
 Spartan.spartan_nonAdaptiveKnowledgeSoundnessWithExtractor,
-Interactive.OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing,
-Interactive.OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing
+Interactive.OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness_le,
+Interactive.OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness_le
     }
     \leanok
     \uses{thm:spartan_rbr}
@@ -166,7 +166,8 @@ Interactive.OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnow
     this extractor and the table fails to satisfy the instance is at most the same error.
     The proof of this version applies the interaction-layer theorem
     \texttt{Interactive.OracleVerifier.\allowbreak
-      nonAdaptiveKnowledgeSoundnessWithExtractor\_of\_\allowbreak rbrKnowledgeSoundnessUsing}
+      nonAdaptiveKnowledgeSoundnessWithExtractor\_of\_\allowbreak rbrKnowledgeSoundness\_le}
     to the knowledge state function of Theorem~\ref{thm:spartan_rbr}, whose extractor returns
-    this witness table, and bounds the path sums as in Theorem~\ref{thm:spartan_nonAdaptiveSoundness}.
+    this witness table. Its path-sum premise is the bound of
+    Theorem~\ref{thm:spartan_nonAdaptiveSoundness} on every path.
 \end{theorem}

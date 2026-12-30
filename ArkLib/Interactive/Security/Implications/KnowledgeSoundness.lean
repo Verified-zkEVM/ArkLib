@@ -578,6 +578,60 @@ theorem OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsi
         outputRelation D _ _).mp
         (nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing F bounded D)⟩
 
+namespace OracleVerifier
+
+variable {E : ℝ≥0∞}
+
+/-- If the node errors sum to at most `E` on every path, the extractor of the locally bounded
+state function `F` achieves error `E` under the same draw. -/
+theorem nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing_le
+    (F : V.KnowledgeStateFunction inputRelation outputRelation) (bounded : F.LocallyBounded draw ε)
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+      (Output StmtOut outputOracles) DecodedWit)
+    (hE : ∀ path, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c ≤ E) :
+    V.nonAdaptiveKnowledgeSoundnessWithExtractorUsing draw inputRelation outputRelation D
+      F.oracleStraightLineExtractor E :=
+  AdversaryModel.knowledgeSoundnessWithExtractor_mono
+    (nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing F bounded D)
+    (iSup_le hE)
+
+/-- Under the supplied draw, a bound on every path sum of round-by-round knowledge errors
+bounds the non-adaptive knowledge error for every output decoder. -/
+theorem nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_le
+    (h : V.rbrKnowledgeSoundnessUsing draw inputRelation outputRelation ε)
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+      (Output StmtOut outputOracles) DecodedWit)
+    (hE : ∀ path, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c ≤ E) :
+    V.nonAdaptiveKnowledgeSoundnessUsing draw inputRelation outputRelation D E :=
+  AdversaryModel.knowledgeSoundness_mono
+    (nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing h D) (iSup_le hE)
+
+variable [∀ c, SampleableType (challengeSpec oracleRoles protocol c)]
+
+/-- With uniform challenges, the extractor of `F` achieves error `E` if its local error bounds
+sum to at most `E` along every path. -/
+theorem nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness_le
+    (F : V.KnowledgeStateFunction inputRelation outputRelation)
+    (bounded : F.LocallyBounded (challengeQueryImpl oracleRoles protocol) ε)
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+      (Output StmtOut outputOracles) DecodedWit)
+    (hE : ∀ path, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c ≤ E) :
+    V.nonAdaptiveKnowledgeSoundnessWithExtractor inputRelation outputRelation D
+      F.oracleStraightLineExtractor E :=
+  nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing_le F bounded D hE
+
+/-- With uniform challenges, round-by-round knowledge soundness implies non-adaptive knowledge
+soundness with error `E` whenever every path sum is at most `E`. -/
+theorem nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness_le
+    (h : V.rbrKnowledgeSoundness inputRelation outputRelation ε)
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+      (Output StmtOut outputOracles) DecodedWit)
+    (hE : ∀ path, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c ≤ E) :
+    V.nonAdaptiveKnowledgeSoundness inputRelation outputRelation D E :=
+  nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_le h D hE
+
+end OracleVerifier
+
 /-- If every node error is at most `e` and every path of the protocol spec meets at most `k`
 challenge nodes, round-by-round knowledge soundness of an oracle verifier implies its non-adaptive
 knowledge soundness with error `k • e`. -/

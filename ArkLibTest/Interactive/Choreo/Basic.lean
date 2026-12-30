@@ -15,7 +15,7 @@ import Mathlib.Data.ZMod.Basic
    unconditional plain endpoint projection (`Choreo.reduction_run_eq_jointRun`), and a check that
    the verifier does not depend on the honest prover (`Choreo.toPublic`).
 2. Oracle-mode Sumcheck (`sumcheckRoundScript`): `#guard_msgs` tests over `ZMod 17` and
-   `OracleReduction.completeness` (`ε = 0`) via `Choreo.oracleReduction_runOutcome_eq_jointRun`.
+   `OracleReduction.completenessUsing draw` at error zero for every lossless draw.
 3. Virtual oracle `linComb` and `batchedFriBatchScript` with `#guard_msgs` check over `ZMod 17`.
 4. `Choreo.erase` commutation checks (both theorem-level and `#guard_msgs` over `ZMod 17`).
 5. Universe, smart-constructor, `mapBundle` transport, `oracleAccepts`, and deterministic `#eval`
@@ -196,8 +196,8 @@ def mlOutRel (R : Type) [CommRing R] :
     Set (OracleVerifier.Output (R × List R) (mvSlot R 1).bundle × Unit) :=
   {p | ∃ r : R, p.1.1.2 = [r] ∧ p.1.2.eval ![r] = p.1.1.1}
 
-/-- Perfect completeness (`ε = 0`) for 1-round oracle Sumcheck proved via
-`Choreo.oracleReduction_runOutcome_eq_jointRun`. -/
+/-- One round of oracle Sumcheck satisfies `OracleReduction.completenessUsing draw` at error
+zero for every lossless draw, by `Choreo.oracleReduction_runOutcome_eq_jointRun`. -/
 theorem sumcheckRound_perfectCompleteness {R : Type} [CommRing R] [DecidableEq R]
     (draw : QueryImpl (challengeSpec oracleRoles
       (OracleProtocolSpec.oracle (PolyVec R 1) (polyVecCarrier R 1).toInterface

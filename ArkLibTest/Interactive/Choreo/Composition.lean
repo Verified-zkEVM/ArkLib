@@ -344,7 +344,8 @@ def tagCompat :
       exact hout ▸ of_decide_eq_true hcheck)
 
 /-- Even when `outputMap` depends on the intermediate statement, the verifier of `Choreo.bind`
-agrees with `OracleVerifier.append`, so `OracleVerifier.nonAdaptiveSoundness` transfers. -/
+agrees with `OracleVerifier.append`. Thus `OracleVerifier.nonAdaptiveSoundnessWithOracle` transfers
+for every stateful oracle, including the uniform instance `OracleVerifier.nonAdaptiveSoundness`. -/
 theorem tagBind_nonAdaptiveSoundness_iff
     (oracle : StatefulOracle unifSpec
       (challengeSpec oracleRoles

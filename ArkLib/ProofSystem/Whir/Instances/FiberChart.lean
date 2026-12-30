@@ -892,15 +892,24 @@ theorem exists_whirInRel_full_iff (D : SmoothCosetFftDomain (k + n) F) (hc : c �
   · intro hf
     exact ⟨f, hf, by simp [fiberAgreement]⟩
 
-/-- The set of WHIR input pairs on the smooth domain. The smooth codeword of the message lies
-in the constrained Reed–Solomon code of the claim. Its block distance `Δ_b` from the smooth word
-`x.2` ([ACFY24], Definition 4.17, with `k` row bits) is at most `2 ^ n - A`, written as
-`A + Δ_b ≤ 2 ^ n`. -/
+/-- The set of WHIR input pairs `((cl, f), m)` on the smooth domain. The encoding of `m` lies
+in the constrained Reed–Solomon code of `cl`. The block distance `Δ_b` from the encoding of `m`
+to `f` ([ACFY24], Definition 4.17, with `k` row bits) satisfies `A + Δ_b ≤ 2 ^ n`. -/
 def SmoothRel (D : SmoothCosetFftDomain (k + n) F) (c A : ℕ) :
     Set ((LinearClaim F (k + c) × (Fin (2 ^ (k + n)) → F)) × (Fin (2 ^ (k + c)) → F)) :=
   {q | (smoothCode D (k + c)).enc q.2 ∈
       ReedSolomon.constrainedCode D (k + c) (linearWeightPoly q.1.1.weight) q.1.1.value ∧
     A + BlockRelDistance.blockDistance k D ((smoothCode D (k + c)).enc q.2) q.1.2 ≤ 2 ^ n}
+
+omit [Fintype F] in
+@[simp]
+theorem mem_SmoothRel_iff (D : SmoothCosetFftDomain (k + n) F) (c A : ℕ)
+    (x : LinearClaim F (k + c) × (Fin (2 ^ (k + n)) → F)) (m : Fin (2 ^ (k + c)) → F) :
+    (x, m) ∈ SmoothRel D c A ↔
+      (smoothCode D (k + c)).enc m ∈
+        ReedSolomon.constrainedCode D (k + c) (linearWeightPoly x.1.weight) x.1.value ∧
+      A + BlockRelDistance.blockDistance k D ((smoothCode D (k + c)).enc m) x.2 ≤ 2 ^ n :=
+  Iff.rfl
 
 /-- The set of input pairs that keep the claim and message and read the interleaved
 oracle as a smooth word. -/

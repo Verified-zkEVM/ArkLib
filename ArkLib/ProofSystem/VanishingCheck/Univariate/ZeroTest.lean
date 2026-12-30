@@ -244,7 +244,7 @@ game draws `ζ` fresh and uniformly. For every prover and every claim `(s, o)` o
 The proof turns `zeroTest_rbrSoundness` into a soundness state function
 (`OracleVerifier.rbrSoundnessUsing_iff`), and then into a knowledge state function with witness
 `Unit` (`StateFunction.toKnowledgeStateFunction`). It applies
-`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing` with the
+`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness_le` with the
 unit decoder. Extraction along every transcript returns `()`
 (`StateFunction.extractAlong_toKnowledgeStateFunction`). The extractor of the implication is
 therefore the constant one. Every path meets one challenge, and the path sum of the errors is
@@ -257,26 +257,24 @@ theorem zeroTest_nonAdaptiveKnowledgeSoundnessWithExtractor (hcard : D.points.ca
       ((d : ℝ≥0∞) / Fintype.card F) := by
   obtain ⟨S, hS⟩ := (OracleVerifier.rbrSoundnessUsing_iff _ _ _ _ _).mp
     (zeroTest_rbrSoundness P D hcard)
-  have h := OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing
-    (V := oracleVerifier (zeroTest P D)) (inputRelation := (P.language D.points).unitRelation)
-    (outputRelation := Set.univ)
-    S.toKnowledgeStateFunction (S.locallyBounded_toKnowledgeStateFunction
-      (draw := ⟨uniformDraw (zeroTestProtocolSpec F D d)⟩)
-      (ε := fun _ => (d : ℝ≥0∞) / Fintype.card F) hS)
-    (Extractor.OutputDecoder.unit (ProverOut := fun _ => Unit))
   have hE : S.toKnowledgeStateFunction.oracleStraightLineExtractor =
       fun _ _ _ => OptionT.mk (pure (some ())) := by
     funext stmt tr out
     simp only [KnowledgeStateFunction.oracleStraightLineExtractor,
       StateFunction.extractAlong_toKnowledgeStateFunction]
-  unfold OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor
-  unfold OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractorUsing at h ⊢
-  erw [hE, OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff] at h
-  rw [OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff]
-  refine AdversaryModel.knowledgeSoundnessWithExtractor_mono h (iSup_le fun path => ?_)
-  obtain ⟨t, ζ, ⟨⟩⟩ := path
-  rw [sum_challengeNodesOn_sender (h := rfl), sum_challengeNodesOn_receiver (h := rfl),
-    challengeNodesOn_pure, Finset.sum_empty, add_zero]
+  have h :=
+    OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness_le
+      (V := oracleVerifier (zeroTest P D)) (inputRelation := (P.language D.points).unitRelation)
+      (outputRelation := Set.univ) (E := (d : ℝ≥0∞) / Fintype.card F)
+      S.toKnowledgeStateFunction (S.locallyBounded_toKnowledgeStateFunction
+        (draw := ⟨uniformDraw (zeroTestProtocolSpec F D d)⟩)
+        (ε := fun _ => (d : ℝ≥0∞) / Fintype.card F) hS)
+      (Extractor.OutputDecoder.unit (ProverOut := fun _ => Unit)) (by
+        rintro ⟨t, ζ, ⟨⟩⟩
+        rw [sum_challengeNodesOn_sender (h := rfl), sum_challengeNodesOn_receiver (h := rfl),
+          challengeNodesOn_pure, Finset.sum_empty, add_zero])
+  erw [hE] at h
+  exact h
 
 /-- **Knowledge soundness of the zero test**, with error `d / |F|`, when the domain has at most
 `d` points and the game draws `ζ` fresh and uniformly. It forgets the extractor of

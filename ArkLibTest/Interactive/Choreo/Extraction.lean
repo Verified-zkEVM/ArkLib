@@ -20,7 +20,7 @@ straight-line extractor of that function on concrete outcomes.
    message. The extracted witness is a square root of the claim exactly when the output claim is
    in `committedLang`.
 3. Non-adaptive knowledge soundness of the first step with this extractor and error `0`
-   (`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing`).
+   (`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness_le`).
 4. Measured extraction for the first step. The program charges one `read` for the message.
    Separate runtime checks compose that program with a charged decoder and verify that a
    failed decoding skips extraction. The measured Choreo theorem
@@ -142,16 +142,11 @@ theorem commitStep_nonAdaptiveKnowledgeSoundnessWithExtractor
       (OracleVerifier.Output F (Committed F)) Unit) :
     (oracleVerifier (commitStep (F := F))).nonAdaptiveKnowledgeSoundnessWithExtractor
       {z | squareRel z.1 z.2}
-      committedLang.unitRelation D commitExtractor 0 := by
-  have h := OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing
+      committedLang.unitRelation D commitExtractor 0 :=
+  OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness_le
     (V := oracleVerifier (commitStep (F := F))) (inputRelation := {z | squareRel z.1 z.2})
-    (outputRelation := committedLang.unitRelation)
-    commitKnowledge commitKnowledge_bounded D
-  unfold OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor
-  unfold OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractorUsing at h ⊢
-  rw [OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff] at h ⊢
-  exact AdversaryModel.knowledgeSoundnessWithExtractor_mono h
-    (iSup_le fun _ => (Finset.sum_eq_zero fun _ _ => rfl).le)
+    (outputRelation := committedLang.unitRelation) commitKnowledge commitKnowledge_bounded D
+    fun _ => (Finset.sum_eq_zero fun _ _ => rfl).le
 
 /-! ### 4. Measured extraction for the first step
 
@@ -470,6 +465,11 @@ namespace Interactive.OracleVerifier
 run_cmd do
   for decl in [``nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing_uniform,
       ``nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing,
+      ``nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing_le,
+      ``nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness_le,
+      ``nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_le,
+      ``nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness_le,
+      ``nonAdaptiveSoundnessWithOracle_mono,
       ``nonAdaptiveKnowledgeSoundnessWithResources.nonAdaptiveKnowledgeSoundnessWithExtractor] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

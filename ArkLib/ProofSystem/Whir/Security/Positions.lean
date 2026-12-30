@@ -146,11 +146,26 @@ def positionsInRel : Set ((X × B.Data) × (Fin (2 ^ (k' + c')) → F)) :=
   {q | (q ∈ CandidateRel C' k' A' gword claims ∧ CloseTo C₀ A (vword q.1) q.2) ∨
     MultiCandidate C' k' A' gword claims q.1}
 
+@[simp]
+theorem mem_positionsInRel_iff (x : X × B.Data) (m : Fin (2 ^ (k' + c')) → F) :
+    (x, m) ∈ positionsInRel C' k' A' gword claims C₀ A vword ↔
+      ((x, m) ∈ CandidateRel C' k' A' gword claims ∧ CloseTo C₀ A (vword x) m) ∨
+        MultiCandidate C' k' A' gword claims x :=
+  Iff.rfl
+
 /-- The set of output pairs whose message satisfies the pending claims, belongs to
 the candidate list and agrees with the virtual word at every sampled position. -/
 def positionsOutRel : Set (((X × List ι) × B.Data) × (Fin (2 ^ (k' + c')) → F)) :=
   {q | ((q.1.1.1, q.1.2), q.2) ∈ CandidateRel C' k' A' gword claims ∧
     ∀ p ∈ q.1.1.2, C₀.enc q.2 p = vword (q.1.1.1, q.1.2) p}
+
+omit [Fintype ι] in
+@[simp]
+theorem mem_positionsOutRel_iff (x : (X × List ι) × B.Data) (m : Fin (2 ^ (k' + c')) → F) :
+    (x, m) ∈ positionsOutRel C' k' A' gword claims C₀ vword ↔
+      ((x.1.1, x.2), m) ∈ CandidateRel C' k' A' gword claims ∧
+        ∀ p ∈ x.1.2, C₀.enc m p = vword (x.1.1, x.2) p :=
+  Iff.rfl
 
 /-- **The input relation of `positions` is `oodOutRel` with `keep := CloseTo`.** When the statement
 is the list of pending claims and the words are read from the oracle data, the input relation of the
@@ -308,8 +323,8 @@ section Reply
 variable {c : ℕ} (C₀ : EvaluableCode F c ι)
   (rel : Set ((List ι × B.Data) × (Fin (2 ^ c) → F)))
 
-/-- The set of reply pairs that keep the positions, oracle data and message witness.
-The verifier discards the announced symbols before testing the input relation. -/
+/-- A reply pair belongs to `replyOutRel rel` exactly when its positions, oracle data and
+witness belong to `rel`, whatever the announced symbols. -/
 def replyOutRel : Set (((List ι × List F) × B.Data) × (Fin (2 ^ c) → F)) :=
   (fun q => ((q.1.1.1, q.1.2), q.2)) ⁻¹' rel
 
