@@ -257,8 +257,8 @@ example : acceptAll.nonAdaptiveKnowledgeSoundnessWithResources oracle onlyTrue o
     relationSoundness_onlyTrue
 
 /-- The extractor that always fails. -/
-def failing : Extractor.StraightLine ([]ₒ : OracleSpec PEmpty) ProtocolSpec.done Unit Bool
-    (fun _ => Unit) := fun _ _ _ _ _ => OptionT.mk (pure none)
+def failing : Extractor.StraightLine ([]ₒ : OracleSpec PEmpty) ProtocolSpec.done Unit Bool Bool :=
+  fun _ _ _ _ _ => OptionT.mk (pure none)
 
 /-- **A named extractor is constrained without a cost bound.** For the same game and relations,
 the extractor that always fails is not a knowledge extractor at any error below one. -/
