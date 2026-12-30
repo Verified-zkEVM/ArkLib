@@ -708,6 +708,8 @@ public import ArkLib.Data.Lattices.CyclotomicRing.Norms
 public import ArkLib.Data.Lattices.CyclotomicRing.PowTwo
 public import ArkLib.Data.Lattices.CyclotomicRing.QuotientLift
 public import ArkLib.Data.Lattices.CyclotomicRing.Rq
+public import ArkLib.Data.Lattices.CyclotomicRing.SetupView
+public import ArkLib.Data.Lattices.CyclotomicRing.SharedSetup
 public import ArkLib.Data.Lattices.CyclotomicRing.Subfield
 public import ArkLib.Data.Lattices.CyclotomicRing.Subfield.Basis
 public import ArkLib.Data.Lattices.CyclotomicRing.Subfield.Bijectivity
