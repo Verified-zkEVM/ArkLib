@@ -197,8 +197,8 @@ theorem not_multiCandidate_at_four {B : OracleBundle} (o : B.Data) :
     ¬ MultiCandidate E1.toEvaluableCode 0 3 wordOf (fun y => y.1)
       ([] ++ oodClaims P1 [()] 4 (oodAnswer P1 [()] 4 (line 1 2)), o) := by
   rintro ⟨m₁, m₂, hne, h₁, h₂⟩
-  have key : ∀ m, CandidateRel E1.toEvaluableCode 0 3 wordOf (fun y => y.1)
-      ([] ++ oodClaims P1 [()] 4 (oodAnswer P1 [()] 4 (line 1 2)), o) m → m = line 1 2 := by
+  have key : ∀ m, (([] ++ oodClaims P1 [()] 4 (oodAnswer P1 [()] 4 (line 1 2)), o), m) ∈
+      CandidateRel E1.toEvaluableCode 0 3 wordOf (fun y => y.1) → m = line 1 2 := by
     intro m hm
     have hmem : m ∈ (candidates E1.toEvaluableCode 0 3 w).filter fun m =>
         AllHold (oodClaims P1 [()] 4 (oodAnswer P1 [()] 4 (line 1 2))) m :=
@@ -208,20 +208,20 @@ theorem not_multiCandidate_at_four {B : OracleBundle} (o : B.Data) :
   exact hne ((key m₁ h₁).trans (key m₂ h₂).symm)
 
 /-- At `5`, two candidates survive, so the output relation holds even when `keep` is false. -/
-example : oodOutRel (B := OracleBundle.empty) E1.toEvaluableCode 0 3 (fun _ => w)
-    (fun _ _ => False) (oodClaims P1 [()] 5 (oodAnswer P1 [()] 5 (line 1 2)), ()) (line 0 0) :=
+example : ((oodClaims P1 [()] 5 (oodAnswer P1 [()] 5 (line 1 2)), ()), line 0 0) ∈
+    oodOutRel (B := OracleBundle.empty) E1.toEvaluableCode 0 3 (fun _ => w) (fun _ _ => False) :=
   Or.inr (multiCandidate_at_five (B := OracleBundle.empty) ())
 
 /-- At `4`, only one candidate survives, so the output relation fails when `keep` is false. -/
-example : ¬ oodOutRel (B := OracleBundle.empty) E1.toEvaluableCode 0 3 (fun _ => w)
-    (fun _ _ => False) (oodClaims P1 [()] 4 (oodAnswer P1 [()] 4 (line 1 2)), ()) (line 0 0) := by
+example : ((oodClaims P1 [()] 4 (oodAnswer P1 [()] 4 (line 1 2)), ()), line 0 0) ∉
+    oodOutRel (B := OracleBundle.empty) E1.toEvaluableCode 0 3 (fun _ => w) (fun _ _ => False) := by
   rintro (⟨_, hkeep⟩ | hmulti)
   · exact hkeep
   · exact not_multiCandidate_at_four (B := OracleBundle.empty) () hmulti
 
 /-- At `4`, even the surviving line fails the output relation when `keep` is false. -/
-example : ¬ oodOutRel (B := OracleBundle.empty) E1.toEvaluableCode 0 3 (fun _ => w)
-    (fun _ _ => False) (oodClaims P1 [()] 4 (oodAnswer P1 [()] 4 (line 1 2)), ()) (line 1 2) := by
+example : ((oodClaims P1 [()] 4 (oodAnswer P1 [()] 4 (line 1 2)), ()), line 1 2) ∉
+    oodOutRel (B := OracleBundle.empty) E1.toEvaluableCode 0 3 (fun _ => w) (fun _ _ => False) := by
   rintro (⟨_, hkeep⟩ | hmulti)
   · exact hkeep
   · exact not_multiCandidate_at_four (B := OracleBundle.empty) () hmulti
@@ -446,8 +446,8 @@ private noncomputable def errs : StageErrors where
 /-- One scalar round is knowledge sound at threshold one with a singleton candidate list. -/
 example :
     (oracleVerifier (foldLoop (B := OracleBundle.empty) R 1)).rbrKnowledgeSoundness
-      {q | foldRel R E 1 1 (word 1) q.1 q.2}
-      {q | foldLoopOutRel R E 1 (word 0) q.1 q.2}
+      (foldRel R E 1 1 (word 1))
+      (foldLoopOutRel R E 1 (word 0))
       (splitLoopError R 1 errs fun _ => 1) := by
   have hsec := FoldingRound.scalar_securityProperties E
   refine foldLoop_rbrKnowledgeSoundness (B := OracleBundle.empty) R E hsec 0 rfl (by decide)
@@ -605,8 +605,8 @@ private noncomputable def affineErrs : StageErrors where
 
 -- Loss one changes the input threshold to four. The output still requires five agreements.
 example : (Choreo.oracleVerifier (foldRoundAt (B := OracleBundle.empty) A 0)).rbrKnowledgeSoundness
-    {q | foldRel A E1 1 4 (fun _ => 0) q.1 q.2}
-    {q | foldRel A E1 0 5 (fun _ => 0) q.1 q.2}
+    (foldRel A E1 1 4 (fun _ => 0))
+    (foldRel A E1 0 5 (fun _ => 0))
     (splitRoundError A affineErrs (fun _ => 1) 0) := by
   have hs := FoldingRound.affine_securityProperties (MulX.monomial F17 1) E1
     (MulX.monomial_spec dom17)
@@ -626,8 +626,8 @@ open Interactive.Choreo in
 /-- The two-step sequence is knowledge sound for the predicate that fixes the first line. -/
 example :
     (oracleVerifier (oodSeq (B := OracleBundle.empty) P1 2 [()])).rbrKnowledgeSoundness
-      {q | oodInRel (k := 0) (c := 1) (fun _ m => m = line 1 2) q.1 q.2}
-      {q | oodOutRel E1.toEvaluableCode 0 3 (fun _ => w) (fun _ m => m = line 1 2) q.1 q.2}
+      (oodInRel (k := 0) (c := 1) (fun _ m => m = line 1 2))
+      (oodOutRel E1.toEvaluableCode 0 3 (fun _ => w) (fun _ m => m = line 1 2))
       (oodSeqError [()] 2 (ENNReal.ofReal (P1.collisionProbBound 2))) := by
   exact oodSeq_rbrKnowledgeSoundness (k := 0) (c := 1) (B := OracleBundle.empty) P1 [()]
     E1.toEvaluableCode 3 (fun _ => w) (fun _ m => m = line 1 2)
@@ -638,8 +638,8 @@ open Interactive.Choreo in
 /-- The single challenge of a two-sample block has knowledge error `1 / 289`. -/
 example :
     (oracleVerifier (oodBlock (B := OracleBundle.empty) P1 2 [()])).rbrKnowledgeSoundness
-      {q | oodInRel (k := 0) (c := 1) (fun _ m => m = line 1 2) q.1 q.2}
-      {q | oodOutRel E1.toEvaluableCode 0 3 (fun _ => w) (fun _ m => m = line 1 2) q.1 q.2}
+      (oodInRel (k := 0) (c := 1) (fun _ m => m = line 1 2))
+      (oodOutRel E1.toEvaluableCode 0 3 (fun _ => w) (fun _ m => m = line 1 2))
       (fun _ => ENNReal.ofReal (↑(1 / 289 : ℚ))) := by
   have h := oodBlock_rbrKnowledgeSoundness (k := 0) (c := 1) (B := OracleBundle.empty) P1 2 [()]
     E1.toEvaluableCode 3 (fun _ => w) (fun _ m => m = line 1 2)
@@ -656,7 +656,7 @@ theorem candidates_four : candidates E1.toEvaluableCode 0 4 w = {line 1 2} := by
 
 /-- At threshold `4` with no claims, the first line is the unique candidate. -/
 theorem uniqueCandidateRel_line12 {B : OracleBundle} (o : B.Data) :
-    UniqueCandidateRel E1.toEvaluableCode 0 4 wordOf (fun y => y.1) ([], o) (line 1 2) := by
+    (([], o), line 1 2) ∈ UniqueCandidateRel E1.toEvaluableCode 0 4 wordOf (fun y => y.1) := by
   have key : ∀ m, m ∈ candidates E1.toEvaluableCode 0 4 w ↔ m = line 1 2 := fun m => by
     rw [candidates_four, Finset.mem_singleton]
   refine ⟨⟨(key _).2 rfl, fun cl hcl => by simp at hcl⟩, fun m hm => (key m).1 hm.1⟩
@@ -666,8 +666,8 @@ open Interactive.Choreo in
 claims, and the only candidate at threshold `4` is the first line. -/
 example :
     (oracleVerifier (oodSeq (B := OracleBundle.empty) P1 0 [()])).rbrKnowledgeSoundness
-      {q | oodInRel (k := 0) (c := 1) (fun _ m => m ∈ candidates E1.toEvaluableCode 0 4 w) q.1 q.2}
-      {q | UniqueCandidateRel E1.toEvaluableCode 0 4 (fun _ => w) (fun y => y.1) q.1 q.2}
+      (oodInRel (k := 0) (c := 1) (fun _ m => m ∈ candidates E1.toEvaluableCode 0 4 w))
+      (UniqueCandidateRel E1.toEvaluableCode 0 4 (fun _ => w) (fun y => y.1))
       (oodSeqError [()] 0 (ENNReal.ofReal (P1.collisionProbBound 1))) :=
   oodSeq_rbrKnowledgeSoundness_unique (k := 0) (c := 1) (B := OracleBundle.empty) P1 [()]
     E1.toEvaluableCode 4 (fun _ => w) (OutOfDomainSample.monomial_collisionBound dom17 1) 0 1
@@ -760,34 +760,49 @@ theorem oodSeqError_second (e : ENNReal) (ans : Fin 1 → F17) (h) :
 
 /-! ## Plain commit and overflow read-back -/
 
+/-- The set of pairs whose Boolean witness equals the statement. -/
+private def boolCommitRel : Set ((Bool × OracleBundle.empty.Data) × Bool) :=
+  {q | q.2 = q.1.1}
+
+/-- The set of pairs whose last coefficient equals the statement. -/
+private def highCoeffRel : Set ((F17 × OracleBundle.empty.Data) × (Fin (2 ^ (0 + 1) + 2) → F17)) :=
+  {q | q.2 3 = q.1.1}
+
 open Interactive.Choreo in
 /-- Plain commit preserves the Boolean statement-witness equality with zero error. -/
 example :
     OracleVerifier.rbrKnowledgeSoundness (WitIn := Bool) (WitOut := Bool)
       (oracleVerifier (commit («X» := Bool) (B := OracleBundle.empty) E1.toEvaluableCode 0))
-      {q | q.2 = q.1.1} {q | q.2 = q.1.1}
+      boolCommitRel
+      (commitOutRel (B := OracleBundle.empty) (F := F17) (ι' := Fin 6) 0 boolCommitRel)
       (fun _ => 0) :=
   commit_rbrKnowledgeSoundness («X» := Bool) (W := Bool) (B := OracleBundle.empty)
-    E1.toEvaluableCode 0 (fun x b => b = x.1)
+    E1.toEvaluableCode 0 boolCommitRel
+
+/-- The new word imposes no restriction on the Boolean statement or witness. -/
+example (b : Bool) (o : Fin 6 → Fin (2 ^ 0) → F17) (w : Bool) :
+    ((b, ((), o)), w) ∈
+      commitOutRel (B := OracleBundle.empty) (F := F17) (ι' := Fin 6) 0 boolCommitRel ↔ w = b :=
+  Iff.rfl
 
 /-- The extractor returns `true` even when the prover commits to the zero word. -/
 example :
     (commitKnowledgeStateFunction («X» := Bool) (W := Bool) (B := OracleBundle.empty)
-      E1.toEvaluableCode 0 (fun x b => b = x.1)).extractAlong (true, ())
+      E1.toEvaluableCode 0 boolCommitRel).extractAlong (true, ())
       ⟨fun _ _ => 0, ⟨⟩⟩ true = some true := by
   rw [commitKnowledgeStateFunction_extractAlong]
 
 -- The clear coefficients constrain the recovered message even when the oracle is dishonest.
 example := commitOverflow_rbrKnowledgeSoundness (B := OracleBundle.empty) («X» := F17)
-  E1.toEvaluableCode 0 2 (fun x m => m 3 = x.1)
+  E1.toEvaluableCode 0 2 highCoeffRel
 
 example := commitOverflowKnowledgeStateFunction_extractAlong_honest (B := OracleBundle.empty)
-  E1.toEvaluableCode 0 2 (fun x m => m 3 = x.1) ((4 : F17), ()) ![1, 2, 3, 4]
+  E1.toEvaluableCode 0 2 highCoeffRel ((4 : F17), ()) ![1, 2, 3, 4]
 
 -- Both projections of the extracted witness recover their respective sources.
 example (lo hi : Fin 2 → F17) :
     ((commitOverflowKnowledgeStateFunction (B := OracleBundle.empty) («X» := Unit)
-      E1.toEvaluableCode 0 2 (fun _ _ => True)).extractAlong ((), ())
+      E1.toEvaluableCode 0 2 Set.univ).extractAlong ((), ())
       ⟨fun _ _ => 0, ⟨hi, ⟨⟩⟩⟩ lo).map (fun m => (lowPart m, highPart m)) = some (lo, hi) := by
   rw [commitOverflowKnowledgeStateFunction_extractAlong, Option.map_some, lowPart_append,
     highPart_append]
@@ -797,7 +812,7 @@ low entries first. The oracle word of all zeros disagrees with the witness, and 
 does not look at it. -/
 theorem overflow_readBack :
     (commitOverflowKnowledgeStateFunction (B := OracleBundle.empty) («X» := Unit)
-      E1.toEvaluableCode 0 2 (fun _ _ => True)).extractAlong ((), ())
+      E1.toEvaluableCode 0 2 Set.univ).extractAlong ((), ())
       ⟨fun _ _ => 0, ⟨![3, 4], ⟨⟩⟩⟩ ![1, 2] = some ![1, 2, 3, 4] := by
   rw [commitOverflowKnowledgeStateFunction_extractAlong]
   exact congrArg some (by decide)

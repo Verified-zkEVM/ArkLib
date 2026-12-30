@@ -129,24 +129,36 @@ variable {F : Type} [Field F] [Fintype F] [DecidableEq F] {ι : Type} [Fintype �
 
 /-! ## Relations and collisions -/
 
-/-- **The input relation of a sampling stage.** The message satisfies the preserved predicate
-`keep` on the oracle data, and every pending claim holds on it. It does not say that the message is
-a candidate for the new word, because the commit stage before a sample cannot constrain the
-candidates of that word. -/
+/-- The set of input pairs whose message satisfies `keep` on the oracle data and
+every pending claim. The preceding commitment cannot constrain the candidates of the new word. -/
 def oodInRel (keep : B.Data → (Fin (2 ^ (k + c)) → F) → Prop) :
-    List (LinearClaim F (k + c)) × B.Data → (Fin (2 ^ (k + c)) → F) → Prop :=
-  fun x m => keep x.2 m ∧ AllHold x.1 m
+    Set ((List (LinearClaim F (k + c)) × B.Data) × (Fin (2 ^ (k + c)) → F)) :=
+  {q | keep q.1.2 q.2 ∧ AllHold q.1.1 q.2}
 
-/-- **The output relation of a sampling stage.** Either the message is a candidate for the word
-that satisfies the pending claims and `keep`, or two distinct candidates satisfy the pending
-claims (`MultiCandidate`). The second case is where a collision of the challenge is the bad
-event. -/
+omit [Fintype F] [DecidableEq F] in
+@[simp]
+theorem mem_oodInRel_iff (keep : B.Data → (Fin (2 ^ (k + c)) → F) → Prop)
+    (x : List (LinearClaim F (k + c)) × B.Data) (m : Fin (2 ^ (k + c)) → F) :
+    (x, m) ∈ oodInRel keep ↔ keep x.2 m ∧ AllHold x.1 m :=
+  Iff.rfl
+
+/-- The set of output pairs for a sampling stage. Either the message is a candidate
+for the word that satisfies the pending claims and `keep`, or two distinct candidates satisfy
+the pending claims (`MultiCandidate`). In the second case a challenge collision is a bad event. -/
 def oodOutRel (C : EvaluableCode F c ι) (k A : ℕ) (word : B.Data → ι → Fin (2 ^ k) → F)
     (keep : B.Data → (Fin (2 ^ (k + c)) → F) → Prop) :
-    List (LinearClaim F (k + c)) × B.Data → (Fin (2 ^ (k + c)) → F) → Prop :=
-  fun x m =>
-    (CandidateRel C k A (fun y => word y.2) (fun y => y.1) x m ∧ keep x.2 m) ∨
-      MultiCandidate C k A (fun y => word y.2) (fun y => y.1) x
+    Set ((List (LinearClaim F (k + c)) × B.Data) × (Fin (2 ^ (k + c)) → F)) :=
+  {q | (q ∈ CandidateRel C k A (fun y => word y.2) (fun y => y.1) ∧ keep q.1.2 q.2) ∨
+    MultiCandidate C k A (fun y => word y.2) (fun y => y.1) q.1}
+
+@[simp]
+theorem mem_oodOutRel_iff (C : EvaluableCode F c ι) (k A : ℕ)
+    (word : B.Data → ι → Fin (2 ^ k) → F) (keep : B.Data → (Fin (2 ^ (k + c)) → F) → Prop)
+    (x : List (LinearClaim F (k + c)) × B.Data) (m : Fin (2 ^ (k + c)) → F) :
+    (x, m) ∈ oodOutRel C k A word keep ↔
+      ((x, m) ∈ CandidateRel C k A (fun y => word y.2) (fun y => y.1) ∧ keep x.2 m) ∨
+        MultiCandidate C k A (fun y => word y.2) (fun y => y.1) x :=
+  Iff.rfl
 
 /-- **A collision at `z`.** Two distinct members of the list `L` agree on all weights that the
 challenge `z` selects. -/
@@ -222,10 +234,9 @@ claims. In the second, `oodCollision_of_multiCandidate` gives the collision. -/
 theorem oodStep_knowledgeTerminal (hidx : CoversIdx idx)
     (x : List (LinearClaim F (k + c)) × B.Data)
     (tr : OracleTranscript (oodStepSpec F Chal idx.length)) (w : Fin (2 ^ (k + c)) → F)
-    (hout : oodOutRel C k A word keep
-      (((oodStep (B := B) P idx x.1).eval x.2 tr).2.1,
-        ((oodStep (B := B) P idx x.1).eval x.2 tr).2.2) w) :
-    oodInRel keep x w ∨ (oodStepBadEvents P idx C A word x).Occurs tr := by
+    (hout : (((oodStep (B := B) P idx x.1).eval x.2 tr).2, w) ∈
+      oodOutRel C k A word keep) :
+    (x, w) ∈ oodInRel keep ∨ (oodStepBadEvents P idx C A word x).Occurs tr := by
   obtain ⟨z, ans, ⟨⟩⟩ := tr
   rw [eval_oodStep] at hout
   rcases hout with ⟨⟨_, hc⟩, hk⟩ | hm
@@ -236,11 +247,11 @@ theorem oodStep_knowledgeTerminal (hidx : CoversIdx idx)
 function of `oodStepBadEvents`, whose leaf is the identity. -/
 def oodStepKnowledgeStateFunction (hidx : CoversIdx idx) :
     (oracleVerifier (oodStep (B := B) P idx)).KnowledgeStateFunction
-      {q | oodInRel keep q.1 q.2}
-      {q | oodOutRel C k A word keep q.1 q.2} :=
+      (oodInRel keep)
+      (oodOutRel C k A word keep) :=
   badEventsKnowledgeStateFunction (oodStep (B := B) P idx)
-    {q | oodInRel keep q.1 q.2}
-    {q | oodOutRel C k A word keep q.1 q.2} (oodStepBadEvents P idx C A word) (fun _ _ w => w)
+    (oodInRel keep)
+    (oodOutRel C k A word keep) (oodStepBadEvents P idx C A word) (fun _ _ w => w)
     fun x tr w _ hout => oodStep_knowledgeTerminal P idx C A word keep hidx x tr w hout
 
 /-- **The extractor of `oodStep` is the identity**: along every transcript it returns the output
@@ -264,10 +275,9 @@ keeps the second disjunct, and the first disjunct keeps the candidate and `keep`
 to check. -/
 theorem oodStepOut_knowledgeTerminal (x : List (LinearClaim F (k + c)) × B.Data)
     (tr : OracleTranscript (oodStepSpec F Chal idx.length)) (w : Fin (2 ^ (k + c)) → F)
-    (hout : oodOutRel C k A word keep
-      (((oodStep (B := B) P idx x.1).eval x.2 tr).2.1,
-        ((oodStep (B := B) P idx x.1).eval x.2 tr).2.2) w) :
-    oodOutRel C k A word keep x w ∨ (oodStepOutBadEvents (Chal := Chal) idx).Occurs tr := by
+    (hout : (((oodStep (B := B) P idx x.1).eval x.2 tr).2, w) ∈
+      oodOutRel C k A word keep) :
+    (x, w) ∈ oodOutRel C k A word keep ∨ (oodStepOutBadEvents (Chal := Chal) idx).Occurs tr := by
   obtain ⟨z, ans, ⟨⟩⟩ := tr
   rw [eval_oodStep] at hout
   left
@@ -280,11 +290,11 @@ theorem oodStepOut_knowledgeTerminal (x : List (LinearClaim F (k + c)) × B.Data
 bad-event state function of `oodStepOutBadEvents`, whose leaf is the identity. -/
 def oodStepOutKnowledgeStateFunction :
     (oracleVerifier (oodStep (B := B) P idx)).KnowledgeStateFunction
-      {q | oodOutRel C k A word keep q.1 q.2}
-      {q | oodOutRel C k A word keep q.1 q.2} :=
+      (oodOutRel C k A word keep)
+      (oodOutRel C k A word keep) :=
   badEventsKnowledgeStateFunction (oodStep (B := B) P idx)
-    {q | oodOutRel C k A word keep q.1 q.2}
-    {q | oodOutRel C k A word keep q.1 q.2} (fun _ => oodStepOutBadEvents (Chal := Chal) idx)
+    (oodOutRel C k A word keep)
+    (oodOutRel C k A word keep) (fun _ => oodStepOutBadEvents (Chal := Chal) idx)
     (fun _ _ w => w)
     fun x tr w _ hout => oodStepOut_knowledgeTerminal P idx C A word keep x tr w hout
 
@@ -303,12 +313,13 @@ restricted to the output relation `UniqueCandidateRel`, which implies `oodOutRel
 candidate excludes `MultiCandidate`. -/
 def oodStepUniqueKnowledgeStateFunction (hidx : CoversIdx idx) :
     (oracleVerifier (oodStep (B := B) P idx)).KnowledgeStateFunction
-      {q | (oodInRel fun o m => m ∈ candidates C k A (word o)) q.1 q.2}
-      {q | UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1) q.1 q.2} :=
+      (oodInRel fun o m => m ∈ candidates C k A (word o))
+      (UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1)) :=
   (oodStepKnowledgeStateFunction P idx C A word (fun o m => m ∈ candidates C k A (word o))
     hidx).restrictOutput
     fun _ _ _ ⟨out, hdecision, hout⟩ =>
-      ⟨out, hdecision, Or.inl ⟨hout.candidateRel, hout.candidateRel.1⟩⟩
+      let hc := UniqueCandidateRel.candidateRel hout
+      ⟨out, hdecision, Or.inl ⟨hc, hc.1⟩⟩
 
 /-- **The extractor of `oodStep` for a unique candidate is the identity**: along every transcript
 it returns the output witness. -/
@@ -360,7 +371,7 @@ on the candidate lists, and `CoversIdx idx` give the error. The extractor is the
 theorem oodStep_rbrKnowledgeSoundness [Fintype Chal] [Fintype Idx] (hP : P.CollisionBound)
     (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L) (hidx : CoversIdx idx) :
     (oracleVerifier (oodStep (B := B) P idx)).rbrKnowledgeSoundness
-      {q | oodInRel keep q.1 q.2} {q | oodOutRel C k A word keep q.1 q.2}
+      (oodInRel keep) (oodOutRel C k A word keep)
       (fun _ => ENNReal.ofReal (P.collisionProbBound L)) :=
   oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _ (oodStepBadEvents P idx C A word)
     (fun _ _ w => w)
@@ -383,7 +394,7 @@ output relation is already the input relation. The step has no bad event, so its
 extractor is the identity (`oodStepOutKnowledgeStateFunction`). -/
 theorem oodStepOut_rbrKnowledgeSoundness :
     (oracleVerifier (oodStep (B := B) P idx)).rbrKnowledgeSoundness
-      {q | oodOutRel C k A word keep q.1 q.2} {q | oodOutRel C k A word keep q.1 q.2}
+      (oodOutRel C k A word keep) (oodOutRel C k A word keep)
       (fun _ => 0) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨oodStepOutKnowledgeStateFunction P idx C A word keep,
@@ -415,8 +426,8 @@ theorem oodStep_rbrKnowledgeSoundness_unique [Fintype Chal] [Fintype Idx]
     (hP : P.CollisionBound) (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L)
     (hidx : CoversIdx idx) :
     (oracleVerifier (oodStep (B := B) P idx)).rbrKnowledgeSoundness
-      {q | (oodInRel fun o m => m ∈ candidates C k A (word o)) q.1 q.2}
-      {q | UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1) q.1 q.2}
+      (oodInRel fun o m => m ∈ candidates C k A (word o))
+      (UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1))
       (fun _ => ENNReal.ofReal (P.collisionProbBound L)) := by
   exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨oodStepUniqueKnowledgeStateFunction P idx C A word hidx,
@@ -444,10 +455,9 @@ with `oodBlockCollision_of_multiCandidate` for the second disjunct. -/
 theorem oodBlock_knowledgeTerminal (hidx : CoversIdx idx)
     (x : List (LinearClaim F (k + c)) × B.Data)
     (tr : OracleTranscript (oodBlockSpec F Chal s idx.length)) (w : Fin (2 ^ (k + c)) → F)
-    (hout : oodOutRel C k A word keep
-      (((oodBlock (B := B) P s idx x.1).eval x.2 tr).2.1,
-        ((oodBlock (B := B) P s idx x.1).eval x.2 tr).2.2) w) :
-    oodInRel keep x w ∨ (oodBlockBadEvents P s idx C A word x).Occurs tr := by
+    (hout : (((oodBlock (B := B) P s idx x.1).eval x.2 tr).2, w) ∈
+      oodOutRel C k A word keep) :
+    (x, w) ∈ oodInRel keep ∨ (oodBlockBadEvents P s idx C A word x).Occurs tr := by
   obtain ⟨z, ans, ⟨⟩⟩ := tr
   rw [eval_oodBlock] at hout
   rcases hout with ⟨⟨_, hc⟩, hk⟩ | hm
@@ -459,11 +469,11 @@ theorem oodBlock_knowledgeTerminal (hidx : CoversIdx idx)
 function of `oodBlockBadEvents`, whose leaf is the identity. -/
 def oodBlockKnowledgeStateFunction (hidx : CoversIdx idx) :
     (oracleVerifier (oodBlock (B := B) P s idx)).KnowledgeStateFunction
-      {q | oodInRel keep q.1 q.2}
-      {q | oodOutRel C k A word keep q.1 q.2} :=
+      (oodInRel keep)
+      (oodOutRel C k A word keep) :=
   badEventsKnowledgeStateFunction (oodBlock (B := B) P s idx)
-    {q | oodInRel keep q.1 q.2}
-    {q | oodOutRel C k A word keep q.1 q.2} (oodBlockBadEvents P s idx C A word) (fun _ _ w => w)
+    (oodInRel keep)
+    (oodOutRel C k A word keep) (oodBlockBadEvents P s idx C A word) (fun _ _ w => w)
     fun x tr w _ hout => oodBlock_knowledgeTerminal P s idx C A word keep hidx x tr w hout
 
 /-- **The extractor of `oodBlock` is the identity**: along every transcript it returns the output
@@ -481,12 +491,13 @@ membership in the candidate list to `UniqueCandidateRel`. It is `oodBlockKnowled
 restricted to the output relation `UniqueCandidateRel`, which implies `oodOutRel`. -/
 def oodBlockUniqueKnowledgeStateFunction (hidx : CoversIdx idx) :
     (oracleVerifier (oodBlock (B := B) P s idx)).KnowledgeStateFunction
-      {q | (oodInRel fun o m => m ∈ candidates C k A (word o)) q.1 q.2}
-      {q | UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1) q.1 q.2} :=
+      (oodInRel fun o m => m ∈ candidates C k A (word o))
+      (UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1)) :=
   (oodBlockKnowledgeStateFunction P s idx C A word (fun o m => m ∈ candidates C k A (word o))
     hidx).restrictOutput
     fun _ _ _ ⟨out, hdecision, hout⟩ =>
-      ⟨out, hdecision, Or.inl ⟨hout.candidateRel, hout.candidateRel.1⟩⟩
+      let hc := UniqueCandidateRel.candidateRel hout
+      ⟨out, hdecision, Or.inl ⟨hc, hc.1⟩⟩
 
 /-- **The extractor of `oodBlock` for a unique candidate is the identity**: along every transcript
 it returns the output witness. -/
@@ -533,7 +544,7 @@ identity. -/
 theorem oodBlock_rbrKnowledgeSoundness [Fintype Chal] [Fintype Idx] (hP : P.CollisionBound)
     (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L) (hidx : CoversIdx idx) :
     (oracleVerifier (oodBlock (B := B) P s idx)).rbrKnowledgeSoundness
-      {q | oodInRel keep q.1 q.2} {q | oodOutRel C k A word keep q.1 q.2}
+      (oodInRel keep) (oodOutRel C k A word keep)
       (fun _ => ENNReal.ofReal ((P.block s).collisionProbBound L)) :=
   oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
     (oodBlockBadEvents P s idx C A word) (fun _ _ w => w)
@@ -564,8 +575,8 @@ theorem oodBlock_rbrKnowledgeSoundness_unique [Fintype Chal] [Fintype Idx]
     (hP : P.CollisionBound) (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L)
     (hidx : CoversIdx idx) :
     (oracleVerifier (oodBlock (B := B) P s idx)).rbrKnowledgeSoundness
-      {q | (oodInRel fun o m => m ∈ candidates C k A (word o)) q.1 q.2}
-      {q | UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1) q.1 q.2}
+      (oodInRel fun o m => m ∈ candidates C k A (word o))
+      (UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1))
       (fun _ => ENNReal.ofReal ((P.block s).collisionProbBound L)) := by
   exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨oodBlockUniqueKnowledgeStateFunction P s idx C A word hidx,
@@ -581,11 +592,19 @@ variable (P : OutOfDomainSample F (k + c) Chal Idx) (idx : List Idx) (C : Evalua
   (A : ℕ) (word : B.Data → ι → Fin (2 ^ k) → F)
   (keep : B.Data → (Fin (2 ^ (k + c)) → F) → Prop)
 
-/-- **The relation at boundary `i` of a sequence**: `oodInRel keep` at the start, `i = 0`, and
-`oodOutRel` after the first step, `i ≠ 0`. -/
+/-- The set of pairs at boundary `i` of a sequence. It is `oodInRel keep` at `i = 0`
+and `oodOutRel` after the first step. -/
 def oodSeqRel (i : ℕ) :
-    List (LinearClaim F (k + c)) × B.Data → (Fin (2 ^ (k + c)) → F) → Prop :=
+    Set ((List (LinearClaim F (k + c)) × B.Data) × (Fin (2 ^ (k + c)) → F)) :=
   if i = 0 then oodInRel keep else oodOutRel C k A word keep
+
+@[simp]
+theorem mem_oodSeqRel_iff (i : ℕ) (x : List (LinearClaim F (k + c)) × B.Data)
+    (m : Fin (2 ^ (k + c)) → F) :
+    (x, m) ∈ oodSeqRel C A word keep i ↔
+      if i = 0 then (x, m) ∈ oodInRel keep else (x, m) ∈ oodOutRel C k A word keep := by
+  unfold oodSeqRel
+  split <;> rfl
 
 /-- At boundary `0` the relation is `oodInRel`. -/
 theorem oodSeqRel_of_eq_zero {i : ℕ} (hi : i = 0) :
@@ -605,14 +624,14 @@ itself. The tail outputs the claims and has no bad event. The sequence needs `0 
 from `oodOutRel` to `oodOutRel`, which is the relation at boundary `s` only if `s ≠ 0`. -/
 def oodSeqKnowledgeStateFunction (s : ℕ) (hs : 0 < s) (hidx : CoversIdx idx) :
     (oracleVerifier (oodSeq (B := B) P s idx)).KnowledgeStateFunction
-      {q | oodInRel keep q.1 q.2}
-      {q | oodOutRel C k A word keep q.1 q.2} :=
+      (oodInRel keep)
+      (oodOutRel C k A word keep) :=
   repeatUpKnowledgeStateFunction (T := fun _ => List (LinearClaim F (k + c)))
     (B := fun _ => B) (W := fun _ => Fin (2 ^ (k + c)) → F)
     (Wit := fun _ => Fin (2 ^ (k + c)) → F) (p := fun _ => oodStepSpec F Chal idx.length)
-    (q := OracleProtocolSpec.done) (outputRelation := {q | oodOutRel C k A word keep q.1 q.2}) s
+    (q := OracleProtocolSpec.done) (outputRelation := oodOutRel C k A word keep) s
     (fun _ => oodStep P idx) (oodSeq (B := B) P 0 idx)
-    (fun i => {q | oodSeqRel C A word keep i q.1 q.2})
+    (fun i => oodSeqRel C A word keep i)
     (fun i => by
       by_cases hi : (i : ℕ) = 0
       · rw [oodSeqRel_of_eq_zero C A word keep hi,
@@ -624,8 +643,8 @@ def oodSeqKnowledgeStateFunction (s : ℕ) (hs : 0 < s) (hidx : CoversIdx idx) :
     (by
       rw [oodSeqRel_of_ne_zero C A word keep hs.ne']
       exact badEventsKnowledgeStateFunction (oodSeq (B := B) P 0 idx)
-        {q | oodOutRel C k A word keep q.1 q.2}
-        {q | oodOutRel C k A word keep q.1 q.2}
+        (oodOutRel C k A word keep)
+        (oodOutRel C k A word keep)
         (fun _ => (.done : BadEventTree oracleRoles (oodSeqSpec F Chal 0 idx.length)))
         (fun _ _ w => w) fun _ _ _ _ h => Or.inl h)
 
@@ -634,11 +653,11 @@ private theorem extractAlong_repeatUp_oodStep (s : ℕ) {q : OracleProtocolSpec}
     (tail : Choreo.OracleScript (List (LinearClaim F (k + c))) B (List (LinearClaim F (k + c))) B
       q (Fin (2 ^ (k + c)) → F) (Fin (2 ^ (k + c)) → F))
     {Fbody : ∀ i : Fin s, (oracleVerifier (oodStep (B := B) P idx)).KnowledgeStateFunction
-      {q | oodSeqRel C A word keep i q.1 q.2}
-      {q | oodSeqRel C A word keep (i + 1) q.1 q.2}}
+      (oodSeqRel C A word keep i)
+      (oodSeqRel C A word keep (i + 1))}
     {Ftail : (oracleVerifier tail).KnowledgeStateFunction
-      {q | oodSeqRel C A word keep s q.1 q.2}
-      {q | oodOutRel C k A word keep q.1 q.2}}
+      (oodSeqRel C A word keep s)
+      (oodOutRel C k A word keep)}
     (hbody : ∀ i x tr w, (Fbody i).extractAlong x tr w = some w)
     (htail : ∀ x tr w, Ftail.extractAlong x tr w = some w)
     (x : List (LinearClaim F (k + c)) × B.Data)
@@ -648,7 +667,7 @@ private theorem extractAlong_repeatUp_oodStep (s : ℕ) {q : OracleProtocolSpec}
       (B := fun _ => B) (W := fun _ => Fin (2 ^ (k + c)) → F)
       (Wit := fun _ => Fin (2 ^ (k + c)) → F) (p := fun _ => oodStepSpec F Chal idx.length)
       s (fun _ => oodStep P idx) tail
-      (fun i => {q | oodSeqRel C A word keep i q.1 q.2}) Fbody Ftail).extractAlong x tr w =
+      (fun i => oodSeqRel C A word keep i) Fbody Ftail).extractAlong x tr w =
       some w := by
   induction s generalizing q with
   | zero => exact htail x tr w
@@ -681,7 +700,7 @@ theorem oodSeqKnowledgeStateFunction_extractAlong (s : ℕ) (hs : 0 < s) (hidx :
     · exact oodStepOutKnowledgeStateFunction_extractAlong P idx C A word keep y t m
   · intro y t m
     exact badEventsKnowledgeStateFunction_extractAlong (oodSeq (B := B) P 0 idx)
-      {q | oodOutRel C k A word keep q.1 q.2} {q | oodOutRel C k A word keep q.1 q.2}
+      (oodOutRel C k A word keep) (oodOutRel C k A word keep)
       (fun _ => (.done : BadEventTree oracleRoles (oodSeqSpec F Chal 0 idx.length)))
       (fun _ _ w => w) (fun _ _ _ _ h => Or.inl h) y t m
 
@@ -695,20 +714,21 @@ candidate that satisfies the claims is a candidate that satisfies them, which is
 restricted to the output relation `UniqueCandidateRel`, which implies `oodOutRel`. -/
 def oodSeqUniqueKnowledgeStateFunction (s : ℕ) (hidx : CoversIdx idx) :
     (oracleVerifier (oodSeq (B := B) P s idx)).KnowledgeStateFunction
-      {q | (oodInRel fun o m => m ∈ candidates C k A (word o)) q.1 q.2}
-      {q | UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1) q.1 q.2} :=
+      (oodInRel fun o m => m ∈ candidates C k A (word o))
+      (UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1)) :=
   match s with
   | 0 =>
     badEventsKnowledgeStateFunction (oodSeq (B := B) P 0 idx)
-      {q | (oodInRel fun o m => m ∈ candidates C k A (word o)) q.1 q.2}
-      {q | UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1) q.1 q.2}
+      (oodInRel fun o m => m ∈ candidates C k A (word o))
+      (UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1))
       (fun _ => (.done : BadEventTree oracleRoles (oodSeqSpec F Chal 0 idx.length)))
-      (fun _ _ w => w) fun _ _ _ _ h => Or.inl h.candidateRel
+      (fun _ _ w => w) fun _ _ _ _ h => Or.inl h.1
   | s + 1 =>
     (oodSeqKnowledgeStateFunction P idx C A word (fun o m => m ∈ candidates C k A (word o))
       (s + 1) (Nat.succ_pos s) hidx).restrictOutput
       fun _ _ _ ⟨out, hdecision, hout⟩ =>
-        ⟨out, hdecision, Or.inl ⟨hout.candidateRel, hout.candidateRel.1⟩⟩
+        let hc := UniqueCandidateRel.candidateRel hout
+        ⟨out, hdecision, Or.inl ⟨hc, hc.1⟩⟩
 
 /-- **The extractor of `oodSeq` for a unique candidate is the identity**: along every transcript it
 returns the output witness, for every number of steps `s`. -/
@@ -756,13 +776,13 @@ theorem oodSeqKnowledgeStateFunction_locallyBounded [Fintype Chal] [Fintype Idx]
     (W := fun _ => Fin (2 ^ (k + c)) → F) (Wit := fun _ => Fin (2 ^ (k + c)) → F)
     (p := fun _ => oodStepSpec F Chal idx.length) (q := OracleProtocolSpec.done) (s + 1)
     (fun _ => oodStep P idx) (oodSeq (B := B) P 0 idx)
-    (fun i => {q | oodSeqRel C A word keep i q.1 q.2})
+    (fun i => oodSeqRel C A word keep i)
     (fun i _ => if (i : ℕ) = 0 then ENNReal.ofReal (P.collisionProbBound L) else 0) ?_ ?_
   · rintro ⟨_ | i, hi⟩
     · exact oodStepKnowledgeStateFunction_locallyBounded P idx C A word keep hP L hL hidx
     · exact oodStepOutKnowledgeStateFunction_locallyBounded P idx C A word keep
   · exact locallyBounded_badEventsKnowledgeStateFunction (oodSeq (B := B) P 0 idx)
-      {q | oodOutRel C k A word keep q.1 q.2} {q | oodOutRel C k A word keep q.1 q.2}
+      (oodOutRel C k A word keep) (oodOutRel C k A word keep)
       (fun _ => (.done : BadEventTree oracleRoles (oodSeqSpec F Chal 0 idx.length)))
       (fun _ _ w => w) (fun _ => trivial) (fun _ _ _ _ h => Or.inl h)
 
@@ -781,7 +801,7 @@ theorem oodSeq_rbrKnowledgeSoundness [Fintype Chal] [Fintype Idx] (hP : P.Collis
     (s : ℕ) (hs : 0 < s) (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L)
     (hidx : CoversIdx idx) :
     (oracleVerifier (oodSeq (B := B) P s idx)).rbrKnowledgeSoundness
-      {q | oodInRel keep q.1 q.2} {q | oodOutRel C k A word keep q.1 q.2}
+      (oodInRel keep) (oodOutRel C k A word keep)
       (oodSeqError idx s (ENNReal.ofReal (P.collisionProbBound L))) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨oodSeqKnowledgeStateFunction P idx C A word keep s hs hidx,
@@ -827,8 +847,8 @@ theorem oodSeq_rbrKnowledgeSoundness_unique [Fintype Chal] [Fintype Idx]
     (hP : P.CollisionBound) (s : ℕ) (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L)
     (hidx : CoversIdx idx) :
     (oracleVerifier (oodSeq (B := B) P s idx)).rbrKnowledgeSoundness
-      {q | (oodInRel fun o m => m ∈ candidates C k A (word o)) q.1 q.2}
-      {q | UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1) q.1 q.2}
+      (oodInRel fun o m => m ∈ candidates C k A (word o))
+      (UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1))
       (oodSeqError idx s (ENNReal.ofReal (P.collisionProbBound L))) := by
   exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨oodSeqUniqueKnowledgeStateFunction P idx C A word s hidx,

@@ -94,17 +94,30 @@ variable (R : FoldingRound F ι (k' + c')) (C' : EvaluableCode F c' ι') (A' : �
   (gword : ReadStmt R × B.Data → ι' → Fin (2 ^ k') → F) (C₀ : EvaluableCode F (k' + c') ι)
   (vword : ReadStmt R × B.Data → ι → F)
 
-/-- A candidate satisfies the pending claims and agrees with the virtual old word on the
-sampled positions. -/
-def readInRel : ReadStmt R × B.Data → (Fin (2 ^ (k' + c')) → F) → Prop :=
-  fun x m =>
-    CandidateRel C' k' A' gword (fun y => y.1.claims) x m ∧
-      ∀ p ∈ x.1.positions, C₀.enc m p = vword x p
+/-- The set of pairs whose candidate satisfies the pending claims and agrees with
+the virtual old word on the sampled positions. -/
+def readInRel : Set ((ReadStmt R × B.Data) × (Fin (2 ^ (k' + c')) → F)) :=
+  {q | q ∈ CandidateRel C' k' A' gword (fun y => y.1.claims) ∧
+    ∀ p ∈ q.1.1.positions, C₀.enc q.2 p = vword q.1 p}
+
+@[simp]
+theorem mem_readInRel_iff (x : ReadStmt R × B.Data) (m : Fin (2 ^ (k' + c')) → F) :
+    (x, m) ∈ readInRel R C' A' gword C₀ vword ↔
+      (x, m) ∈ CandidateRel C' k' A' gword (fun y => y.1.claims) ∧
+        ∀ p ∈ x.1.positions, C₀.enc m p = vword x p :=
+  Iff.rfl
 
 omit [DecidableEq F] in
-/-- A candidate satisfies the extended claim list, including the claims for the read columns. -/
-def readOutRel : ReadStmt R × B.Data → (Fin (2 ^ (k' + c')) → F) → Prop :=
+/-- The set of pairs whose candidate satisfies the extended list of claims,
+including the claims for the read columns. -/
+def readOutRel : Set ((ReadStmt R × B.Data) × (Fin (2 ^ (k' + c')) → F)) :=
   CandidateRel C' k' A' gword (fun y => y.1.claims)
+
+@[simp]
+theorem mem_readOutRel_iff (x : ReadStmt R × B.Data) (m : Fin (2 ^ (k' + c')) → F) :
+    (x, m) ∈ readOutRel R C' A' gword ↔
+      m ∈ candidates C' k' A' (gword x) ∧ AllHold x.1.claims m :=
+  Iff.rfl
 
 omit [Fintype F] [DecidableEq F] [Fintype ι'] in
 /-- **The new word does not depend on the claims.** Replacing the claims of the statement does not
@@ -137,16 +150,12 @@ theorem readColumns_knowledgeTerminal
       vword y p = R.foldList (dom p) y.1.history (M.f y.2 p))
     (hgword : ReadWordCompat R gword)
     (x : ReadStmt R × B.Data) (tr : OracleTranscript readSpec) (w : Fin (2 ^ (k' + c')) → F)
-    (hout : readOutRel R C' A' gword
-      (((readColumns (W := Fin (2 ^ (k' + c')) → F) R dom C₀ k M x.1).eval x.2 tr).2.1,
-        ((readColumns (W := Fin (2 ^ (k' + c')) → F) R dom C₀ k M x.1).eval x.2 tr).2.2) w) :
-    readInRel R C' A' gword C₀ vword x w ∨ readBadEvents.Occurs tr := by
+    (hout : (((readColumns (W := Fin (2 ^ (k' + c')) → F) R dom C₀ k M x.1).eval x.2 tr).2, w) ∈
+      readOutRel R C' A' gword) :
+    (x, w) ∈ readInRel R C' A' gword C₀ vword ∨ readBadEvents.Occurs tr := by
   obtain ⟨⟩ := tr
-  rw [eval_readColumns] at hout
+  simp only [eval_readColumns, mem_readOutRel_iff, hgword x.1] at hout
   let vals := readValues dom x.1 fun i => M.f x.2 (x.1.positions.get i)
-  let cls := x.1.claims ++ readClaims C₀ x.1 vals
-  change readOutRel R C' A' gword ({ x.1 with claims := cls }, x.2) w at hout
-  simp only [readOutRel, CandidateRel, hgword x.1 cls x.2] at hout
   obtain ⟨hw, hcls⟩ := hout
   obtain ⟨hold, hnew⟩ := (allHold_append x.1.claims (readClaims C₀ x.1 vals) w).mp hcls
   refine Or.inl ⟨⟨hw, hold⟩, ?_⟩
@@ -166,12 +175,12 @@ def readColumnsKnowledgeStateFunction
     (hgword : ReadWordCompat R gword) :
     (oracleVerifier
       (readColumns (W := Fin (2 ^ (k' + c')) → F) R dom C₀ k M)).KnowledgeStateFunction
-      {q | readInRel R C' A' gword C₀ vword q.1 q.2}
-      {q | readOutRel R C' A' gword q.1 q.2} :=
+      (readInRel R C' A' gword C₀ vword)
+      (readOutRel R C' A' gword) :=
   badEventsKnowledgeStateFunction
     (readColumns (W := Fin (2 ^ (k' + c')) → F) R dom C₀ k M)
-    {q | readInRel R C' A' gword C₀ vword q.1 q.2}
-      {q | readOutRel R C' A' gword q.1 q.2} (fun _ => readBadEvents) (fun _ _ w => w)
+    (readInRel R C' A' gword C₀ vword)
+    (readOutRel R C' A' gword) (fun _ => readBadEvents) (fun _ _ w => w)
     fun x tr w _ hout =>
       readColumns_knowledgeTerminal R dom C' A' gword C₀ k M vword hvword hgword x tr w hout
 
@@ -211,7 +220,7 @@ theorem readColumns_rbrKnowledgeSoundness
     (hgword : ReadWordCompat R gword) :
     (oracleVerifier
       (readColumns (W := Fin (2 ^ (k' + c')) → F) R dom C₀ k M)).rbrKnowledgeSoundness
-      {q | readInRel R C' A' gword C₀ vword q.1 q.2} {q | readOutRel R C' A' gword q.1 q.2}
+      (readInRel R C' A' gword C₀ vword) (readOutRel R C' A' gword)
       (fun _ => 0) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨readColumnsKnowledgeStateFunction R dom C' A' gword C₀ k M vword hvword hgword,

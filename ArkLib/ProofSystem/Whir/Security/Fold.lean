@@ -334,11 +334,18 @@ abbrev foldRoundAt (j : ℕ) :
       (Fin (2 ^ (j + 1 + c)) → F) (Fin (2 ^ (j + c)) → F) :=
   foldRoundOf R j (Nat.add_right_comm j 1 c)
 
-/-- **The candidate relation of a statement with one claim.** The message is a candidate with
+/-- The set of statement-message pairs for a single claim. The message is a candidate with
 threshold `A` for the word `word x` at row level `k`, and the claim of the statement holds on it. -/
 abbrev foldRel (k A : ℕ) (word : FoldStmt R (k + c) × B.Data → ι → Fin (2 ^ k) → F) :
-    FoldStmt R (k + c) × B.Data → (Fin (2 ^ (k + c)) → F) → Prop :=
+    Set ((FoldStmt R (k + c) × B.Data) × (Fin (2 ^ (k + c)) → F)) :=
   CandidateRel E.toEvaluableCode k A word (fun x => [x.1.claim])
+
+@[simp]
+theorem mem_foldRel_iff (k A : ℕ) (word : FoldStmt R (k + c) × B.Data → ι → Fin (2 ^ k) → F)
+    (x : FoldStmt R (k + c) × B.Data) (m : Fin (2 ^ (k + c)) → F) :
+    (x, m) ∈ foldRel R E k A word ↔
+      m ∈ candidates E.toEvaluableCode k A (word x) ∧ AllHold [x.1.claim] m :=
+  Iff.rfl
 
 /-- **The word of the output is the fold of the word of the input.** The output word of the
 statement after the round with challenges `(pre, ch)` and message `msg` is the fold of every column
@@ -641,10 +648,9 @@ theorem foldRound_knowledgeTerminal (hd : d + 1 = 2 ^ c) (hcard : 2 ^ c ≤ Fint
     (hword : FoldWordCompat R E j word word') (hA : 2 ^ c + R.loss ≤ A)
     (x : FoldStmt R (j + 1 + c) × B.Data)
     (tr : OracleTranscript (foldRoundSpec R)) (w : Fin (2 ^ (j + c)) → F)
-    (hout : foldRel R E j A word'
-      (((foldRoundAt (B := B) R j x.1).eval x.2 tr).2.1,
-        ((foldRoundAt (B := B) R j x.1).eval x.2 tr).2.2) w) :
-    foldRel R E (j + 1) (A - R.loss) word x (foldRoundExtract R E j A word x tr w) ∨
+    (hout : (((foldRoundAt (B := B) R j x.1).eval x.2 tr).2, w) ∈
+      foldRel R E j A word') :
+    (x, foldRoundExtract R E j A word x tr w) ∈ foldRel R E (j + 1) (A - R.loss) word ∨
       (foldRoundBadEvents R E j d A word x).Occurs tr := by
   obtain ⟨pre, msg, ch, ⟨⟩⟩ := tr
   by_cases hbad : foldChalBad R E j d A word x pre msg ch
@@ -676,10 +682,10 @@ def foldRoundKnowledgeStateFunction (mark : ℕ → ℝ≥0∞ → Prop) (hd : d
     (hN : R.NonExceptionalWitnessLift E.dom j d A) (hword : FoldWordCompat R E j word word')
     (hA : 2 ^ c + R.loss ≤ A) :
     (oracleVerifier (foldRoundAt (B := B) R j)).KnowledgeStateFunction
-      {q | foldRel R E (j + 1) (A - R.loss) word q.1 q.2}
-      {q | foldRel R E j A word' q.1 q.2} :=
+      (foldRel R E (j + 1) (A - R.loss) word)
+      (foldRel R E j A word') :=
   badEventsKnowledgeStateFunction (foldRoundAt (B := B) R j)
-    {q | foldRel R E (j + 1) (A - R.loss) word q.1 q.2} {q | foldRel R E j A word' q.1 q.2}
+    (foldRel R E (j + 1) (A - R.loss) word) (foldRel R E j A word')
     (splitRoundBadEvents R E j d A word mark) (foldRoundExtract R E j A word)
     (fun x tr w _ hout => (foldRound_knowledgeTerminal R E j d A word word' hd hcard hrow hN
       hword hA x tr w hout).imp_right (splitRoundBadEvents_occurs R E j d A word mark x tr))
@@ -833,7 +839,7 @@ theorem foldRound_rbrKnowledgeSoundness {ε' : ℕ → ℕ → ℕ → ℝ≥0�
     (hword : FoldWordCompat R E j word word') (hA : 2 ^ c + R.loss ≤ A) (L : ℕ → ℕ)
     (hL : ∀ y, (candidates E.toEvaluableCode (j + 1) (A - R.loss) (word y)).card ≤ L j) :
     (oracleVerifier (foldRoundAt (B := B) R j)).rbrKnowledgeSoundness
-      {q | foldRel R E (j + 1) (A - R.loss) word q.1 q.2} {q | foldRel R E j A word' q.1 q.2}
+      (foldRel R E (j + 1) (A - R.loss) word) (foldRel R E j A word')
       (splitRoundError R e L j) := by
   have hN := hsec.nonExceptionalWitnessLift j d A
   exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
@@ -850,12 +856,21 @@ section Loop
 variable {F : Type} [Field F] [Fintype F] [DecidableEq F] {ι : Type} [Fintype ι] {c : ℕ}
   {B : OracleBundle} (R : FoldingRound F ι c) (E : ProductEncoding F c ι)
 
-/-- **The output relation of the folding loop.** The loop ends with a statement and a witness cast
+/-- The set of output pairs of the folding loop. The statement and witness are cast
 from `0 + c` to `c` bits. This is `foldRel R E 0 A word` read through the cast. -/
 def foldLoopOutRel (A : ℕ) (word : FoldStmt R (0 + c) × B.Data → ι → Fin (2 ^ 0) → F) :
-    OracleVerifier.Output (FoldStmt R c) B → (Fin (2 ^ c) → F) → Prop :=
-  fun out w => foldRel R E 0 A word (out.1.cast (Nat.zero_add c).symm, out.2)
-    (castMsg (Nat.zero_add c).symm w)
+    Set ((OracleVerifier.Output (FoldStmt R c) B) × (Fin (2 ^ c) → F)) :=
+  (fun q => ((q.1.1.cast (Nat.zero_add c).symm, q.1.2), castMsg (Nat.zero_add c).symm q.2)) ⁻¹'
+    foldRel R E 0 A word
+
+@[simp]
+theorem mem_foldLoopOutRel_iff (A : ℕ)
+    (word : FoldStmt R (0 + c) × B.Data → ι → Fin (2 ^ 0) → F)
+    (x : OracleVerifier.Output (FoldStmt R c) B) (m : Fin (2 ^ c) → F) :
+    (x, m) ∈ foldLoopOutRel R E A word ↔
+      ((x.1.cast (Nat.zero_add c).symm, x.2), castMsg (Nat.zero_add c).symm m) ∈
+        foldRel R E 0 A word :=
+  Iff.rfl
 
 /-- **The errors of the folding loop**: the errors `splitRoundError R e L j` of round `j`, and
 none for the tail. -/
@@ -871,17 +886,15 @@ theorem foldLoopTail_knowledgeTerminal (A : ℕ)
     (word : FoldStmt R (0 + c) × B.Data → ι → Fin (2 ^ 0) → F)
     (x : FoldStmt R (0 + c) × B.Data) (tr : OracleTranscript (foldLoopSpec R 0))
     (w : Fin (2 ^ c) → F)
-    (hout : foldLoopOutRel R E A word
-      (((foldLoop (B := B) R 0 x.1).eval x.2 tr).2.1, ((foldLoop (B := B) R 0 x.1).eval x.2 tr).2.2)
-      w) :
-    foldRel R E 0 A word x (castMsg (Nat.zero_add c).symm w) ∨
+    (hout : (((foldLoop (B := B) R 0 x.1).eval x.2 tr).2, w) ∈
+      foldLoopOutRel R E A word) :
+    (x, castMsg (Nat.zero_add c).symm w) ∈ foldRel R E 0 A word ∨
       (BadEventTree.done : BadEventTree oracleRoles (foldLoopSpec R 0)).Occurs tr := by
   have hcast {n n' : ℕ} (h : n = n') (s : FoldStmt R n) : (s.cast h).cast h.symm = s := by
     subst h
     rfl
-  change foldRel R E 0 A word
-    (((x.1.cast (Nat.zero_add c)).cast (Nat.zero_add c).symm), x.2)
-    (castMsg (Nat.zero_add c).symm w) at hout
+  change (((x.1.cast (Nat.zero_add c)).cast (Nat.zero_add c).symm, x.2),
+    castMsg (Nat.zero_add c).symm w) ∈ foldRel R E 0 A word at hout
   rw [hcast] at hout
   exact Or.inl hout
 
@@ -891,11 +904,11 @@ witness from `c` to `0 + c` bits. -/
 def foldLoopTailKnowledgeStateFunction (A : ℕ)
     (word : FoldStmt R (0 + c) × B.Data → ι → Fin (2 ^ 0) → F) :
     (oracleVerifier (foldLoop (B := B) R 0)).KnowledgeStateFunction
-      {q | foldRel R E 0 A word q.1 q.2}
-      {q | foldLoopOutRel R E A word q.1 q.2} :=
+      (foldRel R E 0 A word)
+      (foldLoopOutRel R E A word) :=
   badEventsKnowledgeStateFunction (foldLoop (B := B) R 0)
-    {q | foldRel R E 0 A word q.1 q.2}
-    {q | foldLoopOutRel R E A word q.1 q.2}
+    (foldRel R E 0 A word)
+    (foldLoopOutRel R E A word)
     (fun _ => (.done : BadEventTree oracleRoles (foldLoopSpec R 0)))
     (fun _ _ w => castMsg (Nat.zero_add c).symm w)
     fun x tr w _ hout => foldLoopTail_knowledgeTerminal R E A word x tr w hout
@@ -941,14 +954,14 @@ def foldLoopKnowledgeStateFunction (d : ℕ) (hd : d + 1 = 2 ^ c)
     (hword : ∀ j : Fin k, FoldWordCompat R E j (word ((j : ℕ) + 1)) (word j))
     (hA : ∀ j : Fin k, 2 ^ c + R.loss ≤ thr j) :
     (oracleVerifier (foldLoop (B := B) R k)).KnowledgeStateFunction
-      {q | foldRel R E k (thr k) (word k) q.1 q.2}
-      {q | foldLoopOutRel R E (thr 0) (word 0) q.1 q.2} :=
+      (foldRel R E k (thr k) (word k))
+      (foldLoopOutRel R E (thr 0) (word 0)) :=
   repeatDownKnowledgeStateFunction (T := fun j => FoldStmt R (j + c)) (B := fun _ => B)
     (W := fun j => Fin (2 ^ (j + c)) → F) (Wit := fun j => Fin (2 ^ (j + c)) → F)
     (p := fun _ => foldRoundSpec R) (q := OracleProtocolSpec.done)
-    (outputRelation := {q | foldLoopOutRel R E (thr 0) (word 0) q.1 q.2}) k
+    (outputRelation := foldLoopOutRel R E (thr 0) (word 0)) k
     (fun j => foldRoundAt R j)
-    (foldLoop (B := B) R 0) (fun j => {q | foldRel R E j (thr j) (word j) q.1 q.2})
+    (foldLoop (B := B) R 0) (fun j => foldRel R E j (thr j) (word j))
     (fun j => (foldRoundKnowledgeStateFunction R E j d (thr j) (word ((j : ℕ) + 1)) (word j)
         mark hd hcard (hrow j) (hN j) (hword j) (hA j)).weakenInput
       fun _ _ h => by rw [hthr j]; exact h)
@@ -1026,7 +1039,7 @@ theorem foldLoopKnowledgeStateFunction_locallyBounded_anyUniform (d : ℕ) (hd :
     (W := fun j => Fin (2 ^ (j + c)) → F) (Wit := fun j => Fin (2 ^ (j + c)) → F)
     (p := fun _ => foldRoundSpec R) (q := OracleProtocolSpec.done)
     k (fun j => foldRoundAt R j) (foldLoop (B := B) R 0)
-    (fun j => {q | foldRel R E j (thr j) (word j) q.1 q.2})
+    (fun j => foldRel R E j (thr j) (word j))
     (fun j => splitRoundError R e L j) (fun j v => ?_)
     (fun v => foldLoopTailKnowledgeStateFunction_locallyBounded R E (thr 0) (word 0) _) u
   have hlist := hL j
@@ -1084,8 +1097,8 @@ theorem foldLoop_rbrKnowledgeSoundness {ε' : ℕ → ℕ → ℕ → ℝ≥0∞
       (candidates E.toEvaluableCode ((j : ℕ) + 1) (thr ((j : ℕ) + 1)) (word ((j : ℕ) + 1) y)).card ≤
         L j) :
     (oracleVerifier (foldLoop (B := B) R k)).rbrKnowledgeSoundness
-      {q | foldRel R E k (thr k) (word k) q.1 q.2}
-      {q | foldLoopOutRel R E (thr 0) (word 0) q.1 q.2}
+      (foldRel R E k (thr k) (word k))
+      (foldLoopOutRel R E (thr 0) (word 0))
       (splitLoopError R k e L) := by
   have hN (j : Fin k) := hsec.nonExceptionalWitnessLift j d (thr j)
   exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr

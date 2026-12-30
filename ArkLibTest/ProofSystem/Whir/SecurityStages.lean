@@ -118,8 +118,9 @@ theorem not_positionsChalBad_outside :
 /-- The only candidate `line 1 2` is far from `vw`, and it is the only candidate, so the input
 relation of `positions` (with the order `C₀ A vword`) fails at `line 1 2`. -/
 theorem not_positionsInRel :
-    ¬ positionsInRel (X := Unit) (B := OracleBundle.empty) E1.toEvaluableCode 0 4 (fun _ => w)
-      (fun _ => []) E1.toEvaluableCode 3 (fun _ => vw) ((), ()) (line 1 2) := by
+    (((), ()), line 1 2) ∉
+      positionsInRel (X := Unit) (B := OracleBundle.empty) E1.toEvaluableCode 0 4 (fun _ => w)
+        (fun _ => []) E1.toEvaluableCode 3 (fun _ => vw) := by
   rintro (⟨-, hc⟩ | ⟨m₁, m₂, hne, h₁, h₂⟩)
   · exact not_closeTo hc
   · have e₁ := h₁.1
@@ -130,10 +131,12 @@ theorem not_positionsInRel :
 /-- At threshold three the two lines satisfy the empty list. The zero message qualifies
 only through the ambiguity at the input of the position draw. -/
 example :
-    positionsInRel (X := Unit) (B := OracleBundle.empty) E1.toEvaluableCode 0 3 (fun _ => w)
-      (fun _ => []) E1.toEvaluableCode 3 (fun _ => vw) ((), ()) (line 0 0) ∧
-    ¬ positionsOutRel (X := Unit) (B := OracleBundle.empty) E1.toEvaluableCode 0 3 (fun _ => w)
-      (fun _ => []) E1.toEvaluableCode (fun _ => vw) (((), []), ()) (line 0 0) := by
+    (((), ()), line 0 0) ∈
+      positionsInRel (X := Unit) (B := OracleBundle.empty) E1.toEvaluableCode 0 3 (fun _ => w)
+        (fun _ => []) E1.toEvaluableCode 3 (fun _ => vw) ∧
+    ((((), []), ()), line 0 0) ∉
+      positionsOutRel (X := Unit) (B := OracleBundle.empty) E1.toEvaluableCode 0 3 (fun _ => w)
+        (fun _ => []) E1.toEvaluableCode (fun _ => vw) := by
   have hc : candidates E1.toEvaluableCode 0 3 w = {line 1 2, line 3 5} := by decide
   constructor
   · right
@@ -151,8 +154,9 @@ example := positionsInRel_eq_oodOutRel (B := OracleBundle.empty) E1.toEvaluableC
 /-- The batching relation reads the new word at the whole input `(cls, o)`: here the accessor
 ignores the input and returns `w`, and `line 1 2` is a candidate with no pending claims. -/
 example :
-    batchInRel (O := OracleBundle.empty) E1.toEvaluableCode 0 4
-      (fun _ : Unit × Unit => w) (fun _ => []) ((), ()) (line 1 2) := by
+    (((), ()), line 1 2) ∈
+      batchInRel (O := OracleBundle.empty) E1.toEvaluableCode 0 4
+        (fun _ : Unit × Unit => w) (fun _ => []) := by
   refine ⟨?_, by simp [AllHold]⟩
   simp only [candidates_w]
   simp
@@ -188,10 +192,11 @@ candidate of `w` is `line 1 2`, which encodes to `1 + 2 * 6 = 13` at position `5
 word `vw` is `0` there. So `readOutRel` holds at `line 1 2`, and `readInRel` fails at it: its
 equation at position `5` fails. -/
 theorem readOutRel_not_readInRel (R : FoldingRound F17 (Fin 6) (0 + 1)) :
-    readOutRel (B := OracleBundle.empty) R E1.toEvaluableCode 4 (fun _ => w)
-      ((⟨[], [5], none, []⟩ : ReadStmt R), ()) (line 1 2) ∧
-    ¬ readInRel (B := OracleBundle.empty) R E1.toEvaluableCode 4 (fun _ => w) E1.toEvaluableCode
-      (fun _ => vw) ((⟨[], [5], none, []⟩ : ReadStmt R), ()) (line 1 2) := by
+    (((⟨[], [5], none, []⟩ : ReadStmt R), ()), line 1 2) ∈
+      readOutRel (B := OracleBundle.empty) R E1.toEvaluableCode 4 (fun _ => w) ∧
+    (((⟨[], [5], none, []⟩ : ReadStmt R), ()), line 1 2) ∉
+      readInRel (B := OracleBundle.empty) R E1.toEvaluableCode 4 (fun _ => w) E1.toEvaluableCode
+        (fun _ => vw) := by
   refine ⟨⟨?_, by simp [AllHold]⟩, ?_⟩
   · simp only [candidates_w]
     simp
@@ -276,10 +281,10 @@ theorem S1_miss_le : ∀ good : Finset (Fin 6), good.card < 3 →
 example :
     (Choreo.oracleVerifier (positions (X := Unit) (B := OracleBundle.empty)
       (W := Fin (2 ^ (0 + 1)) → F17) O1)).rbrKnowledgeSoundness
-      {q | positionsInRel E1.toEvaluableCode 0 4 (fun _ => w) (fun _ => []) E1.toEvaluableCode 3
-        (fun _ => vw) q.1 q.2}
-      {q | positionsOutRel E1.toEvaluableCode 0 4 (fun _ => w) (fun _ => [])
-        E1.toEvaluableCode (fun _ => vw) q.1 q.2}
+      (positionsInRel E1.toEvaluableCode 0 4 (fun _ => w) (fun _ => []) E1.toEvaluableCode 3
+        (fun _ => vw))
+      (positionsOutRel E1.toEvaluableCode 0 4 (fun _ => w) (fun _ => [])
+        E1.toEvaluableCode (fun _ => vw))
       (fun _ => ENNReal.ofReal (((2 / 6 : ℚ)) : ℝ)) :=
   positions_rbrKnowledgeSoundness O1 E1.toEvaluableCode 0 4 (fun _ => w) (fun _ => [])
     E1.toEvaluableCode 3 (fun _ => vw) S1_miss_le
@@ -298,16 +303,16 @@ theorem batchError_power : batchError (BatchSchedule.power F17 2) 1 =
 example :
     (Choreo.oracleVerifier (batchSeed (n := 0 + 1) (O := OracleBundle.empty)
       (W := Fin (2 ^ (0 + 1)) → F17) (BatchSchedule.power F17 2))).rbrKnowledgeSoundness
-      {q | batchInRel E1.toEvaluableCode 0 4 (fun _ => w) (fun y => List.ofFn y.1) q.1 q.2}
-      {q | batchOutRel E1.toEvaluableCode 0 4 (fun _ => w) q.1 q.2}
+      (batchInRel E1.toEvaluableCode 0 4 (fun _ => w) (fun y => List.ofFn y.1))
+      (batchOutRel E1.toEvaluableCode 0 4 (fun _ => w))
       (fun _ => batchError (BatchSchedule.power F17 2) 1) :=
   batchSeed_rbrKnowledgeSoundness (BatchSchedule.power F17 2) E1.toEvaluableCode 0 4
     (fun _ => w) (fun _ => w) (BatchSchedule.power_isZeroEvading 2)
     (fun _ _ _ => rfl) (fun _ _ _ => trivial)
     (fun _ => by simp only [candidates_w]; simp)
 
-/-- The relation of the final message stage: no condition. -/
-def finalRel : Unit × OracleBundle.empty.Data → (Fin (2 ^ 1) → F17) → Prop := fun _ _ => True
+/-- The set of all final message pairs. -/
+def finalRel : Set ((Unit × OracleBundle.empty.Data) × (Fin (2 ^ 1) → F17)) := Set.univ
 
 -- The extractor of the final message stage is computable. Along the transcript that sends
 -- `line 1 2`, it returns that message, whatever the output witness is.
@@ -316,9 +321,12 @@ def finalRel : Unit × OracleBundle.empty.Data → (Fin (2 ^ 1) → F17) → Pro
 #eval ((finalMessageKnowledgeStateFunction (c := 1) (B := OracleBundle.empty) finalRel).extractAlong
   ((), ()) ⟨line 1 2, ⟨⟩⟩ (line 3 5)).map List.ofFn
 
--- Announcing symbols preserves the condition that the witness encodes to zero on the sample.
-example := reply_rbrKnowledgeSoundness (B := OracleBundle.empty) E1.toEvaluableCode
-  (fun x m => ∀ p ∈ x.1, E1.toEvaluableCode.enc m p = 0)
+/-- The set of pairs whose witness encodes to zero on the sample. -/
+private def zeroReplyRel :
+    Set ((List (Fin 6) × OracleBundle.empty.Data) × (Fin (2 ^ 1) → F17)) :=
+  {q | ∀ p ∈ q.1.1, E1.toEvaluableCode.enc q.2 p = 0}
+
+example := reply_rbrKnowledgeSoundness (B := OracleBundle.empty) E1.toEvaluableCode zeroReplyRel
 
 -- The read accesses the only oracle and folds its columns by the history in the statement.
 example (R : FoldingRound F17 (Fin 6) (0 + 1)) :=
@@ -357,8 +365,9 @@ example := finalMessage_rbrKnowledgeSoundness (B := OracleBundle.empty) finalRel
 example := finalMessageKnowledgeStateFunction_extractAlong (B := OracleBundle.empty)
   finalRel ((), ()) ⟨line 1 2, ⟨⟩⟩ (line 3 5)
 
-private def keepLine (m : Fin (2 ^ 1) → F17) (_ : OracleBundle.empty.Data) (_ : Unit) :=
-  m = line 1 2
+/-- The set of pairs with a unit witness and the specified line as the message. -/
+private def keepLine : Set (((Fin (2 ^ 1) → F17) × OracleBundle.empty.Data) × Unit) :=
+  {x : (Fin (2 ^ 1) → F17) × OracleBundle.empty.Data | x.1 = line 1 2}.unitRelation
 
 example := finalCheck_rbrKnowledgeSoundness (B := OracleBundle.empty) keepLine
 example := finalCheckBatched_rbrKnowledgeSoundness (O := OracleBundle.empty)
@@ -382,7 +391,10 @@ example := tail_rbrKnowledgeSoundness (oracleSummand F17 1) (![0, 1] : Fin 2 →
 
 /-! ## Both modes of `terminal` -/
 
-private def keepClaim (_ : LinearClaim F17 1) := keepLine
+/-- Keep the message, oracle data and witness and ignore the terminal claim. -/
+private def keepClaim :
+    Set (((LinearClaim F17 1 × (Fin (2 ^ 1) → F17)) × OracleBundle.empty.Data) × Unit) :=
+  (fun q => ((q.1.1.2, q.1.2), q.2)) ⁻¹' keepLine
 
 example (mode : TerminalMode) :=
   terminal_rbrKnowledgeSoundness (B := OracleBundle.empty) mode keepClaim
@@ -393,7 +405,7 @@ example (mode : TerminalMode) := terminalKnowledgeStateFunction_extractAlong
 -- Direct verification establishes the claim from the check. Deferred verification takes
 -- the same fact from the output relation.
 example (cl : LinearClaim F17 1) (h : cl.Holds (line 1 2)) :
-    terminalInRel (B := OracleBundle.empty) keepClaim ((cl, line 1 2), ()) () := by
+    (((cl, line 1 2), ()), ()) ∈ terminalInRel (B := OracleBundle.empty) keepClaim := by
   refine (terminal_knowledgeTerminal (B := OracleBundle.empty) .direct keepClaim
     ((cl, line 1 2), ()) ⟨⟩ () ?_ ?_).resolve_right (fun h => h)
   all_goals
@@ -403,14 +415,14 @@ example (cl : LinearClaim F17 1) (h : cl.Holds (line 1 2)) :
   · simp [terminalOutRel, keepClaim, keepLine]
 
 example (cl : LinearClaim F17 1) (h : cl.Holds (line 1 2)) :
-    terminalInRel (B := OracleBundle.empty) keepClaim ((cl, line 1 2), ()) () := by
+    (((cl, line 1 2), ()), ()) ∈ terminalInRel (B := OracleBundle.empty) keepClaim := by
   refine (terminal_knowledgeTerminal (B := OracleBundle.empty) .deferred keepClaim
     ((cl, line 1 2), ()) ⟨⟩ () ?_ ?_).resolve_right (fun h => h)
   all_goals
     dsimp only
     erw [eval_terminal_deferred (B := OracleBundle.empty) (W := Unit) cl (line 1 2) ()]
   · simp
-  · simp [terminalOutRel, keepClaim, keepLine, h]
+  · simp [terminalOutRel, terminalInRel, keepClaim, keepLine, h]
 
 
 /-- The claim `cl1` fails on `line 1 2`. -/
@@ -435,15 +447,15 @@ theorem terminal_deferred_check :
 
 /-- The output relation of the direct mode asks only `Q`. -/
 theorem terminalOutRel_direct :
-    terminalOutRel (B := OracleBundle.empty) (W := Unit) TerminalMode.direct
-      (fun _ _ _ _ => True) ((cl1, line 1 2), ()) () := by
+    (((cl1, line 1 2), ()), ()) ∈
+      terminalOutRel (B := OracleBundle.empty) (W := Unit) TerminalMode.direct Set.univ := by
   simp [terminalOutRel]
 
 /-- The output relation of the deferred mode also asks the claim, which fails. -/
 theorem not_terminalOutRel_deferred :
-    ¬ terminalOutRel (B := OracleBundle.empty) (W := Unit) TerminalMode.deferred
-      (fun _ _ _ _ => True) ((cl1, line 1 2), ()) () := by
-  simp [terminalOutRel, not_holds_cl1]
+    (((cl1, line 1 2), ()), ()) ∉
+      terminalOutRel (B := OracleBundle.empty) (W := Unit) TerminalMode.deferred Set.univ := by
+  simp [terminalOutRel, terminalInRel, not_holds_cl1]
 
 /-! ## Axioms of the statements -/
 
