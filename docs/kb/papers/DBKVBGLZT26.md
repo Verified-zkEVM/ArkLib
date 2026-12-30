@@ -14,6 +14,7 @@ related_modules:
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean
+  - ArkLib/Data/Lattices/CyclotomicRing/CompressionChain.lean
   - ArkLib/Data/MvPolynomial/NestedEvaluationTree.lean
   - ArkLib/Data/MvPolynomial/VecTreeInterpolation.lean
 ---
@@ -30,6 +31,22 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 
 ## What ArkLib Uses From This Paper
 
+- **Lemma 4.3 (compression binding chain) and the sliced outer map (43) to (45).** `sliceStart`
+  gives the block ranges (43), the slice length `L^blk_B = ⌈B/S_B⌉` is `blocks ⌈/⌉ slices`,
+  `sliceInput` is the padded slice input (44) and `slicedMap` the stacked map (45). Row (48) is
+  `ModuleSIS.relation_sub_of_matVecMul_eq` for an unsliced matrix and
+  `ModuleSIS.relation_slicedCollision_of_slicedMap_eq` for the sliced map, whose solution is for
+  the matrix `B` itself. The rows (47) with `L = 2` are
+  `isChainSolution_chainCollision_of_matVecMul` (the H chain) and
+  `isChainSolution_chainCollision_of_slicedMap` (the F chain). The recomposition maps `G_{A_j}`
+  are arbitrary functions, since the proof uses only that equal digits have equal images. The
+  slice count is any positive number: the proof needs neither a power of two nor `S_B ≤ B`. The
+  input is given as the `R_{q,d_B}` blocks `t̂^(B)_{p,i}`. The two inputs have coefficients in
+  alphabets `A` and `A'` (`CyclotomicModulus.Rq.CoeffsIn`), and the input bound is any `η` that
+  bounds `|a − a'|` for `a ∈ A` and `a' ∈ A'`
+  (`CyclotomicModulus.vecLInftyNorm_sub_le_of_coeffsIn`). The bound (167) used by Corollary 10.25
+  is such an `η` for the certified alphabets of two opening profiles, and `η_in` is the least such
+  `η` in the case `A' = A`.
 - **Corollary 10.11 (heterogeneous-coordinate CWSS accounting).** A round samples a tuple over
   sets `X_{i,u}` and needs `k_{i,u}` distinct values at coordinate `u`. ArkLib renders the star
   condition as `CoordinateWise.IsBlockSpecialSoundFamily`, one star with an alphabet and a
@@ -78,6 +95,8 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   (`Layout.isTree_of_mem_support_runFinder_treeFinder`). The finder is computable given computable
   samplers of the points: VCVio takes the order of the coordinates and of every alphabet from their
   `FinEnum` instances.
+- [`ArkLib/Data/Lattices/CyclotomicRing/CompressionChain.lean`](../../../ArkLib/Data/Lattices/CyclotomicRing/CompressionChain.lean)
+  reduces collisions of compression chains and of the sliced matrix map to Module-SIS.
 - [`ArkLib/Data/MvPolynomial/NestedEvaluationTree.lean`](../../../ArkLib/Data/MvPolynomial/NestedEvaluationTree.lean)
   and
   [`ArkLib/Data/MvPolynomial/VecTreeInterpolation.lean`](../../../ArkLib/Data/MvPolynomial/VecTreeInterpolation.lean)
@@ -87,6 +106,7 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   shape of the append the append of the shapes (`BlockCWSSStructure.toShape_append`). It is ArkLib
   composition infrastructure for the structures with layouts, not a statement of the paper.
 - Tests: `ArkLibTest/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean`,
+  `ArkLibTest/Data/Lattices/CyclotomicRing/CompressionChain.lean`,
   `ArkLibTest/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean`,
   `ArkLibTest/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean`,
   `ArkLibTest/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean`,
@@ -128,6 +148,9 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   `Fin n`; the bridge from the returned `VecTree` to an accepting `ChallengeTree` of `toShape`; and
   the legacy rewinding instance of [#1410](https://github.com/Verified-zkEVM/ArkLib/issues/1410),
   which runs a prover on the challenges of a tree.
+- The permutation of Appendix L.1 that gives the `R_{q,d_B}` view `t̂^(B)_{p,i}` of the opening
+  digits, and the concrete recomposition maps `G_{A_j}` of the compression chains. ArkLib states
+  Lemma 4.3 for the blocks `t̂^(B)_{p,i}` and for arbitrary recomposition maps.
 - The bridge from `Layout.nested` to `Rewinding.VecTree.toNested`: the points of a nested layout
   are `Fin 1 → A b`, so the tree is transported along a round-wise equivalence first.
 - Mixed trees with a Fiat–Shamir factor, and checkpoint extraction (Definitions 10.15 and 10.16,
