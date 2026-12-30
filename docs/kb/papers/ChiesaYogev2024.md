@@ -116,7 +116,8 @@ source definitions, implemented results, proposed bridges and unanswered design 
   time, which Definition 23.2.3 requires. Its closed-oracle variant, in which the verifier's
   output includes output oracle data, has a partial counterpart: oracle verifiers enter the tree
   game through `OracleVerifier.toPlain`, and `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness`
-  covers oracle protocols with uniform challenges and no world oracle. The
+  covers oracle protocols with uniform challenges. The plain verifier takes any `world`
+  over the empty oracle specification with `[Nonempty world.State]`. The
   [correspondence note][sr-note] records both.
 
 - The [design roadmap](../../design/05-roadmap.md) lists the remaining interaction-layer work.

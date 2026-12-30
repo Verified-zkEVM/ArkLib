@@ -51,9 +51,10 @@ not by itself establish efficient extraction. Relation soundness also gives that
 ## Implementation notes
 
 The equivalence covers the non-adaptive straight-line and transcript-only interfaces. It does not
-cover the adaptive (`Security/Adaptive.lean`), state-restoration or non-interactive interfaces. The
-oracle form states relation
-soundness for the plain verifier `V.toPlain`.
+cover the adaptive (`Security/Adaptive.lean`), state-restoration or non-interactive interfaces.
+The `WithOracle` forms allow arbitrary joint oracles for the world and the challenges. For a
+verifier over a smaller specification, use `V.liftWorld embedding`. The oracle verifier theorem
+states relation soundness for the plain verifier `V.toPlain`.
 
 Parts of this file were produced with Claude Code (Anthropic).
 -/
@@ -125,6 +126,8 @@ noncomputable def Extractor.StraightLine.choose (inputRelation : Set (StmtIn × 
     Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit := fun stmt _ _ _ _ =>
   OptionT.mk (pure (inputRelation.chooseWitness stmt))
 
+section Embedded
+
 variable (V : Verifier verifierSpec protocol StmtIn StmtOut)
   (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
   {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × DecodedWit)}
@@ -133,13 +136,12 @@ variable (V : Verifier verifierSpec protocol StmtIn StmtOut)
   (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding)
   (injective : Function.Injective embedding.onQuery)
 
-/-- Relation soundness makes `Extractor.StraightLine.choose` a knowledge extractor with the same
-error. -/
-theorem Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor_choose_of_relationSoundness
+private theorem Verifier.choose_of_relationSoundness
     (h : (V.nonAdaptiveModel (ProverOut := ProverOut) oracle embedding lawful
       injective).relationSoundness inputRelation outputRelation (fun _ => D.judgement) ε) :
-    V.nonAdaptiveKnowledgeSoundnessWithExtractor oracle inputRelation outputRelation D
-      (Extractor.StraightLine.choose inputRelation) ε embedding lawful injective := by
+    AdversaryModel.knowledgeSoundnessWithExtractor _ inputRelation outputRelation
+      (fun _ => D.judgement) (nonAdaptiveStraightLine WitIn V oracle D embedding lawful injective)
+      (Extractor.StraightLine.choose inputRelation) ε := by
   let : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤
   let : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut × Option WitIn) := ⊤
   refine AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff.mpr fun stmt prover => ?_
@@ -168,19 +170,6 @@ theorem Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor_choose_of_relationSo
     rintro ⟨obs, extracted⟩ ⟨hvalid, -⟩
     exact ⟨hstmt, hvalid⟩
 
-/-- **Knowledge soundness without extractor cost is relation soundness.** Some straight-line
-extractor, with no bound on its cost, makes `V` non-adaptively knowledge sound with error `ε` if and
-only if `V` has relation soundness with error `ε`. This does not hold for an arbitrary fixed
-extractor. -/
-theorem Verifier.nonAdaptiveKnowledgeSoundness_iff_relationSoundness :
-    V.nonAdaptiveKnowledgeSoundness oracle inputRelation outputRelation D ε embedding lawful
-        injective ↔
-      (V.nonAdaptiveModel (ProverOut := ProverOut) oracle embedding lawful
-        injective).relationSoundness inputRelation outputRelation (fun _ => D.judgement) ε :=
-  ⟨fun ⟨_, h⟩ => AdversaryModel.relationSoundness_of_knowledgeSoundnessWithExtractor h, fun h =>
-    ⟨_, V.nonAdaptiveKnowledgeSoundnessWithExtractor_choose_of_relationSoundness oracle D embedding
-      lawful injective h⟩⟩
-
 /-- `Verifier.nonAdaptiveKnowledgeSoundness_iff_relationSoundness` for transcript-only extractors:
 the classical choice extractor ignores the query logs. -/
 theorem Verifier.nonAdaptiveTranscriptOnly_knowledgeSoundness_iff_relationSoundness :
@@ -190,8 +179,37 @@ theorem Verifier.nonAdaptiveTranscriptOnly_knowledgeSoundness_iff_relationSoundn
         injective).relationSoundness inputRelation outputRelation (fun _ => D.judgement) ε :=
   ⟨fun ⟨_, h⟩ => AdversaryModel.relationSoundness_of_knowledgeSoundnessWithExtractor h, fun h =>
     ⟨fun stmt _ _ => OptionT.mk (pure (inputRelation.chooseWitness stmt)),
-      V.nonAdaptiveKnowledgeSoundnessWithExtractor_choose_of_relationSoundness oracle D embedding
-        lawful injective h⟩⟩
+      V.choose_of_relationSoundness oracle D embedding lawful injective h⟩⟩
+
+end Embedded
+
+variable (V : Verifier ambient protocol StmtIn StmtOut)
+  (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
+  {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × DecodedWit)}
+  (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) StmtOut DecodedWit)
+  {ε : ℝ≥0∞}
+
+/-- Relation soundness makes `Extractor.StraightLine.choose` a knowledge extractor with the same
+error. -/
+theorem Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor_choose_of_relationSoundness
+    (h : (V.nonAdaptiveModel (ProverOut := ProverOut) oracle).relationSoundness
+      inputRelation outputRelation (fun _ => D.judgement) ε) :
+    V.nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle oracle inputRelation outputRelation D
+      (Extractor.StraightLine.choose inputRelation) ε :=
+  V.choose_of_relationSoundness oracle D (OracleSpec.SubSpec.identity _)
+    (OracleSpec.SubSpec.identity_lawful _) Function.injective_id h
+
+/-- **Knowledge soundness without extractor cost is relation soundness.** Some straight-line
+extractor, with no bound on its cost, makes `V` non-adaptively knowledge sound with error `ε`
+if and only if `V` has relation soundness with error `ε`. This does not hold for an arbitrary
+fixed extractor. -/
+theorem Verifier.nonAdaptiveKnowledgeSoundness_iff_relationSoundness :
+    V.nonAdaptiveKnowledgeSoundnessWithOracle oracle inputRelation outputRelation D ε ↔
+      (V.nonAdaptiveModel (ProverOut := ProverOut) oracle).relationSoundness inputRelation
+        outputRelation (fun _ => D.judgement) ε :=
+  ⟨fun ⟨_, h⟩ => AdversaryModel.relationSoundness_of_knowledgeSoundnessWithExtractor h,
+    fun h => ⟨_, V.nonAdaptiveKnowledgeSoundnessWithExtractor_choose_of_relationSoundness
+      oracle D h⟩⟩
 
 end Plain
 
@@ -212,6 +230,6 @@ theorem OracleVerifier.nonAdaptiveKnowledgeSoundness_iff_relationSoundness
       (V.toPlain.nonAdaptiveModel
         (oracle.route (OracleProtocolSpec.routeChallenges protocol))).relationSoundness
           inputRelation outputRelation (fun _ => D.toPlain.judgement) ε :=
-  V.toPlain.nonAdaptiveKnowledgeSoundness_iff_relationSoundness _ D.toPlain _ _ _
+  V.toPlain.nonAdaptiveKnowledgeSoundness_iff_relationSoundness _ D.toPlain
 
 end Interactive

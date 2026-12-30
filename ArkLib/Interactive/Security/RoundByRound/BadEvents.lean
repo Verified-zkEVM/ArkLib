@@ -380,18 +380,18 @@ theorem rbrSoundnessUsing_of_badEvents {P : PFunctor.{uA, 0}} (roles : PFunctor.
 statement outside `inputLanguage`, the bad events `bad stmt` are bounded by `ε` and a bad event
 occurs on every transcript that `V` accepts with an output in `outputLanguage`. Then `V` is
 round-by-round sound with errors `ε`. -/
-theorem Verifier.rbrSoundnessUsing_of_badEvents {ι σ : Type} [Nonempty σ] {StmtIn : Type}
+theorem Verifier.rbrSoundnessUsing_of_badEvents {ι : Type} {StmtIn : Type}
     {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (world : StatefulOracle unifSpec ambient) [Nonempty world.State]
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞)
     (bad : StmtIn → BadEventTree plainRoles protocol)
     (hbound : ∀ stmt ∉ inputLanguage, (bad stmt).Bounded draw ε)
     (hterminal : ∀ stmt ∉ inputLanguage, ∀ tr,
-      V.validAcceptance impl stmt tr outputLanguage → (bad stmt).Occurs tr) :
-    V.rbrSoundnessUsing impl inputLanguage outputLanguage draw ε :=
+      V.validAcceptance world stmt tr outputLanguage → (bad stmt).Occurs tr) :
+    V.rbrSoundnessUsing world draw inputLanguage outputLanguage ε :=
   Interactive.rbrSoundnessUsing_of_badEvents plainRoles inputLanguage _ draw ε bad hbound hterminal
 
 /-- **Bad events give round-by-round soundness of an oracle verifier.** Suppose that, for every

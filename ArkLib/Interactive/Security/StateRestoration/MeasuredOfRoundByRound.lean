@@ -141,7 +141,7 @@ variable [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
 
 local notation "MeasuredKState" => MeasuredKnowledgeStateFunction Kind plainRoles protocol StmtIn
   (fun _ _ => DecodedWit) (fun _ => WitIn) (fun stmt wit => (stmt, wit) ∈ inputRelation)
-  (fun stmt tr wit => V.validAcceptance world.impl stmt tr
+  (fun stmt tr wit => V.validAcceptance world stmt tr
     (Set.ofPred fun t => (t, wit) ∈ outputRelation))
 
 /-- **Round-by-round knowledge soundness implies measured state-restoration knowledge

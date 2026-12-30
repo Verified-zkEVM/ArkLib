@@ -95,10 +95,12 @@ both on `main`.
 | Algorithm and resources | Deterministic extraction with explicit time bounds | Noncomputable functions are allowed, with no complexity proof | The leaf and step maps are total functions and the root map returns an `Option`, all with no computational restriction. `MeasuredExtraction` attaches declared instruction budgets, not time bounds |
 | Effects | The inspected paper clauses have a definite terminal verifier interpretation | The terminal clause runs the verifier from fresh `init`; a persistent-world specialization needs additional evidence | The verifier forms read the leaf through `validAcceptance`: positive acceptance from some ambient state |
 
-For an oracle verifier, `V.rbrKnowledgeSoundnessUsing draw I O err` fixes the draw at each
-challenge node. The straight-line implication uses the same draw in
-`V.nonAdaptiveKnowledgeSoundnessUsing draw I O D ε`. The forms without `Using` draw fresh
-uniform challenges in both statements.
+For a plain verifier, the straight-line implication takes
+`V.rbrKnowledgeSoundnessUsing world draw I O err` to
+`V.nonAdaptiveKnowledgeSoundnessUsing world draw I O D ε`. The premise requires
+`[Nonempty world.State]`. Acceptance at a leaf can start from any state. The game runs
+over `world.prod (.ofStateless draw)`. An oracle verifier takes the same arguments except
+for `world`. The forms without `Using` draw fresh uniform challenges in both statements.
 
 The right native target is therefore a **WARP/ABF-compatible witness-transport specialization**,
 alongside CY-compatible scalar/whole-message notions. The interaction layer's

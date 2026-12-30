@@ -89,7 +89,7 @@ state-restoration sound with error
 over the nodes and paths of `p`, when every keyed prover query counts toward the budget `Q`,
 including a query whose key is already in the cache. -/
 theorem Verifier.srSoundness_ignoreSalt [Nonempty world.State]
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage ε)
+    (h : V.rbrSoundness world inputLanguage outputLanguage ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     (V.ignoreSalt S).srSoundness world counts inputLanguage outputLanguage Q
       (Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε c) :=
@@ -100,7 +100,7 @@ challenge node of `p` and at most `k` challenge nodes on every path of `p`, the 
 `V.ignoreSalt S` is state-restoration sound with error `(Q + k) * e`. Every keyed prover query
 counts toward `Q`, including a query whose key is already in the cache. -/
 theorem Verifier.srSoundness_ignoreSalt_uniform [Nonempty world.State]
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage ε)
+    (h : V.rbrSoundness world inputLanguage outputLanguage ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) :
     (V.ignoreSalt S).srSoundness world counts inputLanguage outputLanguage Q
@@ -128,7 +128,7 @@ without salts. It takes no error bound (`KnowledgeStateFunction.srExtractorOfIns
 theorem Verifier.srKnowledgeSoundnessWithExtractor_ignoreSalt
     (F : KnowledgeStateFunction plainRoles p StmtIn (fun _ _ => DecodedWit) (fun _ => WitIn)
       (fun stmt wit => (stmt, wit) ∈ inputRelation)
-      fun stmt tr w => V.validAcceptance world.impl stmt tr {t | (t, w) ∈ outputRelation})
+      fun stmt tr w => V.validAcceptance world stmt tr {t | (t, w) ∈ outputRelation})
     (bounded : F.LocallyBounded (challengeQueryImpl plainRoles p) ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) (Q : ℕ) :
     (V.ignoreSalt S).srKnowledgeSoundnessWithExtractor (Out := Out) world counts inputRelation
@@ -146,7 +146,7 @@ Then `V.ignoreSalt S` is state-restoration knowledge sound with error
 when every keyed prover query counts toward `Q`, including a query whose key is already in the
 cache. The extractor runs backwards along the transcript without salts. -/
 theorem Verifier.srKnowledgeSoundness_ignoreSalt [Nonempty world.State]
-    (h : V.rbrKnowledgeSoundness world.impl inputRelation outputRelation ε)
+    (h : V.rbrKnowledgeSoundness world inputRelation outputRelation ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     (V.ignoreSalt S).srKnowledgeSoundness (Out := Out) world counts inputRelation
       outputRelation statement witness Q
@@ -159,7 +159,7 @@ at every challenge node of `p` and at most `k` challenge nodes on every path of 
 `Verifier.srKnowledgeSoundness_ignoreSalt` is at most `(Q + k) * e`. Every keyed prover query counts
 toward `Q`, including a query whose key is already in the cache. -/
 theorem Verifier.srKnowledgeSoundness_ignoreSalt_uniform [Nonempty world.State]
-    (h : V.rbrKnowledgeSoundness world.impl inputRelation outputRelation ε)
+    (h : V.rbrKnowledgeSoundness world inputRelation outputRelation ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) :
     (V.ignoreSalt S).srKnowledgeSoundness (Out := Out) world counts inputRelation

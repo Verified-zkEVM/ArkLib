@@ -392,10 +392,11 @@ theorem rbrKnowledgeSoundnessUsing_of_badEvents {P : PFunctor.{uA, 0}}
 /-- A plain verifier is round-by-round knowledge sound between the two sets of pairs if
 the leaf map extracts a related input witness from every valid output outside the bounded
 bad events. -/
-theorem Verifier.rbrKnowledgeSoundnessUsing_of_badEvents {ι σ : Type} [Nonempty σ]
+theorem Verifier.rbrKnowledgeSoundnessUsing_of_badEvents {ι : Type}
     {StmtIn Wit : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
     {WitOut : Type}
-    (V : Verifier ambient protocol StmtIn StmtOut) (impl : QueryImpl ambient (StateT σ ProbComp))
+    (V : Verifier ambient protocol StmtIn StmtOut)
+      (world : StatefulOracle unifSpec ambient) [Nonempty world.State]
     (inputRelation : Set (StmtIn × Wit))
     (outputRelation : Set (StmtOut × WitOut))
     (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp)
@@ -404,9 +405,9 @@ theorem Verifier.rbrKnowledgeSoundnessUsing_of_badEvents {ι σ : Type} [Nonempt
     (leaf : (stmt : StmtIn) → (tr : Transcript protocol) → WitOut → Wit)
     (hbound : ∀ stmt, (bad stmt).Bounded draw ε)
     (hterminal : ∀ stmt tr w,
-      V.validAcceptance impl stmt tr {stmtOut | (stmtOut, w) ∈ outputRelation} →
+      V.validAcceptance world stmt tr {stmtOut | (stmtOut, w) ∈ outputRelation} →
       (stmt, leaf stmt tr w) ∈ inputRelation ∨ (bad stmt).Occurs tr) :
-    V.rbrKnowledgeSoundnessUsing impl inputRelation outputRelation draw ε :=
+    V.rbrKnowledgeSoundnessUsing world draw inputRelation outputRelation ε :=
   Interactive.rbrKnowledgeSoundnessUsing_of_badEvents plainRoles
     (fun stmt w => (stmt, w) ∈ inputRelation) _ draw ε bad leaf hbound
     hterminal

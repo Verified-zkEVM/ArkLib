@@ -57,7 +57,7 @@ private def source : Interactive.Reduction emptySpec protocol Unit Unit Word Uni
 private abbrev world : StatefulOracle unifSpec emptySpec := .empty
 
 private theorem source_complete (f : DuplexSpongeOracleFamily Unit UInt8) (salt : Vector UInt8 2) :
-    ∀ stmt, source.completeness (fixedChallengeWorld world f codec stmt salt)
+    ∀ stmt, source.completenessWithOracle (fixedChallengeWorld world f codec stmt salt)
       {x ∈ (Set.univ : Set (Unit × Unit)) | x.1 = stmt} Set.univ 0 := by
   intro stmt s w _
   cases stmt
@@ -88,7 +88,7 @@ private theorem source_complete (f : DuplexSpongeOracleFamily Unit UInt8) (salt 
 
 example (f : DuplexSpongeOracleFamily Unit UInt8) (salt : Vector UInt8 2) :
     (Reduction.duplexSpongeFiatShamir source codec 2 (pure salt)).completeness
-      ((fixedSpongeWorld world f).prod (.fresh _)) Set.univ Set.univ 0 :=
+      (fixedSpongeWorld world f) Set.univ Set.univ 0 :=
   Reduction.duplexSpongeFiatShamir_completeness_fixed source world f codec salt
     (source_complete f salt)
 
@@ -179,7 +179,7 @@ private theorem source_run :
 
 /-- The echo proof is perfectly complete with fresh uniform challenges. -/
 private theorem source_complete :
-    source.completeness (world.prod (.fresh _)) Set.univ Set.univ 0 := by
+    source.completeness world Set.univ Set.univ 0 := by
   rintro ⟨⟩ ⟨⟩ _
   let : MeasurableSpace (Outcome plainRoles protocol (fun _ => Unit × Unit) Unit) := ⊤
   change 1 - 0 ≤ 𝒟[(world.prod (.fresh _)).experiment (source.runOutcome () ())] _
@@ -202,14 +202,14 @@ private theorem source_complete :
 /-- The compiled echo proof is perfectly complete for every fixed sponge and salt. -/
 example (f : DuplexSpongeOracleFamily Unit UInt8) (salt : Vector UInt8 2) :
     (Reduction.duplexSpongeFiatShamir source codec 2 (pure salt)).completeness
-      ((fixedSpongeWorld world f).prod (.fresh _)) Set.univ Set.univ 0 :=
+      (fixedSpongeWorld world f) Set.univ Set.univ 0 :=
   Reduction.duplexSpongeFiatShamir_perfectCompleteness_fixed source world f codec salt
     source_complete
 
 /-- The compiled echo proof is perfectly complete against a random sponge and a uniform salt. -/
 example :
     (Reduction.duplexSpongeFiatShamir source codec 2 (liftM ($ᵗ Vector UInt8 2))).completeness
-      ((world.prod (randomSpongeOracle Unit UInt8)).prod (.fresh _)) Set.univ Set.univ 0 :=
+      (world.prod (randomSpongeOracle Unit UInt8)) Set.univ Set.univ 0 :=
   Reduction.duplexSpongeFiatShamir_perfectCompleteness source world codec ($ᵗ Vector UInt8 2)
     source_complete
 

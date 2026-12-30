@@ -109,7 +109,7 @@ prover query counts toward `Q`, including a query whose key is already in the ca
 theorem Verifier.fiatShamir_soundness_withGrinding [Nonempty world.State] (Q : ℕ)
     {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
     {ε : ChallengeNode plainRoles p → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage ε)
+    (h : V.rbrSoundness world inputLanguage outputLanguage ε)
     (hcounts : ∀ key, counts (.inr (.inr key)))
     (hε : ∀ c, ε c * Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true] ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) :
@@ -127,7 +127,7 @@ keyed prover query counts toward `Q`, including a query whose key is already in 
 theorem Verifier.fiatShamir_soundness_withGrinding_of_le_bits [Nonempty world.State] (Q : ℕ)
     {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
     {ε : ChallengeNode plainRoles p → ℝ≥0∞} {k bits : ℕ} {e : ℝ≥0∞}
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage ε)
+    (h : V.rbrSoundness world inputLanguage outputLanguage ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hpass : ∀ c, Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true] ≤
       ((2 : ℝ≥0∞) ^ bits)⁻¹)
@@ -157,7 +157,7 @@ theorem Verifier.fiatShamir_knowledgeSoundnessWithExtractor_withGrinding
     {ε : ChallengeNode plainRoles p → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
     (F : KnowledgeStateFunction plainRoles p StmtIn (fun _ _ => DecodedWit) (fun _ => WitIn)
       (fun stmt wit => (stmt, wit) ∈ inputRelation)
-      fun stmt tr w => V.validAcceptance world.impl stmt tr {t | (t, w) ∈ outputRelation})
+      fun stmt tr w => V.validAcceptance world stmt tr {t | (t, w) ∈ outputRelation})
     (bounded : F.LocallyBounded (challengeQueryImpl plainRoles p) ε)
     (hcounts : ∀ key, counts (.inr (.inr key)))
     (hε : ∀ c, ε c * Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true] ≤ e)
@@ -192,7 +192,7 @@ theorem Verifier.fiatShamir_knowledgeSoundness_withGrinding [Nonempty world.Stat
       (protocol := ProtocolSpec.narg (Path (p.withGrinding g Nonce))) (roles := plainRoles)
       (ProverOut := ProverOut) StmtOut DecodedWit)
     {ε : ChallengeNode plainRoles p → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
-    (h : V.rbrKnowledgeSoundness world.impl inputRelation outputRelation ε)
+    (h : V.rbrKnowledgeSoundness world inputRelation outputRelation ε)
     (hcounts : ∀ key, counts (.inr (.inr key)))
     (hε : ∀ c, ε c * Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true] ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) :
@@ -214,7 +214,7 @@ theorem Verifier.fiatShamir_knowledgeSoundness_withGrinding_of_le_bits [Nonempty
       (protocol := ProtocolSpec.narg (Path (p.withGrinding g Nonce))) (roles := plainRoles)
       (ProverOut := ProverOut) StmtOut DecodedWit)
     {ε : ChallengeNode plainRoles p → ℝ≥0∞} {k bits : ℕ} {e : ℝ≥0∞}
-    (h : V.rbrKnowledgeSoundness world.impl inputRelation outputRelation ε)
+    (h : V.rbrKnowledgeSoundness world inputRelation outputRelation ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hpass : ∀ c, Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true] ≤
       ((2 : ℝ≥0∞) ^ bits)⁻¹)

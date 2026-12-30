@@ -226,12 +226,12 @@ def plainUniformDraw (R : Type) [Semiring R] [SampleableType R] (deg : ℕ) :
 `RBRSoundnessTree.plain*` smart constructors. -/
 theorem plainSumcheckVerifier_rbrSoundnessUsing {R : Type} [Field R] [Fintype R] [DecidableEq R]
     [SampleableType R] (deg : ℕ) :
-    (plainSumcheckVerifier R deg).rbrSoundnessUsing (σ := Unit) QueryImpl.empty
+    (plainSumcheckVerifier R deg).rbrSoundnessUsing
+      ⟨Unit, pure (), QueryImpl.empty⟩ (plainUniformDraw R deg)
       (plainInLang R deg) (plainOutLang R deg)
-      (plainUniformDraw R deg)
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   refine RBRSoundnessTree.verifier_rbrSoundnessUsing
-    (plainSumcheckVerifier R deg) QueryImpl.empty _ _ _ _ ?_
+    (plainSumcheckVerifier R deg) ⟨Unit, pure (), QueryImpl.empty⟩ _ _ _ _ ?_
   rintro ⟨f, claim⟩ hnotIn
   refine .plainMessageKeep fun g => ?_
   let bad : R → Prop := fun r =>
@@ -267,7 +267,7 @@ theorem plainSumcheckVerifier_rbrSoundnessUsing {R : Type} [Field R] [Fintype R]
               (le_trans (Polynomial.card_roots' _) hdeg)
     · exact le_of_eq_of_le (prEvent_eq_zero_of_forall_not _ _ fun _ ⟨hs, _⟩ => hsum hs) zero_le
   · intro hnotBad hacc
-    rw [Verifier.validAcceptance_iff_support] at hacc
+    rw [Verifier.validAcceptance, Verifier.validAcceptance_iff_support] at hacc
     rcases hacc with ⟨_, ⟨f', r', v'⟩, _, hsup, hout⟩
     dsimp only [plainSumcheckVerifier, OptionT.run, OptionT.mk] at hsup
     simp only [simulateQ_pure, StateT.run_pure, support_pure,
@@ -300,9 +300,9 @@ example (g : (ZMod 5)⦃≤ 1⦄[X]) (r : ZMod 5) (h : g.val.eval 0 + g.val.eval
 
 /-- Concrete instance of `plainSumcheckVerifier_rbrSoundnessUsing` with error bound `1 / 5 < 1`. -/
 theorem plainSumcheckVerifier_rbrSoundnessUsing_zmod5 :
-    (plainSumcheckVerifier (ZMod 5) 1).rbrSoundnessUsing (σ := Unit) QueryImpl.empty
+    (plainSumcheckVerifier (ZMod 5) 1).rbrSoundnessUsing
+      ⟨Unit, pure (), QueryImpl.empty⟩ (plainUniformDraw (ZMod 5) 1)
       (plainInLang (ZMod 5) 1) (plainOutLang (ZMod 5) 1)
-      (plainUniformDraw (ZMod 5) 1)
       (fun _ => (((1 : ℝ≥0) / 5 : ℝ≥0) : ℝ≥0∞)) := by
   simpa using plainSumcheckVerifier_rbrSoundnessUsing (R := ZMod 5) 1
 

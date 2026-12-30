@@ -695,7 +695,8 @@ def indexedDraw : QueryImpl (challengeSpec plainRoles indexedProtocolSpec) ProbC
 /-- A standalone knowledge state function at statement `n`, with witness type `Fin (n + 1)`. -/
 def indexedCertificate : KnowledgeStateFunction plainRoles indexedProtocolSpec Nat
     (fun n _ => Fin (n + 1)) (fun n => Fin (n + 1)) (fun _ _ => True)
-    (fun n tr w => indexedVerifier.validAcceptance impl n tr (Set.ofPred fun _ => w.val ≤ n)) where
+    (fun n tr w => indexedVerifier.validAcceptanceWithImpl impl n tr
+      (Set.ofPred fun _ => w.val ≤ n)) where
   Witness n {_} _ _ := Fin (payload n + 1)
   toFun _ {_} _ _ _ := True
   extractRoot _ w := some w
@@ -709,7 +710,7 @@ def indexedCertificate : KnowledgeStateFunction plainRoles indexedProtocolSpec N
 theorem indexed_standalone :
     rbrKnowledgeSoundnessUsing plainRoles indexedProtocolSpec (StmtIn := Nat)
       (fun n (_ : Fin (n + 1)) => True)
-      (fun n tr (w : Fin (n + 1)) => indexedVerifier.validAcceptance impl n tr
+      (fun n tr (w : Fin (n + 1)) => indexedVerifier.validAcceptanceWithImpl impl n tr
         (Set.ofPred fun _ => w.val ≤ n))
       indexedDraw (fun _ => 0) :=
   ⟨indexedCertificate, fun _ _ _ pathPrefix => nomatch pathPrefix⟩
@@ -721,7 +722,7 @@ theorem indexed_composed :
       (indexedProtocolSpec.append (fun _ => indexedProtocolSpec)) (StmtIn := Nat)
       (fun n (_ : Fin (n + 1)) => True)
       (fun n tr (w : Fin (n + 1)) =>
-        (indexedVerifier.append (fun _ => indexedVerifier)).validAcceptance impl n tr
+        (indexedVerifier.append (fun _ => indexedVerifier)).validAcceptanceWithImpl impl n tr
           (Set.ofPred fun _ => w.val ≤ n))
     ⟨combineDraw plainRoles indexedProtocolSpec (fun _ => indexedProtocolSpec) indexedDraw
       (fun _ => indexedDraw)⟩
@@ -740,18 +741,21 @@ theorem indexed_composed :
     rw [Verifier.validAcceptance_iff_support]
     exact ⟨(), n, (), by simp [indexedVerifier], hw⟩
 
+private abbrev indexedWorld : StatefulOracle unifSpec OracleSpec.emptySpec :=
+  ⟨Unit, pure (), impl⟩
+
 -- The public composition uses the same set of pairs on both sides of the seam.
 example {A B C : Type} (input : Set (Nat × A)) (mid : Set (Nat × B)) (output : Set (Nat × C))
-    (h₁ : indexedVerifier.rbrKnowledgeSoundnessUsing impl input mid indexedDraw 0)
-    (h₂ : indexedVerifier.rbrKnowledgeSoundnessUsing impl mid output indexedDraw 0) :
-    (indexedVerifier.append (fun _ => indexedVerifier)).rbrKnowledgeSoundnessUsing impl
-      input output
+    (h₁ : indexedVerifier.rbrKnowledgeSoundnessUsing indexedWorld indexedDraw input mid 0)
+    (h₂ : indexedVerifier.rbrKnowledgeSoundnessUsing indexedWorld indexedDraw mid output 0) :
+    (indexedVerifier.append (fun _ => indexedVerifier)).rbrKnowledgeSoundnessUsing indexedWorld
       ⟨combineDraw plainRoles indexedProtocolSpec (fun _ => indexedProtocolSpec) indexedDraw
         (fun _ => indexedDraw)⟩
+      input output
       (combineDraw (m := fun _ => ℝ≥0∞) plainRoles indexedProtocolSpec
         (fun _ => indexedProtocolSpec) 0 (fun _ => 0)) :=
   Verifier.rbrKnowledgeSoundnessUsing_append_of_pure indexedVerifier (fun _ => indexedVerifier)
-    impl (fun n _ => n) (fun _ _ => rfl) h₁ (fun _ => h₂)
+    indexedWorld (fun n _ => n) (fun _ _ => rfl) h₁ (fun _ => h₂)
 
 /-- One Boolean challenge. -/
 abbrev challengeProtocolSpec : ProtocolSpec := .liftBind (.challenge Bool) fun _ => .pure ⟨⟩
@@ -774,7 +778,7 @@ def challengeDraw : QueryImpl (challengeSpec plainRoles challengeProtocolSpec) P
 witness carrier of the suffix at the middle claim. The state is true everywhere. -/
 def challengeCertificate : KnowledgeStateFunction plainRoles challengeProtocolSpec Unit
     (fun _ tr => Fin (bitClaim tr.1 + 1)) (fun _ => Unit) (fun _ _ => True)
-    (fun stmt tr _ => challengeVerifier.validAcceptance impl stmt tr
+    (fun stmt tr _ => challengeVerifier.validAcceptanceWithImpl impl stmt tr
       {t | t = bitClaim tr.1}) where
   Witness _ {_} pathPrefix history := match pathPrefix, history with
     | .root _, _ => Unit
@@ -799,7 +803,7 @@ theorem challenge_standalone :
     rbrKnowledgeSoundnessUsing plainRoles challengeProtocolSpec (StmtIn := Unit)
       (fun _ (_ : Unit) => True)
       (fun stmt tr (_ : Fin (bitClaim tr.1 + 1)) =>
-        challengeVerifier.validAcceptance impl stmt tr {t | t = bitClaim tr.1})
+        challengeVerifier.validAcceptanceWithImpl impl stmt tr {t | t = bitClaim tr.1})
       challengeDraw (fun _ => 0) :=
   ⟨challengeCertificate, fun _ a _ _ _ _ => by simp [challengeCertificate]⟩
 
@@ -810,7 +814,7 @@ theorem challenge_composed :
       (challengeProtocolSpec.append (fun _ => indexedProtocolSpec)) (StmtIn := Unit)
       (fun _ (_ : Unit) => True)
       (fun stmt tr (w : Fin (bitClaim tr.1 + 1)) =>
-        (challengeVerifier.append (fun _ => indexedVerifier)).validAcceptance impl stmt tr
+        (challengeVerifier.append (fun _ => indexedVerifier)).validAcceptanceWithImpl impl stmt tr
           (Set.ofPred fun _ => w.val ≤ bitClaim tr.1))
       ⟨combineDraw plainRoles challengeProtocolSpec (fun _ => indexedProtocolSpec) challengeDraw
         (fun _ => indexedDraw)⟩

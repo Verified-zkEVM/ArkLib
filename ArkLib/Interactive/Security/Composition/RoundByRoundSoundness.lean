@@ -544,7 +544,7 @@ end GenericRbrSoundness
 
 section PlainVerifier
 
-variable {ι σ : Type} [Nonempty σ] {StmtIn : Type} {ambient : OracleSpec ι}
+variable {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
   {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec}
   {StmtOut U : Type}
 
@@ -560,7 +560,7 @@ sound from `midInLang tr₁` to `outputLanguage`, then `V₁.append V₂` is rou
 theorem Verifier.rbrSoundnessUsing_append
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut U)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (world : StatefulOracle unifSpec ambient) [Nonempty world.State]
     {inputLanguage : Set StmtIn} {midOutLang : Set StmtOut}
     {midInLang : Transcript protocol₁ → Set StmtOut} {outputLanguage : Set U}
     {draw₁ : QueryImpl (challengeSpec plainRoles protocol₁) ProbComp}
@@ -570,23 +570,26 @@ theorem Verifier.rbrSoundnessUsing_append
     {ε₂ : (path : Path protocol₁) → ChallengeNode plainRoles (protocol₂ path) → ℝ≥0∞}
     (mid : StmtIn → Transcript protocol₁ → StmtOut)
     (accepted : ∀ stmt tr state t final,
-      (some t, final) ∈ support ((simulateQ impl (V₁.verify stmt tr).run).run state) →
+      (some t, final) ∈ support ((simulateQ world.impl (V₁.verify stmt tr).run).run state) →
       t = mid stmt tr)
-    (h₁ : V₁.rbrSoundnessUsing impl inputLanguage midOutLang draw₁ ε₁)
-    (h₂ : ∀ tr₁, (V₂ tr₁.path).rbrSoundnessUsing impl (midInLang tr₁) outputLanguage
-      (draw₂ tr₁.path) (ε₂ tr₁.path))
+    (h₁ : V₁.rbrSoundnessUsing world draw₁ inputLanguage midOutLang ε₁)
+    (h₂ : ∀ tr₁, (V₂ tr₁.path).rbrSoundnessUsing world
+      (draw₂ tr₁.path) (midInLang tr₁) outputLanguage
+      (ε₂ tr₁.path))
     (glue : ∀ stmt tr₁, mid stmt tr₁ ∈ midInLang tr₁ → mid stmt tr₁ ∈ midOutLang) :
-    (V₁.append V₂).rbrSoundnessUsing impl inputLanguage outputLanguage
+    (V₁.append V₂).rbrSoundnessUsing world
       ⟨combineDraw plainRoles protocol₁ protocol₂ draw₁ (fun path => draw₂ path)⟩
+      inputLanguage outputLanguage
       (combineDraw (m := fun _ => ℝ≥0∞) plainRoles protocol₁ protocol₂ ε₁ ε₂) := by
-  let gate := fun tr₁ stmt => V₁.validAcceptance impl stmt tr₁ {t | t = mid stmt tr₁}
+  let gate := fun tr₁ stmt => V₁.validAcceptance world stmt tr₁ {t | t = mid stmt tr₁}
   have decompose : ∀ stmt tr₁ tr₂,
-      (V₁.append V₂).validAcceptance impl stmt
+      (V₁.append V₂).validAcceptance world stmt
         (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) outputLanguage →
-      gate tr₁ stmt ∧ (V₂ tr₁.path).validAcceptance impl (mid stmt tr₁) tr₂ outputLanguage := by
+      gate tr₁ stmt ∧ (V₂ tr₁.path).validAcceptance world
+        (mid stmt tr₁) tr₂ outputLanguage := by
     intro stmt tr₁ tr₂ h
     obtain ⟨state, t, between, out, final, original, hp, hs, he, ho⟩ :=
-      V₁.validAcceptance_append V₂ impl stmt tr₁ tr₂ outputLanguage h
+      V₁.validAcceptance_append V₂ world.impl stmt tr₁ tr₂ outputLanguage h
     obtain rfl := accepted stmt tr₁ state t between hp
     refine ⟨(Verifier.validAcceptance_iff_support ..).mpr ⟨state, _, between, hp, rfl⟩,
       (Verifier.validAcceptance_iff_support ..).mpr ⟨between, out, final, hs, ?_⟩⟩
@@ -612,7 +615,7 @@ ambient effects. -/
 theorem Verifier.rbrSoundnessUsing_append_of_pure
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut U)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (world : StatefulOracle unifSpec ambient) [Nonempty world.State]
     {inputLanguage : Set StmtIn} {midOutLang : Set StmtOut}
     {midInLang : Transcript protocol₁ → Set StmtOut} {outputLanguage : Set U}
     {draw₁ : QueryImpl (challengeSpec plainRoles protocol₁) ProbComp}
@@ -622,14 +625,16 @@ theorem Verifier.rbrSoundnessUsing_append_of_pure
     {ε₂ : (path : Path protocol₁) → ChallengeNode plainRoles (protocol₂ path) → ℝ≥0∞}
     (mid : StmtIn → Transcript protocol₁ → StmtOut)
     (decision : ∀ stmt tr, V₁.verify stmt tr = pure (mid stmt tr))
-    (h₁ : V₁.rbrSoundnessUsing impl inputLanguage midOutLang draw₁ ε₁)
-    (h₂ : ∀ tr₁, (V₂ tr₁.path).rbrSoundnessUsing impl (midInLang tr₁) outputLanguage
-      (draw₂ tr₁.path) (ε₂ tr₁.path))
+    (h₁ : V₁.rbrSoundnessUsing world draw₁ inputLanguage midOutLang ε₁)
+    (h₂ : ∀ tr₁, (V₂ tr₁.path).rbrSoundnessUsing world
+      (draw₂ tr₁.path) (midInLang tr₁) outputLanguage
+      (ε₂ tr₁.path))
     (glue : ∀ stmt tr₁, mid stmt tr₁ ∈ midInLang tr₁ → mid stmt tr₁ ∈ midOutLang) :
-    (V₁.append V₂).rbrSoundnessUsing impl inputLanguage outputLanguage
+    (V₁.append V₂).rbrSoundnessUsing world
       ⟨combineDraw plainRoles protocol₁ protocol₂ draw₁ (fun path => draw₂ path)⟩
+      inputLanguage outputLanguage
       (combineDraw (m := fun _ => ℝ≥0∞) plainRoles protocol₁ protocol₂ ε₁ ε₂) := by
-  refine Verifier.rbrSoundnessUsing_append V₁ V₂ impl mid ?_ h₁ h₂ glue
+  refine Verifier.rbrSoundnessUsing_append V₁ V₂ world mid ?_ h₁ h₂ glue
   intro stmt tr state t final h
   rw [decision] at h
   simp only [OptionT.run_pure, simulateQ_pure, StateT.run_pure, _root_.support_pure,
@@ -783,12 +788,11 @@ theorem appendSuffixKnowledgeStateFunction_seam
     (h : (appendSuffixKnowledgeStateFunction V₁ V₂ compatible acc₁ F₂ tr₁).toFun stmt (.root _) ⟨⟩
       w) :
     ∃ wit, (appendSuffixKnowledgeStateFunction V₁ V₂ compatible acc₁ F₂ tr₁).extractRoot stmt w =
-      some wit ∧ V₁.validAcceptance stmt tr₁ {t | (t, wit) ∈ midRelation} :=
-  by
-    obtain ⟨wit, he, hg, hv⟩ :=
-      (appendSuffixKnowledgeStateFunction V₁ V₂ compatible acc₁ F₂ tr₁).emptyTranscript stmt w h
-    obtain ⟨y, hy, rfl⟩ := hg
-    exact ⟨wit, he, acc₁.claim stmt tr₁, hy, hv⟩
+      some wit ∧ V₁.validAcceptance stmt tr₁ {t | (t, wit) ∈ midRelation} := by
+  obtain ⟨wit, he, hg, hv⟩ :=
+    (appendSuffixKnowledgeStateFunction V₁ V₂ compatible acc₁ F₂ tr₁).emptyTranscript stmt w h
+  obtain ⟨y, hy, rfl⟩ := hg
+  exact ⟨wit, he, acc₁.claim stmt tr₁, hy, hv⟩
 
 /-- **The knowledge state function of a composed oracle verifier.** From a state function `F₁` of
 `V₁`, from `inputRelation` to `midRelation`, and state functions `F₂ path` of `V₂ path`, from

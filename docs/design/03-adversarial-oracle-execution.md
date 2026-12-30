@@ -137,6 +137,14 @@ statement, including unreachable ones, and every suffix strategy. The execution 
 needs lawful distribution semantics. It does not assume independent stages, uniform challenges,
 finite message sets, or lossless execution.
 
+In the interaction layer, `Verifier.append_nonAdaptiveSoundness_of_nonAdaptiveSoundness`
+and `Reduction.append_completeness` take an ambient `world` and a draw for the whole protocol.
+The `Using` premises restrict that draw to the prefix and each suffix. The suffix premise
+ranges over every path and every state, with `{ world with init := pure state }` as its
+ambient oracle. The `hreorder` premise compares the actual run with a run that checks the
+prefix at the boundary. Soundness compares the verdict distributions on false inputs.
+Completeness compares the outcome distributions on related inputs.
+
 The restricted-oracle theorem `OracleVerifier.append_soundness_weighted_ae` in
 `Security/Composition/Soundness.lean` takes a caller-supplied exceptional event. It identifies the actual intermediate
 closed claim and routes suffix queries through its exported interface. Its prefix is one ordinary

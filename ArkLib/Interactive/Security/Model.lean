@@ -331,6 +331,19 @@ noncomputable def Verifier.nonAdaptiveModel {ι : Type} {ambient : OracleSpec ι
     (fun _ _ => letI : MeasurableSpace (Outcome plainRoles protocol' ProverOut StmtOut) := ⊤
       evalDist_apply_univ_le_one _)
 
+/-- Lifting the verifier preserves the outcome distribution for each tagged prover. -/
+theorem Verifier.nonAdaptiveModel_liftWorld {ι κ : Type}
+    {verifierSpec : OracleSpec ι} {ambient : OracleSpec κ}
+    {protocol : ProtocolSpec} {StmtIn StmtOut : Type} {ProverOut : Transcript protocol → Type}
+    (V : Verifier verifierSpec protocol StmtIn StmtOut)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
+    (embedding : verifierSpec ⊂ₒ ambient)
+    (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding)
+    (injective : Function.Injective embedding.onQuery) :
+    (V.liftWorld embedding).nonAdaptiveModel (ProverOut := ProverOut) oracle =
+      V.nonAdaptiveModel oracle embedding lawful injective := by
+  simp only [Verifier.nonAdaptiveModel, Verifier.runWithCoins_liftWorld]
+
 /-- The non-adaptive model of an oracle verifier `V`: every prover of the protocol with uniform
 private coins is an adversary for a fixed input, a statement paired with the input oracle data. The
 model tags each prover with that input and takes its outcome distribution from `V.run` in

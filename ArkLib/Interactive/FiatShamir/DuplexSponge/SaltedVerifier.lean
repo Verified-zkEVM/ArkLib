@@ -99,14 +99,14 @@ variable {V : Interactive.Verifier ambient protocol StmtIn StmtOut} {δ : Nat}
 
 /-- **Round-by-round soundness of the salted verifier.** Each challenge node keeps the error of
 its node below the salt. The samplers of the salted protocol may be any instances. -/
-theorem rbrSoundness_prependSaltVerifier {σ : Type} [Nonempty σ]
-    {impl : QueryImpl ambient (StateT σ ProbComp)}
-    (h : V.rbrSoundness impl inputLanguage outputLanguage ε) :
-    (prependSaltVerifier (U := U) V δ).rbrSoundness impl inputLanguage outputLanguage
+theorem rbrSoundness_prependSaltVerifier
+    {world : StatefulOracle unifSpec ambient} [Nonempty world.State]
+    (h : V.rbrSoundness world inputLanguage outputLanguage ε) :
+    (prependSaltVerifier (U := U) V δ).rbrSoundness world inputLanguage outputLanguage
       fun c => ε c.dropMessage := by
-  have hv : (fun stmt tr => (prependSaltVerifier (U := U) V δ).validAcceptance impl stmt tr
+  have hv : (fun stmt tr => (prependSaltVerifier (U := U) V δ).validAcceptance world stmt tr
       outputLanguage) = fun stmt (tr : Transcript (saltedProtocol U δ protocol)) =>
-        V.validAcceptance impl stmt tr.2 outputLanguage := rfl
+        V.validAcceptance world stmt tr.2 outputLanguage := rfl
   unfold Verifier.rbrSoundness Verifier.rbrSoundnessUsing
   rw [hv]
   exact @rbrSoundness_prependMessage (Vector U δ) protocol StmtIn inputLanguage _ _
@@ -121,7 +121,7 @@ variable [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles (saltedProt
 error is that of `V` on the protocol without the salt. Every keyed prover query counts toward the
 budget `Q` (`hcounts`). -/
 theorem srSoundness_prependSaltVerifier [Nonempty world.State]
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage ε)
+    (h : V.rbrSoundness world inputLanguage outputLanguage ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     (prependSaltVerifier (U := U) V δ).srSoundness world counts inputLanguage outputLanguage Q
       (Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) :=
@@ -132,7 +132,7 @@ theorem srSoundness_prependSaltVerifier [Nonempty world.State]
 /-- `srSoundness_prependSaltVerifier` with node errors at most `e` and at most `k` challenges on
 each path: the error is `(Q + k) * e`. -/
 theorem srSoundness_prependSaltVerifier_uniform [Nonempty world.State] {k : ℕ} {e : ℝ≥0∞}
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage ε)
+    (h : V.rbrSoundness world inputLanguage outputLanguage ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles protocol path).card ≤ k) :
     (prependSaltVerifier (U := U) V δ).srSoundness world counts inputLanguage outputLanguage Q

@@ -217,14 +217,14 @@ theorem Reduction.append_completeness
         ((R₁.append R₂).runOutcome stmt w) =ᵈ
         (world.prod (.ofStateless challenges)).experiment
           (R₁.appendBoundaryRun R₂ stmt w))
-    (h₁ : R₁.completeness
-      (world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩))
-        inputRelation mid ε₁)
-    (h₂ : ∀ path state, (R₂ path).completeness
-      (({ world with init := pure state }).prod
-        (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))
+    (h₁ : R₁.completenessUsing world
+      ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩
+      inputRelation mid ε₁)
+    (h₂ : ∀ path state, (R₂ path).completenessUsing
+      { world with init := pure state }
+      ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩
       mid output ε₂) :
-    (R₁.append R₂).completeness (world.prod (.ofStateless challenges)) inputRelation output
+    (R₁.append R₂).completenessUsing world challenges inputRelation output
       (ε₁ + ε₂) := by
   let : MeasurableSpace (Outcome plainRoles (protocol₁.append protocol₂)
     (fun _ => StmtOut × WitOut) StmtOut) := ⊤
@@ -272,14 +272,14 @@ theorem Reduction.append_completeness_of_pure
     (inputRelation : Set (StmtIn × WitIn)) (mid : Set (StmtMid × WitMid))
     (output : Set (StmtOut × WitOut)) {ε₁ ε₂ : ℝ≥0∞}
     (hpure : ∀ stmt tr, ∃ r, (R₁.verifier.verify stmt tr).run = pure r)
-    (h₁ : R₁.completeness
-      (world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩))
-        inputRelation mid ε₁)
-    (h₂ : ∀ path state, (R₂ path).completeness
-      (({ world with init := pure state }).prod
-        (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))
+    (h₁ : R₁.completenessUsing world
+      ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩
+      inputRelation mid ε₁)
+    (h₂ : ∀ path state, (R₂ path).completenessUsing
+      { world with init := pure state }
+      ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩
       mid output ε₂) :
-    (R₁.append R₂).completeness (world.prod (.ofStateless challenges)) inputRelation output
+    (R₁.append R₂).completenessUsing world challenges inputRelation output
       (ε₁ + ε₂) :=
   Reduction.append_completeness R₁ R₂ world challenges inputRelation mid output
     (fun stmt _ _ => Reduction.appendBoundaryRun_eq_of_pure R₁ R₂ stmt _ (hpure stmt) ▸ .refl _)
@@ -294,16 +294,16 @@ theorem Reduction.append_completeness_of_stateless
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
     (inputRelation : Set (StmtIn × WitIn)) (mid : Set (StmtMid × WitMid))
     (output : Set (StmtOut × WitOut)) {ε₁ ε₂ : ℝ≥0∞}
-    (h₁ : R₁.completeness
-      ((StatefulOracle.mk σ init (g.liftTarget _)).prod
-        (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩)) inputRelation mid
+    (h₁ : R₁.completenessUsing
+      (StatefulOracle.mk σ init (g.liftTarget _))
+      ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩ inputRelation mid
           ε₁)
-    (h₂ : ∀ path state, (R₂ path).completeness
-      ((StatefulOracle.mk σ (pure state) (g.liftTarget _)).prod
-        (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))
+    (h₂ : ∀ path state, (R₂ path).completenessUsing
+      (StatefulOracle.mk σ (pure state) (g.liftTarget _))
+      ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩
       mid output ε₂) :
-    (R₁.append R₂).completeness
-      ((StatefulOracle.mk σ init (g.liftTarget _)).prod (.ofStateless challenges)) inputRelation
+    (R₁.append R₂).completenessUsing
+      (StatefulOracle.mk σ init (g.liftTarget _)) challenges inputRelation
       output (ε₁ + ε₂) :=
   Reduction.append_completeness R₁ R₂ ⟨σ, init, g.liftTarget (StateT σ ProbComp)⟩
     challenges inputRelation mid output
@@ -327,14 +327,14 @@ theorem Reduction.append_perfectCompleteness
         ((R₁.append R₂).runOutcome stmt w) =ᵈ
         (world.prod (.ofStateless challenges)).experiment
           (R₁.appendBoundaryRun R₂ stmt w))
-    (h₁ : R₁.completeness
-      (world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩))
-        inputRelation mid 0)
-    (h₂ : ∀ path state, (R₂ path).completeness
-      (({ world with init := pure state }).prod
-        (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))
+    (h₁ : R₁.completenessUsing world
+      ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩
+      inputRelation mid 0)
+    (h₂ : ∀ path state, (R₂ path).completenessUsing
+      { world with init := pure state }
+      ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩
       mid output 0) :
-    (R₁.append R₂).completeness (world.prod (.ofStateless challenges)) inputRelation output 0 := by
+    (R₁.append R₂).completenessUsing world challenges inputRelation output 0 := by
   simpa only [add_zero] using Reduction.append_completeness R₁ R₂ world challenges inputRelation mid
     output hreorder h₁ h₂
 

@@ -299,7 +299,7 @@ of the source verifier ([ChiesaYogev2024, v1.2, Theorem 31.3.1]). -/
 theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness [Nonempty world.State]
     {inputRelation : Set (StmtIn × WitIn)} (D : Decoder)
     {ε : ChallengeNode plainRoles protocol → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
-    (h : V.rbrKnowledgeSoundness world.impl inputRelation outputRelation ε)
+    (h : V.rbrKnowledgeSoundness world inputRelation outputRelation ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles protocol path).card ≤ k) :
     NARG.Verifier.knowledgeSoundness V.fiatShamir (world.prod (.cached _)) counts inputRelation

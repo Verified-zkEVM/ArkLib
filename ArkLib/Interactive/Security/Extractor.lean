@@ -364,6 +364,20 @@ def extractionGame {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
         OracleComp.liftComp (E stmt obs.1 out proveLog verifyLog).run
           (unifSpec + (ambient + challengeSpec plainRoles protocol))))
 
+/-- Lifting the verifier before extraction preserves both query logs and the extraction game. -/
+theorem extractionGame_liftWorld {ι κ : Type}
+    {verifierSpec : OracleSpec ι} {ambient : OracleSpec κ}
+    {protocol : ProtocolSpec} {StmtIn StmtOut WitIn DecodedWit : Type}
+    {ProverOut : Transcript protocol → Type}
+    (V : Verifier verifierSpec protocol StmtIn StmtOut) (embedding : verifierSpec ⊂ₒ ambient)
+    (readOut : Extractor.OutputReader (roles := plainRoles) (ProverOut := ProverOut)
+      (StmtOut := StmtOut) (DecodedWit := DecodedWit))
+    (E : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit)
+    (stmt : StmtIn) (prover : ProverStrategy (unifSpec + ambient) protocol ProverOut) :
+    extractionGame (V.liftWorld embedding) readOut E stmt prover =
+      extractionGame V readOut E stmt prover embedding := by
+  simp only [extractionGame, Verifier.liftWorld_self]
+
 /-- Each result of `extractionGame` includes a possible run of the verifier. After rejection
 or failed decoding, extraction gives no witness. After acceptance and successful decoding, the
 extraction result comes from `E` on the decoded witness and some logs. -/

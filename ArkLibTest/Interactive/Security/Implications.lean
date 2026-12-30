@@ -42,10 +42,10 @@ example {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protoc
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞)
-    (h : V.rbrSoundnessUsing world.impl inputLanguage outputLanguage draw ε) :
-    V.nonAdaptiveSoundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage
+    (h : V.rbrSoundnessUsing world draw inputLanguage outputLanguage ε) :
+    V.nonAdaptiveSoundnessUsing world draw inputLanguage outputLanguage
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) ∧
-    V.nonAdaptiveSoundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage
+    V.nonAdaptiveSoundnessUsing world draw inputLanguage outputLanguage
       (∑' c, ε c) :=
   ⟨Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing h,
     Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_tsum h⟩
@@ -58,8 +58,8 @@ example {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protoc
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp) (e : ℝ≥0∞) (k : ℕ)
     (hcount : ∀ path, (challengeNodesOn plainRoles protocol path).card ≤ k)
-    (h : V.rbrSoundnessUsing world.impl inputLanguage outputLanguage draw fun _ => e) :
-    V.nonAdaptiveSoundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage (k • e) :=
+    (h : V.rbrSoundnessUsing world draw inputLanguage outputLanguage fun _ => e) :
+    V.nonAdaptiveSoundnessUsing world draw inputLanguage outputLanguage (k • e) :=
   Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform h (fun _ => le_rfl) hcount
 
 -- Disposition S2, oracle form: soundness-implication-disposition.md#soundnesslean.
@@ -247,7 +247,7 @@ theorem coin_card (path : Path SecurityTests.coin) :
   rfl
 
 example (init : ProbComp Nat) :
-    coinVerifier.nonAdaptiveSoundness ((StatefulOracle.mk _ init tick).prod (.ofStateless draw))
+    coinVerifier.nonAdaptiveSoundnessUsing (StatefulOracle.mk _ init tick) draw
       boolRelation.language anyOutput.language (1 / 2) := by
   simpa only [one_nsmul] using
     Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform
@@ -326,7 +326,8 @@ private def challengeOutput : Set (Bool × Unit) := unitRelation
 
 -- The verifier accepts only the challenge it received.
 example (stmt : Bool) (tr : Transcript SecurityTests.coin)
-    (t : Bool) (h : challengeVerdict.validAcceptance tick stmt tr {y | y = t}) : t = tr.1 := by
+    (t : Bool) (h : challengeVerdict.validAcceptanceWithImpl tick stmt tr {y | y = t}) :
+    t = tr.1 := by
   obtain ⟨st, verdict, final, hrun, rfl⟩ :=
     (challengeVerdict.validAcceptance_iff_support tick stmt tr _).mp h
   change (some verdict, final) ∈ support (pure (some tr.1, st) : ProbComp _) at hrun
@@ -334,7 +335,8 @@ example (stmt : Bool) (tr : Transcript SecurityTests.coin)
   exact Option.some.inj (congrArg Prod.fst hrun)
 
 private theorem challengeVerdict_rbrKnowledgeSoundness :
-    challengeVerdict.rbrKnowledgeSoundness tick unitRelation challengeOutput (fun _ => 0) := by
+    challengeVerdict.rbrKnowledgeSoundness counterWorld unitRelation challengeOutput
+      (fun _ => 0) := by
   refine ⟨{
     Witness := fun _ {_} _ _ => Unit
     toFun := fun _ {_} _ _ _ => True
@@ -396,11 +398,11 @@ private def tickRootBudgeted : BudgetedProgram (fun w : Unit => some w) (Unit �
 private def challengeVerdictState :
     MeasuredKnowledgeStateFunction Unit plainRoles SecurityTests.coin Bool (fun _ _ => Unit)
       (fun _ => Unit) (fun stmt wit => (stmt, wit) ∈ unitRelation)
-      (fun stmt tr wit => challengeVerdict.validAcceptance tick stmt tr
+      (fun stmt tr wit => challengeVerdict.validAcceptanceWithImpl tick stmt tr
         {t | (t, wit) ∈ challengeOutput}) :=
   let F : KnowledgeStateFunction plainRoles SecurityTests.coin Bool (fun _ _ => Unit)
       (fun _ => Unit) (fun stmt wit => (stmt, wit) ∈ unitRelation)
-      (fun stmt tr wit => challengeVerdict.validAcceptance tick stmt tr
+      (fun stmt tr wit => challengeVerdict.validAcceptanceWithImpl tick stmt tr
         {t | (t, wit) ∈ challengeOutput}) := {
     Witness := fun _ {_} _ _ => Unit
     toFun := fun _ {_} _ _ _ => True
@@ -491,7 +493,7 @@ def twoOutput : Set (Nat × Unit) := Set.univ
 
 /-- The two-challenge verifier accepts exactly a true statement or a zero challenge. -/
 theorem twoVerifier_validAcceptance_iff (stmt : Bool) (tr : Transcript twoChallenges) :
-    twoVerifier.validAcceptance tick stmt tr
+    twoVerifier.validAcceptanceWithImpl tick stmt tr
       twoOutput.language ↔
       (stmt || isZero tr.1 || isZero tr.2.1) = true := by
   rcases tr with ⟨x, y, ⟨⟩⟩
@@ -499,7 +501,7 @@ theorem twoVerifier_validAcceptance_iff (stmt : Bool) (tr : Transcript twoChalle
       ⟨x, y, ⟨⟩⟩).run).run' st =
         pure (if (stmt || isZero x || isZero y) = true then some st else none) :=
     fun _ => rfl
-  simp only [Verifier.validAcceptance, key, evalDist_pure]
+  simp only [Verifier.validAcceptanceWithImpl, key, evalDist_pure]
   by_cases hb : (stmt || isZero x || isZero y) = true
   · simp [hb, twoOutput]
   · simp [hb]
@@ -507,7 +509,7 @@ theorem twoVerifier_validAcceptance_iff (stmt : Bool) (tr : Transcript twoChalle
 /-- The state records whether the statement or a challenge drawn so far makes acceptance
 certain. -/
 def twoState : StateFunction plainRoles twoChallenges Bool
-    (boolRelation.language) (fun stmt tr => twoVerifier.validAcceptance tick stmt tr
+    (boolRelation.language) (fun stmt tr => twoVerifier.validAcceptanceWithImpl tick stmt tr
       twoOutput.language) where
   toFun {_} pathPrefix history stmt := match pathPrefix, history with
     | .root _, _ => stmt = true
@@ -539,7 +541,7 @@ theorem uniform_zero : 𝒟[($ᵗ Fin 4 : ProbComp (Fin 4))] {0} = 1 / 4 := by
 
 /-- The two-challenge verifier is round-by-round sound with error one quarter at each node. -/
 theorem two_rbrSoundnessUsing :
-    twoVerifier.rbrSoundnessUsing tick boolRelation.language twoOutput.language drawTwo
+    twoVerifier.rbrSoundnessUsing counterWorld drawTwo boolRelation.language twoOutput.language
       (fun _ => 1 / 4) := by
   refine ⟨twoState, ?_⟩
   intro stmt _ a next pathPrefix h history
@@ -580,10 +582,10 @@ theorem two_card (path : Path twoChallenges) :
   rfl
 
 example (init : ProbComp Nat) :
-    twoVerifier.nonAdaptiveSoundness ((StatefulOracle.mk _ init tick).prod (.ofStateless drawTwo))
+    twoVerifier.nonAdaptiveSoundnessUsing (StatefulOracle.mk _ init tick) drawTwo
       boolRelation.language twoOutput.language (2 • (1 / 4)) :=
-  Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform two_rbrSoundnessUsing (fun _ => le_rfl)
-    two_card
+  Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform (world := ⟨_, init, tick⟩)
+    two_rbrSoundnessUsing (fun _ => le_rfl) two_card
 
 private local instance : DecidableEq (ChallengeNode plainRoles twoChallenges) := by
   rintro ⟨(_ | ⟨_, _ | ⟨_, tail⟩⟩), _⟩ ⟨(_ | ⟨_, _ | ⟨_, other⟩⟩), _⟩
@@ -745,7 +747,7 @@ def optionalVerifier : Verifier counter coin Bool Nat where
 theorem optionalAcceptance (stmt : Bool) (tr : Transcript coin) :
     optionalVerifier.validAcceptanceWithHandler optionalAmbient anyOutput.language
       stmt tr ↔
-      coinVerifier.validAcceptance tick stmt tr
+      coinVerifier.validAcceptanceWithImpl tick stmt tr
         anyOutput.language := by
   classical
   rw [validAcceptance_iff mem_anyOutput]

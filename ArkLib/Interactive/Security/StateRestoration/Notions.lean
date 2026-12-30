@@ -95,8 +95,13 @@ theorem srExtractionGame_marginal {α : Type} (V : Verifier ambient protocol Stm
 
 variable [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
   [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
+
+section
+
+variable
   (V : Verifier ambient protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
-  (counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → Prop) [DecidablePred counts]
+  (counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → Prop)
+  [DecidablePred counts]
 
 /-- The adaptive SR model bounds only queries in the prover's own program. The experiment
 initializes the keyed cache once for the whole game. -/
@@ -108,16 +113,29 @@ noncomputable def Verifier.srModel (queryBound : ℕ) :
   mass_le_one _ := letI : MeasurableSpace (StmtIn × RunOutcome) := ⊤
     evalDist_apply_univ_le_one _
 
+end
+
 /-- For every prover output family and every state-restoration prover within `queryBound`, the
 probability that the prover chooses a statement `stmt ∉ inputLanguage` and the verifier accepts
 an output in `outputLanguage` is at most `ε`. The prover chooses both the input statement and the
 path. -/
-def Verifier.srSoundness (inputLanguage : Set StmtIn)
+def Verifier.srSoundness
+    (V : Verifier ambient protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
+    (counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → Prop)
+    [DecidablePred counts]
+    (inputLanguage : Set StmtIn)
     (outputLanguage : Set StmtOut)
     (queryBound : ℕ) (ε : ℝ≥0∞) : Prop :=
   ∀ Out : StmtIn → Path protocol → Type,
     AdversaryModel.soundness (V.srModel world counts (Out := Out) queryBound) inputLanguage
       outputLanguage SROutcome.verdict ε
+
+section
+
+variable
+  (V : Verifier ambient protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
+  (counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → Prop)
+  [DecidablePred counts]
 
 /-- The soundness bound still holds for fewer prover queries and a larger error. -/
 theorem Verifier.srSoundness_mono {inputLanguage : Set StmtIn}
@@ -156,12 +174,18 @@ theorem Verifier.srExtractionInterface_marginal (queryBound : ℕ)
   rw [StatefulOracle.experiment_map]
   exact (srExtractionGame_marginal V _ witness E adv.val Prod.mk).evalDist_eq
 
+end
+
 /-- For every state-restoration prover within `queryBound`, extraction with `E` must preserve the
 joint distribution of the statement and outcome. The probability of an
 accepted output with a valid decoded witness and no valid extracted witness is at most `ε`. The
 definition places no resource bound on `E`. `Verifier.srKnowledgeSoundnessWithResources` bounds
 the declared operations of a program that `E` realizes. That bound is not a running-time bound. -/
-def Verifier.srKnowledgeSoundnessWithExtractor (inputRelation : Set (StmtIn × WitIn))
+def Verifier.srKnowledgeSoundnessWithExtractor
+    (V : Verifier ambient protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
+    (counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → Prop)
+    [DecidablePred counts]
+    (inputRelation : Set (StmtIn × WitIn))
     (outputRelation : Set (StmtOut × DecodedWit))
     (statement : (obs : RunOutcome) → Option StmtOut)
     (witness : ∀ stmt path, TranscriptAt plainRoles protocol path → StmtOut →
@@ -180,7 +204,11 @@ extracted witness is at most `ε`. The definition places no resource bound on th
 permits a different extractor at each budget. `Verifier.srKnowledgeSoundnessWithResources` fixes
 one extractor for every budget and bounds the declared operations of a program that it realizes.
 -/
-def Verifier.srKnowledgeSoundness (inputRelation : Set (StmtIn × WitIn))
+def Verifier.srKnowledgeSoundness
+    (V : Verifier ambient protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
+    (counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → Prop)
+    [DecidablePred counts]
+    (inputRelation : Set (StmtIn × WitIn))
     (outputRelation : Set (StmtOut × DecodedWit))
     (statement : (obs : RunOutcome) → Option StmtOut)
     (witness : ∀ stmt path, TranscriptAt plainRoles protocol path → StmtOut →
@@ -190,7 +218,11 @@ def Verifier.srKnowledgeSoundness (inputRelation : Set (StmtIn × WitIn))
     (fun _ => SROutcome.outputJudgement statement witness)
     (V.srExtractionInterface world counts queryBound witness) ε
 
-variable {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × DecodedWit)}
+variable
+  (V : Verifier ambient protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
+  (counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → Prop)
+  [DecidablePred counts]
+  {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × DecodedWit)}
   {statement : (obs : SROutcome ambient StmtIn protocol Out StmtOut) → Option StmtOut}
   {witness : ∀ stmt path, TranscriptAt plainRoles protocol path → StmtOut →
       Out stmt path → Option DecodedWit}

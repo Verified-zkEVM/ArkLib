@@ -303,7 +303,7 @@ private abbrev unitRelation : Set (Unit × Unit) := Set.univ
 private def challengeState :
     KnowledgeStateFunction plainRoles protocolSpec Unit (fun _ _ => Unit) (fun _ => Unit)
       (fun x w => (x, w) ∈ unitRelation)
-      (fun x tr w => acceptTrue.validAcceptance world.impl x tr {t | (t, w) ∈ unitRelation}) where
+      (fun x tr w => acceptTrue.validAcceptance world x tr {t | (t, w) ∈ unitRelation}) where
   Witness _ {_} _ _ := Bool
   toFun _ {_} _ _ w := w = true
   extractRoot _ b := if b then some () else none
@@ -322,7 +322,7 @@ private def challengeState :
     simp [hfalse] at hrun
 
 private theorem rbr :
-    acceptTrue.rbrKnowledgeSoundness world.impl unitRelation unitRelation (fun _ => 0) := by
+    acceptTrue.rbrKnowledgeSoundness world unitRelation unitRelation (fun _ => 0) := by
   refine ⟨challengeState, ?_⟩
   intros
   simp [challengeState]

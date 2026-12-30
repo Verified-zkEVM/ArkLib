@@ -258,16 +258,30 @@ the forward permutation. The full verifier embeds those calls into the oracle in
 available to the adversary, which also includes the inverse permutation. Both protocol layers
 use the sponge and oracle specifications in `ArkLib/Security/DuplexSponge/`.
 
-At a fixed salt and sponge oracle realization,
-`Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_completeness_fixed` preserves the completeness
-error of the source experiment when the source uses the same sponge-derived verifier messages.
-`Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_perfectCompleteness_fixed` also transfers perfect
-completeness from fresh uniform verifier messages. Both experiments use the same stateful ambient
-handler. `Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_perfectCompleteness` transfers
-perfect completeness to the compiled reduction against `Interactive.DuplexSponge.randomSpongeOracle`,
-which draws the hash and permutation once and answers every sponge query from that draw. The salt
-comes from a private-coin sampler. The quantitative bound for a source with nonzero error under
-fresh uniform verifier messages is available only in the legacy layer.
+### Completeness and the ambient oracle
+
+The compiled one-message protocol has no challenge nodes. Its ambient oracle includes the
+cache or sponge that supplies the source protocol's challenges. For canonical Fiat–Shamir,
+`Interactive.Reduction.fiatShamir_completeness` takes `R.completeness world I O ε` to
+`R.fiatShamir.completeness (world.prod (.cached _)) I O ε`. The cache starts empty and
+stores one answer per statement and challenge node.
+
+For a fixed salt and sponge family `f`, the following theorems in `Interactive.DuplexSponge`
+use the same stateful ambient oracle `world` in both experiments.
+
+- `Reduction.duplexSpongeFiatShamir_completeness_fixed` preserves the source error when the
+  source uses the same sponge-derived verifier messages. Its premise for each statement uses
+  `R.completenessWithOracle (fixedChallengeWorld world f codec stmt salt)`. The compiled
+  reduction takes `fixedSpongeWorld world f` as its ambient oracle.
+- `Reduction.duplexSpongeFiatShamir_perfectCompleteness_fixed` transfers perfect completeness
+  from fresh uniform verifier messages.
+
+`Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_perfectCompleteness` transfers
+perfect completeness from `R.completeness world I O 0` to the compiled reduction over
+`world.prod (randomSpongeOracle StmtIn U)`. The sponge draws the hash and permutation once
+and answers every sponge query from that draw. The salt comes from a private-coin sampler.
+The quantitative bound for a source with nonzero error under fresh uniform verifier messages
+is available only in the legacy layer.
 
 ### Zero-knowledge simulator and first hybrid
 

@@ -65,8 +65,12 @@ hide part of the valid-output event by losing mass.
 The interaction layer has the same result in
 [`Interactive/Security/UnboundedExtraction.lean`](../../ArkLib/Interactive/Security/UnboundedExtraction.lean):
 `Verifier.nonAdaptiveKnowledgeSoundness_iff_relationSoundness`, with an oracle-verifier form and a
-form for transcript-only extractors. It covers the non-adaptive interfaces, and not the adaptive,
-state-restoration or non-interactive ones. The equivalence concerns the existence of an extractor.
+form for transcript-only extractors. The plain theorem uses
+`V.nonAdaptiveKnowledgeSoundnessWithOracle oracle I O D ε` for any joint oracle on ambient
+and challenge queries. For a verifier over a smaller specification, apply it to
+`V.liftWorld embedding`. The transcript-only theorem takes the embedding and its evidence
+directly. These equivalences concern the existence of a non-adaptive extractor. They do not
+cover adaptive, state-restoration or non-interactive extraction.
 A theorem for a named extractor still constrains what it returns. The test file
 [`ArkLibTest/Interactive/Security/UnboundedExtraction.lean`](../../ArkLibTest/Interactive/Security/UnboundedExtraction.lean)
 derives the whole measured contract at budget `0` from relation soundness, for the classical
@@ -279,8 +283,10 @@ merely because the security game mentions it.
 
 **Native straight-line extraction.**
 `Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing`
-certifies the probability bound for the named extractor and identifies its run with
-`MeasuredStages.programAlong`. On transcript `tr`, the bound is
+proves `V.nonAdaptiveKnowledgeSoundnessWithResourcesUsing world draw I O D E ε program budget`
+for the same draw as the local bound. It certifies the probability bound for the named
+extractor and identifies its run with `MeasuredStages.programAlong`. On transcript `tr`,
+the cost bound is
 `leafBound + (completeSpine plainRoles tr).length • stepBound + rootBound`.
 The budget excludes the work listed below for native stages, the game's output decoder `D` and
 the verifier's run.

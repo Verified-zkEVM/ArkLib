@@ -147,8 +147,6 @@ theorem srGame_countedQueries_le (V : Verifier ambient protocol StmtIn StmtOut)
 
 variable [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
   [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
-  (V : Verifier ambient protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
-  (counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → Prop) [DecidablePred counts]
 
 /-- **State-restoration knowledge soundness with a measured extractor.** One extractor `E` works
 for every query budget `Q` with error `error Q`, as in `Verifier.srKnowledgeSoundnessWithExtractor`.
@@ -158,7 +156,11 @@ of counted entries of the prover's public log (`SRExtractor.countedQueries`).
 
 The budget may depend on the query budget, through `n`, and on the input statement. It covers the
 declared operations of the program and nothing else; the module docstring lists what is free. -/
-def Verifier.srKnowledgeSoundnessWithResources {ω : Type} [Add ω] [Zero ω] [LE ω]
+def Verifier.srKnowledgeSoundnessWithResources
+    (V : Verifier ambient protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
+    (counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → Prop)
+    [DecidablePred counts]
+    {ω : Type} [Add ω] [Zero ω] [LE ω]
     (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × DecodedWit))
     (statement : (obs : SROutcome ambient StmtIn protocol Out StmtOut) → Option StmtOut)
     (witness : ∀ stmt path, TranscriptAt plainRoles protocol path → StmtOut →
@@ -174,7 +176,11 @@ def Verifier.srKnowledgeSoundnessWithResources {ω : Type} [Add ω] [Zero ω] [L
 
 namespace Verifier.srKnowledgeSoundnessWithResources
 
-variable {V world counts} {ω : Type} {inputRelation : Set (StmtIn × WitIn)}
+variable
+  {V : Verifier ambient protocol StmtIn StmtOut} {world : StatefulOracle unifSpec ambient}
+  {counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → Prop}
+  [DecidablePred counts]
+  {ω : Type} {inputRelation : Set (StmtIn × WitIn)}
   {outputRelation : Set (StmtOut × DecodedWit)}
   {statement : (obs : SROutcome ambient StmtIn protocol Out StmtOut) → Option StmtOut}
   {witness : ∀ stmt path, TranscriptAt plainRoles protocol path → StmtOut →

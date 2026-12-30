@@ -166,14 +166,15 @@ theorem OracleVerifier.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing {StmtIn S
 for witness `Unit`.** If `V` is round-by-round sound from `inputLanguage` to `outputLanguage`, it
 is round-by-round knowledge sound with the same draw and errors, from `inputLanguage.unitRelation`
 to `outputLanguage.unitRelation`. The extractor returns `()`. -/
-theorem Verifier.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing {ι σ : Type} [Nonempty σ]
+theorem Verifier.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing {ι : Type}
     {StmtIn StmtOut : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
-    {V : Verifier ambient protocol StmtIn StmtOut} {impl : QueryImpl ambient (StateT σ ProbComp)}
+    {V : Verifier ambient protocol StmtIn StmtOut}
+      {world : StatefulOracle unifSpec ambient} [Nonempty world.State]
     {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
     {draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp}
     {ε : ChallengeNode plainRoles protocol → ℝ≥0∞}
-    (h : V.rbrSoundnessUsing impl inputLanguage outputLanguage draw ε) :
-    V.rbrKnowledgeSoundnessUsing impl inputLanguage.unitRelation outputLanguage.unitRelation draw
+    (h : V.rbrSoundnessUsing world draw inputLanguage outputLanguage ε) :
+    V.rbrKnowledgeSoundnessUsing world draw inputLanguage.unitRelation outputLanguage.unitRelation
       ε :=
   Interactive.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing h
 

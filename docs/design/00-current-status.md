@@ -398,13 +398,18 @@ old-layer security modules to these modules.
 | Measured state-restoration and Fiat–Shamir extraction | `StateRestoration/Measured` (`Verifier.srKnowledgeSoundnessWithResources`, `srGame_countedQueries_le`); `StateRestoration/MeasuredOfRoundByRound` (`MeasuredKnowledgeStateFunction.srProgram`, `Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` and its `_uniform` form); `FiatShamir/MeasuredKnowledgeSoundness` (`FiatShamir.extractorProgram`, `Verifier.fiatShamir_knowledgeSoundnessWithResources_of_sr`, `Verifier.fiatShamir_knowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`) | this branch |
 | Agreeing oracle verifiers | `Agreement` | #1484 |
 
-**Challenge sampling.** `OracleReduction.completeness` and the non-adaptive and round-by-round
-notions on `OracleVerifier` draw fresh uniform challenges. Their `Using` forms take a draw before
-the input and output languages or relations. For instance, the oracle soundness implication
-takes `V.rbrSoundnessUsing draw L M err` to `V.nonAdaptiveSoundnessUsing draw L M ε` for the same
-draw. Completeness and non-adaptive security also have `WithOracle` forms for stateful challenge
-oracles. Both `Summand.sumcheck_completeness` and `Fri.fri_completeness` prove
-`OracleReduction.completenessWithOracle` for every such oracle.
+**Challenge sampling.** Completeness, non-adaptive security and round-by-round security draw
+fresh uniform challenges by default. Their `Using` forms take a draw before the languages or
+relations. For a plain verifier, the soundness implication takes
+`V.rbrSoundnessUsing world draw L M err` to `V.nonAdaptiveSoundnessUsing world draw L M ε`.
+The round-by-round premise requires `[Nonempty world.State]`. The conclusion runs the game
+over `world.prod (.ofStateless draw)`. Oracle verifiers take the same arguments except for
+`world`, since they have no ambient queries.
+
+Completeness and non-adaptive security also have `WithOracle` forms. A plain verifier or
+reduction takes one stateful oracle for both ambient and challenge queries. An oracle verifier
+or reduction takes one for challenges alone. Both `Summand.sumcheck_completeness` and
+`Fri.fri_completeness` prove `OracleReduction.completenessWithOracle` for every such oracle.
 
 The state-restoration row covers `StateRestoration/Notions` (`Verifier.srSoundness`,
 `Verifier.srKnowledgeSoundness`) and `StateRestoration/OfRoundByRound`
@@ -453,7 +458,9 @@ The non-adaptive game assigns the straight-line extractor cost `0`. The measured
 bounds its operation counts given programs for the stages.
 
 **State restoration.** The game (`srGame`, `Security/StateRestoration/Game.lean`) runs on any
-plain protocol spec. A restoration key is an input statement and a challenge node, which fixes the
+plain protocol spec. The security notions take the ambient `world` and the query-counting
+predicate `counts` before the languages or relations. The model and the extraction experiment
+both use `world.prod (.cached _)`. A key is an input statement and a challenge node, which fixes the
 position and the preceding prover messages but no challenge (`keyedChallengeSpec`). One cached
 random oracle answers every key. The adversary queries private coins, the world and the keyed
 oracle in any order, then selects an input, a path of prover messages and an output. Completion
@@ -498,8 +505,9 @@ these programs charge, and
 `Security/MeasuredKnowledgeSoundness.lean` states non-adaptive knowledge soundness together with a
 cost bound (`Verifier.nonAdaptiveKnowledgeSoundnessWithResources`). The extractor returns the run of
 a named measured program for each input statement and transcript. Every execution path of that
-program costs at most a budget. `Implications/MeasuredKnowledgeSoundness.lean` proves it
-for the straight-line extractor of a locally bounded `MeasuredKnowledgeStateFunction`.
+program costs at most a budget. `Implications/MeasuredKnowledgeSoundness.lean` proves
+`Verifier.nonAdaptiveKnowledgeSoundnessWithResourcesUsing` for the straight-line extractor
+of a `MeasuredKnowledgeStateFunction` locally bounded under the supplied draw.
 The extractor runs `MeasuredStages.programAlong` directly on the output witness. Its budget
 is the leaf bound plus the step bound once per move and the root bound.
 The classical and measured theorems give the same error. The budget excludes the choice

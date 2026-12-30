@@ -67,11 +67,11 @@ theorem Verifier.nonAdaptiveSoundness_of_badEvents {ι : Type} {StmtIn : Type}
     (bad : StmtIn → BadEventTree plainRoles protocol)
     (hbound : ∀ stmt ∉ inputLanguage, (bad stmt).Bounded draw ε)
     (hterminal : ∀ stmt ∉ inputLanguage, ∀ tr,
-      V.validAcceptance world.impl stmt tr outputLanguage → (bad stmt).Occurs tr) :
-    V.nonAdaptiveSoundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage
+      V.validAcceptance world stmt tr outputLanguage → (bad stmt).Occurs tr) :
+    V.nonAdaptiveSoundnessUsing world draw inputLanguage outputLanguage
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) :=
   Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing
-    (V.rbrSoundnessUsing_of_badEvents world.impl inputLanguage outputLanguage draw ε bad hbound
+    (V.rbrSoundnessUsing_of_badEvents world inputLanguage outputLanguage draw ε bad hbound
       hterminal)
 
 /-- **Bad events give soundness of an oracle verifier.** Suppose that, for every input outside
@@ -103,10 +103,10 @@ namespace Choreo
 for every statement outside `inputLanguage`, the bad events `bad stmt` are bounded by `ε`, and that
 a bad event occurs on every transcript on which every check of the script holds and the output lies
 in `outputLanguage`. Then `Choreo.verifier s` is round-by-round sound with errors `ε`. -/
-theorem verifier_rbrSoundnessUsing_of_badEvents {σ : Type} [Nonempty σ]
+theorem verifier_rbrSoundnessUsing_of_badEvents
     {StmtIn P Q StmtOut : Type} {p : ProtocolSpec}
     (s : StmtIn → PlainChoreo P Q StmtOut p)
-    (impl : QueryImpl ([]ₒ : OracleSpec PEmpty.{1}) (StateT σ ProbComp))
+    (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (draw : QueryImpl (challengeSpec plainRoles p) ProbComp)
     (ε : ChallengeNode plainRoles p → ℝ≥0∞)
@@ -115,10 +115,10 @@ theorem verifier_rbrSoundnessUsing_of_badEvents {σ : Type} [Nonempty σ]
     (hterminal : ∀ stmt ∉ inputLanguage, ∀ tr,
       (∀ chk ∈ ((s stmt).eval () tr).1, chk.holds = true) →
       ((s stmt).eval () tr).2.1 ∈ outputLanguage → (bad stmt).Occurs tr) :
-    (verifier s).rbrSoundnessUsing impl inputLanguage outputLanguage draw ε :=
-  Verifier.rbrSoundnessUsing_of_badEvents _ impl inputLanguage outputLanguage draw ε bad hbound
+    (verifier s).rbrSoundnessUsing world draw inputLanguage outputLanguage ε :=
+  Verifier.rbrSoundnessUsing_of_badEvents _ world inputLanguage outputLanguage draw ε bad hbound
     fun stmt hstmt tr hacc =>
-      have hiff := verifier_validAcceptance_iff s impl stmt tr outputLanguage
+      have hiff := verifier_validAcceptance_iff s world.impl stmt tr outputLanguage
       hterminal stmt hstmt tr (hiff.1 hacc).1 (hiff.1 hacc).2
 
 /-- **Bad events give soundness of the verifier of a plain script.** Under the hypotheses of
@@ -136,10 +136,10 @@ theorem verifier_nonAdaptiveSoundness_of_badEvents {StmtIn P Q StmtOut : Type} {
     (hterminal : ∀ stmt ∉ inputLanguage, ∀ tr,
       (∀ chk ∈ ((s stmt).eval () tr).1, chk.holds = true) →
       ((s stmt).eval () tr).2.1 ∈ outputLanguage → (bad stmt).Occurs tr) :
-    (verifier s).nonAdaptiveSoundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage
+    (verifier s).nonAdaptiveSoundnessUsing world draw inputLanguage outputLanguage
       (⨆ path : Path p, ∑ c ∈ challengeNodesOn plainRoles p path, ε c) :=
   Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing
-    (verifier_rbrSoundnessUsing_of_badEvents s world.impl inputLanguage outputLanguage draw ε bad
+    (verifier_rbrSoundnessUsing_of_badEvents s world inputLanguage outputLanguage draw ε bad
       hbound hterminal)
 
 /-- **Bad events give round-by-round soundness of the oracle verifier of a script.** Suppose that,

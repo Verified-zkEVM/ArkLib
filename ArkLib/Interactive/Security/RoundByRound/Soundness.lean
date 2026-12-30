@@ -166,45 +166,45 @@ theorem rbrSoundness_iff_using {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P r
 
 The leaf event is `V.validAcceptance`: from some ambient state, the verifier accepts the
 completed transcript with an output in `outputLanguage`. `draw` draws the
-challenges and `impl` answers the verifier's ambient queries. The state type `σ` is nonempty:
-with no state the verifier could never accept, and every verifier would be round-by-round sound
+challenges and `world.impl` answers ambient queries. The type `world.State` must be nonempty.
+With no state the verifier could never accept, and every verifier would be round-by-round sound
 with error `0`. -/
-abbrev Verifier.rbrSoundnessUsing {ι σ : Type} [Nonempty σ] {StmtIn : Type}
+abbrev Verifier.rbrSoundnessUsing {ι : Type} {StmtIn : Type}
     {ambient : OracleSpec ι}
     {protocol : ProtocolSpec}
     {StmtOut : Type} (V : Verifier ambient protocol StmtIn StmtOut)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
-    (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
+    (world : StatefulOracle unifSpec ambient) [Nonempty world.State]
     (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp)
+    (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) : Prop :=
   Interactive.rbrSoundnessUsing plainRoles protocol inputLanguage
-    (fun stmt transcript => V.validAcceptance impl stmt transcript outputLanguage) draw ε
+    (fun stmt transcript => V.validAcceptance world stmt transcript outputLanguage) draw ε
 
 /-- **Round-by-round soundness of a plain verifier**, with fresh uniform challenges
 (`challengeQueryImpl`) and one error per challenge node. It is `Verifier.rbrSoundnessUsing` with
 the uniform draw (`Verifier.rbrSoundness_iff_using`). -/
-abbrev Verifier.rbrSoundness {ι σ : Type} [Nonempty σ] {StmtIn : Type} {ambient : OracleSpec ι}
+abbrev Verifier.rbrSoundness {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {protocol : ProtocolSpec} {StmtOut : Type}
     [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
     (V : Verifier ambient protocol StmtIn StmtOut)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (world : StatefulOracle unifSpec ambient) [Nonempty world.State]
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) : Prop :=
-  Verifier.rbrSoundnessUsing V impl inputLanguage outputLanguage
-    (challengeQueryImpl plainRoles protocol) ε
+  V.rbrSoundnessUsing world (challengeQueryImpl plainRoles protocol)
+    inputLanguage outputLanguage ε
 
 /-- Round-by-round soundness of a plain verifier is `Verifier.rbrSoundnessUsing` with the uniform
 draw `challengeQueryImpl`. -/
-theorem Verifier.rbrSoundness_iff_using {ι σ : Type} [Nonempty σ] {StmtIn : Type}
+theorem Verifier.rbrSoundness_iff_using {ι : Type} {StmtIn : Type}
     {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
     [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
     (V : Verifier ambient protocol StmtIn StmtOut)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (world : StatefulOracle unifSpec ambient) [Nonempty world.State]
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) :
-    V.rbrSoundness impl inputLanguage outputLanguage ε ↔
-      V.rbrSoundnessUsing impl inputLanguage outputLanguage
-        (challengeQueryImpl plainRoles protocol) ε :=
+    V.rbrSoundness world inputLanguage outputLanguage ε ↔
+      V.rbrSoundnessUsing world
+        (challengeQueryImpl plainRoles protocol) inputLanguage outputLanguage ε :=
   Iff.rfl
 
 /-- Round-by-round soundness of an oracle protocol is round-by-round soundness of its plain
@@ -335,8 +335,8 @@ abbrev rbrSoundnessUsing
     (inputLanguage : Set (StmtIn × inputOracles.Data))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) : Prop :=
-  V.toPlain.rbrSoundnessUsing (σ := Unit) QueryImpl.empty inputLanguage outputLanguage
-    (protocol.plainDrawImpl draw) (fun c => ε c.erase)
+  V.toPlain.rbrSoundnessUsing (StatefulOracle.mk Unit (pure ()) QueryImpl.empty)
+    (protocol.plainDrawImpl draw) inputLanguage outputLanguage (fun c => ε c.erase)
 
 /-- Round-by-round soundness of an oracle verifier over the partial transcripts of its own
 protocol. The input is a pair `(x, d)` with the input oracle data, and the leaf event is
@@ -352,13 +352,15 @@ theorem rbrSoundnessUsing_iff
         (fun stmt transcript => V.validAcceptance stmt transcript outputLanguage) draw ε := by
   rw [← OracleProtocolSpec.rbrSoundnessUsing_toPlain_iff]
   have leaf : (fun stmt transcript =>
-      V.toPlain.validAcceptance (σ := Unit) QueryImpl.empty stmt transcript outputLanguage) =
+      V.toPlain.validAcceptanceWithImpl (σ := Unit) QueryImpl.empty
+        stmt transcript outputLanguage) =
       fun stmt transcript =>
         V.validAcceptance stmt (protocol.ofPlainTranscript transcript) outputLanguage := by
     funext stmt transcript
     rw [← toPlain_validAcceptance_iff (σ := Unit) V QueryImpl.empty,
       OracleProtocolSpec.toPlainTranscript_ofPlainTranscript]
-  simp only [rbrSoundnessUsing, Verifier.rbrSoundnessUsing, leaf]
+  simp only [rbrSoundnessUsing, Verifier.rbrSoundnessUsing,
+    Verifier.validAcceptance, leaf]
 
 /-- **Round-by-round soundness of an oracle verifier**, with fresh uniform challenges
 (`challengeQueryImpl`) and one error per challenge node of the oracle protocol. It is

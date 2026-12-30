@@ -24,7 +24,8 @@ Each such challenge has probability at most its error.
 
 ## The main results
 
-* `Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing` proves `Verifier.nonAdaptiveSoundness` for
+* `Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing` proves
+  `Verifier.nonAdaptiveSoundnessUsing` for
   plain verifiers. `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing` proves
   `OracleVerifier.nonAdaptiveSoundnessUsing` with the same draw. The error is
   `⨆ path, ∑ c ∈ challengeNodesOn roles protocol path, ε c`, where `roles` is `plainRoles` for a
@@ -1064,8 +1065,8 @@ theorem Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing {ι : Type} {StmtIn :
     {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
     {draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp}
     {ε : ChallengeNode plainRoles protocol → ℝ≥0∞}
-    (h : V.rbrSoundnessUsing world.impl inputLanguage outputLanguage draw ε) :
-    V.nonAdaptiveSoundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage
+    (h : V.rbrSoundnessUsing world draw inputLanguage outputLanguage ε) :
+    V.nonAdaptiveSoundnessUsing world draw inputLanguage outputLanguage
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) := by
   apply (V.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessWithRun _ inputLanguage
     outputLanguage _).mpr
@@ -1089,7 +1090,7 @@ theorem Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing {ι : Type} {StmtIn :
       QueryImpl (unifSpec + ambient) (StateT world.State ProbComp)) = world.withImports.impl := rfl
   simp only [QueryImpl.addLift_def, QueryImpl.add_apply_inl, QueryImpl.liftTarget_self,
     ambientHandler, hacc]
-  simpa only [Verifier.rbrSoundnessUsing,
+  simpa only [Verifier.rbrSoundnessUsing, Verifier.validAcceptance,
     Verifier.validAcceptance_iff_validAcceptanceWithRun (outputLanguage := outputLanguage)]
     using h
 
@@ -1102,11 +1103,11 @@ theorem Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_tsum {ι : Type} {Stm
     {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
     {draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp}
     {ε : ChallengeNode plainRoles protocol → ℝ≥0∞}
-    (h : V.rbrSoundnessUsing world.impl inputLanguage outputLanguage draw ε) :
-    V.nonAdaptiveSoundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage
+    (h : V.rbrSoundnessUsing world draw inputLanguage outputLanguage ε) :
+    V.nonAdaptiveSoundnessUsing world draw inputLanguage outputLanguage
       (∑' c, ε c) := by
   have hs := nonAdaptiveSoundness_of_rbrSoundnessUsing (world := world) h
-  rw [Verifier.nonAdaptiveSoundness_iff] at hs ⊢
+  rw [Verifier.nonAdaptiveSoundnessUsing, Verifier.nonAdaptiveSoundness_iff] at hs ⊢
   intro ProverOut stmt hlang p
   exact (hs ProverOut stmt hlang p).trans (iSup_sum_challengeNodesOn_le_tsum ε)
 
@@ -1120,12 +1121,12 @@ theorem Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform {ι : Type} {
     {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
     {draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp}
     {ε : ChallengeNode plainRoles protocol → ℝ≥0∞} {e : ℝ≥0∞} {k : ℕ}
-    (h : V.rbrSoundnessUsing world.impl inputLanguage outputLanguage draw ε) (hε : ∀ c, ε c ≤ e)
+    (h : V.rbrSoundnessUsing world draw inputLanguage outputLanguage ε) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles protocol path).card ≤ k) :
-    V.nonAdaptiveSoundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage
+    V.nonAdaptiveSoundnessUsing world draw inputLanguage outputLanguage
       (k • e) := by
   have hs := nonAdaptiveSoundness_of_rbrSoundnessUsing (world := world) h
-  rw [Verifier.nonAdaptiveSoundness_iff] at hs ⊢
+  rw [Verifier.nonAdaptiveSoundnessUsing, Verifier.nonAdaptiveSoundness_iff] at hs ⊢
   intro ProverOut stmt hlang p
   exact (hs ProverOut stmt hlang p).trans (iSup_sum_challengeNodesOn_le_nsmul hε hcount)
 

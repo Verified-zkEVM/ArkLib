@@ -70,9 +70,8 @@ private def rejectingVerifier : Verifier OracleSpec.emptySpec noMoves Unit Unit 
 /-- The rejecting verifier achieves error zero even with an empty input witness type. -/
 theorem rejecting_rbrKnowledgeSoundnessUsing_emptyWitness :
     rejectingVerifier.rbrKnowledgeSoundnessUsing
-      (⟨fun query => nomatch query⟩ :
-        QueryImpl OracleSpec.emptySpec (StateT Unit ProbComp))
-      (∅ : Set (Unit × Empty)) (Set.univ : Set (Unit × Unit)) noMovesDraw (fun _ => 0) := by
+      (StatefulOracle.mk Unit (pure ()) QueryImpl.empty) noMovesDraw
+      (∅ : Set (Unit × Empty)) (Set.univ : Set (Unit × Unit)) (fun _ => 0) := by
   refine ⟨{
     Witness := fun _ {_} _ _ => Unit
     toFun := fun _ {_} _ _ _ => False
@@ -83,7 +82,7 @@ theorem rejecting_rbrKnowledgeSoundnessUsing_emptyWitness :
     proverMove := fun {_ _} _ _ _ _ _ _ h => h
     fullTranscript := ?_ }, ?_⟩
   · intro spine history stmt _ h
-    rw [Verifier.validAcceptance_iff_support] at h
+    rw [Verifier.validAcceptance, Verifier.validAcceptance_iff_support] at h
     obtain ⟨state, accepted, final, hmem, _⟩ := h
     simp [rejectingVerifier] at hmem
   · intro _ _ _ spine
@@ -263,7 +262,7 @@ def readState : Verifier service zero Unit Bool where
 def stateImpl : QueryImpl service (StateT Nat ProbComp) where
   toFun _ := get
 
-example : readState.validAcceptance stateImpl () ⟨⟩ {b | b = true} := by
+example : readState.validAcceptance ⟨Nat, pure 0, stateImpl⟩ () ⟨⟩ {b | b = true} := by
   refine ⟨1, ?_⟩
   let : MeasurableSpace (Option Bool) := ⊤
   change 0 < 𝒟[(pure (some true) : ProbComp (Option Bool))] {v | ∃ t, v = some t ∧ t = true}
@@ -357,9 +356,12 @@ def tick : QueryImpl counter (StateT Nat ProbComp) where
     set (n + 1)
     pure n
 
+/-- The shared counter as a world oracle that starts at zero. -/
+abbrev counterWorld : StatefulOracle unifSpec counter := StatefulOracle.mk _ (pure 0) tick
+
 /-- The counter starts at zero and the challenge handler draws an independent coin. -/
 def coinOracle : StatefulOracle unifSpec (counter + challengeSpec plainRoles coin) :=
-  (StatefulOracle.mk _ (pure 0) tick).prod (.ofStateless draw)
+  counterWorld.prod (.ofStateless draw)
 
 /-- Both interfaces increment one counter. A query to the second interface returns the
 number of queries that preceded it. -/
@@ -393,19 +395,19 @@ theorem mem_anyOutput (out : Nat) : out ∈ anyOutput.language :=
 
 theorem validAcceptance_iff {outputLanguage : Set Nat} (hl : ∀ t, t ∈ outputLanguage) (stmt : Bool)
     (tr : Transcript coin) :
-    coinVerifier.validAcceptance tick stmt tr outputLanguage ↔
+    coinVerifier.validAcceptanceWithImpl tick stmt tr outputLanguage ↔
       (stmt || (tr.1 : Bool)) = true := by
   rcases tr with ⟨x, ⟨⟩⟩
   have key : ∀ st, (simulateQ tick (coinVerifier.verify stmt
       ⟨x, ⟨⟩⟩).run).run' st =
         pure (if (stmt || (x : Bool)) = true then some st else none) :=
     fun st => verify_run' stmt _ st
-  simp only [Verifier.validAcceptance, key, evalDist_pure]
+  simp only [Verifier.validAcceptanceWithImpl, key, evalDist_pure]
   cases stmt <;> cases x <;> simp [hl]
 
 /-- The state is true at the root of a true statement and at a leaf with a true challenge. -/
 def coinState : StateFunction plainRoles coin Bool
-    (boolRelation.language) (fun stmt tr => coinVerifier.validAcceptance tick stmt tr
+    (boolRelation.language) (fun stmt tr => coinVerifier.validAcceptanceWithImpl tick stmt tr
       anyOutput.language) where
   toFun {_} pathPrefix history stmt := match pathPrefix, history with
     | .root _, _ => stmt = true
@@ -483,7 +485,7 @@ example (ε : ℝ≥0∞) :
 
 /-- A false statement becomes true exactly when the challenge is true. -/
 theorem coin_rbrSoundnessUsing :
-    coinVerifier.rbrSoundnessUsing tick boolRelation.language anyOutput.language draw
+    coinVerifier.rbrSoundnessUsing counterWorld draw boolRelation.language anyOutput.language
       (fun _ => 1 / 2) := by
   refine ⟨coinState, ?_⟩
   intro stmt _ a next pathPrefix h history
@@ -504,8 +506,8 @@ theorem coin_rbrSoundnessUsing :
 /-- No state function achieves an error below one half. -/
 theorem coin_not_rbrSoundnessUsing (ε : ChallengeNode plainRoles coin → ℝ≥0∞)
     (hε : ε onlyChallenge < 1 / 2) :
-    ¬ coinVerifier.rbrSoundnessUsing tick boolRelation.language
-      anyOutput.language draw ε := by
+    ¬ coinVerifier.rbrSoundnessUsing counterWorld draw boolRelation.language
+      anyOutput.language ε := by
   rintro ⟨F, hF⟩
   have hroot : ¬ F.toFun (.root coin) ⟨⟩ false := fun h => by
     obtain ⟨_, h⟩ := (Set.mem_language_iff _ _).mp (F.emptyTranscript false h)
@@ -532,7 +534,7 @@ theorem coin_not_rbrSoundnessUsing (ε : ChallengeNode plainRoles coin → ℝ�
 from the transcript. -/
 def coinKnowledge : KnowledgeStateFunction plainRoles coin Bool (fun _ _ => Nat) (fun _ => Unit)
     (fun b _ => b = true) (fun stmt tr (_ : Nat) =>
-      coinVerifier.validAcceptance tick stmt tr Set.univ) where
+      coinVerifier.validAcceptanceWithImpl tick stmt tr Set.univ) where
   Witness _ {_} pathPrefix history := match pathPrefix, history with
     | .root _, _ => Unit
     | .down _ _, history => {b : Bool // b = history.1.val}
@@ -582,14 +584,15 @@ theorem coinKnowledge_locallyBounded :
 
 /-- Backwards extraction fails exactly when a false statement meets a true challenge. -/
 theorem coin_rbrKnowledgeSoundnessUsing :
-    Verifier.rbrKnowledgeSoundnessUsing coinVerifier tick boolRelation anyOutput
-      draw (fun _ => 1 / 2) :=
+    Verifier.rbrKnowledgeSoundnessUsing coinVerifier counterWorld draw boolRelation anyOutput
+      (fun _ => 1 / 2) :=
   ⟨coinKnowledge, coinKnowledge_locallyBounded⟩
 
 /-- No knowledge state function achieves an error below one half. -/
 theorem coin_not_rbrKnowledgeSoundnessUsing (ε : ChallengeNode plainRoles coin → ℝ≥0∞)
     (hε : ε onlyChallenge < 1 / 2) :
-    ¬ Verifier.rbrKnowledgeSoundnessUsing coinVerifier tick boolRelation anyOutput draw ε := by
+    ¬ Verifier.rbrKnowledgeSoundnessUsing coinVerifier counterWorld draw
+      boolRelation anyOutput ε := by
   rintro ⟨F, hF⟩
   have hroot : ∀ w, ¬ F.toFun false (.root coin) ⟨⟩ w := by
     intro w h
@@ -637,7 +640,7 @@ theorem draw_eq_challengeQueryImpl : draw = challengeQueryImpl plainRoles coin :
 
 /-- `coin_rbrSoundnessUsing` with the uniform challenge sampler. -/
 theorem coin_rbrSoundness_uniform :
-    coinVerifier.rbrSoundness tick boolRelation.language anyOutput.language
+    coinVerifier.rbrSoundness counterWorld boolRelation.language anyOutput.language
       (fun _ => 1 / 2) := by
   rw [Verifier.rbrSoundness_iff_using, ← draw_eq_challengeQueryImpl]
   exact coin_rbrSoundnessUsing
@@ -649,7 +652,7 @@ theorem coinKnowledge_locallyBounded_uniform :
 
 /-- `coin_rbrKnowledgeSoundnessUsing` with the uniform challenge sampler. -/
 theorem coin_rbrKnowledgeSoundness_uniform :
-    Verifier.rbrKnowledgeSoundness coinVerifier tick boolRelation anyOutput
+    Verifier.rbrKnowledgeSoundness coinVerifier counterWorld boolRelation anyOutput
       (fun _ => 1 / 2) :=
   ⟨coinKnowledge, coinKnowledge_locallyBounded_uniform⟩
 
@@ -660,9 +663,6 @@ theorem card_challengeNodesOn_coin_le (path : Path coin) :
     rcases a with ⟨_ | ⟨_, ⟨⟩⟩, _⟩
     rcases b with ⟨_ | ⟨_, ⟨⟩⟩, _⟩
     rfl
-
-/-- The shared counter as a world oracle that starts at zero. -/
-abbrev counterWorld : StatefulOracle unifSpec counter := StatefulOracle.mk _ (pure 0) tick
 
 /-! ### A transcript-dependent output witness
 
@@ -689,14 +689,14 @@ def payloadVerifier : Verifier counter payloadMsg Nat Nat where
 
 theorem payload_validAcceptance_iff {outputLanguage : Set Nat} (stmt : Nat)
     (tr : Transcript payloadMsg) :
-    payloadVerifier.validAcceptance tick stmt tr outputLanguage
+    payloadVerifier.validAcceptanceWithImpl tick stmt tr outputLanguage
       ↔ payloadOf tr = stmt ∧ stmt ∈ outputLanguage := by
   rcases tr with ⟨x, ⟨⟩⟩
   have key : ∀ st, (simulateQ tick (payloadVerifier.verify stmt
       ⟨x, ⟨⟩⟩).run).run' st =
         pure (if payloadOf ⟨x, ⟨⟩⟩ = stmt then some (payloadOf ⟨x, ⟨⟩⟩) else none) :=
     fun _ => rfl
-  simp only [Verifier.validAcceptance, key, evalDist_pure]
+  simp only [Verifier.validAcceptanceWithImpl, key, evalDist_pure]
   by_cases hx : payloadOf ⟨x, ⟨⟩⟩ = stmt <;> by_cases hl : stmt ∈ outputLanguage <;> simp [hx, hl]
 
 /-- The root witness is the input witness; at the leaf it is the output witness `Fin (payload + 1)`
@@ -704,7 +704,7 @@ itself, so leaf extraction is the identity. -/
 def payloadKnowledge : KnowledgeStateFunction plainRoles payloadMsg Nat (fun _ => BoundedIndex)
     (fun _
     => Nat) (fun stmt w => w ≤ stmt) (fun stmt tr (_ : BoundedIndex tr) =>
-      payloadVerifier.validAcceptance tick stmt tr Set.univ) where
+      payloadVerifier.validAcceptanceWithImpl tick stmt tr Set.univ) where
   Witness _ {_} pathPrefix history := match pathPrefix, history with
     | .root _, _ => Nat
     | .down _ _, history => Fin ((show Nat from history.1.val) + 1)
@@ -763,7 +763,8 @@ theorem payload_rbrKnowledgeSoundnessUsing
     (draw : QueryImpl (challengeSpec plainRoles payloadMsg) ProbComp) :
     Interactive.rbrKnowledgeSoundnessUsing plainRoles payloadMsg (StmtIn := Nat)
       (fun stmt (w : Nat) => w ≤ stmt)
-      (fun stmt tr (_ : BoundedIndex tr) => payloadVerifier.validAcceptance tick stmt tr Set.univ)
+      (fun stmt tr (_ : BoundedIndex tr) =>
+        payloadVerifier.validAcceptanceWithImpl tick stmt tr Set.univ)
       draw (fun _ => 0) := by
   refine ⟨payloadKnowledge, ?_⟩
   intro _ a next pathPrefix h _
@@ -968,9 +969,10 @@ theorem bad_eq_zero (E : Extractor.StraightLine counter coin Bool (Bool × Nat) 
   exact hbad _ hn hacc
 
 /-- The logged extractor certifies non-adaptive knowledge soundness with zero error. -/
-example : coinVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor coinOracle coinInput anyOutput
-    coinDecoder coinLoggedExtractor 0 := by
-  unfold Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor Verifier.nonAdaptiveModel
+example : coinVerifier.nonAdaptiveKnowledgeSoundnessWithExtractorUsing counterWorld draw
+    coinInput anyOutput coinDecoder coinLoggedExtractor 0 := by
+  unfold Verifier.nonAdaptiveKnowledgeSoundnessWithExtractorUsing
+    Verifier.nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle Verifier.nonAdaptiveModel
     nonAdaptiveStraightLine
   rw [AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff]
   intro stmt adv

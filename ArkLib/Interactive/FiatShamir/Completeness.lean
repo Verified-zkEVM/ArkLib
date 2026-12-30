@@ -38,8 +38,8 @@ theorem Reduction.fiatShamir_completeness
       unifSpec ambient)
     {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × WitOut)}
     {ε : ℝ≥0∞}
-    (h : R.completeness (world.prod (.fresh _)) inputRelation outputRelation ε) :
-    R.fiatShamir.completeness ((world.prod (.cached _)).prod (.fresh _))
+    (h : R.completeness world inputRelation outputRelation ε) :
+    R.fiatShamir.completeness (world.prod (.cached _))
       inputRelation outputRelation ε := by
   intro stmt wit hrel
   have hbound := h stmt wit hrel
@@ -50,6 +50,8 @@ theorem Reduction.fiatShamir_completeness
   have hf : @Measurable _ _ ⊤ ⊤ (FiatShamir.ofOutcome (protocol := protocol)
     (Out := StmtOut × WitOut) (StmtOut := StmtOut)) :=
     Measurable.of_discrete
+  change 1 - ε ≤ 𝒟[((world.prod (.cached _)).prod (.fresh _)).experiment
+    (R.fiatShamir.runOutcome stmt wit)] _
   rw [R.experiment_fiatShamir world stmt wit,
     evalDist_map _ hf, Measure.map_apply hf MeasurableSpace.measurableSet_top]
   exact hbound
