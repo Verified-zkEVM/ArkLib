@@ -684,73 +684,14 @@ example {P : PFunctor.{1, 0}} {roles : PFunctor.Lens P rolePoly} {protocol : Fre
       hinj (fun path c hc => Finset.mem_Ico.mpr ⟨Nat.zero_le _, hrange path c hc⟩)
       (fun _ => le_rfl)
 
-/-! ### Two challenges on a fixed path -/
-
-namespace AdaptiveChallenges
-
-/-- Two erased Boolean challenges have one fixed path of the protocol spec. -/
-abbrev protocolSpec : ProtocolSpec := .liftBind (.challenge Bool) (fun _ =>
-  .liftBind (.challenge Bool) (fun _ => .pure ⟨⟩))
-
-/-- The prover's ambient service returns a Boolean for the query `()`. -/
-abbrev ambient : OracleSpec Unit := Unit →ₒ Bool
-
-/-- A focal strategy that observes both challenges and returns a unit output. -/
-def prover : ProverStrategy ambient protocolSpec (fun _ => Unit) :=
-  pure (fun _ => pure (fun _ => pure ()))
-
-/-- The ambient service answers with a uniform bit. -/
-def uniformBit : QueryImpl ambient ProbComp where
-  toFun _ := $ᵗ Bool
-
-/-- Whether two challenges are equal. -/
-def same (x y : Bool) : Bool := x == y
-
-/-- Accept a true statement or two equal challenges. -/
-def agree (stmt : Bool) (tr : Transcript protocolSpec) : Bool :=
-  stmt || same tr.1 tr.2.1
-
-/-- The state is true at a true statement, and at a leaf whose two challenges are equal. -/
-def state : StateFunction plainRoles protocolSpec Bool {b | b = true}
-    (fun stmt tr => agree stmt tr = true) where
-  toFun {_} pathPrefix history stmt := match pathPrefix, history with
-    | .root _, _ => stmt = true
-    | .down _ (.root _), _ => stmt = true
-    | .down _ (.down _ _), history => (stmt || same history.1.val history.2.1.val) = true
-  emptyTranscript _ h := h
-  proverMove pathPrefix _ _ h := by
-    cases pathPrefix with
-    | root => exact nomatch h
-    | down _ tail =>
-      cases tail with
-      | root => exact nomatch h
-      | down _ tail => cases tail
-  fullTranscript pathPrefix history stmt h := by
-    cases pathPrefix with
-    | down _ tail =>
-      cases tail with
-      | down _ tail =>
-        cases tail
-        rcases history with ⟨⟨x, _⟩, ⟨y, _⟩, ⟨⟩⟩
-        exact h
-
-end AdaptiveChallenges
-
 /-! ### Oracle messages and the verifier view -/
 
-namespace OracleMessageDraw
+namespace OracleMessageView
 
 /-- A Boolean oracle message, then a Boolean challenge. -/
 abbrev protocolSpec : OracleProtocolSpec :=
   .liftBind (.oracle Bool OracleInterface.instDefault) fun _ =>
     .liftBind (.challenge Bool) fun _ => .pure ⟨⟩
-
-/-- The prover can query a Boolean value from the ambient service. -/
-abbrev spec : OracleSpec Unit := Unit →ₒ Bool
-
-/-- The prover sends the oracle bit `b`, then observes the challenge. -/
-def prover (b : Bool) : OracleProverStrategy spec protocolSpec (fun _ => Unit) :=
-  pure ⟨b, pure fun _ => pure ()⟩
 
 /-- The verifier's view erases the oracle bit, so runs with the same challenge have equal views.
 -/
@@ -758,7 +699,7 @@ theorem view_eq (x : Bool) :
     toView protocolSpec ⟨true, x, ⟨⟩⟩ = toView protocolSpec ⟨false, x, ⟨⟩⟩ :=
   rfl
 
-end OracleMessageDraw
+end OracleMessageView
 
 -- Disposition S4: models and their result types may vary with the authored prefix.
 example {α : Type} (author : OptionT ProbComp α) {Result : α → Type}
@@ -948,7 +889,7 @@ run_cmd do
       ``Interactive.OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_tsum,
       ``Interactive.OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform,
       ``Interactive.flip_random_model_le,
-      ``Interactive.ImplicationsTests.OracleMessageDraw.view_eq,
+      ``Interactive.ImplicationsTests.OracleMessageView.view_eq,
       ``Interactive.ImplicationsTests.optional_counting_run,
       ``Interactive.ImplicationsTests.optional_counting_bound,
       ``Interactive.prEvent_run_le,

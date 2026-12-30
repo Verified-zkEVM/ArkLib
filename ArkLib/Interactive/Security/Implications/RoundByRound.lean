@@ -27,7 +27,7 @@ Each such challenge has probability at most its error.
 * `Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing` proves `Verifier.nonAdaptiveSoundness` for
   plain verifiers. `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing` proves
   `OracleVerifier.nonAdaptiveSoundness` for oracle verifiers. The error is
-  `⨆ path, ∑ c ∈ challengeNodesOn roles protocol path, ε c`, where `sig` is `plainRoles` for a plain
+  `⨆ path, ∑ c ∈ challengeNodesOn roles protocol path, ε c`, where `roles` is `plainRoles` for a plain
   verifier and `oracleRoles` for an oracle verifier. A protocol may branch on the prover's messages.
   The sum therefore runs over the challenge nodes of one path of the protocol spec, and the bound
   takes the worst path.

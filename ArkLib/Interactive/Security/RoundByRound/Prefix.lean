@@ -82,22 +82,6 @@ def PartialTranscriptAt.downCases {a : P.A} {next : P.B a → FreeM P Unit}
   rcases history with ⟨⟨x, rfl⟩, history⟩
   exact h x tail history
 
-/-- Present every move of a full prefix through a move map into another role assignment, at the
-same cursor. Each move keeps its source branch, so the cursor is unchanged.
-
-This is the prefix counterpart of `Generic.Transcript.mapMoves`. It belongs next to PolyFun's cursor
-and move-map operations (`PolyFun.PFunctor.Free.Cursor` and `PolyFun.PFunctor.Free.Path.MapMoves`)
-and should move there with them. -/
-def PartialTranscriptAt.mapMoves {roles' : PFunctor.Lens P rolePoly0}
-    (g : PathAlong.MoveMap roles roles') :
-    {protocol t : FreeM P Unit} → (pathPrefix : Cursor.Spine protocol t) →
-    PartialTranscriptAt roles pathPrefix → PartialTranscriptAt roles' pathPrefix
-  | _, _, .root _, _ => ⟨⟩
-  | _, _, .down (a := a) _ tail, history =>
-    (⟨⟨g.map a history.1.val, (g.branch a history.1.val).trans history.1.property⟩,
-      PartialTranscriptAt.mapMoves g tail history.2⟩ :
-      {y : Move roles' a // roles'.toFunB a y = _} × PartialTranscriptAt roles' tail)
-
 /-- The structural node reached by a cursor ending at an interaction node. -/
 def spineNode {a : P.A} {next : P.B a → FreeM P Unit} :
     {protocol : FreeM P Unit} → Cursor.Spine protocol (.liftBind a next) → Node protocol
@@ -126,22 +110,5 @@ def sampleAt {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
       ProbComp (Move roles a) :=
   (fun x => Eq.mp (congrArg (Move roles) (spineNode_position pathPrefix)) x) <$>
     draw (spineChallenge roles pathPrefix h)
-
-section View
-
-/-- The view role assignment gives every oracle position the owner it has in the oracle role
-assignment. -/
-@[simp] theorem owner_viewRoles (a : OraclePos) : owner viewRoles a = owner oracleRoles a := by
-  cases a <;> rfl
-
-/-- At a receiver position, the verifier's view records the whole move. -/
-theorem move_viewRoles_of_receiver {a : OraclePos} (h : owner oracleRoles a = .receiver) :
-    Move viewRoles a = Move oracleRoles a := by
-  cases a with
-  | challenge => rfl
-  | message => nomatch h
-  | oracle => nomatch h
-
-end View
 
 end Interactive
