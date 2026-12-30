@@ -264,18 +264,13 @@ merely because the security game mentions it.
 | Native measured stages and `programAlong` | see the note below the table | see there |
 | Former state-restoration resource theorem | historical; see the contract below | see there |
 | Native `nonAdaptiveKnowledgeSoundnessWithResources` from round-by-round knowledge | The classical probability theorem for the named straight-line extractor, the identity between the extractor and the run of the decoder program followed by `programAlong`, and the decoding budget plus the stage bounds along the transcript | The native stage exclusions, the output decoder `D` of the game and the verifier's run |
-| Native `srKnowledgeSoundnessWithResources` | See the state-restoration note below | See below |
+| Native `srKnowledgeSoundnessWithResources` from round-by-round knowledge | The state-restoration probability theorem at every query budget for `F.srExtractor decode`, the identity between it and the run of `srProgram`, and the decoding bound plus the stage bounds along the path, uniformly over the path | The native stage exclusions, the payload reader, the completion of the view and the game's run |
 | Native Fiat–Shamir `knowledgeSoundnessWithResources` from round-by-round knowledge | The NARG probability theorem at every query budget for `E.toNARG`, the identity between it and the run of `FiatShamir.extractorProgram`, and `k • readCost` for the challenge reads plus the state-restoration budget | The native stage exclusions, the decoder `D`, the search for each log entry and the game's run |
 
 **Native measured stages and `programAlong`.** Each selected stage map is realized. Backward path
 composition returns `KnowledgeStateFunction.extractAlong` and sums the stage budgets. Beyond the
 common E2 boundary, these native stage exclusions apply: choosing or constructing programs from
 prefixes or paths, intermediate witness sizes, carrier conversions, acquiring the path and replay.
-
-**Native state restoration.** The round-by-round theorem certifies `F.srExtractor decode` at
-every query budget and identifies its result with the run of `srProgram`. The bound adds the
-decoding bound to the stage bounds along the path, uniformly over paths. In addition to the
-native stage exclusions, the bound excludes the payload reader, view completion and the game run.
 
 These are selected-operation certificates, not polynomial-time bounds. In particular,
 `pure (f input)` has zero query cost independently of the computation of `f`; positive query
