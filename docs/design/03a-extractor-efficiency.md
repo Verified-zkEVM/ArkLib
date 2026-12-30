@@ -180,7 +180,7 @@ complete-execution work below; see the roadmap.
 `knowledgeSoundnessWithResources` in `ArkLib/OracleReduction/Security/Resources.lean` packages
 the existing game for a named `E` with a named `MeasuredProgram` `P` and budget `B : Kind → ℕ`.
 The program contains its view, instructions, deterministic answers and charges; these are not
-separate arguments to the security contract. Public count contracts require `[Finite Kind]`.
+separate arguments to the security contract.
 For an uncharged `view` from the extractor's inputs `x` to the program's view `v`, the current
 obligations are schematically
 
@@ -222,9 +222,11 @@ operation-count bounds. To derive a size-based efficiency claim, specify the inp
 and budget envelope independently of the program's measured cost and prove the required growth
 bound; an input index alone supplies neither.
 
-Public operation-count security contracts require `[Finite Kind]` and fix `Kind → ℕ` with
-pointwise ordinary addition and order. They bound each coordinate; a scalar total or price is a
-separate derived step. Scalar counts can use `Unit → ℕ`. Empty `Kind` records no resources, and
+The legacy contracts use `Kind → ℕ` with pointwise addition and order for any `Kind`, including
+`ℕ`. They bound each coordinate separately. In the interaction layer,
+`MeasuredKnowledgeStateFunction` requires `[Finite Kind]`, which lets us sum the counts over
+all kinds to derive a scalar total. The generic measured predicates also accept other cost types.
+Scalar counts can use `Unit → ℕ`. Empty `Kind` records no resources, and
 zero charges still record no work. Generic measured stages and VCVio's weighted algebra allow
 other additive valuations, including signed, maximum or saturating models; those are not raw
 operation counts.
@@ -365,7 +367,12 @@ programs by one common step bound per move. The resource predicates they conclud
 `Verifier.nonAdaptiveKnowledgeSoundnessWithResources` and
 `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources`, are defined in
 [`Interactive/Security/MeasuredKnowledgeSoundness.lean`][measured-ks]; the stage programs are in
-[`Interactive/Security/RoundByRound/MeasuredExtraction.lean`][measured-stages].
+[`Interactive/Security/RoundByRound/MeasuredExtraction.lean`][measured-stages]. The cost type `ω`
+of both predicates is a parameter, as in the state-restoration form. Their `mono` can increase the
+error and the budget. Their `mapCost` maps the prices and the budget along a monotone additive map,
+and keeps the extractor and the error. The budget bounds a sum of prices, which is a number of
+instructions only for suitable prices ([D23](interaction-rebuild/D23-resource-indexed-security.md),
+section 5).
 
 [measured-ks]: ../../ArkLib/Interactive/Security/MeasuredKnowledgeSoundness.lean
 [measured-stages]: ../../ArkLib/Interactive/Security/RoundByRound/MeasuredExtraction.lean
