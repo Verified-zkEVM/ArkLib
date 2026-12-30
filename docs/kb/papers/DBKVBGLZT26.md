@@ -10,6 +10,7 @@ status: seeded
 related_modules:
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean
+  - ArkLib/Data/Lattices/CyclotomicRing/NormBounds/MultiplicationNorm.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutVecTree.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean
@@ -30,6 +31,17 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 
 ## What ArkLib Uses From This Paper
 
+- **Lemma 3.1 (19) (Euclidean product bounds) and the multiplication norm.** Over `ZMod q`
+  for a prime `q`, `Rq.negacyclicMatrix a` is the matrix `rot(a)` of Section 3.1, built from the
+  centered coefficients of `a`, and `vecNegacyclicMatrix v` is the stacked `rot(v)`.
+  `Rq.mulOpNorm` and `vecMulOpNorm` are the norms `‖·‖mul,2`, the Euclidean operator norms of
+  these matrices read in `ℝ`. The three bounds of (19) are `vecL2NormSq_scalarVecMul_le`,
+  `vecL2NormSq_scalarVecMul_le_mulOpNorm` and `vecL2NormSq_scalarVecMul_le_vecMulOpNorm`, with the
+  ring versions `Rq.l2NormSq_mul_le` of the first and `Rq.l2NormSq_mul_le_mulOpNorm` of the
+  second. They bound the squared centered `ℓ₂` norms. (18) is `Rq.lInftyNorm_mul_le` for ring
+  elements and `vecLInftyNorm_scalarVecMul_le` for vectors, whose hypothesis
+  `powTwoCyclotomic_hasMulLInftyBound` discharges. The paper takes `q` odd. The statements hold
+  for every prime `q`.
 - **Corollary 10.11 (heterogeneous-coordinate CWSS accounting).** A round samples a tuple over
   sets `X_{i,u}` and needs `k_{i,u}` distinct values at coordinate `u`. ArkLib renders the star
   condition as `CoordinateWise.IsBlockSpecialSoundFamily`, one star with an alphabet and a
@@ -82,12 +94,16 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   and
   [`ArkLib/Data/MvPolynomial/VecTreeInterpolation.lean`](../../../ArkLib/Data/MvPolynomial/VecTreeInterpolation.lean)
   hold the interpolation lemma and its bridge to the finders.
+- [`ArkLib/Data/Lattices/CyclotomicRing/NormBounds/MultiplicationNorm.lean`](../../../ArkLib/Data/Lattices/CyclotomicRing/NormBounds/MultiplicationNorm.lean)
+  defines the negacyclic matrices and the multiplication norms, and proves the Euclidean product
+  bounds by these norms.
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean)
   appends structures with layouts along protocol append (`BlockCWSSStructure.append`), with the
   shape of the append the append of the shapes (`BlockCWSSStructure.toShape_append`). It is ArkLib
   composition infrastructure for the structures with layouts, not a statement of the paper.
 - Tests: `ArkLibTest/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean`,
   `ArkLibTest/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean`,
+  `ArkLibTest/Data/Lattices/CyclotomicRing/NormBounds/MultiplicationNorm.lean`,
   `ArkLibTest/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean`,
   `ArkLibTest/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean`,
   `ArkLibTest/Data/MvPolynomial/VecTreeInterpolation.lean`.
@@ -130,6 +146,10 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   which runs a prover on the challenges of a tree.
 - The bridge from `Layout.nested` to `Rewinding.VecTree.toNested`: the points of a nested layout
   are `Fin 1 → A b`, so the tree is transported along a round-wise equivalence first.
+- The closed forms of the multiplication norms in Section 3.1, `‖a‖mul,2 = max_t |a(ζ_t)|` and
+  `‖v‖mul,2 = max_t (Σ_j |v_j(ζ_t)|²)^{1/2}`, and the equality of the Euclidean operator norm of
+  multiplication by `a` on `R_q^n` with `‖a‖mul,2`. ArkLib proves only the bound
+  (`vecL2NormSq_scalarVecMul_le_mulOpNorm`).
 - Mixed trees with a Fiat–Shamir factor, and checkpoint extraction (Definitions 10.15 and 10.16,
   Theorem 10.17). Everything after the interpolation lemma is open; the design is tracked in
   [#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1472).

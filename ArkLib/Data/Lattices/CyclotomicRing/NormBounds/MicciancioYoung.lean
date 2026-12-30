@@ -362,6 +362,16 @@ theorem powTwoCyclotomic_hasMulLInftyBound : Rq.HasMulLInftyBound (Φ) :=
 end Helpers
 
 omit [NeZero q] in
+/-- **Vector product norm bound.** Over the negacyclic ring `X^{2^α}+1`, the entrywise product
+`scalarVecMul a v` of `a : Rq Φ` and a vector `v` satisfies `‖a·v‖₂² ≤ ‖a‖₁²·‖v‖₂²`: the per-entry
+bound `Rq.l2NormSq_mul_le`, summed over the entries. -/
+theorem vecL2NormSq_scalarVecMul_le {n : ℕ} (a : Rq Φ) (v : PolyVec (Rq Φ) n) :
+    vecL2NormSq Φ (scalarVecMul a v) ≤ Rq.l1Norm Φ a ^ 2 * vecL2NormSq Φ v := by
+  unfold vecL2NormSq
+  rw [Finset.mul_sum]
+  exact Finset.sum_le_sum fun i _ => Rq.l2NormSq_mul_le α a (v i)
+
+omit [NeZero q] in
 /-- **Micciancio/Young product bound.** Over the power-of-two cyclotomic modulus
 `powTwoCyclotomic α` (`φ = X^{2^α}+1`), scaling an already-`c`-scaled vector by a further
 ring element `d` of bounded centered `ℓ₁` norm grows the squared `ℓ₂` norm by at most `κ²`
