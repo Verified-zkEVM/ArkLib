@@ -413,7 +413,7 @@ theorem rbrKnowledgeSoundnessUsing_insertMessages {StmtIn : Type} {WitIn : StmtI
       (W := fun stmt tr => W stmt (Transcript.original π tr)) relIn
       (fun stmt tr w => Transcript.Gates gate tr ∧ validOutput stmt (Transcript.original π tr) w)
       draw' ε' := by
-  obtain ⟨F, hF⟩ := (rbrKnowledgeSoundnessPrefixDraw_iff_exists_locallyBoundedPrefixDraw
+  obtain ⟨F, hF⟩ := (rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded
     plainRoles).mp h
   exact ⟨F.insertMessages hF π gate H, F.locallyBounded_insertMessages hF π gate H⟩
 

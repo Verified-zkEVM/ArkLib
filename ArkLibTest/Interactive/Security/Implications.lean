@@ -26,10 +26,6 @@ open scoped ENNReal
 #check Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessWithRun
 #check Verifier.validAcceptance_iff_validAcceptanceWithRun
 
-#check runPrefixChallenges_eq_run
-#check prEvent_runPrefixChallenges_le
-#check prEvent_runPrefixChallenges_soundness
-
 namespace Interactive.ImplicationsTests
 
 open Interaction
@@ -688,7 +684,7 @@ example {P : PFunctor.{1, 0}} {roles : PFunctor.Lens P rolePoly} {protocol : Fre
       hinj (fun path c hc => Finset.mem_Ico.mpr ⟨Nat.zero_le _, hrange path c hc⟩)
       (fun _ => le_rfl)
 
-/-! ### Prefix-dependent challenge samplers -/
+/-! ### Two challenges on a fixed path -/
 
 namespace AdaptiveChallenges
 
@@ -696,24 +692,12 @@ namespace AdaptiveChallenges
 abbrev protocolSpec : ProtocolSpec := .liftBind (.challenge Bool) (fun _ =>
   .liftBind (.challenge Bool) (fun _ => .pure ⟨⟩))
 
-/-- The first challenge comes from the ambient service. -/
+/-- The prover's ambient service returns a Boolean for the query `()`. -/
 abbrev ambient : OracleSpec Unit := Unit →ₒ Bool
-
-/-- The second challenge is the negation of the first, without changing the protocol spec. -/
-def draws : PrefixChallengePrograms plainRoles ambient protocolSpec
-  | _, _, .root _, _, _ => ambient.query ()
-  | _, _, .down _ (.root _), _, history => pure (!history.1.val)
-  | _, _, .down _ (.down _ tail), _, _ => nomatch tail
 
 /-- A focal strategy that observes both challenges and returns a unit output. -/
 def prover : ProverStrategy ambient protocolSpec (fun _ => Unit) :=
   pure (fun _ => pure (fun _ => pure ()))
-
-/-- The actual executor retains the first challenge when choosing the second sampler. -/
-theorem execution : runPrefixChallenges plainRoles protocolSpec prover draws =
-    (do let x ← ambient.query ()
-        pure ⟨⟨x, !x, ⟨⟩⟩, (), ⟨⟩⟩) := by
-  rfl
 
 /-- The ambient service answers with a uniform bit. -/
 def uniformBit : QueryImpl ambient ProbComp where
@@ -750,39 +734,9 @@ def state : StateFunction plainRoles protocolSpec Bool {b | b = true}
         rcases history with ⟨⟨x, _⟩, ⟨y, _⟩, ⟨⟩⟩
         exact h
 
-/-- The adaptive experiment accepts the false statement with probability zero. The second
-challenge always differs from the first. -/
-theorem soundness :
-    Pr{let y ← simulateQ uniformBit (runPrefixChallenges plainRoles protocolSpec prover draws >>=
-      fun r => pure (agree false r.1))}[y = true] = 0 := by
-  refine le_antisymm ((prEvent_runPrefixChallenges_soundness plainRoles state uniformBit
-    (fun y : Bool => y = true) (fun _ => 0) draws (fun tr _ => pure (agree false tr)) false
-    Bool.false_ne_true ?_ ?_ prover).trans (by simp)) zero_le
-  · intro a next pathPrefix h history
-    refine le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun x hx hflip => ?_)
-    cases pathPrefix with
-    | root => exact hflip.1 hflip.2
-    | down b tail =>
-      cases tail with
-      | root =>
-        rcases history with ⟨⟨y, _⟩, ⟨⟩⟩
-        have hx' : x ∈ support (simulateQ uniformBit (pure (!y) : OracleComp ambient Bool)) := hx
-        simp only [simulateQ_pure, support_pure, Set.mem_singleton_iff] at hx'
-        subst hx'
-        cases y <;> exact Bool.false_ne_true hflip.2
-      | down _ tail => cases tail
-  · intro tr _ hpos
-    by_contra hne
-    simp [hne] at hpos
-
 end AdaptiveChallenges
 
-/-! ### A full-prefix draw reads oracle messages
-
-The generic prefix runner passes each sender move, an oracle message included, to later draws.
-Two executions whose prefixes have the same `viewRoles` projection can therefore receive different
-challenges. An oracle-verifier API that exposes a prefix draw restricts it to the view.
--/
+/-! ### Oracle messages and the verifier view -/
 
 namespace OracleMessageDraw
 
@@ -791,24 +745,12 @@ abbrev protocolSpec : OracleProtocolSpec :=
   .liftBind (.oracle Bool OracleInterface.instDefault) fun _ =>
     .liftBind (.challenge Bool) fun _ => .pure ⟨⟩
 
-/-- The draw makes no queries; the specification is only the draw's query interface. -/
+/-- The prover can query a Boolean value from the ambient service. -/
 abbrev spec : OracleSpec Unit := Unit →ₒ Bool
-
-/-- The full-prefix draw sends the oracle bit as the challenge. -/
-def copyOracle : PrefixChallengePrograms oracleRoles spec protocolSpec
-  | _, _, .root _, h, _ => nomatch h
-  | _, _, .down _ (.root _), _, history => pure history.1.val
-  | _, _, .down _ (.down _ tail), _, _ => nomatch tail
 
 /-- The prover sends the oracle bit `b`, then observes the challenge. -/
 def prover (b : Bool) : OracleProverStrategy spec protocolSpec (fun _ => Unit) :=
   pure ⟨b, pure fun _ => pure ()⟩
-
-/-- The generic run returns the oracle bit as the challenge. -/
-theorem execution (b : Bool) :
-    runPrefixChallenges oracleRoles protocolSpec (prover b) copyOracle =
-      pure ⟨⟨b, b, ⟨⟩⟩, (), ⟨⟩⟩ :=
-  rfl
 
 /-- The verifier's view erases the oracle bit, so runs with the same challenge have equal views.
 -/
@@ -1005,13 +947,7 @@ run_cmd do
       ``Interactive.OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing,
       ``Interactive.OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_tsum,
       ``Interactive.OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform,
-      ``Interactive.runPrefixChallenges_eq_run,
-      ``Interactive.prEvent_runPrefixChallenges_le,
-      ``Interactive.prEvent_runPrefixChallenges_soundness,
       ``Interactive.flip_random_model_le,
-      ``Interactive.ImplicationsTests.AdaptiveChallenges.execution,
-      ``Interactive.ImplicationsTests.AdaptiveChallenges.soundness,
-      ``Interactive.ImplicationsTests.OracleMessageDraw.execution,
       ``Interactive.ImplicationsTests.OracleMessageDraw.view_eq,
       ``Interactive.ImplicationsTests.optional_counting_run,
       ``Interactive.ImplicationsTests.optional_counting_bound,

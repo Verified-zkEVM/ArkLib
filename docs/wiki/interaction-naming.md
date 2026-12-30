@@ -308,8 +308,8 @@ the protocol tree, identified by the branches that lead to it
 ([Round-by-round security names](#round-by-round-security-names)). `ChallengeNode.erase` and
 `eraseNode` give the node of the oracle protocol that a plain node comes from: they forget the
 values of earlier oracle messages. `plainDraw`, `plainDrawImpl`, and `routeChallenges` draw or
-route a plain challenge at its erased node. For partial transcripts, `prefixToPlain` and `prefixOfPlain` match
-oracle and plain prefixes, and `prefixDrawToPlain` moves a prefix draw or a prefix error.
+route a plain challenge at its erased node. `prefixToPlain` and `prefixOfPlain` match oracle
+and plain prefixes. `sampleAt_prefixToPlain` identifies the draws at matching challenge nodes.
 `OracleProtocolSpec.ofPlainOutcome` reads a plain outcome as an oracle outcome, and
 `Extractor.OutputDecoder.toPlain` and `Extractor.OracleStraightLine.toPlain` read an oracle
 decoder or extractor on plain transcripts. Non-adaptive soundness, non-adaptive knowledge
@@ -380,7 +380,6 @@ meaning.
 | --- | --- | --- |
 | None | No extra component; a round-by-round notion draws fresh uniform challenges | `rbrSoundness`, `rbrKnowledgeSoundness`, `Verifier.nonAdaptiveSoundness` |
 | `Using` | A challenge draw, one distribution per challenge node | `rbrSoundnessUsing`, `rbrKnowledgeSoundnessUsing` |
-| `PrefixDraw` | A challenge draw that may read the history of the prefix | `rbrKnowledgeSoundnessPrefixDraw` |
 | `WithExtractor` | A named extractor | `Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor`, `Verifier.srKnowledgeSoundnessWithExtractor`, `NARG.Verifier.knowledgeSoundnessWithExtractor` |
 | `WithResources` | A named extractor, the measured program that it runs and a cost budget | `Verifier.nonAdaptiveKnowledgeSoundnessWithResources`, `Verifier.srKnowledgeSoundnessWithResources` |
 | `WithSimulator` | A named simulator | `Reduction.hvzkWithSimulator`, `NARG.zeroKnowledgeWithSimulator` |
@@ -405,14 +404,12 @@ receiver move may also select a branch, and the path then records the branch tha
 selects, which may depend on only part of the challenge. In prose, write
 "challenge node", not "round", since two branches can reach the same round at different nodes.
 
-Each round-by-round notion has up to three forms. The suffix says how the verifier's challenges
-are drawn.
+The suffix distinguishes a supplied node draw from the uniform draw.
 
 | Form | Challenge draw | Error | Definitions |
 | --- | --- | --- | --- |
 | Headline, no suffix | Uniform: `challengeQueryImpl`, from `SampleableType` instances | One error per challenge node | `rbrSoundness`, `rbrKnowledgeSoundness` |
 | `Using` | Any draw `QueryImpl (challengeSpec roles protocol) ProbComp`, one per challenge node | One error per challenge node | `rbrSoundnessUsing`, `rbrKnowledgeSoundnessUsing` |
-| `PrefixDraw` | A `PrefixDraw`, which may read the history of the prefix | A `PrefixError`, which may read the history too | `rbrKnowledgeSoundnessPrefixDraw` |
 
 Each form exists in the `Interactive`, `Verifier` and `OracleVerifier` namespaces. The headline
 is the form to compare with the literature, which also draws fresh uniform challenges.
@@ -427,24 +424,22 @@ instance `Choreo.HasUniformChallenges.sampleableOracle` supplies the `Sampleable
 and `Choreo.rbrSoundness_iff_uniformDraw` and `Choreo.rbrKnowledgeSoundness_iff_uniformDraw`
 state the headline with the uniform sampler `⟨uniformDraw p⟩`.
 
-- **A theorem name follows its statement.** A theorem that states or assumes a headline takes the
-  plain name, a theorem about any node draw takes `Using`, and a theorem about prefix draws takes
-  `PrefixDraw`. For example, `Choreo.rbrSoundnessUsing_bind` composes any draws, and
-  `Choreo.rbrSoundness_repeatUp` composes uniform samplers. The bridge lemmas name both sides:
-  `rbrKnowledgeSoundnessUsing_iff_prefixDraw` and
-  `rbrKnowledgeSoundnessPrefixDraw_iff_exists_locallyBoundedPrefixDraw`. An implication that
-  assumes a state function locally bounded under any node draw also takes `Using`, as
-  `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing` does.
+- **A theorem name follows its statement.** A theorem about the uniform draw takes the plain
+  name. A theorem about a supplied node draw takes `Using`. For example,
+  `Choreo.rbrSoundnessUsing_bind` composes arbitrary node draws, and
+  `Choreo.rbrSoundness_repeatUp` composes uniform samplers.
+  `rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded` characterizes knowledge soundness
+  for a supplied draw. Implications with a supplied draw also take `Using`, as in
+  `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing`.
 - **`_uniform` on an implication bounds the errors.** A theorem such as
   `Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform` assumes that every node error is at most one
   bound `e` and concludes with error `k • e`. The suffix says nothing about the draw. The Choreo
   implications `Choreo.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness` and
   `Choreo.nonAdaptiveKnowledgeSoundnessWithResources_of_locallyBounded` give the same `k • e` bound
   for the uniform draw, without the suffix.
-- **Knowledge state functions follow the same rule.** `KnowledgeStateFunction.BoundedAt` and
-  `LocallyBounded` bound the local error under a node draw. `BoundedAtPrefixDraw` and
-  `LocallyBoundedPrefixDraw` bound it under a prefix draw. The soundness `StateFunction.BoundedAt`
-  keeps its name.
+- **Knowledge state functions.** `KnowledgeStateFunction.BoundedAt` bounds the probability of a
+  bad challenge for one statement. `LocallyBounded` requires this for every statement. Both
+  take a draw and an error per challenge node.
 - **Proof systems state the headline.** The headline security theorem of a proof system states
   `rbrSoundness` or `rbrKnowledgeSoundness` when its challenges are uniform. If a proof draws them
   with a hand-written sampler, it proves that the sampler is the uniform one, as
@@ -532,11 +527,9 @@ unchanged. For named contexts and their views, replace old `tensor` uses by `dis
 | Unfolding `OracleVerifier.validAcceptance` | `OracleVerifier.validAcceptance_iff_verify` |
 | Unfolding `OracleVerifier.nonAdaptiveSoundness` | `OracleVerifier.nonAdaptiveSoundness_iff_nonAdaptiveModel` |
 | Unfolding `OracleVerifier.rbrSoundness` (any draw) | `OracleVerifier.rbrSoundnessUsing_iff` |
-| Unfolding `OracleVerifier.rbrKnowledgeSoundness` (prefix draw), `rbrKnowledgeSoundnessOfNodes` | `rbrKnowledgeSoundnessPrefixDraw_iff`, `rbrKnowledgeSoundnessUsing_iff` |
+| Unfolding `OracleVerifier.rbrKnowledgeSoundnessUsing` | `OracleVerifier.rbrKnowledgeSoundnessUsing_iff` |
 | `rbrSoundness` with a draw argument | `rbrSoundnessUsing`; `rbrSoundness` with no draw is now uniform |
-| `rbrKnowledgeSoundness` with a prefix draw | `rbrKnowledgeSoundnessPrefixDraw` |
-| `rbrKnowledgeSoundnessOfNodes` | `rbrKnowledgeSoundnessUsing`; `rbrKnowledgeSoundness` with no draw is now uniform |
-| `KnowledgeStateFunction.BoundedAt`, `LocallyBounded` (prefix draw) | `BoundedAtPrefixDraw`, `LocallyBoundedPrefixDraw` |
+| `rbrKnowledgeSoundnessOfNodes` | `rbrKnowledgeSoundnessUsing` |
 | `KnowledgeStateFunction.BoundedAtOfNodes`, `LocallyBoundedOfNodes` | `BoundedAt`, `LocallyBounded` |
 | Choreo combinators `rbrSoundness_bind`, `rbrSoundness_repeatUp`, and their knowledge forms | `rbrSoundnessUsing_bind`, `rbrSoundnessUsing_repeatUp`, and so on |
 | Choreo combinators `rbrSoundness_repeatUp_uniform`, and the other `_uniform` combinators | `rbrSoundness_repeatUp`, and so on |

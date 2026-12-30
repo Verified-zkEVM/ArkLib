@@ -10,6 +10,7 @@ import ArkLib.Interactive.Security.Completeness
 import ArkLib.Interactive.Security.KnowledgeSoundness
 import ArkLib.Interactive.Security.Implications.RoundByRound
 import ArkLib.Interactive.Security.RoundByRound.Extraction
+import ArkLib.Interactive.Security.RoundByRound.ChallengeBounds
 import ArkLibTest.Interactive.Oracle
 import VCVio.OracleComp.Constructions.SampleableType.Measure
 
@@ -60,18 +61,18 @@ private abbrev noMoves : ProtocolSpec := .pure ()
 
 private abbrev emptyInputRel (_ : Unit) (_ : Empty) : Prop := False
 
-private def noMovesDraw : PrefixDraw plainRoles ProbComp noMoves := fun spine _ _ => nomatch spine
+private def noMovesDraw : QueryImpl (challengeSpec plainRoles noMoves) ProbComp :=
+  ⟨fun c => nomatch c.val⟩
 
 private def rejectingVerifier : Verifier OracleSpec.emptySpec noMoves Unit Unit where
   verify _ _ := failure
 
-/-- A rejecting verifier can certify error zero even with an empty input witness type.
-The old definition required a total root map from its unit intermediate witness. -/
-theorem rejecting_rbrKnowledgeSoundnessPrefixDraw_emptyWitness :
-    rejectingVerifier.rbrKnowledgeSoundnessPrefixDraw
+/-- The rejecting verifier achieves error zero even with an empty input witness type. -/
+theorem rejecting_rbrKnowledgeSoundnessUsing_emptyWitness :
+    rejectingVerifier.rbrKnowledgeSoundnessUsing
       (⟨fun query => nomatch query⟩ :
         QueryImpl OracleSpec.emptySpec (StateT Unit ProbComp))
-      emptyInputRel (fun _ _ (_ _ : Unit) => True) noMovesDraw (fun _ _ _ => 0) := by
+      emptyInputRel (fun _ _ (_ _ : Unit) => True) noMovesDraw (fun _ => 0) := by
   refine ⟨{
     Witness := fun _ {_} _ _ => Unit
     toFun := fun _ {_} _ _ _ => False
@@ -97,18 +98,17 @@ private abbrev rejectsOutput (_ : Unit) (_ : Transcript noMoves) (_ : Unit) : Pr
 private def liftEmptyWitness (_ : Unit) (_ : Transcript noMoves) (_ : Unit)
     (wit : Empty) : Empty := wit
 
-/-- The old context-lifting criterion let a vacuous witness-lifting condition justify a valid
-outer output. With empty input witness types, the inner protocol can reject every output at zero
-error, but the outer protocol cannot accept any output at that error. -/
+/-- With empty input witness types, the inner protocol can reject every output at zero error.
+The outer protocol cannot accept any output at that error even if every inner witness lifts. -/
 theorem contextLift_needs_nonempty_innerWitness :
     (∀ stmt tr out wit, emptyInputRel stmt wit →
       emptyInputRel stmt (liftEmptyWitness stmt tr out wit)) ∧
     (∀ stmt tr out, acceptsOutput stmt tr out → rejectsOutput stmt tr out ∨
       ∀ wit, emptyInputRel stmt (liftEmptyWitness stmt tr out wit)) ∧
-    Interactive.rbrKnowledgeSoundnessPrefixDraw plainRoles noMoves emptyInputRel rejectsOutput
-      noMovesDraw (fun _ _ _ => 0) ∧
-    ¬ Interactive.rbrKnowledgeSoundnessPrefixDraw plainRoles noMoves emptyInputRel acceptsOutput
-      noMovesDraw (fun _ _ _ => 0) := by
+    Interactive.rbrKnowledgeSoundnessUsing plainRoles noMoves emptyInputRel rejectsOutput
+      noMovesDraw (fun _ => 0) ∧
+    ¬ Interactive.rbrKnowledgeSoundnessUsing plainRoles noMoves emptyInputRel acceptsOutput
+      noMovesDraw (fun _ => 0) := by
   refine ⟨fun _ _ _ _ h => h, fun _ _ _ _ => Or.inr fun wit => wit.elim, ?_, ?_⟩
   · refine ⟨{
       Witness := fun _ {_} _ _ => Unit
@@ -569,7 +569,7 @@ theorem coinKnowledge_locallyBounded :
   cases pathPrefix with
   | down _ tail => cases tail
   | root =>
-    rw [prefixSampleAt_ofNodes, sampleAt_root]
+    rw [sampleAt_root]
     refine le_trans (prEvent_mono _ _ (fun x => x = true) fun x hx => ?_) ?_
     · obtain ⟨_, hstmt, hx⟩ := hx
       change ¬ stmt = true at hstmt
@@ -579,7 +579,6 @@ theorem coinKnowledge_locallyBounded :
       · exact absurd rfl hstmt
     · rw [SampleableType.prEvent_uniformSample_eq_singleton, Fintype.card_bool, Nat.cast_ofNat,
         one_div]
-      exact le_rfl
 
 /-- Backwards extraction fails exactly when a false statement meets a true challenge. -/
 theorem coin_rbrKnowledgeSoundnessUsing :
@@ -1041,7 +1040,15 @@ run_cmd do
       ``Interactive.nonAdaptiveStraightLine,
       ``Interactive.nonAdaptiveTranscriptOnly, ``Interactive.Verifier.runWithLog_fst,
       ``Interactive.OracleVerifier.nonAdaptiveStraightLine, ``Interactive.rbrSoundnessUsing,
-      ``Interactive.rbrKnowledgeSoundnessPrefixDraw, ``Interactive.Verifier.verdict_mem_support_run,
+      ``Interactive.rbrKnowledgeSoundnessUsing, ``Interactive.Verifier.verdict_mem_support_run,
+      ``Interactive.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded,
+      ``Interactive.KnowledgeStateFunction.BoundedAt.child,
+      ``Interactive.KnowledgeStateFunction.BoundedAt.mono,
+      ``Interactive.KnowledgeStateFunction.BoundedAt.prEvent_escape_le,
+      ``Interactive.KnowledgeStateFunction.BoundedAt.one_le_of_escape,
+      ``Interactive.not_rbrKnowledgeSoundnessUsing_of_noChallenge,
+      ``Interactive.OracleProtocolSpec.rbrKnowledgeSoundnessUsing_toPlain_iff,
+      ``Interactive.SecurityTests.rejecting_rbrKnowledgeSoundnessUsing_emptyWitness,
       ``Interactive.mem_support_extractionGame,
       ``Interactive.map_run_withLogging_addLift_fst,
       ``Interactive.OracleVerifier.map_fst_runWithLog,

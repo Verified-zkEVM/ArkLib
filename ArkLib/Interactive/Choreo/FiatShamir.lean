@@ -303,7 +303,6 @@ theorem toPlain_rbrKnowledgeSoundness
       (OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript V _ stmt tr
         outputLanguage).symm
   unfold Verifier.rbrKnowledgeSoundness Verifier.rbrKnowledgeSoundnessUsing
-    Verifier.rbrKnowledgeSoundnessPrefixDraw
   simp only [hvalid]
   exact rbrKnowledgeSoundnessUsing_of_prEvent_eq
     (fun c event => (prEvent_challengeQueryImpl_toPlain p c event).symm) h

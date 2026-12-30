@@ -178,7 +178,7 @@ theorem readScale_rbrKnowledgeSoundnessUsing
     (oracleVerifier (readScale (F := F))).rbrKnowledgeSoundnessUsing
       (fun x (_ : Unit) => (x.1.2, x.2) ∈ scaledLang x.1.1)
       (fun _ _ out (_ : Unit) => out ∈ outLang) draw 0 := by
-  have h (a : F) := rbrKnowledgeSoundnessUsing_comap (scaleStep a) (Prod.snd : F × F → F)
+  have h (a : F) := Choreo.rbrKnowledgeSoundnessUsing_comap (scaleStep a) (Prod.snd : F × F → F)
     (Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing (scaleStep_rbrSoundnessUsing a draw))
   exact rbrKnowledgeSoundnessUsing_param (fun a (x : F × F) => scaleStep a x.2) Prod.fst h
 
@@ -196,7 +196,7 @@ run_cmd do
       ``Interactive.Choreo.rbrKnowledgeSoundnessUsing_repeatDown,
       ``Interactive.Choreo.rbrKnowledgeSoundness_repeatDown,
       ``Interactive.Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing,
-      ``Interactive.rbrKnowledgeSoundnessPrefixDraw_comap,
+      ``Interactive.rbrKnowledgeSoundnessUsing_comap,
       ``Interactive.Choreo.rbrKnowledgeSoundnessUsing_comap,
       ``Interactive.Choreo.rbrKnowledgeSoundnessUsing_param,
       ``Interactive.Choreo.attachWitness_perfectlyComplete,

@@ -292,7 +292,7 @@ theorem locallyBounded_friKnowledgeStateFunction {WitOut : Type}
       (finalQueryError ω s d l θ δ) := by
     rw [uniformDraw_append]
     exact locallyBounded_bindKnowledgeStateFunction _ _ hfinal hquery
-  exact fun stmt => KnowledgeStateFunction.BoundedAtPrefixDraw.weakenInput
+  exact fun stmt => KnowledgeStateFunction.BoundedAt.weakenInput
     (locallyBounded_repeatUpKnowledgeStateFunction_uniform (T := fun i => Fin i → F)
       (B := fun i => (historySlot F i).bundle) (W := fun _ => CPolynomial F)
       (p := fun _ => foldProtocolSpec F) (Wit := fun _ => CPolynomial F) (relOut := relOut) k

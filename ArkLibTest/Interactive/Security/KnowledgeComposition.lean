@@ -622,31 +622,6 @@ theorem composed_rbrKnowledgeSoundnessUsing :
       second_rbrKnowledgeSoundnessUsing
       (fun tr₁ stmt _ h => (firstVerifier_validAcceptance_iff stmt tr₁).2 h))
 
-/-- The appended verifier is round-by-round knowledge sound when its challenges read only the
-verifier view. The prefix draw reads the first-stage view, and the suffix draw is chosen from the
-first-stage view. -/
-theorem composed_rbrKnowledgeSoundnessPrefixDraw_view :
-    OracleVerifier.rbrKnowledgeSoundnessPrefixDraw composed (fun _ (_ : Nat) => False)
-      (fun _ tr z (_ : OutWitness tr) => z.1 = true)
-      (combineViewPrefixDraw firstProtocolSpec suffix (PrefixDraw.ofNodesView firstDraw)
-        (fun v => PrefixDraw.ofNodesView (secondDraw v.path)))
-      (combinePrefixDraw (m := fun _ => ℝ≥0∞) oracleRoles firstProtocolSpec suffix
-        (PrefixError.ofNodes oracleRoles fun _ => 1)
-        (fun _ => PrefixError.ofNodes oracleRoles fun _ => 1)) :=
-  (OracleVerifier.rbrKnowledgeSoundnessPrefixDraw_iff ..).2 <|
-    rbrKnowledgeSoundnessPrefixDraw_append_view
-    ((OracleVerifier.rbrKnowledgeSoundnessPrefixDraw_iff ..).1
-      ((OracleVerifier.rbrKnowledgeSoundnessUsing_iff_prefixDraw ..).1
-        first_rbrKnowledgeSoundnessUsing))
-    (fun tr₁ => by
-      rcases tr₁ with ⟨n, b, choice, ⟨⟩⟩
-      refine (?_ : rbrKnowledgeSoundnessPrefixDraw oracleRoles _ _ _
-        (PrefixDraw.ofView (PrefixDraw.ofNodesView (secondDraw
-          (Generic.Transcript.path (⟨n, b, choice, ⟨⟩⟩ : OracleTranscript firstProtocolSpec))))) _)
-      rw [PrefixDraw.ofView_ofNodesView]
-      exact second_rbrKnowledgeSoundnessUsing _)
-    (fun tr₁ stmt _ h => (firstVerifier_validAcceptance_iff stmt tr₁).2 h)
-
 /-- The suffix state function over the suffix statement, a Boolean claim, after the prefix
 transcript `tr₁`; its witness carriers read the prefix oracle message. -/
 def suffixState (tr₁ : OracleTranscript firstProtocolSpec) :
@@ -912,7 +887,12 @@ end Interactive.KnowledgeCompositionTests
 run_cmd do
   for decl in [``Interactive.KnowledgeStateFunction.extractAlong_append,
       ``Interactive.KnowledgeStateFunction.toFun_leafWitness_append,
-      ``Interactive.KnowledgeStateFunction.LocallyBoundedPrefixDraw.append,
+      ``Interactive.KnowledgeStateFunction.BoundedAt.condition,
+      ``Interactive.KnowledgeStateFunction.BoundedAt.comap,
+      ``Interactive.KnowledgeStateFunction.BoundedAt.restrictOutput,
+      ``Interactive.KnowledgeStateFunction.BoundedAt.weakenInput,
+      ``Interactive.KnowledgeStateFunction.BoundedAt.append,
+      ``Interactive.KnowledgeStateFunction.LocallyBounded.append,
       ``Interactive.rbrKnowledgeSoundnessUsing_append,
       ``Interactive.rbrKnowledgeSoundnessUsing_append_of_mid,
       ``Interactive.KnowledgeStateFunction.extraction_failure_implies_badChallengeAlong,
@@ -928,9 +908,7 @@ run_cmd do
       ``Interactive.KnowledgeCompositionTests.composite_leaf_iff,
       ``Interactive.KnowledgeCompositionTests.compositeState_extractAlong,
       ``Interactive.KnowledgeCompositionTests.composed_rbrKnowledgeSoundnessUsing,
-      ``Interactive.rbrKnowledgeSoundnessPrefixDraw_append_view,
-      ``Interactive.OracleVerifier.rbrKnowledgeSoundnessUsing_iff_prefixDraw,
-      ``Interactive.KnowledgeCompositionTests.composed_rbrKnowledgeSoundnessPrefixDraw_view,
+      ``Interactive.OracleVerifier.rbrKnowledgeSoundnessUsing_iff,
       ``Interactive.KnowledgeCompositionTests.challenge_standalone,
       ``Interactive.KnowledgeCompositionTests.challenge_composed,
       ``Interactive.KnowledgeStateFunction.extractFrom_comap,

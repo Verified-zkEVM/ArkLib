@@ -453,12 +453,12 @@ private theorem knowledge_bounded :
     | down _ tail =>
       cases tail with
       | root =>
-        erw [prefixSampleAt_ofNodes, sampleAt_challenge]
+        erw [sampleAt_challenge]
         refine (prEvent_mono _ _ (fun c : Word => c = zeroWord) ?_).trans ?_
         · rintro c ⟨_, hbefore, hafter⟩
           exact hafter.resolve_left hbefore
         · rw [SampleableType.prEvent_uniformSample_eq_singleton, card_Word]
-          norm_num [PrefixError.ofNodes]
+          norm_num
       | down _ tail => cases tail
 
 end RoundByRoundKnowledge
@@ -658,12 +658,12 @@ private theorem ambient_knowledge_bounded {σ : Type}
     | down _ tail =>
       cases tail with
       | root =>
-        erw [prefixSampleAt_ofNodes, sampleAt_challenge]
+        erw [sampleAt_challenge]
         refine (prEvent_mono _ _ (fun c : Word => c = zeroWord) ?_).trans ?_
         · rintro c ⟨_, _, hafter⟩
           exact hafter
         · rw [SampleableType.prEvent_uniformSample_eq_singleton, card_Word]
-          norm_num [PrefixError.ofNodes]
+          norm_num
       | down _ tail => cases tail
 
 private noncomputable abbrev ambientSrExtractor (world : StatefulOracle unifSpec AmbientOracle) :=

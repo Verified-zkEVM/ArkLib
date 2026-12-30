@@ -6,6 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
+public import ArkLib.Interactive.Security.RoundByRound.Tree
 
 /-!
 # Backward extraction and local bounds
@@ -45,13 +46,12 @@ Measured extraction, state restoration and composition build on these operations
 
 ## Local bounds
 
-* `BoundedAtPrefixDraw` bounds the probability of a bad challenge at every receiver prefix, for
-  one statement, with a draw and an error that may read the history. `LocallyBoundedPrefixDraw`
-  asks this for every statement. It is the contract that a chosen state function must meet.
-  `BoundedAt` and `LocallyBounded` take a draw and an error per challenge node.
-* `rbrKnowledgeSoundnessPrefixDraw_iff_exists_locallyBoundedPrefixDraw` shows that
-  `rbrKnowledgeSoundnessPrefixDraw` is exactly the existence of a locally bounded state function.
-* `BoundedAtPrefixDraw.child` keeps the bound below a first move.
+* `BoundedAt` bounds the probability of a bad challenge for one statement at every receiver
+  cursor and history. The challenge node determines the draw and the error. `LocallyBounded`
+  requires this bound for every statement.
+* `rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded` characterizes knowledge soundness by
+  the existence of a locally bounded state function.
+* `BoundedAt.child` keeps the bound below a first move.
 * `OracleVerifier.KnowledgeStateFunction` names the state functions of an oracle verifier, and
   `OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded` states round-by-round
   knowledge soundness of an oracle verifier through them.
@@ -503,36 +503,34 @@ variable {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
 
 /-- Round-by-round knowledge soundness is the existence of a locally bounded knowledge state
 function. -/
-theorem rbrKnowledgeSoundnessPrefixDraw_iff_exists_locallyBoundedPrefixDraw
+theorem _root_.Interactive.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded
     {protocol : FreeM P Unit} {StmtIn : Type}
     {WitIn : StmtIn → Type}
     {W : StmtIn → Generic.Transcript roles protocol → Type}
       {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
     {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop}
-    {draw : PrefixDraw roles ProbComp protocol} {ε : PrefixError roles protocol} :
-    rbrKnowledgeSoundnessPrefixDraw roles protocol relIn validOutput draw ε ↔
+    {draw : QueryImpl (challengeSpec roles protocol) ProbComp}
+    {ε : ChallengeNode roles protocol → ℝ≥0∞} :
+    rbrKnowledgeSoundnessUsing roles protocol relIn validOutput draw ε ↔
       ∃ F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput,
-        F.LocallyBoundedPrefixDraw draw ε := Iff.rfl
+        F.LocallyBounded draw ε := Iff.rfl
 
 namespace KnowledgeStateFunction
 
 variable {roles} {StmtIn : Type}
 
-/-- The restricted state function `F.child x` keeps the bound of `F`, with the move `x`
-prepended to the histories that the draw and the error read. -/
-theorem BoundedAtPrefixDraw.child {a : P.A} {next : P.B a → FreeM P Unit} {WitIn : StmtIn → Type}
+/-- The state function below `x` keeps the bound on the challenge nodes below `x`. -/
+theorem BoundedAt.child {a : P.A} {next : P.B a → FreeM P Unit} {WitIn : StmtIn → Type}
     {W : StmtIn → Generic.Transcript roles (.liftBind a next) → Type}
       {relIn : (stmt : StmtIn) →
       WitIn stmt → Prop}
     {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles (.liftBind a next)) →
       W stmt tr → Prop}
     {F : KnowledgeStateFunction roles (.liftBind a next) StmtIn W WitIn relIn validOutput}
-    {draw : PrefixDraw roles ProbComp (.liftBind a next)}
-    {ε : PrefixError roles (.liftBind a next)} {stmt : StmtIn}
-    (h : F.BoundedAtPrefixDraw draw ε stmt) (x : Move roles a) :
-    (F.child x).BoundedAtPrefixDraw
-      (fun pathPrefix ho history => draw (.down _ pathPrefix) ho ⟨⟨x, rfl⟩, history⟩)
-      (fun pathPrefix ho history => ε (.down _ pathPrefix) ho ⟨⟨x, rfl⟩, history⟩) stmt :=
+    {draw : QueryImpl (challengeSpec roles (.liftBind a next)) ProbComp}
+    {ε : ChallengeNode roles (.liftBind a next) → ℝ≥0∞} {stmt : StmtIn}
+    (h : F.BoundedAt draw ε stmt) (x : Move roles a) :
+    (F.child x).BoundedAt (drawChild roles draw x) (errChild roles ε x) stmt :=
   fun a' next' pathPrefix ho history => h a' next' (.down _ pathPrefix) ho ⟨⟨x, rfl⟩, history⟩
 
 end KnowledgeStateFunction

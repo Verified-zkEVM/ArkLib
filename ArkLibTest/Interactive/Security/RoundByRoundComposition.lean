@@ -486,7 +486,7 @@ theorem oracleGuess_rbrKnowledgeSoundnessUsing {R : Type} [Fintype R] [Decidable
               sampleAt oracleRoles ⟨oracleGuessDraw R⟩ (.down b (.root _)) hr =
                 ($ᵗ R : ProbComp R) :=
             LawfulFunctor.id_map _
-          rw [prefixSampleAt_ofNodes, hsample]
+          rw [hsample]
           by_cases hstmt : stmt.1 = true
           · exact le_of_eq_of_le
               (prEvent_eq_zero_of_forall_not _ _ fun _ ⟨w, hbad, hgood⟩ =>
@@ -501,7 +501,7 @@ theorem oracleGuess_rbrKnowledgeSoundnessUsing {R : Type} [Fintype R] [Decidable
               simp only [hfalse, Bool.false_or, decide_eq_true_eq] at hgood'
               exact hgood'.symm
             · rw [SampleableType.prEvent_uniformSample_eq_singleton]
-              simp [PrefixError.ofNodes, one_div]
+              simp [one_div]
       | down _ tail' => cases tail'
 
 private theorem rbrKnowledgeStages_ofFinThen_error_const {StmtOut : Type}
@@ -642,7 +642,7 @@ theorem taggedGuess_rbrKnowledgeSoundnessUsing {R : Type} [Fintype R] [Decidable
               sampleAt oracleRoles ⟨oracleGuessDraw R⟩ (.down b (.root _)) hr =
                 ($ᵗ R : ProbComp R) :=
             LawfulFunctor.id_map _
-          rw [prefixSampleAt_ofNodes, hsample]
+          rw [hsample]
           by_cases hstmt : stmt.1.1 = true
           · exact le_of_eq_of_le
               (prEvent_eq_zero_of_forall_not _ _ fun _ ⟨w, hbad, hgood⟩ =>
@@ -657,7 +657,7 @@ theorem taggedGuess_rbrKnowledgeSoundnessUsing {R : Type} [Fintype R] [Decidable
               simp only [hfalse, Bool.false_or, decide_eq_true_eq] at hgood'
               exact hgood'.symm
             · rw [SampleableType.prEvent_uniformSample_eq_singleton]
-              simp [PrefixError.ofNodes, one_div]
+              simp [one_div]
       | down _ tail' => cases tail'
 
 /-- Two-stage heterogeneous `OracleVerifier.rbrKnowledgeSoundnessUsing_append` test with distinct

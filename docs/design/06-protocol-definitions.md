@@ -508,13 +508,14 @@ accept with the same output statement and the same output oracle data. Agreeing 
 the same security notions in the same experiment: `Agrees.completeness_iff`,
 `Agrees.oracleVerifier_nonAdaptiveSoundness_iff` for `OracleVerifier.nonAdaptiveSoundness`,
 `Agrees.nonAdaptiveKnowledgeSoundness_iff` for the non-adaptive straight-line interface with a fixed output
-decoder, `Agrees.rbrSoundnessUsing_iff` and `Agrees.rbrKnowledgeSoundnessPrefixDraw_iff`.
+decoder, `Agrees.rbrSoundnessUsing_iff` and `Agrees.rbrKnowledgeSoundnessUsing_iff`.
 `Agrees.nonAdaptiveSoundness_iff` concerns the non-adaptive model with a fixed verdict function. Each theorem
 fixes the experiment on both sides: the languages or relations, the challenge oracle or sampler,
 and the error, and `Agrees.completeness_iff` also fixes the honest prover. `OracleVerifier.cast`
 transports a verifier along an equality of protocol trees and keeps its security
-(`nonAdaptiveSoundness_cast`, `rbrSoundnessUsing_cast`, `rbrKnowledgeSoundnessPrefixDraw_cast`). `nonAdaptiveSoundness_cast` is the
-non-adaptive-model theorem with the verifier's own verdict. These theorems transport the challenge
+(`nonAdaptiveSoundness_cast`, `rbrSoundnessUsing_cast`, `rbrKnowledgeSoundnessUsing_cast`).
+`nonAdaptiveSoundness_cast` uses the verifier's own verdict in the non-adaptive model.
+These theorems transport the challenge
 oracle or sampler along the tree equality too, and the round-by-round forms also transport the
 errors.
 

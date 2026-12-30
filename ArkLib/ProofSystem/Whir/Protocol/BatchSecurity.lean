@@ -185,8 +185,8 @@ theorem batchStageKnowledgeStateFunction_boundedAt [Fintype Ch] (mode : BatchMod
   let ε := combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (batchSeedSpec Ch)
     (fun _ => OracleProtocolSpec.done) (fun _ => b) fun _ _ => 0
   unfold batchStageKnowledgeStateFunction
-  refine KnowledgeStateFunction.BoundedAtPrefixDraw.weakenInput
-    (KnowledgeStateFunction.BoundedAtPrefixDraw.condition ?_)
+  refine KnowledgeStateFunction.BoundedAt.weakenInput
+    (KnowledgeStateFunction.BoundedAt.condition ?_)
   cases mode with
   | ofList B =>
     let y := (x.1.claims, x.2.2)

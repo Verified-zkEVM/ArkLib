@@ -55,20 +55,13 @@ Each such challenge has probability at most its error.
 * A flip (`ReceiverPrefix.Flips`) is the same event at one receiver prefix. `flip_random_*`
   bound it by the node error, also when the prefix before the challenge is random, or chosen
   together with the node by a program that may fail.
-* `prEvent_runPrefixChallenges_le` sums the flip bounds along the run, for any role assignment,
-  any lawful monad with a probability semantics, and challenges that may read the prefix.
-  `prEvent_runPrefixChallenges_soundness` adds a final step after the interaction. It assumes
-  that positive probability of the final event implies the state function's acceptance event.
-  The verifier theorems do not use either lemma. They apply `prEvent_run_state_le_of_local` to
-  the run with the verifier's decision as its continuation.
+* `prEvent_run_state_le_of_local` sums the local bounds along each path. The verifier results
+  use the verifier's decision as the continuation of the run.
 * `Verifier.prEvent_run_le_of_local` and `OracleVerifier.prEvent_run_le_of_escape` state this step
   for a run of a verifier, for any prefix family and any event that holds only after an escape.
   `Verifier.prEvent_run_le_of_escape` is the plain form with fresh challenges. The soundness
   theorems here and the knowledge soundness theorems of `Implications/KnowledgeSoundness.lean`
   are proved from these bounds.
-
-At `oracleRoles` the prefix contains the oracle messages, so a prefix-dependent challenge in the
-generic bound may read data that an oracle verifier sees only through queries in its decision.
 
 ## Relation to the public-coin bound
 
@@ -728,127 +721,6 @@ private theorem stateLift_addLift {m : Type → Type v} [Monad m] [LawfulMonad m
     rw [LawfulMonad.pure_bind]
 
 end Experiment
-
-section PrefixExecution
-
-variable {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
-
-/-- A run against prefix-dependent challenge programs (`runPrefixChallenges`) gives `ev`
-probability at most the supremum, over paths of the protocol spec, of the summed node errors. The
-hypotheses are that each program `d pathPrefix h history` flips the state at its own history with
-probability at most the node error, and that `k` gives `ev` probability zero without an escape. The
-monad may lose probability mass. -/
-theorem prEvent_runPrefixChallenges_le {m : Type → Type v} [Monad m] [LawfulMonad m]
-    [EvalDistSemantics m] [LawfulEvalDistSemantics m] {ι β : Type} {spec : OracleSpec ι}
-    (H : QueryImpl spec m) (ev : β → Prop) (protocol : FreeM P PUnit) :
-    ∀ {ProverOut : Generic.Transcript roles protocol → Type}
-      (G : ∀ {t}, (pathPrefix : Cursor.Spine protocol t) → PartialTranscriptAt roles pathPrefix →
-        Prop)
-      (ε : ChallengeNode roles protocol → ℝ≥0∞) (d : PrefixChallengePrograms roles spec protocol)
-      (k : (tr : Generic.Transcript roles protocol) → ProverOut tr → OracleComp spec β),
-      (∀ a next (pathPrefix : Cursor.Spine protocol (.liftBind a next)) (h : owner roles a =
-        .receiver) history,
-        Pr{let x ← simulateQ H (d pathPrefix h history)}[¬ G pathPrefix history ∧
-          G (pathPrefix.comp (.down (roles.toFunB a x) (.root _)))
-            (PartialTranscriptAt.snoc roles pathPrefix history x)] ≤ ε (spineChallenge roles
-              pathPrefix h)) →
-      (∀ tr out, ¬ EscapeAlong roles protocol G tr → Pr{let y ← simulateQ H (k tr out)}[ev y] = 0) →
-      ∀ p : Focal roles (OracleComp spec) protocol ProverOut,
-      Pr{let y ← simulateQ H (runPrefixChallenges roles protocol p d >>= fun r => k r.1 r.2.1)}[ev
-        y] ≤
-        ⨆ path : Path protocol, ∑ c ∈ challengeNodesOn roles protocol path, ε c := by
-  induction protocol using FreeM.rec with
-  | pure u =>
-    cases u
-    intro ProverOut G ε d k hlocal hk p
-    simp only [runPrefixChallenges_done, bind_assoc, LawfulMonad.pure_bind, simulateQ_bind]
-    exact (prEvent_bind_le_of_forall_le _ _ _ fun out => (hk ⟨⟩ out id).le).trans zero_le
-  | liftBind a next ih =>
-    intro ProverOut G ε d k hlocal hk p
-    have hsub := fun (x : Move roles a) hk'
-        (q : Focal roles (OracleComp spec) (next (roles.toFunB a x)) (fun tr => ProverOut ⟨x, tr⟩))
-          =>
-      ih (roles.toFunB a x)
-        (fun pathPrefix history => G (.down (roles.toFunB a x) pathPrefix) ⟨⟨x, rfl⟩, history⟩)
-        (fun c => ε ⟨.inr ⟨roles.toFunB a x, c.val⟩, c.property⟩)
-        (fun pathPrefix h history => d (.down (roles.toFunB a x) pathPrefix) h ⟨⟨x, rfl⟩, history⟩)
-        (fun tr out => k ⟨x, tr⟩ out)
-        (fun a' next' pathPrefix h history => hlocal a' next' (.down _ pathPrefix) h ⟨⟨x, rfl⟩,
-          history⟩)
-        hk' q
-    simp only [simulateQ_bind] at hsub
-    cases hown : owner roles a with
-    | sender =>
-      rw [runPrefixChallenges_sender roles hown]
-      simp only [simulateQ_bind, bind_assoc, LawfulMonad.pure_bind]
-      refine prEvent_bind_le_of_forall_le _ _ _ fun v => ?_
-      refine (hsub v.1 (fun tr out hne => hk ⟨v.1, tr⟩ out fun hesc =>
-        hesc.elim (fun h => nomatch h.1.symm.trans hown) hne) v.2).trans ?_
-      refine iSup_le fun path => le_iSup_of_le ⟨roles.toFunB a v.1, path⟩ ?_
-      rw [sum_challengeNodesOn_sender hown]
-    | receiver =>
-      rw [runPrefixChallenges_receiver roles hown]
-      simp only [simulateQ_bind, bind_assoc, LawfulMonad.pure_bind]
-      refine prEvent_bind_le_of_forall_le _ _ _ fun f => ?_
-      rcases isEmpty_or_nonempty (Path (FreeM.liftBind a next)) with hempty | hne
-      · refine le_trans ?_ zero_le
-        refine prEvent_bind_le_of_forall_le _ _ _ fun x => ?_
-        let : IsEmpty (Generic.Transcript roles (next (roles.toFunB a x))) :=
-          ⟨fun tr => hempty.false ⟨_, tr.path⟩⟩
-        refine (hsub x (fun tr => isEmptyElim tr) (f x)).trans ?_
-        let : IsEmpty (Path (next (roles.toFunB a x))) := ⟨fun path => hempty.false ⟨_, path⟩⟩
-        rw [iSup_of_empty]
-        exact bot_le
-      · refine (prEvent_bind_le_prEvent_add _ _
-          (fun x => ¬ G (.root _) ⟨⟩ ∧
-            G (.down (roles.toFunB a x) (.root _)) ⟨⟨x, rfl⟩, ⟨⟩⟩) ev
-          (ε := ⨆ path : Path (FreeM.liftBind a next),
-            ∑ c ∈ challengeNodesOn roles (next path.1) path.2,
-              ε ⟨.inr ⟨path.1, c.val⟩, c.property⟩)
-          fun x hx => (hsub x (fun tr out hne => hk ⟨x, tr⟩ out fun hesc =>
-            hesc.elim (fun h => hx ⟨h.2.1, h.2.2⟩) hne) (f x)).trans
-            (iSup_le fun path => le_iSup_of_le ⟨roles.toFunB a x, path⟩ le_rfl)).trans ?_
-        refine (add_le_add (hlocal a next (.root _) hown ⟨⟩) le_rfl).trans ?_
-        rw [ENNReal.add_iSup]
-        exact iSup_le fun path => le_iSup_of_le path
-          (le_of_eq (sum_challengeNodesOn_receiver hown ε path.1 path.2).symm)
-
-/-- A state function bounds soundness against prefix-dependent challenge programs. On a
-statement outside the input language, `ev` has probability at most the supremum of the
-summed node errors over paths of the protocol spec. The final continuation `k` is explicit and may
-fail. The premise `final` requires the state function's acceptance predicate only when the final
-event has positive probability. `Verifier.nonAdaptiveSoundnessWithRun_of_localSoundness` proves the
-same link from a plain verifier's decision for runs with node-indexed challenges, through
-`prEvent_run_state_le_of_local`. -/
-theorem prEvent_runPrefixChallenges_soundness {m : Type → Type v}
-    [Monad m] [LawfulMonad m] [EvalDistSemantics m] [LawfulEvalDistSemantics m]
-    {ι β : Type} {spec : OracleSpec ι} {protocol : FreeM P PUnit} {StmtIn : Type}
-    {language : Set StmtIn} {accepts : StmtIn → Generic.Transcript roles protocol → Prop}
-    (F : StateFunction roles protocol StmtIn language accepts)
-    (H : QueryImpl spec m) (ev : β → Prop) (ε : ChallengeNode roles protocol → ℝ≥0∞)
-    (d : PrefixChallengePrograms roles spec protocol)
-    {ProverOut : Generic.Transcript roles protocol → Type}
-    (k : (tr : Generic.Transcript roles protocol) → ProverOut tr → OracleComp spec β)
-    (stmt : StmtIn) (hlang : stmt ∉ language)
-    (hlocal : ∀ a next (pathPrefix : Cursor.Spine protocol (.liftBind a next))
-      (h : owner roles a = .receiver) history,
-      Pr{let x ← simulateQ H (d pathPrefix h history)}[¬ F.toFun pathPrefix history stmt ∧
-        F.toFun (pathPrefix.comp (.down (roles.toFunB a x) (.root _)))
-          (PartialTranscriptAt.snoc roles pathPrefix history x) stmt] ≤ ε
-          (spineChallenge roles pathPrefix h))
-    (final : ∀ tr out, 0 < Pr{let y ← simulateQ H (k tr out)}[ev y] → accepts stmt tr)
-    (p : Focal roles (OracleComp spec) protocol ProverOut) :
-    Pr{let y ← simulateQ H (runPrefixChallenges roles protocol p d >>= fun r => k r.1 r.2.1)}[ev y]
-      ≤
-      ⨆ path : Path protocol, ∑ c ∈ challengeNodesOn roles protocol path, ε c := by
-  apply prEvent_runPrefixChallenges_le roles H ev protocol (fun pathPrefix history => F.toFun
-    pathPrefix history stmt)
-    ε d k hlocal _ p
-  intro tr out hne
-  by_contra hpos
-  exact hne (F.escapeAlong roles hlang (final tr out (pos_iff_ne_zero.2 hpos)))
-
-end PrefixExecution
 
 section PathBounds
 
