@@ -45,7 +45,7 @@ straight-line knowledge sound with that extractor and budget
 (`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources`).
 Two forms of one implication derive plain (not round-by-round) knowledge soundness from the
 round-by-round theorems. A test applies `Choreo.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness`
-to two rounds of Sum-check. `Spartan.spartan_nonAdaptiveKnowledgeSoundness` applies
+to two rounds of Sum-check. `Spartan.spartan_nonAdaptiveKnowledgeSoundnessWithExtractor` applies
 `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing`, the form
 with a named extractor, to the whole protocol. What remains open: no protocol under
 `ArkLib/ProofSystem/` instantiates the state-restoration certificates, and no protocol other than
@@ -276,9 +276,9 @@ from the legacy layer. ArkLib deleted the legacy Spartan reductions on the
 `ArkLib.OracleReduction` layer, with the legacy Sum-check modules that only they used. Their last
 version is at commit
 [`2799d53bc6`](https://github.com/Verified-zkEVM/ArkLib/tree/2799d53bc6c119c3f3749283495fe8c396c39be3/ArkLib/ProofSystem/Spartan/).
-`spartan_nonAdaptiveKnowledgeSoundness` proves non-adaptive knowledge soundness of the new Spartan with the
-same error and fresh uniform challenges. Its extractor `spartanStraightLineExtractor` returns
-`spartanExtract tr`. The proof applies
+`spartan_nonAdaptiveKnowledgeSoundnessWithExtractor` proves non-adaptive knowledge soundness
+with the same error and fresh uniform challenges. The extractor
+`spartanStraightLineExtractor` returns `spartanExtract tr`. The proof applies
 `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing` to the
 state function of `spartan_extractAlong`.
 
@@ -381,7 +381,7 @@ old-layer security modules to these modules.
 |---|---|---|
 | Completeness, soundness and round-by-round definitions | `Completeness`, `Soundness`, `RoundByRound` (`rbrSoundness`, `KnowledgeStateFunction`, `rbrKnowledgeSoundness`) | #1473 |
 | Round-by-round soundness implies soundness | `Implications/RoundByRound` (`prEvent_run_state_le_of_local`, `Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform`, `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform`) | #1486 |
-| Round-by-round knowledge soundness implies straight-line knowledge soundness | `Implications/KnowledgeSoundness` (`Verifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`, `OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`, their `With` and `_uniform` forms, `KnowledgeStateFunction.straightLineExtractor`, `KnowledgeStateFunction.oracleStraightLineExtractor`); the acceptance client is `ArkLibTest/Interactive/Choreo/Extraction.lean` | this branch |
+| Round-by-round knowledge soundness implies straight-line knowledge soundness | `Implications/KnowledgeSoundness` (`Verifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`, `OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`, their `WithExtractor` and `_uniform` forms, `KnowledgeStateFunction.straightLineExtractor`, `KnowledgeStateFunction.oracleStraightLineExtractor`); the acceptance client is `ArkLibTest/Interactive/Choreo/Extraction.lean` | this branch |
 | Composition soundness | `CompositionSoundness` (`Verifier.append_soundness`, `OracleVerifier.append_soundness_ae`, weighted and runtime forms) | #1485 |
 | Knowledge composition | `Composition/RoundByRoundKnowledge` (`rbrKnowledgeSoundnessUsing_append`, `Verifier.rbrKnowledgeSoundnessUsing_append`, `KnowledgeStateFunction.LocallyBounded.append`) and `Composition/RoundByRoundSoundness` (`OracleVerifier.rbrKnowledgeSoundnessUsing_append`) | #1482 |
 | Measured extraction stages | `MeasuredExtraction` (`KnowledgeStateFunction.MeasuredStages`, `MeasuredStages.programAlong`, `MeasuredKnowledgeStateFunction`) | #1482 |
@@ -416,9 +416,10 @@ each node's draw and error.
 **Straight-line extraction.** `Security/Implications/KnowledgeSoundness.lean` proves that
 round-by-round knowledge soundness implies non-adaptive straight-line knowledge soundness
 (`Verifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`,
-`OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`, and their `With` forms for
-a given state function). The error is the one of `Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing`: the
-supremum, over paths of the protocol spec, of the sum of the node errors along the path. The extractor
+`OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`, and their
+`WithExtractor` forms for a given state function). As in
+`Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing`, the error is the supremum over protocol
+paths of the sum of the node errors along each path. The extractor
 (`KnowledgeStateFunction.straightLineExtractor`, `oracleStraightLineExtractor`) decodes the
 prover's output witness and runs the backward maps of the state function along the transcript,
 with no rewinding, coins or queries. It is computable when the backward maps and the map `decode`

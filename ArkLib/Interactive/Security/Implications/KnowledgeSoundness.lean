@@ -37,9 +37,9 @@ error.
 * `KnowledgeStateFunction.straightLineExtractor` and
   `KnowledgeStateFunction.oracleStraightLineExtractor`: the straight-line extractors of a
   knowledge state function, for plain and for oracle verifiers. Each is computable when the
-  backward maps of the state function and the map `decode` are. The `With` theorems name the
-  extractor built from a given state function. The other forms start from the existential
-  round-by-round statement, which supplies no executable state function.
+  backward maps of the state function and the map `decode` are. The `WithExtractor` theorems
+  name the extractor built from a given state function. The other forms start from the
+  existential round-by-round statement, which supplies no executable state function.
 * `KnowledgeStateFunction.extractOutcome`: the input witness that both extractors find at an
   outcome of a run.
 * `SeenAlong` and `KnowledgeStateFunction.BadSeen`: the prefix event that some receiver move so
