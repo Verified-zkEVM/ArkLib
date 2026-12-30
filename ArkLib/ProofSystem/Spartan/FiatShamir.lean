@@ -159,7 +159,8 @@ the output witness and both query logs. -/
 def spartanSRExtractor : SRExtractor spartanAmbient (ExtractInput R pp)
     (spartanProtocolSpec R pp).toPlain (R1CS.Witness R pp.toSizeR1CS) WitOut where
   extract _ _ view _ _ _ :=
-    OptionT.mk (pure (some (spartanExtract ((spartanProtocolSpec R pp).ofPlainTranscript view.1))))
+    OptionT.mk (pure (some (spartanExtract
+      ((spartanProtocolSpec R pp).ofPlainTranscript view.val))))
 
 /-- For any logs, the state-restoration extractor returns `some` of the `spartanExtract` result on
 the oracle transcript of the completed view. -/
@@ -171,7 +172,7 @@ theorem run_spartanSRExtractor (x : ExtractInput R pp)
     (verifyLog : QueryLog spartanAmbient) :
     ((spartanSRExtractor R pp (WitOut := WitOut)).extract
       x path view out proverLog verifyLog).run =
-      pure (some (spartanExtract ((spartanProtocolSpec R pp).ofPlainTranscript view.1))) :=
+      pure (some (spartanExtract ((spartanProtocolSpec R pp).ofPlainTranscript view.val))) :=
   rfl
 
 /-- A knowledge state function that extracts `spartanExtract tr` along every full transcript `tr`
@@ -217,7 +218,7 @@ theorem run_spartanFiatShamirExtractor (x : ExtractInput R pp)
     (h : completeFromLog x path verifyLog = some view) :
     (spartanFiatShamirExtractor R pp (WitOut := WitOut)
       x ⟨path, ()⟩ out proverLog verifyLog).run =
-      pure (some (spartanExtract ((spartanProtocolSpec R pp).ofPlainTranscript view.1))) := by
+      pure (some (spartanExtract ((spartanProtocolSpec R pp).ofPlainTranscript view.val))) := by
   simp only [spartanFiatShamirExtractor, SRExtractor.toNARG, h]
   exact run_spartanSRExtractor R pp (WitOut := fun _ path => WitOut ⟨path, ()⟩)
     x path view out proverLog verifyLog.fst
