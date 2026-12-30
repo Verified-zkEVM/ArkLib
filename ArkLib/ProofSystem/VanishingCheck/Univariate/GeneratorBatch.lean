@@ -140,8 +140,8 @@ polynomial `polys i` vanishes on `H`. Every honest run accepts, and the output c
 `B.language H` for every seed. The batch of polynomials that vanish on `H` vanishes on `H`
 (`Polynomial.zeroOn_generatorBatch`). -/
 theorem generatorBatch_perfectlyComplete (H : Finset F) :
-    PerfectlyComplete (generatorBatch G polys B hB) {x | x.1 ∈ familyLanguage polys H}
-      {x | x.1 ∈ B.language H} := by
+    PerfectlyComplete (generatorBatch G polys B hB) (familyLanguage polys H).unitRelation
+      (B.language H).unitRelation := by
   rintro ⟨s, o⟩ w hrel obs hobs
   simp only [Choreo.jointRun, generatorBatch, Choreo.withInputOracles,
     Choreo.jointRunAux_challenge, Choreo.jointRunAux_finish, pure_bind, simulateQ_pure,
