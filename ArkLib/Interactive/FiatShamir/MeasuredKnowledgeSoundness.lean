@@ -358,8 +358,8 @@ theorem Verifier.fiatShamir_knowledgeSoundnessWithResources_of_sr
       (FiatShamir.extractorProgram readCost program)
       (fun n stmt => k • readCost + budget n stmt) := by
   refine ⟨fun q => ?_, SRExtractor.toNARG_realizedByLogProgram h.2.1 readCost, ?_⟩
-  · apply (V.fiatShamir_knowledgeSoundness_iff_sr world counts q inputRelation D E.toNARG
-      (error q)).mpr
+  · apply (V.fiatShamir_knowledgeSoundnessWithExtractor_iff_sr world counts q
+      inputRelation D E.toNARG (error q)).mpr
     rw [SRExtractor.toSR_toNARG]
     exact h.1 q
   · rintro stmt ⟨path, ⟨⟩⟩

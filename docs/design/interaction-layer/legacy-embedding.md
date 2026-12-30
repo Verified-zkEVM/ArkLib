@@ -104,8 +104,8 @@ The non-adaptive definitions put the measurable structure `⊤` on the whole ext
 `StmtIn × Outcome × Option WitIn`. The prover's output family is `fun _ => StmtOut × WitOut`.
 The judgement from `knowledgeOutputDecoder` checks the verifier's statement with the prover's
 output witness, as the legacy bad event does, and the extractor reads that witness.
-`liftExtractor E` runs `E` on the decoded transcript, at the constant output witness family
-`fun _ => WitOut`, and `lowerExtractor` is its inverse, so the existential notions are also
+`liftExtractor E` runs `E` on the decoded transcript and passes it the decoded output witness of
+type `WitOut`, and `lowerExtractor` is its inverse, so the existential notions are also
 equivalent.
 
 Both layers' games end with the same phase, `knowledgeTail`: the logged verifier run, then the
@@ -335,8 +335,8 @@ unlogged correspondence applies unchanged (`runEq_ambientLogged_prover`).
 have the legacy statement's hypotheses only. They fix an instantiation of the core notion: the
 prover's output family is `fun _ => StmtOut × WitOut`, the judgement is
 `(knowledgeOutputDecoder).judgement` (the verifier's statement with the prover's output witness),
-the extractor reads that witness, and the non-adaptive definitions put the measurable structure `⊤`
-on the whole extraction product. The access budget is `0`, which the non-adaptive straight-line
+the extractor reads that witness, and the non-adaptive definitions put the measurable structure
+`⊤` on the whole extraction product. The access budget is `0`, which the non-adaptive straight-line
 interface meets. The qualification of entry 6 does not arise, because
 `nonAdaptiveStraightLine_marginal` gives marginal preservation for every extractor.
 

@@ -243,8 +243,8 @@ private theorem marginal (D : Decoder)
 /-- At budget `Q` and error `ε`, adaptive Fiat–Shamir knowledge soundness for extractor `E` is
 equivalent to adaptive SR knowledge soundness for its translation. The two judgements use the same
 decoded witness on acceptance. -/
-theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr (inputRelation : Set (StmtIn × WitIn))
-    (D : Decoder)
+theorem Verifier.fiatShamir_knowledgeSoundnessWithExtractor_iff_sr
+    (inputRelation : Set (StmtIn × WitIn)) (D : Decoder)
     (E : Extractor.StraightLine World compiled StmtIn WitIn DecodedWit) (ε : ℝ≥0∞) :
     NARG.Verifier.knowledgeSoundnessWithExtractor V.fiatShamir (world.prod (.cached _))
         counts inputRelation outputRelation Q D E ε ↔
@@ -282,12 +282,13 @@ theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr_uniform (inputRelation : S
         (FiatShamir.srWitness D) E q (error q) := by
   constructor
   · rintro ⟨E, h⟩
-    exact ⟨E.toSR, fun q => (V.fiatShamir_knowledgeSoundness_iff_sr world counts q inputRelation D E
-      (error q)).mp (h q)⟩
+    exact ⟨E.toSR, fun q =>
+      (V.fiatShamir_knowledgeSoundnessWithExtractor_iff_sr world counts q
+        inputRelation D E (error q)).mp (h q)⟩
   · rintro ⟨E, h⟩
     refine ⟨E.toNARG, fun q => ?_⟩
-    apply (V.fiatShamir_knowledgeSoundness_iff_sr world counts q inputRelation D E.toNARG
-      (error q)).mpr
+    apply (V.fiatShamir_knowledgeSoundnessWithExtractor_iff_sr world counts q
+      inputRelation D E.toNARG (error q)).mpr
     rw [SRExtractor.toSR_toNARG]
     exact h q
 
@@ -307,7 +308,8 @@ theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness [Nonempt
   obtain ⟨F, bounded⟩ := h
   let E : SRExtractor ambient StmtIn protocol WitIn DecodedWit := F.srExtractor
   refine ⟨E.toNARG, fun q => ?_⟩
-  apply (V.fiatShamir_knowledgeSoundness_iff_sr world counts q inputRelation D E.toNARG _).mpr
+  apply (V.fiatShamir_knowledgeSoundnessWithExtractor_iff_sr world counts q
+    inputRelation D E.toNARG _).mpr
   rw [SRExtractor.toSR_toNARG]
   have hs := Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness (V := V)
     (world := world) (inputRelation := inputRelation) (outputRelation := outputRelation)
