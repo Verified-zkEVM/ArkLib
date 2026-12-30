@@ -158,13 +158,13 @@ private def coinSaltedDecoder :
 /-- **Fiat–Shamir knowledge soundness of the salted coin verifier.** With no counted prover query,
 the extractor built from `coinKnowledge` meets the error `1 / 2` for the concrete decoder
 `coinSaltedDecoder`. -/
-theorem coin_fiatShamir_knowledgeSoundnessWith_ignoreSalt :
-    NARG.Verifier.knowledgeSoundnessWith (coinVerifier.ignoreSalt coinSaltTy).fiatShamir
+theorem coin_fiatShamir_knowledgeSoundnessWithExtractor_ignoreSalt :
+    NARG.Verifier.knowledgeSoundnessWithExtractor (coinVerifier.ignoreSalt coinSaltTy).fiatShamir
       (counterWorld.prod (.cached _)) (fun _ => True) boolRelation anyOutput 0
       (fun _ => coinSaltedDecoder)
       (coinKnowledge.srExtractorOfInserted (fun _ x => x) (WitOut := fun _ _ => Unit)
         fun _ _ _ => some ()).toNARG (1 / 2) := by
-  have h := coinVerifier.fiatShamir_knowledgeSoundnessWith_ignoreSalt (S := coinSaltTy)
+  have h := coinVerifier.fiatShamir_knowledgeSoundnessWithExtractor_ignoreSalt (S := coinSaltTy)
     counterWorld (fun _ => True) (fun _ => coinSaltedDecoder) (inputRelation := boolRelation)
     (outputRelation := anyOutput) (W := fun _ _ => Unit) (relOut := fun _ _ _ _ => True)
     coinKnowledge coinKnowledge_locallyBounded_uniform (fun _ _ _ => some ())
@@ -194,9 +194,9 @@ end Coin
 #print axioms keyedChallenge_ne_of_salt_ne
 #print axioms Verifier.fiatShamir_soundness_ignoreSalt
 #print axioms Verifier.fiatShamir_knowledgeSoundness_ignoreSalt
-#print axioms Verifier.fiatShamir_knowledgeSoundnessWith_ignoreSalt
+#print axioms Verifier.fiatShamir_knowledgeSoundnessWithExtractor_ignoreSalt
 #print axioms coin_fiatShamir_soundness_ignoreSalt
-#print axioms coin_fiatShamir_knowledgeSoundnessWith_ignoreSalt
+#print axioms coin_fiatShamir_knowledgeSoundnessWithExtractor_ignoreSalt
 #print axioms KnowledgeStateFunction.srExtractor_ofInserted
 
 end Interactive.Tests.Salt

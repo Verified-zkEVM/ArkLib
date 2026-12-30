@@ -112,7 +112,7 @@ theorem signedProgram_knowledgeSoundness (n : ℕ) :
       unitExtractor 0 (fun _ _ => signedProgram n) (fun _ _ => (0 : ℤ)) := by
   let : MeasurableSpace (Outcome plainRoles ProtocolSpec.done (fun _ => Unit) Unit ×
     Option Unit) := ⊤
-  refine ⟨AdversaryModel.knowledgeSoundnessWith_ofFamily_iff.mpr fun stmt prover =>
+  refine ⟨AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff.mpr fun stmt prover =>
     ⟨nonAdaptiveStraightLine_marginal Unit acceptAll oracle unitDecoder.reader unitExtractor stmt
       prover (SubSpec.identity _), le_rfl, ?_⟩, ?_, fun _ _ => signedProgram_costAtMost_zero n⟩
   · refine (evalDist.apply_eq_zero_of_disjoint_support _ MeasurableSpace.measurableSet_top

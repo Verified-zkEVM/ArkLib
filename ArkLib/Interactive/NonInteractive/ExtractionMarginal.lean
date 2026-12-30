@@ -14,7 +14,7 @@ For any world, verifier, output reader, extractor and adaptive prover of a one-m
 
 * `NARG.Verifier.experiment_adaptiveExtractionGame_marginal`: discarding the extracted witness of
   the adaptive extraction game gives the law of the adaptive run, which is the marginal condition
-  of `NARG.Verifier.knowledgeSoundnessWith`;
+  of `NARG.Verifier.knowledgeSoundnessWithExtractor`;
 * `NARG.Verifier.experiment_adaptiveExtractionGame_bad_eq`: the mass of the extraction failure
   event `NARG.extractionFailure` in the extraction game equals its probability in the world
   experiment of `NARG.extractionProgram`.
@@ -105,7 +105,7 @@ private theorem observation_map_loggedRun (V : NARG.Verifier ambient StmtIn Proo
   refine bind_congr fun x => ?_
   conv_rhs => rw [← fst_map_withQueryLog_run (OptionT.run _), liftComp_map, bind_map_left]
 
-/-- The marginal condition of `NARG.Verifier.knowledgeSoundnessWith` holds for every world,
+/-- The marginal condition of `NARG.Verifier.knowledgeSoundnessWithExtractor` holds for every world,
 output reader, extractor and adaptive prover: discarding the extracted witness of the adaptive
 extraction game gives the law of the adaptive run. -/
 theorem NARG.Verifier.experiment_adaptiveExtractionGame_marginal

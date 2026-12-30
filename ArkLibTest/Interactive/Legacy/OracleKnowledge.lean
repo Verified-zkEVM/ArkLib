@@ -86,14 +86,14 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     (ε : NNReal) :
     let oracle : StatefulOracle unifSpec _ :=
       .ofStateless (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := twoWay)))
-    (embedOracleVerifier copyVerifier).nonAdaptiveKnowledgeSoundnessWith oracle relIn
+    (embedOracleVerifier copyVerifier).nonAdaptiveKnowledgeSoundnessWithExtractor oracle relIn
       relOut (knowledgeOutputDecoderOn (oracleProtocol twoWay))
       (liftOracleExtractor logExtractor.withCoins) ε ↔
       (copyVerifier.toVerifier.liftOracles
         (targetSpec := unifSpec + emptySpec0)).knowledgeSoundnessWith
         world.init world.withImports.impl
         relIn relOut (combinedExtractor logExtractor.withCoins) ε :=
-  oracleNonAdaptiveKnowledgeSoundnessWith_iff world copyVerifier relIn relOut
+  oracleNonAdaptiveKnowledgeSoundnessWithExtractor_iff world copyVerifier relIn relOut
     logExtractor.withCoins ε
 
 example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec emptySpec0)

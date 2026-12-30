@@ -12,11 +12,11 @@ import ArkLib.ToVCVio.QueryBound
 /-!
 # Knowledge soundness of non-interactive reductions with a measured extractor
 
-`NARG.Verifier.knowledgeSoundnessWith` (`Security`) bounds the probability of failed extraction
-for a named straight-line extractor and places no bound on its cost. This file adds the measured
-form `NARG.Verifier.knowledgeSoundnessWithResources`. It fixes one extractor `E` for every query
-budget, names a measured program that `E` runs, and bounds the program's cost by a budget that may
-depend on the number of the prover's counted queries and on the statement.
+`NARG.Verifier.knowledgeSoundnessWithExtractor` (`Security`) bounds the probability of failed
+extraction for a named straight-line extractor and places no bound on its cost. This file adds the
+measured form `NARG.Verifier.knowledgeSoundnessWithResources`. It fixes one extractor `E` for every
+query budget, names a measured program that `E` runs, and bounds the program's cost by a budget that
+may depend on the number of the prover's counted queries and on the statement.
 
 ## The program
 
@@ -56,7 +56,7 @@ transcript are free. A cost bound is evidence only for a named program with stat
 
 ## Main statements
 
-* `NARG.Verifier.knowledgeSoundnessWithResources.knowledgeSoundnessWith`,
+* `NARG.Verifier.knowledgeSoundnessWithResources.knowledgeSoundnessWithExtractor`,
   `NARG.Verifier.knowledgeSoundnessWithResources.knowledgeSoundness`: forget the cost.
 * `NARG.Verifier.knowledgeSoundnessWithResources.mono`: a larger error and budget.
 * `NARG.Verifier.knowledgeSoundnessWithResources.mapCost`: prices and budget mapped along a
@@ -107,7 +107,7 @@ def countedQueries (counts : ℕ ⊕ ι → Prop) [DecidablePred counts] (log : 
 /-- Let a prover make at most `Q` counted queries on every path. Then the public part of the log
 of every outcome of its program has at most `Q` counted entries. `NARG.extractionProgram`
 passes this public log to the extractor, and `NARG.adaptiveExtractionGame_eq` identifies the game
-of `NARG.Verifier.knowledgeSoundnessWith` with that program, its queries routed through
+of `NARG.Verifier.knowledgeSoundnessWithExtractor` with that program, its queries routed through
 `QueryImpl.proverWithCoins`. -/
 theorem nargProgram_countedQueries_le {counts : ℕ ⊕ ι → Prop} [DecidablePred counts] {Q : ℕ}
     {adv : AdaptiveProver ambient StmtIn (ProtocolSpec.narg ProofType) ProverOut}
@@ -127,10 +127,10 @@ variable {StmtOut : Type}
   {WitOut : Transcript (ProtocolSpec.narg ProofType) → Type}
 
 /-- **Knowledge soundness with a measured extractor.** One straight-line extractor `E` works for
-every query budget `Q` with error `error Q`, as in `NARG.Verifier.knowledgeSoundnessWith`. It
-returns the run of the named program `program` (`Extractor.StraightLine.RealizedByLogProgram`). On
-every input, every completed path of `program stmt tr` costs at most `budget n stmt`, where `n` is
-the number of counted entries of the prover's log (`NARG.countedQueries`).
+every query budget `Q` with error `error Q`, as in `NARG.Verifier.knowledgeSoundnessWithExtractor`.
+It returns the run of the named program `program` (`Extractor.StraightLine.RealizedByLogProgram`).
+On every input, every completed path of `program stmt tr` costs at most `budget n stmt`, where `n`
+is the number of counted entries of the prover's log (`NARG.countedQueries`).
 
 The budget covers the declared operations of the program and nothing else. -/
 def knowledgeSoundnessWithResources {ω : Type} [Add ω] [Zero ω] [LE ω]
@@ -141,8 +141,8 @@ def knowledgeSoundnessWithResources {ω : Type} [Add ω] [Zero ω] [LE ω]
     (program : Extractor.StraightLine.LogProgram ambient (ProtocolSpec.narg ProofType) StmtIn
       WitIn WitOut ω)
     (budget : ℕ → StmtIn → ω) : Prop :=
-  (∀ queryBound, V.knowledgeSoundnessWith world counts inputRelation outputRelation queryBound
-    decoder E (error queryBound)) ∧
+  (∀ queryBound, V.knowledgeSoundnessWithExtractor world counts inputRelation outputRelation
+    queryBound decoder E (error queryBound)) ∧
   E.RealizedByLogProgram program ∧
   ∀ stmt tr, (program stmt tr).CostWithin (fun x => countedQueries counts x.2.1)
     (fun n => budget n stmt)
@@ -159,10 +159,10 @@ variable {V world counts inputRelation outputRelation} {ω : Type}
   {budget budget' : ℕ → StmtIn → ω}
 
 /-- Forgetting the cost leaves knowledge soundness for the same extractor at each query budget. -/
-theorem knowledgeSoundnessWith [Add ω] [Zero ω] [LE ω]
+theorem knowledgeSoundnessWithExtractor [Add ω] [Zero ω] [LE ω]
     (h : V.knowledgeSoundnessWithResources world counts inputRelation outputRelation decoder E
       error program budget) (queryBound : ℕ) :
-    V.knowledgeSoundnessWith world counts inputRelation outputRelation queryBound decoder E
+    V.knowledgeSoundnessWithExtractor world counts inputRelation outputRelation queryBound decoder E
       (error queryBound) :=
   h.1 queryBound
 

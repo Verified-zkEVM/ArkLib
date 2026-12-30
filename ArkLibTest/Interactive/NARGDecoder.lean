@@ -52,7 +52,7 @@ private def failExtract : Extractor.StraightLine emptySpec protocolSpec Bool Uni
   fun _ _ _ _ _ => failure
 
 /-- The zero-query prover on the true input forces an extraction failure of probability one. -/
-example : ¬ NARG.Verifier.knowledgeSoundnessWith verifier world (fun _ => True) input
+example : ¬ NARG.Verifier.knowledgeSoundnessWithExtractor verifier world (fun _ => True) input
     output 0 decoder failExtract 0 := by
   intro h
   have bound := (h ⟨adversary true, isQueryBoundP_pure ..⟩).2.2
@@ -100,8 +100,8 @@ private theorem observation_adaptiveExtractionGame
 
 /-- The fixed extractor gives zero knowledge-soundness error at every query budget. The decoder
 supplies no valid output witness on the false statement. -/
-example (budget : ℕ) : NARG.Verifier.knowledgeSoundnessWith verifier world (fun _ => True) input
-    output budget decoder extract 0 := by
+example (budget : ℕ) : NARG.Verifier.knowledgeSoundnessWithExtractor verifier world (fun _ => True)
+    input output budget decoder extract 0 := by
   rintro ⟨adv, _⟩
   let _ : MeasurableSpace (Bool × RunOutcome) := ⊤
   let _ : MeasurableSpace (Bool × RunOutcome × Option Unit) := ⊤

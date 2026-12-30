@@ -150,12 +150,12 @@ private theorem legacyKnowledge :
   simp [relationKSFailEvent_iff, IP.acceptRelation]
 
 example :
-    (embedSaltedVerifier Unit verifier).srKnowledgeSoundnessWith (Out := fun _ _ => Unit)
+    (embedSaltedVerifier Unit verifier).srKnowledgeSoundnessWithExtractor (Out := fun _ _ => Unit)
       srEmptyWorld (srCounts Unit Unit srExample) Set.univ
       IP.acceptRelation SROutcome.verdict
       (fun _ _ _ _ _ => some ()) (fun _ _ _ => id)
       (embedSRExtractor (plainSRExtractor extractor)) 1 0 := by
-  apply srKnowledgeSoundnessWith_of_legacyPlain legacyTable legacyUniform
+  apply srKnowledgeSoundnessWithExtractor_of_legacyPlain legacyTable legacyUniform
   exact legacyKnowledge
 
 example : (raiseSRProver (lowerSRProver prover)).IsQueryBoundP
@@ -175,8 +175,8 @@ example : ∀ P : IP.SRProver Unit srExample (Salt := Unit),
       (pSpec := srExample) (StmtIn := Unit) (Salt := Unit) (oSpec := []ₒ))) 1 →
       IP.srKnowledgeSoundnessFailureProb legacyTable Set.univ verifier
         (plainSRExtractor extractor) P ≤ 0 :=
-  srKnowledgeSoundnessWith_to_legacy legacyTable legacyUniform verifier Set.univ
-    (plainSRExtractor extractor) 1 0 (srKnowledgeSoundnessWith_of_legacyPlain
+  srKnowledgeSoundnessWithExtractor_to_legacy legacyTable legacyUniform verifier Set.univ
+    (plainSRExtractor extractor) 1 0 (srKnowledgeSoundnessWithExtractor_of_legacyPlain
       legacyTable legacyUniform verifier Set.univ extractor 1 0 legacyKnowledge)
 
 /-- A Boolean challenge followed by a prover message with infinitely many possible values. -/

@@ -70,7 +70,8 @@ structure ExtractionInterface {StmtIn Outcome : Type}
   /-- The cost of running an extractor against an adversary. What the cost counts depends on the
   interface: for example, the expected number of times the extractor reruns the adversary, the
   expected number of oracle queries the extractor makes, or the expected number of instructions
-  its program executes. `AdversaryModel.knowledgeSoundnessWith` bounds this cost by a budget.
+  its program executes. `AdversaryModel.knowledgeSoundnessWithExtractor` bounds this cost by a
+  budget.
 
   Nothing in the structure relates `cost` to `experiment`. A bound on `cost` therefore constrains
   the extractor only when the interface defines `cost` from the extractor's program, for example

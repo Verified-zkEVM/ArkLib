@@ -99,7 +99,7 @@ theorem evenReduction_completeness :
 
 theorem evenVerifier_nonAdaptiveSoundness :
     evenVerifier.nonAdaptiveSoundness zeroOracle evenLanguage evenLanguage 0 := by
-  rw [Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessUsing]
+  rw [Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessWithRun]
   intro ProverOut n hlang p
   refine le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun obs hobs => ?_)
   rintro ⟨t, ht, -⟩

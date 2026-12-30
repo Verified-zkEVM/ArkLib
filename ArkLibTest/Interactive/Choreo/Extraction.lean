@@ -20,7 +20,7 @@ straight-line extractor of that function on concrete outcomes.
    message. The extracted witness is a square root of the claim exactly when the output claim is
    in `committedLang`.
 3. Non-adaptive knowledge soundness of the first step with this extractor and error `0`
-   (`OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing`).
+   (`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing`).
 4. Measured extraction for the first step. Stage programs over the instruction kinds `Instr`
    count one `read` at the step, and a decoder program counts one `decode`. When decoding
    succeeds, `straightLineProgram` returns the sent message and charges both kinds within its
@@ -141,20 +141,20 @@ example (x w : F) :
 decoder `D` with decoded witness `Unit`, the verifier of the first step is non-adaptively knowledge
 sound with the straight-line extractor `commitExtractor` and error `0`, from `squareRel` to the
 claims in `committedLang`. -/
-theorem commitStep_nonAdaptiveKnowledgeSoundnessWith
+theorem commitStep_nonAdaptiveKnowledgeSoundnessWithExtractor
     {ProverOut : OracleTranscript (commitProtocolSpec F) → Type}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := fun _ => Unit) (OracleVerifier.Output F (Committed F)) Unit) :
-    (oracleVerifier (commitStep (F := F))).nonAdaptiveKnowledgeSoundnessWith
+    (oracleVerifier (commitStep (F := F))).nonAdaptiveKnowledgeSoundnessWithExtractor
       (.ofStateless ⟨uniformDraw (commitProtocolSpec F)⟩) {z | squareRel z.1 z.2}
       {z | z.1 ∈ committedLang} D commitExtractor 0 := by
-  have h := OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing
+  have h := OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing
     (V := oracleVerifier (commitStep (F := F))) (inputRelation := {z | squareRel z.1 z.2})
     (outputRelation := {z | z.1 ∈ committedLang})
     (relOut := fun _ _ out _ => out ∈ committedLang) commitKnowledge commitKnowledge_bounded D
     (fun _ _ _ => some ()) fun _ _ _ _ _ _ _ hw => ⟨(), rfl, hw⟩
-  rw [OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_iff] at h ⊢
-  exact AdversaryModel.knowledgeSoundnessWith_mono h
+  rw [OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff] at h ⊢
+  exact AdversaryModel.knowledgeSoundnessWithExtractor_mono h
     (iSup_le fun _ => (Finset.sum_eq_zero fun _ _ => rfl).le)
 
 /-! ### 4. Measured extraction for the first step
@@ -409,11 +409,11 @@ end Sumcheck
 /-! ### 7. Axioms -/
 
 /--
-info: 'Choreo.ExtractionTests.commitStep_nonAdaptiveKnowledgeSoundnessWith' depends on axioms:
-[propext, Classical.choice, Quot.sound]
+info: 'Choreo.ExtractionTests.commitStep_nonAdaptiveKnowledgeSoundnessWithExtractor'
+depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms commitStep_nonAdaptiveKnowledgeSoundnessWith
+#print axioms commitStep_nonAdaptiveKnowledgeSoundnessWithExtractor
 
 /--
 info: 'Choreo.ExtractionTests.commitStep_nonAdaptiveKnowledgeSoundnessWithResources' depends on
@@ -448,21 +448,18 @@ run_cmd do
   for decl in [``Interactive.KnowledgeStateFunction.escapeAlong_of_badChallengeAlong,
     ``Interactive.KnowledgeStateFunction.prEvent_badSeen_flip_le,
     ``Interactive.KnowledgeStateFunction.escapeAlong_of_extractOutcome,
-    ``Interactive.AdversaryModel.knowledgeSoundnessWith_mono,
+    ``Interactive.AdversaryModel.knowledgeSoundnessWithExtractor_mono,
     ``Interactive.AdversaryModel.knowledgeSoundness_mono,
     ``Interactive.Verifier.prEvent_experiment_le_of_escape,
-    ``Interactive.Verifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing,
+    ``Interactive.Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing,
     ``Interactive.Verifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing,
     ``Interactive.Verifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform,
-    ``Interactive.OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing,
     ``Interactive.OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing,
     ``OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform,
     ``Interactive.Choreo.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness,
-    ``Verifier.nonAdaptiveKnowledgeSoundnessWithResources.nonAdaptiveKnowledgeSoundnessWith,
     ``Verifier.nonAdaptiveKnowledgeSoundnessWithResources.nonAdaptiveKnowledgeSoundness,
     ``Interactive.Verifier.nonAdaptiveKnowledgeSoundnessWithResources.mono,
     ``Interactive.Verifier.nonAdaptiveKnowledgeSoundnessWithResources.mapCost,
-    ``OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources.nonAdaptiveKnowledgeSoundnessWith,
     ``OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources.nonAdaptiveKnowledgeSoundness,
     ``Interactive.OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources.mono,
     ``Interactive.OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources.mapCost,
@@ -487,11 +484,24 @@ end Choreo.ExtractionTests
 
 namespace Interactive.OracleVerifier
 
+-- Checked here because the qualified names alone are longer than the line limit.
+run_cmd do
+  for decl in [``nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing_uniform,
+      ``nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing,
+      ``nonAdaptiveKnowledgeSoundnessWithResources.nonAdaptiveKnowledgeSoundnessWithExtractor] do
+    for ax in ← Lean.collectAxioms decl do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "unexpected axiom {ax} in {decl}"
+
+end Interactive.OracleVerifier
+
+namespace Interactive.Verifier
+
 -- Checked here because the qualified name alone is longer than the line limit.
 run_cmd do
   for ax in ← Lean.collectAxioms
-      ``nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing_uniform do
+      ``nonAdaptiveKnowledgeSoundnessWithResources.nonAdaptiveKnowledgeSoundnessWithExtractor do
     unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
       throwError "unexpected axiom {ax}"
 
-end Interactive.OracleVerifier
+end Interactive.Verifier

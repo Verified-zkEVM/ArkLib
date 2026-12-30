@@ -69,8 +69,8 @@ theorem nonAdaptiveKnowledgeSoundnessWithResources_choose_of_relationSoundness
     V.nonAdaptiveKnowledgeSoundnessWithResources oracle inputRelation outputRelation D
       (Extractor.StraightLine.choose inputRelation) ε
       (chooseProgram (Kind := Kind) inputRelation) (fun _ _ => 0) embedding lawful injective :=
-  ⟨V.nonAdaptiveKnowledgeSoundnessWith_choose_of_relationSoundness oracle D embedding lawful
-    injective h, fun _ _ _ _ _ => rfl, fun _ _ => MeasuredProgram.costAtMost_ofFun _⟩
+  ⟨V.nonAdaptiveKnowledgeSoundnessWithExtractor_choose_of_relationSoundness oracle D embedding
+    lawful injective h, fun _ _ _ _ _ => rfl, fun _ _ => MeasuredProgram.costAtMost_ofFun _⟩
 
 /--
 info: 'Interactive.Verifier.nonAdaptiveKnowledgeSoundness_iff_relationSoundness' depends on
@@ -265,12 +265,13 @@ def failing : Extractor.StraightLine ([]ₒ : OracleSpec PEmpty) ProtocolSpec.do
 
 /-- **A named extractor is constrained without a cost bound.** For the same game and relations,
 the extractor that always fails is not a knowledge extractor at any error below one. -/
-theorem not_knowledgeSoundnessWith_failing {ε : ℝ≥0∞} (hε : ε < 1) :
-    ¬ acceptAll.nonAdaptiveKnowledgeSoundnessWith oracle onlyTrue onlyTrue
+theorem not_knowledgeSoundnessWithExtractor_failing {ε : ℝ≥0∞} (hε : ε < 1) :
+    ¬ acceptAll.nonAdaptiveKnowledgeSoundnessWithExtractor oracle onlyTrue onlyTrue
       (constDecoder (some true)) failing ε := by
   intro h
   let : MeasurableSpace (Obs × Option Bool) := ⊤
-  have hbad := (AdversaryModel.knowledgeSoundnessWith_ofFamily_iff.mp h () (pure false)).2.2
+  have hbad :=
+    (AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff.mp h () (pure false)).2.2
   change 𝒟[(pure (accepted, none) : ProbComp (Obs × Option Bool))] _ ≤ ε at hbad
   rw [evalDist_pure, Measure.dirac_apply_of_mem] at hbad
   · exact not_le_of_gt hε hbad

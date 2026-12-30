@@ -1269,18 +1269,18 @@ info: 'Whir.whirFiatShamirExtractor_missing' depends on axioms:
 #print axioms Whir.whirFiatShamirExtractor_missing
 
 /--
-info: 'Whir.whir_srKnowledgeSoundnessWith' depends on axioms:
+info: 'Whir.whir_srKnowledgeSoundnessWithExtractor' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.whir_srKnowledgeSoundnessWith
+#print axioms Whir.whir_srKnowledgeSoundnessWithExtractor
 
 /--
-info: 'Whir.whir_fiatShamir_knowledgeSoundnessWith' depends on axioms:
+info: 'Whir.whir_fiatShamir_knowledgeSoundnessWithExtractor' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.whir_fiatShamir_knowledgeSoundnessWith
+#print axioms Whir.whir_fiatShamir_knowledgeSoundnessWithExtractor
 
 /--
 info: 'Whir.length_completeSpine_le_whirMoves' depends on axioms:

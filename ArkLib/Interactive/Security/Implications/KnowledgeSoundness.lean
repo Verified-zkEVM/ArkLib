@@ -37,9 +37,9 @@ error.
 * `KnowledgeStateFunction.straightLineExtractor` and
   `KnowledgeStateFunction.oracleStraightLineExtractor`: the straight-line extractors of a
   knowledge state function, for plain and for oracle verifiers. Each is computable when the
-  backward maps of the state function and the map `decode` are. The `With` theorems name the
-  extractor built from a given state function. The other forms start from the existential
-  round-by-round statement, which supplies no executable state function.
+  backward maps of the state function and the map `decode` are. The `WithExtractor` theorems
+  name the extractor built from a given state function. The other forms start from the
+  existential round-by-round statement, which supplies no executable state function.
 * `KnowledgeStateFunction.extractOutcome`: the input witness that both extractors find at an
   outcome of a run.
 * `SeenAlong` and `KnowledgeStateFunction.BadSeen`: the prefix event that some receiver move so
@@ -47,12 +47,12 @@ error.
 
 ## Main statements
 
-* `Verifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing`: a locally bounded
-  knowledge state function `F` makes a plain verifier non-adaptively knowledge sound with the
-  extractor `F.straightLineExtractor decode`.
+* `Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing`: a locally
+  bounded knowledge state function `F` makes a plain verifier non-adaptively knowledge sound with
+  the extractor `F.straightLineExtractor decode`.
   `Verifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing` is the form that starts
   from `Verifier.rbrKnowledgeSoundnessUsing`.
-* `OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing` and
+* `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing` and
   `OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`: the same for oracle
   verifiers, with the extractor `F.oracleStraightLineExtractor decode`.
 * The `_uniform` forms bound the error by `k • e` when every node error is at most `e` and every
@@ -429,19 +429,19 @@ Let `decode` then turn the conversion of `w` into a valid output witness of `F` 
 straight-line extractor of `F` and `decode` makes `V` non-adaptively knowledge sound against `world`
 with challenges drawn by `draw`, with error the supremum over paths of the protocol spec of the
 summed node errors. -/
-theorem Verifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing (F : KState)
-    (bounded : F.LocallyBounded draw ε)
+theorem Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing
+    (F : KState) (bounded : F.LocallyBounded draw ε)
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       StmtOut DecodedWit)
     (decode : ∀ stmt tr, WitOut tr → Option (W stmt tr))
     (hrel : ∀ stmt tr (out : ProverOut tr) t w, V.validAcceptance world.impl stmt tr {t} →
       D.witness ⟨tr, out, some t⟩ t rfl = some w → (t, w) ∈ outputRelation →
       ∃ d, decode stmt tr (D.convert tr t w) = some d ∧ relOut stmt tr t d) :
-    V.nonAdaptiveKnowledgeSoundnessWith (world.prod (.ofStateless draw)) inputRelation
+    V.nonAdaptiveKnowledgeSoundnessWithExtractor (world.prod (.ofStateless draw)) inputRelation
       outputRelation D (F.straightLineExtractor decode)
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) := by
-  simp only [Verifier.nonAdaptiveKnowledgeSoundnessWith, nonAdaptiveStraightLine,
-    Verifier.nonAdaptiveModel, AdversaryModel.knowledgeSoundnessWith_ofFamily_iff]
+  simp only [Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor, nonAdaptiveStraightLine,
+    Verifier.nonAdaptiveModel, AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff]
   intro stmt prover
   have marginal := nonAdaptiveStraightLine_marginal WitIn V (world.prod (.ofStateless draw))
     D.reader (F.straightLineExtractor decode) stmt prover
@@ -491,7 +491,8 @@ theorem Verifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing [No
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) := by
   obtain ⟨F, bounded⟩ := h
   exact ⟨F.straightLineExtractor decode,
-    nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing F bounded D decode hrel⟩
+    nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing F bounded D decode
+      hrel⟩
 
 /-- If every node error is at most `e` and every path of the protocol spec meets at most `k`
 challenge nodes, round-by-round knowledge soundness implies non-adaptive knowledge soundness with
@@ -559,7 +560,7 @@ reads a witness `w` from the prover's output, and that `(t, w)` is in the output
 straight-line oracle extractor of `F` and `decode` makes `V` non-adaptively knowledge sound with
 challenges drawn by `draw`, with error the supremum over paths of the protocol spec of the summed
 node errors. -/
-theorem OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing
+theorem OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing
     (F : OracleKState) (bounded : F.LocallyBounded draw ε)
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) (OracleVerifier.Output StmtOut outputOracles) DecodedWit)
@@ -567,12 +568,12 @@ theorem OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnes
     (hrel : ∀ stmt tr (out : ProverOut tr) t w, V.validAcceptance stmt tr {t} →
       D.witness ⟨tr, out, some t⟩ t rfl = some w → (t, w) ∈ outputRelation →
       ∃ d, decode stmt tr (D.convert tr t w) = some d ∧ relOut stmt tr t d) :
-    V.nonAdaptiveKnowledgeSoundnessWith (.ofStateless draw) inputRelation outputRelation D
+    V.nonAdaptiveKnowledgeSoundnessWithExtractor (.ofStateless draw) inputRelation outputRelation D
       (F.oracleStraightLineExtractor decode)
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c) := by
-  rw [OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_iff]
+  rw [OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff]
   simp only [OracleVerifier.nonAdaptiveStraightLine, OracleVerifier.nonAdaptiveModel,
-    AdversaryModel.knowledgeSoundnessWith_ofFamily_iff]
+    AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff]
   intro stmt prover
   have marginal := OracleVerifier.nonAdaptiveStraightLine_marginal WitIn V (.ofStateless draw)
     D.reader (F.oracleStraightLineExtractor decode) stmt prover
@@ -619,9 +620,10 @@ theorem OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsi
   obtain ⟨F, bounded⟩ := (V.rbrKnowledgeSoundnessUsing_iff _ relOut draw ε).mp h
   exact (OracleVerifier.nonAdaptiveKnowledgeSoundness_iff V _ inputRelation outputRelation D
     _).mpr ⟨F.oracleStraightLineExtractor decode,
-      (OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_iff V _ inputRelation outputRelation D _
-        _).mp
-        (nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing F bounded D decode hrel)⟩
+      (OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff V _ inputRelation
+        outputRelation D _ _).mp
+        (nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing F bounded D
+          decode hrel)⟩
 
 /-- If every node error is at most `e` and every path of the protocol spec meets at most `k`
 challenge nodes, round-by-round knowledge soundness of an oracle verifier implies its non-adaptive

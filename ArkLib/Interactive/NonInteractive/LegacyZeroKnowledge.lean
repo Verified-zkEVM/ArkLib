@@ -141,14 +141,14 @@ variable {Index Realization StringType Patch : ℕ → ℕ → Type}
 prover. Tagging the legacy simulator's output with `some` achieves the same error bound for `R`.
 The budget counts all public queries across stages. The chosen input pair must satisfy the legacy
 relation and size limit. -/
-theorem zeroKnowledgeWith_of_zkProofProgram_eq {StmtOut WitOut : Type}
+theorem zeroKnowledgeWithSimulator_of_zkProofProgram_eq {StmtOut WitOut : Type}
     {sim : ∀ l n, _root_.Reduction.NARGZKSimulator (publicSpec l n) StmtIn (StringType l n)
       (Patch l n)}
     (h : _root_.Reduction.adaptiveNARGZeroKnowledgeWithSimulator publicSpec sample oracleImpl
       programImpl prover rel size sim error)
     (l n budget : ℕ) (R : NARG.Reduction (publicSpec l n) StmtIn W (StringType l n) StmtOut WitOut)
     (hR : ∀ stmt wit, NARG.zkProofProgram R stmt wit = prover l n stmt wit) :
-    NARG.zeroKnowledgeWith R
+    NARG.zeroKnowledgeWithSimulator R
       (legacyNARGWorld (sample l n) (oracleImpl l n) (programImpl l n))
       {x | x ∈ rel ∧ size x.1 ≤ n}
       (publicQuerySelector (fun _ => True)) budget (fun stmt => some <$> sim l n stmt)
@@ -172,23 +172,23 @@ theorem zeroKnowledge_of_zkProofProgram_eq {StmtOut WitOut : Type}
       (publicQuerySelector (fun _ => True)) (error l n) := by
   obtain ⟨sim, hs⟩ := h
   refine ⟨fun stmt => some <$> sim l n stmt, fun budget => ?_⟩
-  exact zeroKnowledgeWith_of_zkProofProgram_eq publicSpec sample oracleImpl programImpl prover rel
-    size error hs l n budget R hR
+  exact zeroKnowledgeWithSimulator_of_zkProofProgram_eq publicSpec sample oracleImpl programImpl
+    prover rel size error hs l n budget R hR
 
-/-- `zeroKnowledgeWith_of_zkProofProgram_eq` for the embedded NARG `embedNARG`. -/
-theorem zeroKnowledgeWith_embedNARG
+/-- `zeroKnowledgeWithSimulator_of_zkProofProgram_eq` for the embedded NARG `embedNARG`. -/
+theorem zeroKnowledgeWithSimulator_embedNARG
     {sim : ∀ l n, _root_.Reduction.NARGZKSimulator (publicSpec l n) StmtIn (StringType l n)
       (Patch l n)}
     (h : _root_.Reduction.adaptiveNARGZeroKnowledgeWithSimulator publicSpec sample oracleImpl
       programImpl prover rel size sim error)
     (l n budget : ℕ) (V : NARG.Verifier (publicSpec l n) StmtIn (StringType l n) Unit) :
-    NARG.zeroKnowledgeWith (embedNARG (prover l n) V)
+    NARG.zeroKnowledgeWithSimulator (embedNARG (prover l n) V)
       (legacyNARGWorld (sample l n) (oracleImpl l n) (programImpl l n))
       {x | x ∈ rel ∧ size x.1 ≤ n}
       (publicQuerySelector (fun _ => True)) budget (fun stmt => some <$> sim l n stmt)
       (error l n budget) :=
-  zeroKnowledgeWith_of_zkProofProgram_eq publicSpec sample oracleImpl programImpl prover rel size
-    error h l n budget _ (zkProofProgram_embedNARG (prover l n) V)
+  zeroKnowledgeWithSimulator_of_zkProofProgram_eq publicSpec sample oracleImpl programImpl prover
+    rel size error h l n budget _ (zkProofProgram_embedNARG (prover l n) V)
 
 /-- `zeroKnowledge_of_zkProofProgram_eq` for the embedded NARG `embedNARG`. -/
 theorem zeroKnowledge_embedNARG

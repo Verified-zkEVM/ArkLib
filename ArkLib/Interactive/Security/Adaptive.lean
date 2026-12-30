@@ -18,7 +18,7 @@ The unqualified security notions of a plain verifier are the adaptive ones:
 
 * `Verifier.soundness` is `AdversaryModel.soundness` in `Verifier.adaptiveModel`, for every prover
   output type.
-* `Verifier.knowledgeSoundnessWith` and `Verifier.knowledgeSoundness` state straight-line
+* `Verifier.knowledgeSoundnessWithExtractor` and `Verifier.knowledgeSoundness` state straight-line
   knowledge soundness for a class of adaptive provers (`Verifier.adaptiveStraightLineOn`).
 
 The textbook definitions fix the statement before the prover runs. ArkLib states soundness of an
@@ -305,7 +305,7 @@ theorem adaptiveStraightLineOn_ofProverStrategy_experiment (world : StatefulOrac
 the given class of adaptive provers. The probability of a valid decoded
 output witness and no valid extracted input witness is at most `ε`. Both the validity judgement and
 the extraction game select the decoder at the chosen statement. -/
-abbrev knowledgeSoundnessWith {Adv : Type w}
+abbrev knowledgeSoundnessWithExtractor {Adv : Type w}
     (world : StatefulOracle unifSpec ambient) (prover : Adv → AdaptiveProver ambient StmtIn
       protocol ProverOut)
     (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × DecodedWit))
@@ -315,7 +315,7 @@ abbrev knowledgeSoundnessWith {Adv : Type w}
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     Prop :=
-  AdversaryModel.knowledgeSoundnessWith _ inputRelation outputRelation (fun stmt =>
+  AdversaryModel.knowledgeSoundnessWithExtractor _ inputRelation outputRelation (fun stmt =>
     (D stmt).judgement)
     (V.adaptiveStraightLineOn world prover D embedding) ⟨E⟩ ε
 
@@ -359,15 +359,15 @@ theorem knowledgeSoundness_ofProverStrategy_iff_nonAdaptiveKnowledgeSoundness
     embedding lawful injective
   let Ext := Extractor.StraightLine ambient protocol StmtIn WitIn WitOut
   change (∃ E : ULift Ext,
-      AdversaryModel.knowledgeSoundnessWith _ inputRelation outputRelation (fun _ => D.judgement)
-        adaptive E ε) ↔
+      AdversaryModel.knowledgeSoundnessWithExtractor _ inputRelation outputRelation
+        (fun _ => D.judgement) adaptive E ε) ↔
     (∃ E : Ext,
-      AdversaryModel.knowledgeSoundnessWith _ inputRelation outputRelation (fun _ => D.judgement)
-        nonAdaptive E ε)
+      AdversaryModel.knowledgeSoundnessWithExtractor _ inputRelation outputRelation
+        (fun _ => D.judgement) nonAdaptive E ε)
   rw [ULift.exists]
   apply exists_congr
   intro E
-  unfold AdversaryModel.knowledgeSoundnessWith
+  unfold AdversaryModel.knowledgeSoundnessWithExtractor
   apply forall_congr'
   intro adv
   dsimp only [adaptive, nonAdaptive, adaptiveStraightLineOn, nonAdaptiveStraightLine,

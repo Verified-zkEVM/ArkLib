@@ -142,7 +142,7 @@ noncomputable def extraction : ExtractionInterface model Unit where
   experiment _ b := @Measure.dirac _ ⊤ (b, b, some ())
   cost _ _ := 0
 
-example : model.knowledgeSoundnessWith trueBit trueBit (fun _ => judgement)
+example : model.knowledgeSoundnessWithExtractor trueBit trueBit (fun _ => judgement)
     extraction () 0 := by
   intro b
   constructor
@@ -161,7 +161,7 @@ noncomputable def failedExtraction : ExtractionInterface model Unit where
   cost _ _ := 0
 
 example :
-    ¬ model.knowledgeSoundnessWith trueBit trueBit (fun _ => judgement)
+    ¬ model.knowledgeSoundnessWithExtractor trueBit trueBit (fun _ => judgement)
       failedExtraction () 0 := by
   intro h
   have bad := (h true).2.2
@@ -175,7 +175,7 @@ noncomputable def deletedExtraction : ExtractionInterface model Unit where
   cost _ _ := 0
 
 example :
-    ¬ model.knowledgeSoundnessWith trueBit trueBit (fun _ => judgement)
+    ¬ model.knowledgeSoundnessWithExtractor trueBit trueBit (fun _ => judgement)
       deletedExtraction () 0 := by
   intro h
   have bad := congrArg (fun μ : Measure[⊤] (Bool × Bool) => μ Set.univ) (h true).1
@@ -188,7 +188,7 @@ example :
       { Ext := Unit
         experiment := fun _ b => @Measure.dirac _ ⊤ (!b, b, some ())
         cost := fun _ _ => 0 }
-    ¬ model.knowledgeSoundnessWith trueBit trueBit (fun _ => judgement) I () 0 := by
+    ¬ model.knowledgeSoundnessWithExtractor trueBit trueBit (fun _ => judgement) I () 0 := by
   dsimp only
   intro h
   have bad := congrArg (fun μ : Measure[⊤] (Bool × Bool) => μ {z | z.1 = true}) (h true).1
@@ -467,10 +467,10 @@ noncomputable def randomStatementExtraction :
 
 /-- The extractor fails precisely on the half of the runs with a false statement. -/
 example (ε : ℝ≥0∞) :
-    randomStatementModel.knowledgeSoundnessWith trueBit trueBit (fun _ => judgement)
+    randomStatementModel.knowledgeSoundnessWithExtractor trueBit trueBit (fun _ => judgement)
       randomStatementExtraction () ε ↔ 1 / 2 ≤ ε := by
-  simp only [AdversaryModel.knowledgeSoundnessWith, randomStatementModel, randomStatementExtraction,
-    forall_const, zero_le, true_and]
+  simp only [AdversaryModel.knowledgeSoundnessWithExtractor, randomStatementModel,
+    randomStatementExtraction, forall_const, zero_le, true_and]
   let : MeasurableSpace (Bool × Bool) := ⊤
   let : MeasurableSpace (Bool × Bool × Option Unit) := ⊤
   rw [Measure.map_map measurable_from_top Measurable.of_discrete]
@@ -973,11 +973,11 @@ theorem bad_eq_zero (E : Extractor.StraightLine counter coin Bool (Bool × Nat) 
   exact hbad _ hn hacc
 
 /-- The logged extractor certifies non-adaptive knowledge soundness with zero error. -/
-example : coinVerifier.nonAdaptiveKnowledgeSoundnessWith coinOracle coinInput anyOutput coinDecoder
-    coinLoggedExtractor 0 := by
-  unfold Verifier.nonAdaptiveKnowledgeSoundnessWith Verifier.nonAdaptiveModel
+example : coinVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor coinOracle coinInput anyOutput
+    coinDecoder coinLoggedExtractor 0 := by
+  unfold Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor Verifier.nonAdaptiveModel
     nonAdaptiveStraightLine
-  rw [AdversaryModel.knowledgeSoundnessWith_ofFamily_iff]
+  rw [AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff]
   intro stmt adv
   exact ⟨nonAdaptiveStraightLine_marginal (Bool × Nat) coinVerifier coinOracle
     coinReadWitness coinLoggedExtractor stmt adv (OracleSpec.SubSpec.identity counter),
@@ -986,14 +986,14 @@ example : coinVerifier.nonAdaptiveKnowledgeSoundnessWith coinOracle coinInput an
       (fun _ _ _ _ _ _ hw => ⟨_, OracleComp.eq_of_mem_support_pure _ hw⟩) stmt adv).le⟩
 
 /-- The transcript-only extractor certifies the same bound without either log. -/
-example : coinModel.knowledgeSoundnessWith coinInput anyOutput (fun _ => coinJudgement)
+example : coinModel.knowledgeSoundnessWithExtractor coinInput anyOutput (fun _ => coinJudgement)
     (nonAdaptiveTranscriptOnly (ambient := counter) (ProverOut := fun _ => Nat) (Bool × Nat)
       coinVerifier coinOracle
       coinDecoder (OracleSpec.SubSpec.identity counter)
       (OracleSpec.SubSpec.identity_lawful counter) Function.injective_id)
     coinTranscriptExtractor 0 := by
   unfold coinModel Verifier.nonAdaptiveModel nonAdaptiveTranscriptOnly
-  rw [AdversaryModel.knowledgeSoundnessWith_ofFamily_iff]
+  rw [AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff]
   intro stmt adv
   exact ⟨nonAdaptiveTranscriptOnly_marginal (Bool × Nat) coinVerifier coinOracle
     coinReadWitness coinTranscriptExtractor stmt adv (OracleSpec.SubSpec.identity counter),
@@ -1037,7 +1037,8 @@ end Interactive.SecurityTests
 
 run_cmd do
   for decl in [``Interactive.completeness, ``Interactive.AdversaryModel.soundness,
-      ``Interactive.AdversaryModel.knowledgeSoundnessWith, ``Interactive.nonAdaptiveStraightLine,
+      ``Interactive.AdversaryModel.knowledgeSoundnessWithExtractor,
+      ``Interactive.nonAdaptiveStraightLine,
       ``Interactive.nonAdaptiveTranscriptOnly, ``Interactive.Verifier.runWithLog_fst,
       ``Interactive.OracleVerifier.nonAdaptiveStraightLine, ``Interactive.rbrSoundnessUsing,
       ``Interactive.rbrKnowledgeSoundnessPrefixDraw, ``Interactive.Verifier.verdict_mem_support_run,

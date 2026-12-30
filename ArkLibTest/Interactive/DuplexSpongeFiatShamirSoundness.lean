@@ -473,13 +473,13 @@ private noncomputable abbrev srExtractor (world : StatefulOracle unifSpec ambien
 
 /-- The salted verifier is state-restoration knowledge sound with error `(Q + 1)/65536`. -/
 private theorem salted_srKnowledgeSoundness (world : StatefulOracle unifSpec ambient) (Q : ℕ) :
-    saltedVerifier.srKnowledgeSoundnessWith world fsKeyedCounts input output
+    saltedVerifier.srKnowledgeSoundnessWithExtractor world fsKeyedCounts input output
       (FiatShamir.srClaim fun x => saltedDecoder (decoder x))
       (FiatShamir.srWitness fun x => saltedDecoder (decoder x))
       (FiatShamir.srReadOut fun x => saltedDecoder (decoder x)) (srExtractor world) Q
       ((Q + 1 : ℕ) * (1 / 65536)) :=
-  saltedVerifier.srKnowledgeSoundnessWith_mono world fsKeyedCounts
-    (Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness
+  saltedVerifier.srKnowledgeSoundnessWithExtractor_mono world fsKeyedCounts
+    (Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness
       (relOut := fun _ _ _ _ => True) (knowledge world.impl)
       (knowledge_bounded world.impl) _ (fun _ _ _ _ _ _ => ⟨(), rfl, trivial⟩)
       (fun _ => trivial) Q)
@@ -490,14 +490,14 @@ private theorem salted_srKnowledgeSoundness (world : StatefulOracle unifSpec amb
 /-- DSFS knowledge soundness of the fixture at one sponge query, with `d2sExtractor` applied to
 the completed-view extractor and error `3201/32768`. -/
 theorem knowledgeSoundness (world : StatefulOracle unifSpec ambient) :
-    NARG.Verifier.knowledgeSoundnessWith
+    NARG.Verifier.knowledgeSoundnessWithExtractor
       (Verifier.duplexSpongeFiatShamir verifier (StaticCodec.toCodec schedule sc) 1)
       (idealWorldWith (StmtIn := UInt8) (U := UInt8) world).toStatefulOracle
       (publicQueryCounts (ι := PEmpty) (StmtIn := UInt8) (U := UInt8)) input
       output 1 decoder
       (d2sExtractor (StaticCodec.toCodec schedule sc) (srExtractor world).toNARG)
       (3201 / 32768) := by
-  have h := Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith_of_sr (StmtIn := UInt8)
+  have h := Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWithExtractor_of_sr (StmtIn := UInt8)
     schedule sc aligned (fun ⟨.inr ⟨_, .inl _⟩, _⟩ => Nat.two_pos) bias 1 verifier world
     (fun _ => False) input output decoder (srExtractor world) 1 _
     (salted_srKnowledgeSoundness world 1)
@@ -656,14 +656,15 @@ private noncomputable abbrev ambientSrExtractor (world : StatefulOracle unifSpec
 
 private theorem ambient_srKnowledgeSoundness (world : StatefulOracle unifSpec AmbientOracle)
     (Q : ℕ) :
-    saltedAmbientVerifier.srKnowledgeSoundnessWith world (fsKeyedCountsWith ambientCountsAll)
-      (∅ : Set (UInt8 × Unit)) output
+    saltedAmbientVerifier.srKnowledgeSoundnessWithExtractor world
+      (fsKeyedCountsWith ambientCountsAll) (∅ : Set (UInt8 × Unit)) output
       (FiatShamir.srClaim fun x => saltedDecoder (decoder x))
       (FiatShamir.srWitness fun x => saltedDecoder (decoder x))
       (FiatShamir.srReadOut fun x => saltedDecoder (decoder x))
       (ambientSrExtractor world) Q ((Q + 1 : ℕ) * (1 / 65536)) :=
-  saltedAmbientVerifier.srKnowledgeSoundnessWith_mono world (fsKeyedCountsWith ambientCountsAll)
-    (Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness
+  saltedAmbientVerifier.srKnowledgeSoundnessWithExtractor_mono world
+    (fsKeyedCountsWith ambientCountsAll)
+    (Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness
       (relOut := fun _ _ _ _ => True) (ambientKnowledge world.impl)
       (ambient_knowledge_bounded world.impl) _ (fun _ _ _ _ _ _ => ⟨(), rfl, trivial⟩)
       (fun _ => trivial) Q)
@@ -671,17 +672,17 @@ private theorem ambient_srKnowledgeSoundness (world : StatefulOracle unifSpec Am
       obtain ⟨_, _, _, ⟨⟩⟩ := path
       exact le_of_eq rfl)
 
-/-- Instantiate `Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith_of_sr` with non-trivial
-`ambientCounts`. -/
+/-- Instantiate `Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWithExtractor_of_sr` with
+non-trivial `ambientCounts`. -/
 theorem knowledgeSoundness_withAmbient (world : StatefulOracle unifSpec AmbientOracle) :
-    NARG.Verifier.knowledgeSoundnessWith
+    NARG.Verifier.knowledgeSoundnessWithExtractor
       (Verifier.duplexSpongeFiatShamir ambientVerifier (StaticCodec.toCodec schedule sc) 1)
       (idealWorldWith (StmtIn := UInt8) (U := UInt8) world).toStatefulOracle
       (publicQueryCountsWith (ι := Unit) (StmtIn := UInt8) (U := UInt8) ambientCountsAll)
       (∅ : Set (UInt8 × Unit)) output 1 decoder
       (d2sExtractor (StaticCodec.toCodec schedule sc) (ambientSrExtractor world).toNARG)
       (3201 / 32768) := by
-  have h := Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith_of_sr (StmtIn := UInt8)
+  have h := Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWithExtractor_of_sr (StmtIn := UInt8)
     schedule sc aligned (fun ⟨.inr ⟨_, .inl _⟩, _⟩ => Nat.two_pos) bias 1 ambientVerifier world
     ambientCountsAll (∅ : Set (UInt8 × Unit)) output decoder (ambientSrExtractor world) 1 _
     (ambient_srKnowledgeSoundness world 1)

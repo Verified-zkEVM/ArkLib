@@ -12,8 +12,8 @@ import ArkLib.ToVCVio.QueryBound
 /-!
 # State-restoration knowledge soundness with a measured extractor
 
-`Verifier.srKnowledgeSoundnessWith` (`Notions`) bounds the probability of failed extraction for a
-named extractor and places no bound on its cost. This file adds the measured form
+`Verifier.srKnowledgeSoundnessWithExtractor` (`Notions`) bounds the probability of failed extraction
+for a named extractor and places no bound on its cost. This file adds the measured form
 `Verifier.srKnowledgeSoundnessWithResources`. It fixes one extractor `E` for every query budget,
 names a measured program that `E` runs, and bounds the program's cost by a budget that may depend
 on the prover's query budget and on the input statement.
@@ -64,7 +64,7 @@ cost zero (`PFunctor.FreeM.MeasuredProgram.ofFun`).
 
 ## Main statements
 
-* `Verifier.srKnowledgeSoundnessWithResources.knowledgeSoundnessWith` and
+* `Verifier.srKnowledgeSoundnessWithResources.knowledgeSoundnessWithExtractor` and
   `Verifier.srKnowledgeSoundnessWithResources.knowledgeSoundness`: forget the cost.
 * `Verifier.srKnowledgeSoundnessWithResources.mono`: a larger error and budget.
 * `Verifier.srKnowledgeSoundnessWithResources.mapCost`: prices and budget mapped along a monotone
@@ -151,8 +151,8 @@ variable [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
   (counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → Prop) [DecidablePred counts]
 
 /-- **State-restoration knowledge soundness with a measured extractor.** One extractor `E` works
-for every query budget `Q` with error `error Q`, as in `Verifier.srKnowledgeSoundnessWith`. It
-returns the run of the named program `program` (`SRExtractor.RealizedBy`). On every input, every
+for every query budget `Q` with error `error Q`, as in `Verifier.srKnowledgeSoundnessWithExtractor`.
+It returns the run of the named program `program` (`SRExtractor.RealizedBy`). On every input, every
 completed path of `program stmt path view` costs at most `budget n stmt`, where `n` is the number
 of counted entries of the prover's public log (`SRExtractor.countedQueries`).
 
@@ -167,8 +167,8 @@ def Verifier.srKnowledgeSoundnessWithResources {ω : Type} [Add ω] [Zero ω] [L
     (E : SRExtractor ambient StmtIn protocol WitIn WitOut) (error : ℕ → ℝ≥0∞)
     (program : SRExtractor.Program ambient StmtIn protocol WitIn WitOut ω)
     (budget : ℕ → StmtIn → ω) : Prop :=
-  (∀ queryBound, V.srKnowledgeSoundnessWith world counts inputRelation outputRelation statement
-    witness readWitness E queryBound (error queryBound)) ∧
+  (∀ queryBound, V.srKnowledgeSoundnessWithExtractor world counts inputRelation outputRelation
+    statement witness readWitness E queryBound (error queryBound)) ∧
   E.RealizedBy program ∧
   ∀ stmt path view, (program stmt path view).CostWithin
     (fun x => SRExtractor.countedQueries counts x.2.1) (fun n => budget n stmt)
@@ -187,10 +187,10 @@ variable {V world counts} {ω : Type} {inputRelation : Set (StmtIn × WitIn)}
 
 /-- Forgetting the cost leaves state-restoration knowledge soundness for the same extractor at
 each query budget. -/
-theorem knowledgeSoundnessWith [Add ω] [Zero ω] [LE ω]
+theorem knowledgeSoundnessWithExtractor [Add ω] [Zero ω] [LE ω]
     (h : V.srKnowledgeSoundnessWithResources world counts inputRelation outputRelation statement
       witness readWitness E error program budget) (queryBound : ℕ) :
-    V.srKnowledgeSoundnessWith world counts inputRelation outputRelation statement witness
+    V.srKnowledgeSoundnessWithExtractor world counts inputRelation outputRelation statement witness
       readWitness E queryBound (error queryBound) :=
   h.1 queryBound
 
@@ -204,12 +204,12 @@ theorem knowledgeSoundness [Add ω] [Zero ω] [LE ω]
   ⟨E, h.1 queryBound⟩
 
 /-- One extractor works at every query budget. -/
-theorem exists_forall_knowledgeSoundnessWith [Add ω] [Zero ω] [LE ω]
+theorem exists_forall_knowledgeSoundnessWithExtractor [Add ω] [Zero ω] [LE ω]
     (h : V.srKnowledgeSoundnessWithResources world counts inputRelation outputRelation statement
       witness readWitness E error program budget) :
     ∃ E : SRExtractor ambient StmtIn protocol WitIn WitOut, ∀ queryBound,
-      V.srKnowledgeSoundnessWith world counts inputRelation outputRelation statement witness
-        readWitness E queryBound (error queryBound) :=
+      V.srKnowledgeSoundnessWithExtractor world counts inputRelation outputRelation statement
+        witness readWitness E queryBound (error queryBound) :=
   ⟨E, h.1⟩
 
 /-- The same extractor and program meet a larger error and a larger budget. -/
@@ -220,7 +220,7 @@ theorem mono [Add ω] [Zero ω] [Preorder ω]
     (hbudget : ∀ n stmt, budget n stmt ≤ budget' n stmt) :
     V.srKnowledgeSoundnessWithResources world counts inputRelation outputRelation statement
       witness readWitness E error' program budget' :=
-  ⟨fun queryBound => V.srKnowledgeSoundnessWith_mono world counts (h.1 queryBound) le_rfl
+  ⟨fun queryBound => V.srKnowledgeSoundnessWithExtractor_mono world counts (h.1 queryBound) le_rfl
       (herror queryBound),
     h.2.1, fun stmt path view => (h.2.2 stmt path view).mono fun n => hbudget n stmt⟩
 

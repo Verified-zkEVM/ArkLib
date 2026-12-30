@@ -56,10 +56,10 @@ returns zero, it is not non-adaptively sound with any error below 1.
 
 `AdversaryModel.soundness` states the bound for any adversary model.
 `Verifier.nonAdaptiveSoundness` and `OracleVerifier.nonAdaptiveSoundness` use the non-adaptive
-model. For plain verifiers, `Verifier.nonAdaptiveSoundnessUsing` and
-`Verifier.nonAdaptiveSoundnessWith` state the same bound with another interpretation of oracle
-queries, and `Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessUsing` shows that the two forms
-agree for the interpretation of the non-adaptive model.
+model. For plain verifiers, `Verifier.nonAdaptiveSoundnessWithRun` and
+`Verifier.nonAdaptiveSoundnessWithHandler` state the same bound with another interpretation of
+oracle queries, and `Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessWithRun` shows that the
+two forms agree for the interpretation of the non-adaptive model.
 `AdversaryModel.soundness_ofFamily_iff` recovers the per-statement bound for a family.
 `Verifier.nonAdaptiveSoundness_iff` and `OracleVerifier.nonAdaptiveSoundness_iff` recover the
 per-statement bound for their non-adaptive models.
@@ -126,7 +126,7 @@ probability semantics.
 For every prover output type `ProverOut`, every `stmt ∉ inputLanguage` and every prover, the run
 `V.run stmt prover` accepts with an output in `outputLanguage` with probability at most `ε`. A run
 that fails in `m` adds no mass to this event. -/
-def Verifier.nonAdaptiveSoundnessUsing {m : Type → Type v} [Monad m] [EvalDistSemantics m]
+def Verifier.nonAdaptiveSoundnessWithRun {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
     {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
@@ -138,20 +138,20 @@ def Verifier.nonAdaptiveSoundnessUsing {m : Type → Type v} [Monad m] [EvalDist
       Pr{let ⟨_, _, decision⟩ ← run (V.run stmt prover)}[
         ∃ stmtOut, decision = some stmtOut ∧ stmtOut ∈ outputLanguage] ≤ ε
 
-/-- `Verifier.nonAdaptiveSoundnessUsing` with the run's oracle queries answered by `handler`. -/
-abbrev Verifier.nonAdaptiveSoundnessWith {m : Type → Type v} [Monad m] [EvalDistSemantics m]
+/-- `Verifier.nonAdaptiveSoundnessWithRun` with the run's oracle queries answered by `handler`. -/
+abbrev Verifier.nonAdaptiveSoundnessWithHandler {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
     {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (handler : QueryImpl (ambient + challengeSpec plainRoles protocol) m)
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (ε : ℝ≥0∞) : Prop :=
-  V.nonAdaptiveSoundnessUsing (simulateQ handler) inputLanguage outputLanguage ε
+  V.nonAdaptiveSoundnessWithRun (simulateQ handler) inputLanguage outputLanguage ε
 
 /-- At the completed transcript `tr`, the verifier's decision accepts with an output in
 `outputLanguage` with positive probability. `impl` answers the ambient queries in `m` and `run`
 maps `m` into a monad with a probability semantics. -/
-def Verifier.validAcceptanceUsing {m : Type → Type v} {n : Type → Type v'}
+def Verifier.validAcceptanceWithRun {m : Type → Type v} {n : Type → Type v'}
     [Monad m] [Monad n] [EvalDistSemantics n]
     {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
     {StmtOut : Type}
@@ -163,15 +163,15 @@ def Verifier.validAcceptanceUsing {m : Type → Type v} {n : Type → Type v'}
       (V.verify stmt tr).run)}[
         ∃ stmtOut, decision = some stmtOut ∧ stmtOut ∈ outputLanguage]
 
-/-- `Verifier.validAcceptanceUsing` when `impl` already lands in a monad with a probability
+/-- `Verifier.validAcceptanceWithRun` when `impl` already lands in a monad with a probability
 semantics. -/
-def Verifier.validAcceptanceWith {m : Type → Type v} [Monad m] [EvalDistSemantics m]
+def Verifier.validAcceptanceWithHandler {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
     {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut) (impl : QueryImpl ambient m)
     (outputLanguage : Set StmtOut)
     (stmt : StmtIn) (tr : Transcript protocol) : Prop :=
-  V.validAcceptanceUsing impl (fun x => x) outputLanguage stmt tr
+  V.validAcceptanceWithRun impl (fun x => x) outputLanguage stmt tr
 
 /-- Non-adaptive soundness of a plain verifier against every prover: `AdversaryModel.soundness`
 for the non-adaptive model `V.nonAdaptiveModel oracle`, for every prover output type `ProverOut`.
@@ -216,10 +216,10 @@ theorem Verifier.nonAdaptiveSoundness_iff {ι : Type} {StmtIn : Type} {ambient :
   intro ProverOut
   exact AdversaryModel.soundness_ofFamily_iff
 
-/-- Non-adaptive soundness is equivalent to `nonAdaptiveSoundnessUsing` for the verifier lifted
+/-- Non-adaptive soundness is equivalent to `nonAdaptiveSoundnessWithRun` for the verifier lifted
 past the private coin slot, when the interpretation reassociates the run's queries before
 evaluating the experiment of the non-adaptive model. -/
-theorem Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessUsing {ι : Type} {StmtIn : Type}
+theorem Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessWithRun {ι : Type} {StmtIn : Type}
     {ambient : OracleSpec ι}
     {protocol : ProtocolSpec} {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
@@ -227,11 +227,11 @@ theorem Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessUsing {ι : Type} 
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (ε : ℝ≥0∞) :
     V.nonAdaptiveSoundness oracle inputLanguage outputLanguage ε ↔
-      (V.liftWorld (ambient := unifSpec + ambient) inferInstance).nonAdaptiveSoundnessUsing
+      (V.liftWorld (ambient := unifSpec + ambient) inferInstance).nonAdaptiveSoundnessWithRun
         (fun program => oracle.experiment program.reassocRight)
         inputLanguage outputLanguage ε := by
   rw [Verifier.nonAdaptiveSoundness_iff]
-  unfold Verifier.nonAdaptiveSoundnessUsing
+  unfold Verifier.nonAdaptiveSoundnessWithRun
   apply forall_congr'
   intro ProverOut
   let : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤
@@ -239,7 +239,7 @@ theorem Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessUsing {ι : Type} 
     Verifier.liftWorld_self, OracleComp.reassocRight]
 
 /-- Non-adaptive soundness bounds each prover that uses only the world oracle. -/
-theorem Verifier.nonAdaptiveSoundnessUsing_of_nonAdaptiveSoundness {ι : Type} {StmtIn : Type}
+theorem Verifier.nonAdaptiveSoundnessWithRun_of_nonAdaptiveSoundness {ι : Type} {StmtIn : Type}
     {ambient : OracleSpec ι}
     {protocol : ProtocolSpec} {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
@@ -247,7 +247,7 @@ theorem Verifier.nonAdaptiveSoundnessUsing_of_nonAdaptiveSoundness {ι : Type} {
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (ε : ℝ≥0∞)
     (h : V.nonAdaptiveSoundness oracle inputLanguage outputLanguage ε) :
-    V.nonAdaptiveSoundnessUsing (fun program => oracle.experiment (liftComp program _))
+    V.nonAdaptiveSoundnessWithRun (fun program => oracle.experiment (liftComp program _))
       inputLanguage outputLanguage ε := by
   intro ProverOut stmt hfalse p
   let : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤
@@ -304,17 +304,17 @@ theorem Verifier.validAcceptance_iff_support {ι σ : Type} {StmtIn : Type}
   · rintro ⟨state, t, final, hr, ht⟩
     exact ⟨state, some t, ⟨(some t, final), hr, rfl⟩, t, rfl, ht⟩
 
-/-- `validAcceptance` is `validAcceptanceUsing` run from some ambient state. -/
-theorem Verifier.validAcceptance_iff_validAcceptanceUsing {ι σ : Type} {StmtIn : Type}
+/-- `validAcceptance` is `validAcceptanceWithRun` run from some ambient state. -/
+theorem Verifier.validAcceptance_iff_validAcceptanceWithRun {ι σ : Type} {StmtIn : Type}
     {ambient : OracleSpec ι} {protocol : ProtocolSpec}
     {StmtOut : Type} (V : Verifier ambient protocol StmtIn StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp)) (stmt : StmtIn) (tr : Transcript
       protocol)
     (outputLanguage : Set StmtOut) :
     V.validAcceptance impl stmt tr outputLanguage ↔
-      ∃ state : σ, V.validAcceptanceUsing impl (fun x => x.run' state)
+      ∃ state : σ, V.validAcceptanceWithRun impl (fun x => x.run' state)
         outputLanguage stmt tr := by
-  unfold Verifier.validAcceptance Verifier.validAcceptanceUsing
+  unfold Verifier.validAcceptance Verifier.validAcceptanceWithRun
   dsimp only
   let : MeasurableSpace (Option StmtOut) := ⊤
   exact exists_congr fun state => by rw [prEvent_eq_evalDist_of_discrete]

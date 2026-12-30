@@ -499,7 +499,7 @@ theorem Verifier.liftContext_nonAdaptiveSoundness
       V.Compatible)
     (h : V.nonAdaptiveSoundness oracle innerLanguage innerOutputLanguage ε) :
     (V.liftContext lens).nonAdaptiveSoundness oracle outerLanguage outerOutputLanguage ε := by
-  rw [Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessUsing] at h ⊢
+  rw [Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessWithRun] at h ⊢
   intro ProverOut stmt hlang p
   have hlangI := hlens.proj_sound stmt hlang
   refine le_trans ?_ (h ProverOut (lens.proj stmt) hlangI p)

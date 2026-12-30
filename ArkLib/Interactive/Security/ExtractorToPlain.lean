@@ -36,7 +36,7 @@ which answers each plain challenge with the oracle challenge at the erased node.
   `protocol.toPlain` over `[]ₒ` whose output witness type is read at the oracle transcript is the
   translation of an oracle extractor.
 
-`OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_iff` and
+`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff` and
 `OracleVerifier.nonAdaptiveKnowledgeSoundness_iff` in `KnowledgeSoundness.lean` combine these facts.
 -/
 

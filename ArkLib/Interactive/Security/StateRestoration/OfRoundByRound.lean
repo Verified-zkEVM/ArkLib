@@ -175,7 +175,7 @@ def KnowledgeStateFunction.srExtractor
 
 /-- An extractor that agrees with the optional backwards extraction on valid acceptances
 achieves the state-restoration bound. -/
-private theorem srKnowledgeSoundnessWith_of_agreement (F : KState)
+private theorem srKnowledgeSoundnessWithExtractor_of_agreement (F : KState)
     (bounded : F.LocallyBounded (challengeQueryImpl plainRoles protocol) ε)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
     (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
@@ -190,8 +190,8 @@ private theorem srKnowledgeSoundnessWith_of_agreement (F : KState)
       V.validAcceptance world.impl obs.stmt tr {t | relOut obs.stmt tr t w} →
       answer obs out = F.extractAlong obs.stmt tr w)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
-    V.srKnowledgeSoundnessWith (Out := Out) world counts inputRelation outputRelation statement
-      witness readWitness E Q bound := by
+    V.srKnowledgeSoundnessWithExtractor (Out := Out) world counts inputRelation outputRelation
+      statement witness readWitness E Q bound := by
   intro adv
   let : MeasurableSpace (StmtIn × RunOutcome × Option WitIn) := ⊤
   refine ⟨V.srExtractionInterface_marginal world counts Q witness readWitness E adv, le_rfl, ?_⟩
@@ -247,17 +247,17 @@ private theorem srKnowledgeSoundnessWith_of_agreement (F : KState)
 state-restoration knowledge soundness at every budget `Q`. The error bound is `Q` times the
 supremum of the node errors plus the supremum of their sums along completion paths. The decoder
 must preserve the output relation on supported valid acceptances. -/
-theorem Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness (F : KState)
+theorem Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness (F : KState)
     (bounded : F.LocallyBounded (challengeQueryImpl plainRoles protocol) ε)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
     (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
       (t, w) ∈ outputRelation →
       ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧ relOut stmt tr t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (Q : ℕ) :
-    V.srKnowledgeSoundnessWith (Out := Out) world counts inputRelation outputRelation statement
-      witness readWitness (F.srExtractor decode) Q
+    V.srKnowledgeSoundnessWithExtractor (Out := Out) world counts inputRelation outputRelation
+      statement witness readWitness (F.srExtractor decode) Q
       (Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) := by
-  refine srKnowledgeSoundnessWith_of_agreement F bounded decode hrel (F.srExtractor decode)
+  refine srKnowledgeSoundnessWithExtractor_of_agreement F bounded decode hrel (F.srExtractor decode)
     (fun obs out => (decode obs.stmt obs.view.val
       (cast (congrArg (WitOut obs.stmt) obs.view.property.symm) out)).bind
         (F.extractAlong obs.stmt obs.view.val)) (fun _ _ => rfl) ?_ hcounts
@@ -270,7 +270,7 @@ theorem Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness (F : KState)
 with `f` on the statement and prover messages, the deterministic extractor using `f`
 certifies state-restoration knowledge soundness. At each budget `Q`, the error bound is
 `Q` times the supremum of the node errors plus the supremum of their sums along completion paths. -/
-theorem Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness_of_factors
+theorem Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness_of_factors
     (F : KState) (bounded : F.LocallyBounded (challengeQueryImpl plainRoles protocol) ε)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
     (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
@@ -281,10 +281,10 @@ theorem Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness_of_factors
       V.validAcceptance world.impl stmt tr {t | relOut stmt tr t w} →
       f stmt tr.path = F.extractAlong stmt tr w)
     (hcounts : ∀ key, counts (.inr (.inr key))) (Q : ℕ) :
-    V.srKnowledgeSoundnessWith (Out := Out) world counts inputRelation outputRelation statement
-      witness readWitness (.ofDeterministic fun stmt path _ => f stmt path) Q
+    V.srKnowledgeSoundnessWithExtractor (Out := Out) world counts inputRelation outputRelation
+      statement witness readWitness (.ofDeterministic fun stmt path _ => f stmt path) Q
       (Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) := by
-  refine srKnowledgeSoundnessWith_of_agreement F bounded decode hrel
+  refine srKnowledgeSoundnessWithExtractor_of_agreement F bounded decode hrel
     (.ofDeterministic fun stmt path _ => f stmt path)
     (fun obs _ => f obs.stmt obs.path) (fun _ _ => rfl) ?_ hcounts
   rintro ⟨stmt, _, ⟨tr, rfl⟩, _, _, _, _⟩ out w
@@ -308,7 +308,7 @@ theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness [Nonempty world.S
       readWitness Q bound := by
   obtain ⟨F, bounded⟩ := h
   exact ⟨F.srExtractor decode,
-    srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness F bounded decode hrel hcounts Q⟩
+    srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness F bounded decode hrel hcounts Q⟩
 
 /-- With at most `k` challenges on any path and error at most `e` per node, the SR knowledge
 error is at most `(Q + k) * e`. -/

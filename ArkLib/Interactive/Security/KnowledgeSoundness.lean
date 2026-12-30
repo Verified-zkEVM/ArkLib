@@ -55,12 +55,12 @@ model for oracle verifiers, so `OracleVerifier.knowledgeSoundness` is not define
   The probability of this event is at most `ε`.
 
 `AdversaryModel.knowledgeSoundness` chooses one extractor before the adversary.
-`AdversaryModel.knowledgeSoundnessWith` requires all three conditions for every adversary.
-`AdversaryModel.knowledgeSoundnessWith_mono` and `AdversaryModel.knowledgeSoundness_mono` keep
-both for every larger error.
+`AdversaryModel.knowledgeSoundnessWithExtractor` requires all three conditions for every adversary.
+`AdversaryModel.knowledgeSoundnessWithExtractor_mono` and `AdversaryModel.knowledgeSoundness_mono`
+keep both for every larger error.
 `AdversaryModel.ofFamily` and `ExtractionInterface.ofFamily` give the fixed-statement case.
-`AdversaryModel.knowledgeSoundnessWith_ofFamily_iff` recovers the per-statement bound from these
-constructors.
+`AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff` recovers the per-statement bound from
+these constructors.
 
 The model's outcome distribution and the extraction experiment are measures for the discrete
 measurable space `⊤` on the whole types `StmtIn × Outcome` and
@@ -112,7 +112,7 @@ a statement `stmt`, an outcome `obs` with a valid output, and no witness for `st
 extractor is at most `ε`. Both distributions are measures for the discrete measurable space `⊤`,
 so the bad event is measurable and the marginal condition compares every set of statement–outcome
 pairs. -/
-def AdversaryModel.knowledgeSoundnessWith {StmtIn WitIn Outcome StmtOut WitOut : Type}
+def AdversaryModel.knowledgeSoundnessWithExtractor {StmtIn WitIn Outcome StmtOut WitOut : Type}
     (M : AdversaryModel StmtIn Outcome) (inputRelation : Set (StmtIn × WitIn))
     (outputRelation : Set (StmtOut × WitOut))
     (J : StmtIn → OutputJudgement Outcome StmtOut WitOut)
@@ -126,7 +126,7 @@ def AdversaryModel.knowledgeSoundnessWith {StmtIn WitIn Outcome StmtOut WitOut :
       {⟨stmt, obs, extracted⟩ : StmtIn × Outcome × Option WitIn |
         (J stmt).valid outputRelation obs ∧ ∀ wit ∈ extracted, (stmt, wit) ∉ inputRelation} ≤ ε
 
-/-- One extractor from `I` must satisfy `AdversaryModel.knowledgeSoundnessWith` for every
+/-- One extractor from `I` must satisfy `AdversaryModel.knowledgeSoundnessWithExtractor` for every
 adversary, including the statements each adversary chooses. -/
 def AdversaryModel.knowledgeSoundness {StmtIn WitIn Outcome StmtOut WitOut : Type}
     (M : AdversaryModel StmtIn Outcome) (inputRelation : Set (StmtIn × WitIn))
@@ -134,7 +134,7 @@ def AdversaryModel.knowledgeSoundness {StmtIn WitIn Outcome StmtOut WitOut : Typ
     (J : StmtIn → OutputJudgement Outcome StmtOut WitOut)
     (I : ExtractionInterface M WitIn) (ε : ℝ≥0∞)
     (budget : ℝ≥0∞ := 0) : Prop :=
-  ∃ E : I.Ext, M.knowledgeSoundnessWith inputRelation outputRelation J I E ε budget
+  ∃ E : I.Ext, M.knowledgeSoundnessWithExtractor inputRelation outputRelation J I E ε budget
 
 section Mono
 
@@ -144,9 +144,10 @@ variable {StmtIn WitIn Outcome StmtOut WitOut : Type} {M : AdversaryModel StmtIn
   {ε ε' budget : ℝ≥0∞}
 
 /-- Knowledge soundness for one extractor with error `ε` holds with every larger error. -/
-theorem AdversaryModel.knowledgeSoundnessWith_mono {E : I.Ext}
-    (h : M.knowledgeSoundnessWith inputRelation outputRelation J I E ε budget) (hε : ε ≤ ε') :
-    M.knowledgeSoundnessWith inputRelation outputRelation J I E ε' budget :=
+theorem AdversaryModel.knowledgeSoundnessWithExtractor_mono {E : I.Ext}
+    (h : M.knowledgeSoundnessWithExtractor inputRelation outputRelation J I E ε budget)
+    (hε : ε ≤ ε') :
+    M.knowledgeSoundnessWithExtractor inputRelation outputRelation J I E ε' budget :=
   fun adv => ⟨(h adv).1, (h adv).2.1, (h adv).2.2.trans hε⟩
 
 /-- Knowledge soundness with error `ε` holds with every larger error. -/
@@ -154,14 +155,14 @@ theorem AdversaryModel.knowledgeSoundness_mono
     (h : M.knowledgeSoundness inputRelation outputRelation J I ε budget) (hε : ε ≤ ε') :
     M.knowledgeSoundness inputRelation outputRelation J I ε' budget :=
   let ⟨E, hE⟩ := h
-  ⟨E, knowledgeSoundnessWith_mono hE hε⟩
+  ⟨E, knowledgeSoundnessWithExtractor_mono hE hε⟩
 
 end Mono
 
 /-- In a tagged model, each extraction experiment must preserve its fixed-statement outcome
 distribution and satisfy the cost bound. The bad-event bound applies to each statement.
 -/
-theorem AdversaryModel.knowledgeSoundnessWith_ofFamily_iff
+theorem AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff
     {StmtIn WitIn Outcome StmtOut WitOut : Type}
     {Adv : StmtIn → Type w} {outcome : (stmt : StmtIn) → Adv stmt → Measure[⊤] Outcome}
     {mass_le_one : ∀ stmt adv, outcome stmt adv Set.univ ≤ 1}
@@ -171,7 +172,7 @@ theorem AdversaryModel.knowledgeSoundnessWith_ofFamily_iff
     {experiment : Ext → (stmt : StmtIn) → Adv stmt → Measure[⊤] (Outcome × Option WitIn)}
     {cost : Ext → (stmt : StmtIn) → Adv stmt → ℝ≥0∞}
     {E : Ext} {ε budget : ℝ≥0∞} :
-    (AdversaryModel.ofFamily Adv outcome mass_le_one).knowledgeSoundnessWith inputRelation
+    (AdversaryModel.ofFamily Adv outcome mass_le_one).knowledgeSoundnessWithExtractor inputRelation
       outputRelation J
       (ExtractionInterface.ofFamily Ext experiment cost) E ε budget ↔
     ∀ stmt (adv : Adv stmt),
@@ -211,7 +212,7 @@ variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
 
 /-- Non-adaptive knowledge soundness for a given straight-line extractor. Validity and extraction
 use the same witness decoder. -/
-abbrev Verifier.nonAdaptiveKnowledgeSoundnessWith
+abbrev Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × DecodedWit))
@@ -225,8 +226,8 @@ abbrev Verifier.nonAdaptiveKnowledgeSoundnessWith
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     Prop :=
-  AdversaryModel.knowledgeSoundnessWith _ inputRelation outputRelation (fun _ => D.judgement)
-    (nonAdaptiveStraightLine WitIn V oracle D embedding lawful injective) E ε
+  AdversaryModel.knowledgeSoundnessWithExtractor _ inputRelation outputRelation
+    (fun _ => D.judgement) (nonAdaptiveStraightLine WitIn V oracle D embedding lawful injective) E ε
 
 /-- Non-adaptive knowledge soundness with one straight-line extractor for every tagged prover.
 Validity and extraction use the same witness decoder. -/
@@ -260,8 +261,8 @@ its output oracles. A run of `V.toPlain` queries the challenge at a plain node, 
 node. The output decoder and the extractor read each plain transcript as an oracle transcript
 (`Extractor.OutputDecoder.toPlain`, `Extractor.OracleStraightLine.toPlain`).
 
-The lemmas `nonAdaptiveKnowledgeSoundnessWith_iff` and `nonAdaptiveKnowledgeSoundness_iff` state the
-non-adaptive notions for the extraction games of `V` itself
+The lemmas `nonAdaptiveKnowledgeSoundnessWithExtractor_iff` and `nonAdaptiveKnowledgeSoundness_iff`
+state the non-adaptive notions for the extraction games of `V` itself
 (`OracleVerifier.nonAdaptiveStraightLine`).
 -/
 
@@ -271,11 +272,11 @@ variable {protocol : OracleProtocolSpec} {StmtIn WitIn : Type} {StmtOut DecodedW
   {inputOracles outputOracles : OracleBundle} {ProverOut WitOut : OracleTranscript protocol → Type}
 
 /-- Non-adaptive knowledge soundness for a given straight-line oracle extractor:
-`Verifier.nonAdaptiveKnowledgeSoundnessWith` for `V.toPlain`, with the challenge at each plain node
-drawn by `oracle` at the erased node, and with the decoder and the extractor read on plain
-transcripts. Validity and extraction use the same witness decoder.
-`nonAdaptiveKnowledgeSoundnessWith_iff` states it for the extraction games of `V`. -/
-abbrev nonAdaptiveKnowledgeSoundnessWith
+`Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor` for `V.toPlain`, with the challenge at each
+plain node drawn by `oracle` at the erased node, and with the decoder and the extractor read on
+plain transcripts. Validity and extraction use the same witness decoder.
+`nonAdaptiveKnowledgeSoundnessWithExtractor_iff` states it for the extraction games of `V`. -/
+abbrev nonAdaptiveKnowledgeSoundnessWithExtractor
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
@@ -284,7 +285,7 @@ abbrev nonAdaptiveKnowledgeSoundnessWith
       (Output StmtOut outputOracles) DecodedWit)
     (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn WitOut)
     (ε : ℝ≥0∞) : Prop :=
-  V.toPlain.nonAdaptiveKnowledgeSoundnessWith
+  V.toPlain.nonAdaptiveKnowledgeSoundnessWithExtractor
     (oracle.route (OracleProtocolSpec.routeChallenges protocol)) inputRelation outputRelation
     D.toPlain E.toPlain ε
 
@@ -306,9 +307,9 @@ abbrev nonAdaptiveKnowledgeSoundness
     D.toPlain ε
 
 /-- Non-adaptive knowledge soundness of an oracle verifier for a given extractor is
-`AdversaryModel.knowledgeSoundnessWith` for the non-adaptive straight-line interface of `V`, whose
-extraction games run the oracle provers against `V`. -/
-theorem nonAdaptiveKnowledgeSoundnessWith_iff
+`AdversaryModel.knowledgeSoundnessWithExtractor` for the non-adaptive straight-line interface of
+`V`, whose extraction games run the oracle provers against `V`. -/
+theorem nonAdaptiveKnowledgeSoundnessWithExtractor_iff
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
@@ -317,13 +318,14 @@ theorem nonAdaptiveKnowledgeSoundnessWith_iff
       (Output StmtOut outputOracles) DecodedWit)
     (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn WitOut)
     (ε : ℝ≥0∞) :
-    V.nonAdaptiveKnowledgeSoundnessWith oracle inputRelation outputRelation D E ε ↔
-      AdversaryModel.knowledgeSoundnessWith _ inputRelation outputRelation (fun _ => D.judgement)
-        (V.nonAdaptiveStraightLine WitIn oracle D) E ε := by
-  simp only [nonAdaptiveKnowledgeSoundnessWith, Verifier.nonAdaptiveKnowledgeSoundnessWith,
+    V.nonAdaptiveKnowledgeSoundnessWithExtractor oracle inputRelation outputRelation D E ε ↔
+      AdversaryModel.knowledgeSoundnessWithExtractor _ inputRelation outputRelation
+        (fun _ => D.judgement) (V.nonAdaptiveStraightLine WitIn oracle D) E ε := by
+  simp only [nonAdaptiveKnowledgeSoundnessWithExtractor,
+    Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor,
     Interactive.nonAdaptiveStraightLine, Verifier.nonAdaptiveModel,
     OracleVerifier.nonAdaptiveStraightLine, OracleVerifier.nonAdaptiveModel,
-    AdversaryModel.knowledgeSoundnessWith_ofFamily_iff]
+    AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff]
   constructor
   · intro h stmt prover
     refine ⟨nonAdaptiveStraightLine_marginal WitIn V oracle D.reader E stmt prover, le_rfl, ?_⟩
@@ -356,11 +358,11 @@ theorem nonAdaptiveKnowledgeSoundness_iff
     obtain ⟨E', rfl⟩ := Extractor.OracleStraightLine.toPlain_surjective
       (protocol := protocol) (StmtIn := StmtIn × inputOracles.Data) (WitIn := WitIn)
       (WitOut := WitOut) E
-    exact ⟨E', (nonAdaptiveKnowledgeSoundnessWith_iff V oracle inputRelation outputRelation D E'
-      ε).mp hE⟩
+    exact ⟨E', (nonAdaptiveKnowledgeSoundnessWithExtractor_iff V oracle inputRelation outputRelation
+      D E' ε).mp hE⟩
   · rintro ⟨E, hE⟩
-    exact ⟨E.toPlain, (nonAdaptiveKnowledgeSoundnessWith_iff V oracle inputRelation outputRelation D
-      E ε).mpr hE⟩
+    exact ⟨E.toPlain, (nonAdaptiveKnowledgeSoundnessWithExtractor_iff V oracle inputRelation
+      outputRelation D E ε).mpr hE⟩
 
 end OracleVerifier
 
