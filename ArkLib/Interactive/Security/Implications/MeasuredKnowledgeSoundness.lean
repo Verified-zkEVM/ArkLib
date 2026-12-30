@@ -89,9 +89,9 @@ namespace MeasuredKnowledgeStateFunction
 variable {Kind : Type} [Finite Kind] {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
   {protocol : FreeM P Unit} {StmtIn WitIn : Type}
   {W : StmtIn → Generic.Transcript roles protocol → Type}
-  {WitOut : Generic.Transcript roles protocol → Type} {relIn : StmtIn → WitIn → Prop}
+  {DecodedWit : Type} {relIn : StmtIn → WitIn → Prop}
   {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop}
-  {decode : ∀ stmt tr, WitOut tr → Option (W stmt tr)}
+  {decode : ∀ stmt tr, DecodedWit → Option (W stmt tr)}
 
 /-- The program of the straight-line extractor of `M` at the statement `stmt` and the transcript
 `tr`. It runs `decodeProgram stmt tr` on the output witness, then the stage programs
@@ -112,7 +112,7 @@ theorem run_straightLineProgram
     (M : MeasuredKnowledgeStateFunction Kind roles protocol StmtIn W (fun _ => WitIn) relIn
       validOutput)
     (decodeProgram : ∀ stmt tr, BudgetedProgram (decode stmt tr) (Kind → ℕ)) (stmt : StmtIn)
-    (tr : Generic.Transcript roles protocol) (out : WitOut tr) :
+    (tr : Generic.Transcript roles protocol) (out : DecodedWit) :
     (M.straightLineProgram decodeProgram stmt tr).program.run out =
       (decode stmt tr out).bind (M.extractAlong stmt tr) :=
   ((M.straightLineProgram decodeProgram stmt tr).realizes out).symm
@@ -151,7 +151,7 @@ end MeasuredKnowledgeStateFunction
 section Plain
 
 variable {ι : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtIn StmtOut : Type}
-  {WitIn DecodedWit : Type} {ProverOut WitOut : Transcript protocol → Type}
+  {WitIn DecodedWit : Type} {ProverOut : Transcript protocol → Type}
   {W : StmtIn → Transcript protocol → Type} {Kind : Type} [Finite Kind]
 
 /-- The straight-line extractor of a measured knowledge state function `M` returns the run of
@@ -161,7 +161,7 @@ theorem MeasuredKnowledgeStateFunction.straightLineExtractor_realizedBy
     {validOutput : (stmt : StmtIn) → (tr : Transcript protocol) → W stmt tr → Prop}
     (M : MeasuredKnowledgeStateFunction Kind plainRoles protocol StmtIn W (fun _ => WitIn) relIn
       validOutput)
-    {decode : ∀ stmt tr, WitOut tr → Option (W stmt tr)}
+    {decode : ∀ stmt tr, DecodedWit → Option (W stmt tr)}
     (decodeProgram : ∀ stmt tr, BudgetedProgram (decode stmt tr) (Kind → ℕ)) :
     (M.straightLineExtractor (ambient := ambient) decode).RealizedBy
       fun stmt tr => (M.straightLineProgram decodeProgram stmt tr).program :=
@@ -192,13 +192,13 @@ bound. -/
 theorem Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing
     (M : MeasuredKState) (bounded : M.LocallyBounded draw ε)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
-    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       StmtOut DecodedWit)
-    (decode : ∀ stmt tr, WitOut tr → Option (W stmt tr))
+    (decode : ∀ stmt tr, DecodedWit → Option (W stmt tr))
     (decodeProgram : ∀ stmt tr, BudgetedProgram (decode stmt tr) (Kind → ℕ))
     (hrel : ∀ stmt tr (out : ProverOut tr) t w, V.validAcceptance world.impl stmt tr {t} →
       D.witness ⟨tr, out, some t⟩ t rfl = some w → (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (D.convert tr t w) = some d ∧ relOut stmt tr t d) :
+      ∃ d, decode stmt tr w = some d ∧ relOut stmt tr t d) :
     V.nonAdaptiveKnowledgeSoundnessWithResources (world.prod (.ofStateless draw)) inputRelation
       outputRelation D (M.straightLineExtractor decode)
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c)
@@ -216,13 +216,13 @@ holds with error `k • e`, the same extractor, program and budget. -/
 theorem Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing_uniform
     {e : ℝ≥0∞} {k : ℕ} (M : MeasuredKState) (bounded : M.LocallyBounded draw ε)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
-    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       StmtOut DecodedWit)
-    (decode : ∀ stmt tr, WitOut tr → Option (W stmt tr))
+    (decode : ∀ stmt tr, DecodedWit → Option (W stmt tr))
     (decodeProgram : ∀ stmt tr, BudgetedProgram (decode stmt tr) (Kind → ℕ))
     (hrel : ∀ stmt tr (out : ProverOut tr) t w, V.validAcceptance world.impl stmt tr {t} →
       D.witness ⟨tr, out, some t⟩ t rfl = some w → (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (D.convert tr t w) = some d ∧ relOut stmt tr t d)
+      ∃ d, decode stmt tr w = some d ∧ relOut stmt tr t d)
     (hε : ∀ c, ε c ≤ e) (hcount : ∀ path, (challengeNodesOn plainRoles protocol path).card ≤ k) :
     V.nonAdaptiveKnowledgeSoundnessWithResources (world.prod (.ofStateless draw)) inputRelation
       outputRelation D (M.straightLineExtractor decode) (k • e)
@@ -241,7 +241,7 @@ section Oracle
 
 variable {protocol : OracleProtocolSpec} {StmtIn StmtOut : Type}
   {inputOracles outputOracles : OracleBundle} {WitIn DecodedWit : Type}
-  {ProverOut WitOut : OracleTranscript protocol → Type}
+  {ProverOut : OracleTranscript protocol → Type}
   {W : StmtIn × inputOracles.Data → OracleTranscript protocol → Type} {Kind : Type} [Finite Kind]
 
 /-- The straight-line oracle extractor of a measured knowledge state function `M` returns the run
@@ -252,7 +252,7 @@ theorem MeasuredKnowledgeStateFunction.oracleStraightLineExtractor_realizedBy
       W stmt tr → Prop}
     (M : MeasuredKnowledgeStateFunction Kind oracleRoles protocol (StmtIn × inputOracles.Data) W
       (fun _ => WitIn) relIn validOutput)
-    {decode : ∀ stmt tr, WitOut tr → Option (W stmt tr)}
+    {decode : ∀ stmt tr, DecodedWit → Option (W stmt tr)}
     (decodeProgram : ∀ stmt tr, BudgetedProgram (decode stmt tr) (Kind → ℕ)) :
     (M.oracleStraightLineExtractor decode).RealizedBy
       fun stmt tr => (M.straightLineProgram decodeProgram stmt tr).program :=
@@ -286,12 +286,12 @@ theorem OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledg
     (M : MeasuredOracleKState) (bounded : M.LocallyBounded draw ε)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) (OracleVerifier.Output StmtOut outputOracles) DecodedWit)
-    (decode : ∀ stmt tr, WitOut tr → Option (W stmt tr))
+      (OracleVerifier.Output StmtOut outputOracles) DecodedWit)
+    (decode : ∀ stmt tr, DecodedWit → Option (W stmt tr))
     (decodeProgram : ∀ stmt tr, BudgetedProgram (decode stmt tr) (Kind → ℕ))
     (hrel : ∀ stmt tr (out : ProverOut tr) t w, V.validAcceptance stmt tr {t} →
       D.witness ⟨tr, out, some t⟩ t rfl = some w → (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (D.convert tr t w) = some d ∧ relOut stmt tr t d) :
+      ∃ d, decode stmt tr w = some d ∧ relOut stmt tr t d) :
     V.nonAdaptiveKnowledgeSoundnessWithResources (.ofStateless draw) inputRelation outputRelation D
       (M.oracleStraightLineExtractor decode)
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c)
@@ -313,12 +313,12 @@ theorem nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing
     {e : ℝ≥0∞} {k : ℕ} (M : MeasuredOracleKState) (bounded : M.LocallyBounded draw ε)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) (OracleVerifier.Output StmtOut outputOracles) DecodedWit)
-    (decode : ∀ stmt tr, WitOut tr → Option (W stmt tr))
+      (OracleVerifier.Output StmtOut outputOracles) DecodedWit)
+    (decode : ∀ stmt tr, DecodedWit → Option (W stmt tr))
     (decodeProgram : ∀ stmt tr, BudgetedProgram (decode stmt tr) (Kind → ℕ))
     (hrel : ∀ stmt tr (out : ProverOut tr) t w, V.validAcceptance stmt tr {t} →
       D.witness ⟨tr, out, some t⟩ t rfl = some w → (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (D.convert tr t w) = some d ∧ relOut stmt tr t d)
+      ∃ d, decode stmt tr w = some d ∧ relOut stmt tr t d)
     (hε : ∀ c, ε c ≤ e) (hcount : ∀ path, (challengeNodesOn oracleRoles protocol path).card ≤ k) :
     V.nonAdaptiveKnowledgeSoundnessWithResources (.ofStateless draw) inputRelation outputRelation D
       (M.oracleStraightLineExtractor decode) (k • e)

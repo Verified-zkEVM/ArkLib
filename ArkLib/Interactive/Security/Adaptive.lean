@@ -71,7 +71,7 @@ structure AdaptiveProver {ι : Type} (ambient : OracleSpec ι) (StmtIn : Type)
   prover : StmtIn → State → ProverStrategy (unifSpec + ambient) protocol ProverOut
 
 variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
-  {StmtIn : Type} {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut WitOut :
+  {StmtIn : Type} {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut :
     Transcript protocol → Type}
   {WitIn DecodedWit : Type}
 
@@ -112,8 +112,8 @@ reader at the chosen statement and prepends the chooser's world-query log to the
 for the extractor. -/
 def adaptiveExtractionGame
     (readOut : StmtIn → Extractor.OutputReader (roles := plainRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) (StmtOut := StmtOut))
-    (E : Extractor.StraightLine ambient protocol StmtIn WitIn WitOut)
+      (DecodedWit := DecodedWit) (StmtOut := StmtOut))
+    (E : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit)
     (adv : AdaptiveProver ambient StmtIn protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
@@ -121,7 +121,7 @@ def adaptiveExtractionGame
       (StmtIn × Outcome plainRoles protocol ProverOut StmtOut × Option WitIn) := do
   let ((stmt, state), chooseLog) ←
     (simulateQ QueryImpl.proverWithCoins adv.choose).withWorldQueryLog
-  let ext : Extractor.StraightLine ambient protocol StmtIn WitIn WitOut :=
+  let ext : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit :=
     fun x tr out proveLog verifyLog => E x tr out (chooseLog ++ proveLog) verifyLog
   Prod.mk stmt <$> extractionGame V (readOut stmt) ext stmt (adv.prover stmt state) embedding
 
@@ -129,8 +129,8 @@ def adaptiveExtractionGame
 extraction game. -/
 theorem adaptiveExtractionGame_of_choose_eq_pure
     (readOut : StmtIn → Extractor.OutputReader (roles := plainRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) (StmtOut := StmtOut))
-    (E : Extractor.StraightLine ambient protocol StmtIn WitIn WitOut)
+      (DecodedWit := DecodedWit) (StmtOut := StmtOut))
+    (E : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit)
     (adv : AdaptiveProver ambient StmtIn protocol ProverOut)
     (stmt : StmtIn) (state : adv.State) (h : adv.choose = pure (stmt, state))
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -255,22 +255,22 @@ noncomputable def adaptiveStraightLineOn {Adv : Type w}
     (world : StatefulOracle unifSpec ambient) (prover : Adv → AdaptiveProver ambient StmtIn
       protocol ProverOut)
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) StmtOut DecodedWit)
+      StmtOut DecodedWit)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     ExtractionInterface (V.adaptiveModelOn world prover embedding) WitIn where
-  Ext := ULift.{w} (Extractor.StraightLine ambient protocol StmtIn WitIn WitOut)
+  Ext := ULift.{w} (Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit)
   experiment E a :=
     letI : MeasurableSpace
       (StmtIn × Outcome plainRoles protocol ProverOut StmtOut × Option WitIn) := ⊤
     𝒟[(world.prod (.fresh _)).experiment
-      (V.adaptiveExtractionGame (fun stmt => (D stmt).reader) E.down (prover a) embedding)]
+      (V.adaptiveExtractionGame (fun stmt => (D stmt).witness) E.down (prover a) embedding)]
   cost _ _ := 0
 
 /-- Straight-line extraction for all adaptive provers with fresh challenges. -/
 noncomputable def adaptiveStraightLine (world : StatefulOracle unifSpec ambient)
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) StmtOut DecodedWit)
+      StmtOut DecodedWit)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     ExtractionInterface (V.adaptiveModel (ProverOut := ProverOut) world embedding) WitIn :=
@@ -281,8 +281,8 @@ outcome and extraction result equals the non-adaptive extraction distribution ta
 statement. -/
 theorem adaptiveStraightLineOn_ofProverStrategy_experiment (world : StatefulOracle unifSpec ambient)
     (readOut : StmtIn → Extractor.OutputReader (roles := plainRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) (StmtOut := StmtOut))
-    (E : Extractor.StraightLine ambient protocol StmtIn WitIn WitOut)
+      (DecodedWit := DecodedWit) (StmtOut := StmtOut))
+    (E : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit)
     (adv : Σ _ : StmtIn, ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
@@ -310,8 +310,8 @@ abbrev knowledgeSoundnessWithExtractor {Adv : Type w}
       protocol ProverOut)
     (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × DecodedWit))
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) StmtOut DecodedWit)
-    (E : Extractor.StraightLine ambient protocol StmtIn WitIn WitOut) (ε : ℝ≥0∞)
+      StmtOut DecodedWit)
+    (E : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit) (ε : ℝ≥0∞)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     Prop :=
@@ -327,7 +327,7 @@ abbrev knowledgeSoundness {Adv : Type w}
       protocol ProverOut)
     (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × DecodedWit))
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) StmtOut DecodedWit)
+      StmtOut DecodedWit)
     (ε : ℝ≥0∞)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
@@ -340,7 +340,7 @@ soundness at the given prover output type. Both notions choose an extractor befo
 theorem knowledgeSoundness_ofProverStrategy_iff_nonAdaptiveKnowledgeSoundness
     (world : StatefulOracle unifSpec ambient) (inputRelation : Set (StmtIn × WitIn))
     (outputRelation : Set (StmtOut × DecodedWit))
-    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       StmtOut DecodedWit)
     (ε : ℝ≥0∞)
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -357,7 +357,7 @@ theorem knowledgeSoundness_ofProverStrategy_iff_nonAdaptiveKnowledgeSoundness
     AdaptiveProver.ofProverStrategy (fun _ => D) embedding
   let nonAdaptive := nonAdaptiveStraightLine WitIn V (world.prod (.fresh _)) D
     embedding lawful injective
-  let Ext := Extractor.StraightLine ambient protocol StmtIn WitIn WitOut
+  let Ext := Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit
   change (∃ E : ULift Ext,
       AdversaryModel.knowledgeSoundnessWithExtractor _ inputRelation outputRelation
         (fun _ => D.judgement) adaptive E ε) ↔
@@ -372,7 +372,7 @@ theorem knowledgeSoundness_ofProverStrategy_iff_nonAdaptiveKnowledgeSoundness
   intro adv
   dsimp only [adaptive, nonAdaptive, adaptiveStraightLineOn, nonAdaptiveStraightLine,
     ExtractionInterface.ofFamily]
-  rw [V.adaptiveStraightLineOn_ofProverStrategy_experiment world (fun _ => D.reader) E adv
+  rw [V.adaptiveStraightLineOn_ofProverStrategy_experiment world (fun _ => D.witness) E adv
     embedding]
   rw [V.adaptiveModelOn_ofProverStrategy_outcome world adv embedding]
   rfl
@@ -388,7 +388,7 @@ a query, and the extractor then sees an empty chooser log. -/
 theorem nonAdaptiveKnowledgeSoundness_of_knowledgeSoundness
     {world : StatefulOracle unifSpec ambient} {inputRelation : Set (StmtIn × WitIn)}
     {outputRelation : Set (StmtOut × DecodedWit)}
-    {D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+    {D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       StmtOut DecodedWit}
     {ε : ℝ≥0∞} {embedding : verifierSpec ⊂ₒ ambient}
     (h : V.knowledgeSoundness world (fun a : AdaptiveProver ambient StmtIn protocol ProverOut => a)

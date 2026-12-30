@@ -328,7 +328,7 @@ def moves17 (tr : OracleTranscript (deferredSpec P17)) :
     ((Choreo.oracleReduction (acfy24Whir P17)).runOutcome cl word m8')).1
   let program := whirStraightLineProgram W17 (acfy24WhirBounds P17 cert17)
     (acfy24WhirErrors P17 cert17).mark (acfy24WhirSecurity P17 cert17 P17_secure).terminal
-    (WitOut := fun _ => Unit)
+    (DecodedWit := Unit)
   (decide (whirExtract W17 (acfy24WhirBounds P17 cert17) (cl, word) tr () = m8'),
     decide ((program (cl, word) tr).run () = some m8'))
 
@@ -553,10 +553,10 @@ def transcript : OracleTranscript (whirSpec (acfy24WhirSpec params)) :=
   let x := (claim, word)
   let extract := whirStraightLineExtractor (acfy24WhirSpec params) (acfy24WhirBounds params cert)
     (acfy24WhirErrors params cert).mark (acfy24WhirSecurity params cert secure).terminal
-    (WitOut := fun _ => Unit)
+    (DecodedWit := Unit)
   let program := whirStraightLineProgram (acfy24WhirSpec params) (acfy24WhirBounds params cert)
     (acfy24WhirErrors params cert).mark (acfy24WhirSecurity params cert secure).terminal
-    (WitOut := fun _ => Unit)
+    (DecodedWit := Unit)
   (decide (Id.run (simulateQ coins17 (extract x transcript ()).run) = some message),
     decide ((program x transcript).run () = some message))
 

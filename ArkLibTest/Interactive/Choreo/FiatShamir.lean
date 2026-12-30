@@ -100,8 +100,8 @@ theorem toy_srKnowledgeSoundness
     (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
     (hcounts : ∀ key, counts (.inr (.inr key))) (Q : ℕ) :
     (oracleVerifier (toy (F := F))).toPlain.srKnowledgeSoundness (Out := Payload)
-      (WitOut := fun _ _ => Unit) world counts {z | squareRel z.1 z.2} {z | z.1 ∈ outLang}
-      statement witness (fun _ _ _ _ => ()) Q ((Q + 1 : ℕ) * 0) :=
+      (DecodedWit := Unit) world counts {z | squareRel z.1 z.2} {z | z.1 ∈ outLang}
+      statement witness Q ((Q + 1 : ℕ) * 0) :=
   srKnowledgeSoundness_of_rbrKnowledgeSoundness (W := fun _ _ => Unit)
     (relOut := fun _ _ out _ => out ∈ outLang) _ world Q toy_rbrKnowledgeSoundness_uniform
     (fun _ _ _ => some ()) (fun _ _ _ _ _ hw => ⟨(), rfl, hw⟩) hcounts toy_error_le
@@ -118,7 +118,7 @@ theorem toy_fiatShamir_knowledgeSoundness
     (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
     (D : F × OracleBundle.empty.Data → Extractor.OutputDecoder
       (protocol := ProtocolSpec.narg (FreeM.Path (toyProtocolSpec F).toPlain)) (roles := plainRoles)
-      (ProverOut := ProverOut) (WitOut := fun _ => Unit)
+      (ProverOut := ProverOut)
       (OracleVerifier.Output (F × F) (Committed F)) Unit)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     NARG.Verifier.knowledgeSoundness (oracleVerifier (toy (F := F))).toPlain.fiatShamir
@@ -213,7 +213,7 @@ theorem sumcheck_fiatShamir_knowledgeSoundness
     {ProverOut : Transcript (ProtocolSpec.narg (FreeM.Path sumcheckTwo.toPlain)) → Type}
     (D : (ZMod 17 × Unit) × Input (ZMod 17) 1 2 → Extractor.OutputDecoder
       (protocol := ProtocolSpec.narg (FreeM.Path sumcheckTwo.toPlain)) (roles := plainRoles)
-      (ProverOut := ProverOut) (WitOut := fun _ => Unit)
+      (ProverOut := ProverOut)
       (OracleVerifier.Output (ZMod 17 × Unit) ((oracleSummand (ZMod 17) 1).Oracle 0)) Unit) :
     NARG.Verifier.knowledgeSoundness
       (oracleVerifier ((oracleSummand (ZMod 17) 1).sumcheck ![0, 1] 2)).toPlain.fiatShamir

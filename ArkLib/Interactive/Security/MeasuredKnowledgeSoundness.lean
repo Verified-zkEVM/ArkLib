@@ -99,21 +99,21 @@ namespace Extractor
 
 /-- A measured program for a deterministic straight-line extractor at each input statement
 `stmt` and transcript `tr`. The program computes an optional input witness from the extractor's
-output witness of type `WitOut tr`. The statement and the transcript select the program without
+output witness of type `DecodedWit`. The statement and the transcript select the program without
 charge. -/
 abbrev StraightLineProgram {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
     (protocol : FreeM P Unit) (StmtIn WitIn : Type)
-    (WitOut : Generic.Transcript roles protocol → Type) (ω : Type) : Type 1 :=
-  (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) →
-    MeasuredProgram (WitOut tr) (Option WitIn) ω
+    (DecodedWit : Type) (ω : Type) : Type 1 :=
+  StmtIn → Generic.Transcript roles protocol →
+    MeasuredProgram DecodedWit (Option WitIn) ω
 
 /-- The straight-line extractor `E` returns, as a pure computation, the run of `program stmt tr`
 on its output witness, for every statement, transcript and pair of query logs. Such an extractor
 draws no coins, makes no queries and ignores the logs. -/
 def StraightLine.RealizedBy {ι : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
-    {StmtIn WitIn : Type} {WitOut : Transcript protocol → Type} {ω : Type}
-    (E : StraightLine ambient protocol StmtIn WitIn WitOut)
-    (program : StraightLineProgram plainRoles protocol StmtIn WitIn WitOut ω) : Prop :=
+    {StmtIn WitIn : Type} {DecodedWit : Type} {ω : Type}
+    (E : StraightLine ambient protocol StmtIn WitIn DecodedWit)
+    (program : StraightLineProgram plainRoles protocol StmtIn WitIn DecodedWit ω) : Prop :=
   ∀ stmt tr out (proveLog verifyLog : QueryLog ambient),
     (E stmt tr out proveLog verifyLog).run = pure ((program stmt tr).run out)
 
@@ -121,9 +121,9 @@ def StraightLine.RealizedBy {ι : Type} {ambient : OracleSpec ι} {protocol : Pr
 `program stmt tr` on its output witness, for every statement and oracle transcript. Such an
 extractor draws no coins. -/
 def OracleStraightLine.RealizedBy {protocol : OracleProtocolSpec} {StmtIn WitIn : Type}
-    {WitOut : OracleTranscript protocol → Type} {ω : Type}
-    (E : OracleStraightLine protocol StmtIn WitIn WitOut)
-    (program : StraightLineProgram oracleRoles protocol StmtIn WitIn WitOut ω) : Prop :=
+    {DecodedWit : Type} {ω : Type}
+    (E : OracleStraightLine protocol StmtIn WitIn DecodedWit)
+    (program : StraightLineProgram oracleRoles protocol StmtIn WitIn DecodedWit ω) : Prop :=
   ∀ stmt tr out, (E stmt tr out).run = pure ((program stmt tr).run out)
 
 end Extractor
@@ -132,7 +132,7 @@ section NonAdaptivePlain
 
 variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
   {protocol : ProtocolSpec} {StmtIn WitIn : Type} {StmtOut DecodedWit : Type}
-  {ProverOut WitOut : Transcript protocol → Type} {ω : Type}
+  {ProverOut : Transcript protocol → Type} {ω : Type}
 
 /-- **Knowledge soundness with a measured extractor.** The straight-line extractor `E` makes `V`
 non-adaptively knowledge sound with error `ε`
@@ -151,10 +151,10 @@ def Verifier.nonAdaptiveKnowledgeSoundnessWithResources [Add ω] [Zero ω] [LE �
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × DecodedWit))
-    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       StmtOut DecodedWit)
-    (E : Extractor.StraightLine ambient protocol StmtIn WitIn WitOut) (ε : ℝ≥0∞)
-    (program : Extractor.StraightLineProgram plainRoles protocol StmtIn WitIn WitOut ω)
+    (E : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit) (ε : ℝ≥0∞)
+    (program : Extractor.StraightLineProgram plainRoles protocol StmtIn WitIn DecodedWit ω)
     (budget : StmtIn → Transcript protocol → ω)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
@@ -172,10 +172,10 @@ namespace Verifier.nonAdaptiveKnowledgeSoundnessWithResources
 variable {V : Verifier verifierSpec protocol StmtIn StmtOut}
   {oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol)}
   {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × DecodedWit)}
-  {D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+  {D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
     StmtOut DecodedWit}
-  {E : Extractor.StraightLine ambient protocol StmtIn WitIn WitOut} {ε : ℝ≥0∞}
-  {program : Extractor.StraightLineProgram plainRoles protocol StmtIn WitIn WitOut ω}
+  {E : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit} {ε : ℝ≥0∞}
+  {program : Extractor.StraightLineProgram plainRoles protocol StmtIn WitIn DecodedWit ω}
   {budget : StmtIn → Transcript protocol → ω} {embedding : verifierSpec ⊂ₒ ambient}
   {lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding}
   {injective : Function.Injective embedding.onQuery}
@@ -229,7 +229,7 @@ end NonAdaptivePlain
 namespace OracleVerifier
 
 variable {protocol : OracleProtocolSpec} {StmtIn WitIn : Type} {StmtOut DecodedWit : Type}
-  {inputOracles outputOracles : OracleBundle} {ProverOut WitOut : OracleTranscript protocol → Type}
+  {inputOracles outputOracles : OracleBundle} {ProverOut : OracleTranscript protocol → Type}
   {ω : Type}
 
 /-- **Knowledge soundness of an oracle verifier with a measured extractor.** The straight-line
@@ -247,12 +247,12 @@ def nonAdaptiveKnowledgeSoundnessWithResources [Add ω] [Zero ω] [LE ω]
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
     (outputRelation : Set (Output StmtOut outputOracles × DecodedWit))
-    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (Output StmtOut outputOracles) DecodedWit)
-    (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn WitOut)
+    (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn DecodedWit)
     (ε : ℝ≥0∞)
     (program : Extractor.StraightLineProgram oracleRoles protocol (StmtIn × inputOracles.Data)
-      WitIn WitOut ω)
+      WitIn DecodedWit ω)
     (budget : StmtIn × inputOracles.Data → OracleTranscript protocol → ω) : Prop :=
   V.nonAdaptiveKnowledgeSoundnessWithExtractor oracle inputRelation outputRelation D E ε ∧
     E.RealizedBy program ∧ ∀ stmt tr, (program stmt tr).CostAtMost (budget stmt tr)
@@ -263,12 +263,12 @@ variable {V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles}
   {oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol)}
   {inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn)}
   {outputRelation : Set (Output StmtOut outputOracles × DecodedWit)}
-  {D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+  {D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
     (Output StmtOut outputOracles) DecodedWit}
-  {E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn WitOut}
+  {E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn DecodedWit}
   {ε : ℝ≥0∞}
   {program : Extractor.StraightLineProgram oracleRoles protocol (StmtIn × inputOracles.Data)
-    WitIn WitOut ω}
+    WitIn DecodedWit ω}
   {budget : StmtIn × inputOracles.Data → OracleTranscript protocol → ω}
 
 /-- Knowledge soundness of an oracle verifier with a measured extractor gives its knowledge

@@ -32,9 +32,8 @@ which answers each plain challenge with the oracle challenge at the erased node.
   `classicalProverToPlain P`, with outcomes read through `ofPlainOutcome`.
 * `OracleVerifier.exists_evalDist_extractionGame_toPlain`: every plain prover has an oracle
   prover with the same relation between the two games.
-* `Extractor.OracleStraightLine.toPlain_surjective`: every plain straight-line extractor of
-  `protocol.toPlain` over `[]ₒ` whose output witness type is read at the oracle transcript is the
-  translation of an oracle extractor.
+* `Extractor.OracleStraightLine.toPlain_surjective` shows that every straight-line extractor of
+  `protocol.toPlain` over `[]ₒ` comes from an oracle extractor.
 
 `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff` and
 `OracleVerifier.nonAdaptiveKnowledgeSoundness_iff` in `KnowledgeSoundness.lean` combine these facts.
@@ -96,39 +95,34 @@ end OracleProtocolSpec
 
 namespace Extractor
 
-variable {protocol : OracleProtocolSpec} {ProverOut WitOut : OracleTranscript protocol → Type}
+variable {protocol : OracleProtocolSpec} {ProverOut : OracleTranscript protocol → Type}
 
 /-- An oracle output decoder read on plain transcripts and plain outcomes of `protocol.toPlain`. -/
 def OutputDecoder.toPlain {StmtOut DecodedWit : Type}
-    (D : OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+    (D : OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       StmtOut DecodedWit) :
     OutputDecoder (roles := plainRoles) (protocol := protocol.toPlain)
       (ProverOut := fun tr => ProverOut (protocol.ofPlainTranscript tr))
-      (WitOut := fun tr => WitOut (protocol.ofPlainTranscript tr)) StmtOut DecodedWit where
+      StmtOut DecodedWit where
   claim tr out := D.claim (protocol.ofPlainTranscript tr) out
   witness obs t h := D.witness (protocol.ofPlainOutcome obs) t h
-  convert tr t w := D.convert (protocol.ofPlainTranscript tr) t w
 
 /-- A straight-line oracle extractor read on plain transcripts of `protocol.toPlain`. It draws the
 same coins and ignores the two query logs, which are empty over `[]ₒ`. -/
-def OracleStraightLine.toPlain {StmtIn WitIn : Type}
-    (E : OracleStraightLine protocol StmtIn WitIn WitOut) :
-    StraightLine []ₒ protocol.toPlain StmtIn WitIn
-      (fun tr => WitOut (protocol.ofPlainTranscript tr)) :=
+def OracleStraightLine.toPlain {StmtIn WitIn DecodedWit : Type}
+    (E : OracleStraightLine protocol StmtIn WitIn DecodedWit) :
+    StraightLine []ₒ protocol.toPlain StmtIn WitIn DecodedWit :=
   fun stmt tr out _ _ => OptionT.mk (simulateQ
     (QueryImpl.ofLift unifSpec (OracleComp (unifSpec + []ₒ)))
     (E stmt (protocol.ofPlainTranscript tr) out).run)
 
 /-- The oracle extractor that runs a plain extractor on the plain transcript, with empty query
 logs and its coins alone. -/
-private def OracleStraightLine.ofPlain {StmtIn WitIn : Type}
-    (E : StraightLine []ₒ protocol.toPlain StmtIn WitIn
-      (fun tr => WitOut (protocol.ofPlainTranscript tr))) :
-    OracleStraightLine protocol StmtIn WitIn WitOut :=
+private def OracleStraightLine.ofPlain {StmtIn WitIn DecodedWit : Type}
+    (E : StraightLine []ₒ protocol.toPlain StmtIn WitIn DecodedWit) :
+    OracleStraightLine protocol StmtIn WitIn DecodedWit :=
   fun stmt tr out => OptionT.mk (simulateQ OracleProtocolSpec.coinsOfPlain
-    (E stmt (protocol.toPlainTranscript tr)
-      (cast (congrArg WitOut (protocol.ofPlainTranscript_toPlainTranscript tr).symm) out)
-      [] []).run)
+    (E stmt (protocol.toPlainTranscript tr) out [] []).run)
 
 private theorem queryLog_emptySpec_eq_nil (log : QueryLog ([]ₒ : OracleSpec PEmpty)) :
     log = [] := by
@@ -136,30 +130,21 @@ private theorem queryLog_emptySpec_eq_nil (log : QueryLog ([]ₒ : OracleSpec PE
   | nil => rfl
   | cons entry _ => exact entry.1.elim
 
-private theorem OracleStraightLine.toPlain_ofPlain {StmtIn WitIn : Type}
-    (E : StraightLine []ₒ protocol.toPlain StmtIn WitIn
-      (fun tr => WitOut (protocol.ofPlainTranscript tr))) :
+private theorem OracleStraightLine.toPlain_ofPlain {StmtIn WitIn DecodedWit : Type}
+    (E : StraightLine []ₒ protocol.toPlain StmtIn WitIn DecodedWit) :
     (OracleStraightLine.ofPlain E).toPlain = E := by
-  have key : ∀ (stmt : StmtIn) (a b : Transcript protocol.toPlain) (_ : a = b)
-      (x : WitOut (protocol.ofPlainTranscript a))
-      (hx : WitOut (protocol.ofPlainTranscript a) = WitOut (protocol.ofPlainTranscript b)),
-      E stmt b (cast hx x) [] [] = E stmt a x [] [] := by
-    intro stmt a b h
-    subst h
-    intro x hx
-    rfl
   funext stmt tr out proveLog verifyLog
   rw [queryLog_emptySpec_eq_nil proveLog, queryLog_emptySpec_eq_nil verifyLog]
   change OptionT.mk (simulateQ _ (simulateQ OracleProtocolSpec.coinsOfPlain _)) = _
   rw [OracleProtocolSpec.simulateQ_ofLift_simulateQ_coinsOfPlain]
-  exact congrArg OptionT.run
-    (key stmt tr _ (protocol.toPlainTranscript_ofPlainTranscript tr).symm out _)
+  rw [protocol.toPlainTranscript_ofPlainTranscript]
+  rfl
 
-/-- Every straight-line extractor of `protocol.toPlain` over `[]ₒ` whose output witness type is
-read at the oracle transcript is the translation of a straight-line oracle extractor. -/
-theorem OracleStraightLine.toPlain_surjective {StmtIn WitIn : Type} :
+/-- Every straight-line extractor of `protocol.toPlain` over `[]ₒ` comes from a
+straight-line oracle extractor. -/
+theorem OracleStraightLine.toPlain_surjective {StmtIn WitIn DecodedWit : Type} :
     Function.Surjective (OracleStraightLine.toPlain (protocol := protocol)
-      (StmtIn := StmtIn) (WitIn := WitIn) (WitOut := WitOut)) :=
+      (StmtIn := StmtIn) (WitIn := WitIn) (DecodedWit := DecodedWit)) :=
   fun E => ⟨OracleStraightLine.ofPlain E, OracleStraightLine.toPlain_ofPlain E⟩
 
 end Extractor
@@ -170,7 +155,7 @@ namespace OracleVerifier
 
 variable {protocol : OracleProtocolSpec}
   {StmtIn StmtOut : Type} {inputOracles outputOracles : OracleBundle}
-  {ProverOut WitOut : OracleTranscript protocol → Type} {WitIn : Type}
+  {ProverOut : OracleTranscript protocol → Type} {WitIn DecodedWit : Type}
 
 private theorem run_mapOutput_cast
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
@@ -207,8 +192,8 @@ outcomes read as oracle outcomes, is the oracle extraction game. -/
 private theorem map_simulateQ_extractionGame_toPlain
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (readOut : Extractor.OutputReader (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) (StmtOut := OracleVerifier.Output StmtOut outputOracles))
-    (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn WitOut)
+      (DecodedWit := DecodedWit) (StmtOut := OracleVerifier.Output StmtOut outputOracles))
+    (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn DecodedWit)
     (stmt : StmtIn × inputOracles.Data)
     (plainProver : ProverStrategy (unifSpec + []ₒ) protocol.toPlain
       (fun tr => ProverOut (protocol.ofPlainTranscript tr)))
@@ -218,12 +203,12 @@ private theorem map_simulateQ_extractionGame_toPlain
     (fun z => (protocol.ofPlainOutcome z.1, z.2)) <$>
         simulateQ (routeChallenges protocol).routeWithCoins
           (Interactive.extractionGame V.toPlain
-            (WitOut := fun tr => WitOut (protocol.ofPlainTranscript tr))
+            (DecodedWit := DecodedWit)
             (fun obs t h => readOut (protocol.ofPlainOutcome obs) t h) E.toPlain stmt
             plainProver) =
       V.extractionGame readOut E stmt prover := by
   have hgame : Interactive.extractionGame V.toPlain
-      (WitOut := fun tr => WitOut (protocol.ofPlainTranscript tr))
+      (DecodedWit := DecodedWit)
       (fun obs t h => readOut (protocol.ofPlainOutcome obs) t h) E.toPlain stmt plainProver =
       V.toPlain.runWithCoins stmt plainProver >>= fun obs => Prod.mk obs <$>
         (match h : obs.2.2 with
@@ -260,8 +245,8 @@ private theorem evalDist_extractionGame_toPlain_apply
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (readOut : Extractor.OutputReader (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) (StmtOut := OracleVerifier.Output StmtOut outputOracles))
-    (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn WitOut)
+      (DecodedWit := DecodedWit) (StmtOut := OracleVerifier.Output StmtOut outputOracles))
+    (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn DecodedWit)
     (stmt : StmtIn × inputOracles.Data)
     (plainProver : ProverStrategy (unifSpec + []ₒ) protocol.toPlain
       (fun tr => ProverOut (protocol.ofPlainTranscript tr)))
@@ -277,7 +262,7 @@ private theorem evalDist_extractionGame_toPlain_apply
       (Output StmtOut outputOracles) × Option WitIn) := ⊤
     𝒟[(oracle.route (routeChallenges protocol)).experiment
         (Interactive.extractionGame V.toPlain
-          (WitOut := fun tr => WitOut (protocol.ofPlainTranscript tr))
+          (DecodedWit := DecodedWit)
           (fun obs t h => readOut (protocol.ofPlainOutcome obs) t h) E.toPlain stmt
           plainProver)] ((fun z => (protocol.ofPlainOutcome z.1, z.2)) ⁻¹' S) =
       𝒟[oracle.experiment (V.extractionGame readOut E stmt prover)] S := by
@@ -300,8 +285,8 @@ theorem evalDist_extractionGame_classicalProverToPlain
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (readOut : Extractor.OutputReader (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) (StmtOut := OracleVerifier.Output StmtOut outputOracles))
-    (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn WitOut)
+      (DecodedWit := DecodedWit) (StmtOut := OracleVerifier.Output StmtOut outputOracles))
+    (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn DecodedWit)
     (stmt : StmtIn × inputOracles.Data)
     (prover : OracleProverStrategy unifSpec protocol ProverOut)
     (S : Set (Outcome oracleRoles protocol ProverOut (Output StmtOut outputOracles) ×
@@ -313,7 +298,7 @@ theorem evalDist_extractionGame_classicalProverToPlain
       (Output StmtOut outputOracles) × Option WitIn) := ⊤
     𝒟[(oracle.route (routeChallenges protocol)).experiment
         (Interactive.extractionGame V.toPlain
-          (WitOut := fun tr => WitOut (protocol.ofPlainTranscript tr))
+          (DecodedWit := DecodedWit)
           (fun obs t h => readOut (protocol.ofPlainOutcome obs) t h) E.toPlain stmt
           (protocol.classicalProverToPlain prover))]
         ((fun z => (protocol.ofPlainOutcome z.1, z.2)) ⁻¹' S) =
@@ -329,8 +314,8 @@ theorem exists_evalDist_extractionGame_toPlain
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (readOut : Extractor.OutputReader (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) (StmtOut := OracleVerifier.Output StmtOut outputOracles))
-    (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn WitOut)
+      (DecodedWit := DecodedWit) (StmtOut := OracleVerifier.Output StmtOut outputOracles))
+    (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn DecodedWit)
     (stmt : StmtIn × inputOracles.Data)
     (plainProver : ProverStrategy (unifSpec + []ₒ) protocol.toPlain
       (fun tr => ProverOut (protocol.ofPlainTranscript tr))) :
@@ -344,7 +329,7 @@ theorem exists_evalDist_extractionGame_toPlain
         (Output StmtOut outputOracles) × Option WitIn) := ⊤
       𝒟[(oracle.route (routeChallenges protocol)).experiment
           (Interactive.extractionGame V.toPlain
-            (WitOut := fun tr => WitOut (protocol.ofPlainTranscript tr))
+            (DecodedWit := DecodedWit)
             (fun obs t h => readOut (protocol.ofPlainOutcome obs) t h) E.toPlain stmt
             plainProver)]
           ((fun z => (protocol.ofPlainOutcome z.1, z.2)) ⁻¹' S) =

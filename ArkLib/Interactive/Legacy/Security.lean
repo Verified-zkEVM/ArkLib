@@ -421,20 +421,20 @@ theorem challengeMoveInvariant_extractor {κ : Type} {chal : OracleSpec κ}
 /-- The interaction-layer view of a legacy straight-line extractor. -/
 def liftExtractor (E : _root_.Extractor.StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec) :
     Interactive.Extractor.StraightLine oSpec (protocol pSpec) StmtIn WitIn
-      (fun _ => WitOut) :=
+      WitOut :=
   fun stmt tr w pl vl => E stmt w (decode pSpec tr) pl vl
 
 /-- The legacy view of an interaction-layer straight-line extractor on the plain tree. -/
 def lowerExtractor
     (E : Interactive.Extractor.StraightLine oSpec (protocol pSpec) StmtIn WitIn
-      (fun _ => WitOut)) :
+      WitOut) :
     _root_.Extractor.StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec :=
   fun stmt w tr pl vl => E stmt ((transcriptEquiv pSpec).symm tr) w pl vl
 
 /-- Lifting the legacy view of an interaction-layer extractor recovers the extractor. -/
 @[simp] theorem liftExtractor_lowerExtractor
     (E : Interactive.Extractor.StraightLine oSpec (protocol pSpec) StmtIn WitIn
-      (fun _ => WitOut)) :
+      WitOut) :
     liftExtractor (lowerExtractor E) = E := by
   funext stmt tr w pl vl
   simp only [liftExtractor, lowerExtractor, decode]
@@ -493,10 +493,9 @@ theorem runEq_knowledgeTail {σ κ₁ κ₂ : Type} {chal₁ : OracleSpec κ₁}
 and extraction. -/
 def knowledgeOutputDecoder :
     Interactive.Extractor.OutputDecoder (roles := plainRoles) (protocol := protocol pSpec)
-      (ProverOut := fun _ => StmtOut × WitOut) (WitOut := fun _ => WitOut) StmtOut WitOut where
+      (ProverOut := fun _ => StmtOut × WitOut) StmtOut WitOut where
   claim _ out := some out.1
   witness := Interactive.Extractor.OutputReader.ofPair
-  convert _ _ := id
 
 variable [∀ i, SampleableType (pSpec.Challenge i)]
 
@@ -580,7 +579,7 @@ theorem nonAdaptiveKnowledgeSoundnessWithExtractor_iff (world : StatefulOracle u
     exact le_of_eq_of_le hp (h stmt (embedProver P stmt aux)).2.2
   · intro h stmt adv
     have hm := nonAdaptiveStraightLine_marginal (ambient := oSpec) (verifierSpec := oSpec)
-      (ProverOut := fun _ => StmtOut × WitOut) (WitOut := fun _ => WitOut)
+      (ProverOut := fun _ => StmtOut × WitOut) (DecodedWit := WitOut)
       WitIn (embedVerifier V)
       (world.prod (.ofStateless
         (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))

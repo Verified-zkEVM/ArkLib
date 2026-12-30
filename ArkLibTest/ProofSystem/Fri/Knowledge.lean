@@ -403,7 +403,7 @@ private def inputChangedAtOne : ZMod 17 → ZMod 17 := changedAt [1] 0
 input word `v` and the transcript `tr`, with the output witness `Unit`. -/
 private def straightLine (v : ZMod 17 → ZMod 17)
     (tr : OracleTranscript (friProtocolSpec (ZMod 17) 3 1 2)) :=
-  friStraightLineProgram domain schedule scheduleFits 1 2 0 0 (WitOut := fun _ => Unit)
+  friStraightLineProgram domain schedule scheduleFits 1 2 0 0 (DecodedWit := Unit)
     (friInput v) tr
 
 -- On the honest words, and with the input word changed at `domain 1`, the program of the
@@ -567,9 +567,9 @@ example :
 this section, with the closed-form error `foldingError 0 + foldingError 1 + (7 / 8) ^ 8`, for every
 output decoder and the output relation `Set.univ`. Every execution path of the extractor's program
 costs at most `extractCostBound 3 schedule 1 1`. -/
-example {ProverOut WitOut : OracleTranscript (friProtocolSpec (ZMod 17) 3 1 8) → Type}
+example {ProverOut : OracleTranscript (friProtocolSpec (ZMod 17) 3 1 8) → Type}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) (OracleVerifier.Output (FinalStatement (ZMod 17) 1)
+      (OracleVerifier.Output (FinalStatement (ZMod 17) 1)
         (historySlot (ZMod 17) 1).bundle) Unit) :
     OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources
       (Choreo.oracleVerifier (fri domain schedule scheduleFits 1 8))
@@ -600,10 +600,9 @@ example {F : Type} (op : ArithmeticOp F) : totalCost (arithmeticCost op) = 1 := 
 
 /-- Change of cost model: the same extractor and error, with the sum of the prices over all nine
 kinds bounded by the total of `extractCostBound`. -/
-example {ProverOut WitOut : OracleTranscript (friProtocolSpec (ZMod 17) 3 1 8) → Type}
+example {ProverOut : OracleTranscript (friProtocolSpec (ZMod 17) 3 1 8) → Type}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) (OracleVerifier.Output (FinalStatement (ZMod 17) 1)
-        (historySlot (ZMod 17) 1).bundle) Unit) :
+      (OracleVerifier.Output (FinalStatement (ZMod 17) 1) (historySlot (ZMod 17) 1).bundle) Unit) :
     OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources
       (Choreo.oracleVerifier (fri domain schedule scheduleFits 1 8))
       (.ofStateless ⟨uniformDraw (friProtocolSpec (ZMod 17) 3 1 8)⟩)

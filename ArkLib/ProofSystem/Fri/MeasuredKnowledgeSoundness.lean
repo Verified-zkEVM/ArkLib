@@ -103,32 +103,32 @@ abbrev friStraightLineMeasured :
 the backward extraction of `friStraightLineMeasured` along the oracle transcript. On every input
 and transcript, it returns the polynomial that the guarded leaf `guardedExtract` computes from the
 final statement and the committed words. -/
-def friStraightLineExtractor {WitOut : OracleTranscript (friProtocolSpec F n k l) → Type} :
+def friStraightLineExtractor {DecodedWit : Type} :
     Extractor.OracleStraightLine (friProtocolSpec F n k l)
-      ((Fin 0 → F) × (historySlot F 0).bundle.Data) (CPolynomial F) WitOut :=
+      ((Fin 0 → F) × (historySlot F 0).bundle.Data) (CPolynomial F) DecodedWit :=
   (friStraightLineMeasured ω s hs d l θ δ).oracleStraightLineExtractor
-    fun _ tr (_ : WitOut tr) => some ()
+    fun _ _ (_ : DecodedWit) => some ()
 
 /-- **The program of the straight-line extractor of `fri`** at an input and an oracle transcript.
 It decodes the output witness to `()` without charge, then runs the stage programs
 `friMeasuredStages` along the transcript. -/
-def friStraightLineProgram {WitOut : OracleTranscript (friProtocolSpec F n k l) → Type} :
+def friStraightLineProgram {DecodedWit : Type} :
     Extractor.StraightLineProgram oracleRoles (friProtocolSpec F n k l)
-      ((Fin 0 → F) × (historySlot F 0).bundle.Data) (CPolynomial F) WitOut ArithmeticCost :=
+      ((Fin 0 → F) × (historySlot F 0).bundle.Data) (CPolynomial F) DecodedWit ArithmeticCost :=
   fun stmt tr => ((friStraightLineMeasured ω s hs d l θ δ).straightLineProgram
-    (decode := fun _ tr (_ : WitOut tr) => some ()) (fun _ _ => BudgetedProgram.ofFun _) stmt
+    (decode := fun _ _ (_ : DecodedWit) => some ()) (fun _ _ => BudgetedProgram.ofFun _) stmt
     tr).program
 
 /-- The program of the straight-line extractor of `fri` returns the extraction of
 `friKnowledgeStateFunction` along the transcript. -/
-theorem run_friStraightLineProgram {WitOut : OracleTranscript (friProtocolSpec F n k l) → Type}
+theorem run_friStraightLineProgram {DecodedWit : Type}
     (stmt : (Fin 0 → F) × (historySlot F 0).bundle.Data)
-    (tr : OracleTranscript (friProtocolSpec F n k l)) (out : WitOut tr) :
-    (friStraightLineProgram ω s hs d l θ δ (WitOut := WitOut) stmt tr).run out =
+    (tr : OracleTranscript (friProtocolSpec F n k l)) (out : DecodedWit) :
+    (friStraightLineProgram ω s hs d l θ δ (DecodedWit := DecodedWit) stmt tr).run out =
       (friKnowledgeStateFunction ω s hs d l θ δ fun _ (_ : Unit) => True).extractAlong stmt tr
         () :=
   MeasuredKnowledgeStateFunction.run_straightLineProgram (friStraightLineMeasured ω s hs d l θ δ)
-    (decode := fun _ tr (_ : WitOut tr) => some ()) (fun _ _ => BudgetedProgram.ofFun _) stmt tr
+    (decode := fun _ _ (_ : DecodedWit) => some ()) (fun _ _ => BudgetedProgram.ofFun _) stmt tr
     out
 
 /-! ### Knowledge soundness -/
@@ -149,11 +149,11 @@ The proof applies
 (`locallyBounded_friKnowledgeStateFunction`) and has stage bounds `0`, `0` and
 `extractCostBound n s d d` (`budgetAtMost_friMeasuredStages`). -/
 theorem fri_nonAdaptiveKnowledgeSoundnessWithResources
-    {ProverOut WitOut : OracleTranscript (friProtocolSpec F n k l) → Type} {DecodedWit : Type}
+    {ProverOut : OracleTranscript (friProtocolSpec F n k l) → Type} {DecodedWit : Type}
     (outputRelation :
       Set (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle × DecodedWit))
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle)
+      (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle)
       DecodedWit) :
     (oracleVerifier (fri ω s hs d l)).nonAdaptiveKnowledgeSoundnessWithResources
       (.ofStateless ⟨uniformDraw (friProtocolSpec F n k l)⟩)
@@ -168,7 +168,7 @@ theorem fri_nonAdaptiveKnowledgeSoundnessWithResources
     (inputRelation := {z | proximityRelation ω s d δ z.1 z.2}) (outputRelation := outputRelation)
     (relOut := fun _ _ _ _ => True) (friStraightLineMeasured ω s hs d l θ δ)
     (locallyBounded_friKnowledgeStateFunction ω s hs d l θ δ _)
-    (budgetAtMost_friMeasuredStages ω s hs d l θ δ _) D (fun _ tr (_ : WitOut tr) => some ())
+    (budgetAtMost_friMeasuredStages ω s hs d l θ δ _) D (fun _ _ (_ : DecodedWit) => some ())
     (fun _ _ => BudgetedProgram.ofFun _) fun _ _ _ _ _ _ _ _ => ⟨(), rfl, trivial⟩).mono
     le_rfl fun _ _ => le_of_eq (by simp [BudgetedProgram.ofFun])
 
@@ -177,11 +177,11 @@ theorem fri_nonAdaptiveKnowledgeSoundnessWithResources
 `∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`, the error of `fri_nonAdaptiveSoundness`,
 with the same extractor, program and budget. The bound is `sum_challengeNodesOn_friRbrError_le`. -/
 theorem fri_nonAdaptiveKnowledgeSoundnessWithResources_le
-    {ProverOut WitOut : OracleTranscript (friProtocolSpec F n k l) → Type} {DecodedWit : Type}
+    {ProverOut : OracleTranscript (friProtocolSpec F n k l) → Type} {DecodedWit : Type}
     (outputRelation :
       Set (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle × DecodedWit))
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle)
+      (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle)
       DecodedWit) :
     (oracleVerifier (fri ω s hs d l)).nonAdaptiveKnowledgeSoundnessWithResources
       (.ofStateless ⟨uniformDraw (friProtocolSpec F n k l)⟩)

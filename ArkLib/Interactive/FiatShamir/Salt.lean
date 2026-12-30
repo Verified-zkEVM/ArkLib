@@ -89,7 +89,7 @@ theorem Verifier.fiatShamir_soundness_ignoreSalt [Nonempty world.State] (Q : ℕ
     (V.rbrSoundness_ignoreSalt h) hcounts (fun c => hε c.unsalt)
     fun path => (card_challengeNodesOn_insertMessages path).trans_le (hcount _)
 
-variable {ProverOut WitOut : Transcript (ProtocolSpec.narg (Path (p.salt S))) → Type}
+variable {ProverOut : Transcript (ProtocolSpec.narg (Path (p.salt S))) → Type}
   {WitIn DecodedWit : Type} {outputRelation : Set (StmtOut × DecodedWit)}
 
 /-- **Fiat–Shamir knowledge soundness of a salted protocol, with the extractor.** Let `F` be a
@@ -105,7 +105,7 @@ already in the cache. -/
 theorem Verifier.fiatShamir_knowledgeSoundnessWithExtractor_ignoreSalt
     {inputRelation : Set (StmtIn × WitIn)}
     (D : StmtIn → Extractor.OutputDecoder (protocol := ProtocolSpec.narg (Path (p.salt S)))
-      (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut) StmtOut DecodedWit)
+      (roles := plainRoles) (ProverOut := ProverOut) StmtOut DecodedWit)
     {W : StmtIn → Transcript p → Type}
     {relOut : (stmt : StmtIn) → (tr : Transcript p) → StmtOut → W stmt tr → Prop}
     {ε : ChallengeNode plainRoles p → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
@@ -113,19 +113,18 @@ theorem Verifier.fiatShamir_knowledgeSoundnessWithExtractor_ignoreSalt
       (fun stmt wit => (stmt, wit) ∈ inputRelation)
       fun stmt tr w => V.validAcceptance world.impl stmt tr {t | relOut stmt tr t w})
     (bounded : F.LocallyBounded (challengeQueryImpl plainRoles p) ε)
-    (decode : ∀ stmt (tr : Transcript (p.salt S)), WitOut ⟨tr.path, ()⟩ →
+    (decode : ∀ stmt (tr : Transcript (p.salt S)), DecodedWit →
       Option (W stmt (Transcript.unsalt tr)))
     (hrel : ∀ stmt tr t w,
       (V.ignoreSalt S).validAcceptance world.impl stmt tr {out | out = t} →
       (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (FiatShamir.srReadOut D stmt tr.path t w) = some d ∧
+      ∃ d, decode stmt tr w = some d ∧
         relOut stmt (Transcript.unsalt tr) t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) (Q : ℕ) :
     NARG.Verifier.knowledgeSoundnessWithExtractor (V.ignoreSalt S).fiatShamir
       (world.prod (.cached _)) counts inputRelation outputRelation Q D
-      (F.srExtractorOfInserted (fun _ x => x)
-        (WitOut := fun _ path => WitOut ⟨path, ()⟩) decode).toNARG ((Q + k : ℕ) * e) := by
+      (F.srExtractorOfInserted (fun _ x => x) decode).toNARG ((Q + k : ℕ) * e) := by
   apply ((V.ignoreSalt S).fiatShamir_knowledgeSoundnessWithExtractor_iff_sr world counts Q
     inputRelation D _ _).mpr
   rw [SRExtractor.toSR_toNARG, ← F.srExtractor_ofInserted (S := S)
@@ -135,7 +134,6 @@ theorem Verifier.fiatShamir_knowledgeSoundnessWithExtractor_ignoreSalt
     (V := V.ignoreSalt S)
     (world := world) (inputRelation := inputRelation) (outputRelation := outputRelation)
     (statement := FiatShamir.srClaim D) (witness := FiatShamir.srWitness D)
-    (readWitness := FiatShamir.srReadOut D) (WitOut := fun _ path => WitOut ⟨path, ()⟩)
     _ (F.locallyBounded_ofInserted bounded _ _ ProtocolSpec.InsertBound.salt) decode hrel
     hcounts Q
   exact (V.ignoreSalt S).srKnowledgeSoundnessWithExtractor_mono world counts hs le_rfl
@@ -154,18 +152,18 @@ runs the extractor of `V` backwards along the transcript without salts. -/
 theorem Verifier.fiatShamir_knowledgeSoundness_ignoreSalt [Nonempty world.State]
     {inputRelation : Set (StmtIn × WitIn)}
     (D : StmtIn → Extractor.OutputDecoder (protocol := ProtocolSpec.narg (Path (p.salt S)))
-      (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut) StmtOut DecodedWit)
+      (roles := plainRoles) (ProverOut := ProverOut) StmtOut DecodedWit)
     {W : StmtIn → Transcript p → Type}
     {relOut : (stmt : StmtIn) → (tr : Transcript p) → StmtOut → W stmt tr → Prop}
     {ε : ChallengeNode plainRoles p → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
     (h : V.rbrKnowledgeSoundness world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
       relOut ε)
-    (decode : ∀ stmt (tr : Transcript (p.salt S)), WitOut ⟨tr.path, ()⟩ →
+    (decode : ∀ stmt (tr : Transcript (p.salt S)), DecodedWit →
       Option (W stmt (Transcript.unsalt tr)))
     (hrel : ∀ stmt tr t w,
       (V.ignoreSalt S).validAcceptance world.impl stmt tr {out | out = t} →
       (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (FiatShamir.srReadOut D stmt tr.path t w) = some d ∧
+      ∃ d, decode stmt tr w = some d ∧
         relOut stmt (Transcript.unsalt tr) t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) :

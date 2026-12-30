@@ -104,8 +104,8 @@ The non-adaptive definitions put the measurable structure `⊤` on the whole ext
 `StmtIn × Outcome × Option WitIn`. The prover's output family is `fun _ => StmtOut × WitOut`.
 The judgement from `knowledgeOutputDecoder` checks the verifier's statement with the prover's
 output witness, as the legacy bad event does, and the extractor reads that witness.
-`liftExtractor E` runs `E` on the decoded transcript, at the constant output witness family
-`fun _ => WitOut`, and `lowerExtractor` is its inverse, so the existential notions are also
+`liftExtractor E` runs `E` on the decoded transcript and passes it the decoded output witness of
+type `WitOut`, and `lowerExtractor` is its inverse, so the existential notions are also
 equivalent.
 
 Both layers' games end with the same phase, `knowledgeTail`: the logged verifier run, then the

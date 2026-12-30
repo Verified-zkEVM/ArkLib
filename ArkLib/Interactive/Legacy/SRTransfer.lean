@@ -101,19 +101,17 @@ variable {StmtIn W : Type} {protocol : ProtocolSpec} {Out : StmtIn → Path prot
 local notation "RunOutcome" => SROutcome []ₒ StmtIn protocol Out Bool
 local notation "AcceptRelation" => IP.acceptRelation
 local notation "witness" => (fun _ _ _ _ _ => some ())
-local notation "readWitness" => (fun _ _ _ => id)
 
 /-- For an empty-world Boolean verifier with unit output witness, keyed knowledge soundness
 with `E` at `Q` is equivalent to bounding the extraction failure probability by `ε` for
 every prover within `Q`. -/
 theorem srKnowledgeSoundnessWithExtractor_iff_program
-    (relation : Set (StmtIn × W)) (E : SRExtractor []ₒ StmtIn protocol W
-      (fun _ _ => Unit)) :
+    (relation : Set (StmtIn × W)) (E : SRExtractor []ₒ StmtIn protocol W Unit) :
     V.srKnowledgeSoundnessWithExtractor (Out := Out) srEmptyWorld counts relation
-      AcceptRelation SROutcome.verdict witness readWitness E Q ε ↔
+      AcceptRelation SROutcome.verdict witness E Q ε ↔
       ∀ adv : SRProver []ₒ StmtIn protocol Out, IsQueryBoundP adv counts Q →
         Pr{let z ← ((srEmptyWorld.prod (.cached _)).experiment
-          (srExtractionGame V witness readWitness E adv))}[
+          (srExtractionGame V witness E adv))}[
             relationKSFailEvent relation IP.acceptRelation (z.1, z.2.2, z.2.1.verdict, ())]
             ≤ ε := by
   let : MeasurableSpace (StmtIn × RunOutcome × Option W) := ⊤
@@ -121,7 +119,7 @@ theorem srKnowledgeSoundnessWithExtractor_iff_program
       let J : OutputJudgement RunOutcome Bool Unit :=
         SROutcome.outputJudgement SROutcome.verdict witness
       let p := (srEmptyWorld.prod (.cached _)).experiment
-        (srExtractionGame V witness readWitness E adv)
+        (srExtractionGame V witness E adv)
       𝒟[p] {z | J.valid AcceptRelation z.2.1 ∧
           ∀ wit ∈ z.2.2, (z.1, wit) ∉ relation} =
         Pr{let z ← p}[
@@ -146,7 +144,7 @@ theorem srKnowledgeSoundnessWithExtractor_iff_program
     rw [← same adv]
     exact (h ⟨adv, hAdv⟩).2.2
   · intro h adv
-    refine ⟨V.srExtractionInterface_marginal srEmptyWorld counts Q witness readWitness E adv,
+    refine ⟨V.srExtractionInterface_marginal srEmptyWorld counts Q witness E adv,
       le_rfl, ?_⟩
     exact (same adv.val).le.trans (h adv.val adv.property)
 
@@ -211,7 +209,7 @@ theorem srKnowledgeSoundnessWithExtractor_of_legacy
         IP.srKnowledgeSoundnessFailureProb init relation V E P ≤ ε) :
     (embedSaltedVerifier Salt V).srKnowledgeSoundnessWithExtractor (Out := Out)
       srEmptyWorld (srCounts StmtIn Salt pSpec) relation AcceptRelation
-      SROutcome.verdict (fun _ _ _ _ _ => some ()) (fun _ _ _ => id) (embedSRExtractor E) Q ε := by
+      SROutcome.verdict (fun _ _ _ _ _ => some ()) (embedSRExtractor E) Q ε := by
   apply (srKnowledgeSoundnessWithExtractor_iff_program _ _ _ _ relation (embedSRExtractor E)).mpr
   intro adv hAdv
   rw [srKnowledgeFailure_eq_legacy init hInit]
@@ -230,7 +228,7 @@ theorem srKnowledgeSoundnessWithExtractor_of_legacyReduction
       init IP.emptyImpl relation IP.acceptRelation V E.toReduction legacyCounts Q ε) :
     (embedSaltedVerifier Salt V).srKnowledgeSoundnessWithExtractor (Out := Out)
       srEmptyWorld (srCounts StmtIn Salt pSpec) relation AcceptRelation
-      SROutcome.verdict (fun _ _ _ _ _ => some ()) (fun _ _ _ => id) (embedSRExtractor E) Q ε := by
+      SROutcome.verdict (fun _ _ _ _ _ => some ()) (embedSRExtractor E) Q ε := by
   apply srKnowledgeSoundnessWithExtractor_of_legacy init hInit V relation E Q ε
   intro P hP
   apply h P.toReduction
@@ -249,7 +247,7 @@ theorem srKnowledgeSoundness_of_legacy
           IP.srKnowledgeSoundnessFailureProb init relation V E P ≤ ε) :
     (embedSaltedVerifier Salt V).srKnowledgeSoundness (Out := Out)
       srEmptyWorld (srCounts StmtIn Salt pSpec) relation AcceptRelation
-      SROutcome.verdict (fun _ _ _ _ _ => some ()) (fun _ _ _ => id) Q ε := by
+      SROutcome.verdict (fun _ _ _ _ _ => some ()) Q ε := by
   obtain ⟨E, hE⟩ := h
   exact ⟨embedSRExtractor E,
     srKnowledgeSoundnessWithExtractor_of_legacy init hInit V relation E Q ε hE⟩
@@ -265,10 +263,10 @@ theorem srKnowledgeSoundness_uniform_of_legacy
       ∀ Q (P : IP.SRProver StmtIn pSpec (Salt := Salt)),
         P.IsQueryBoundP (publicQuerySelector legacyCounts) Q →
           IP.srKnowledgeSoundnessFailureProb init relation V E P ≤ error Q) :
-    ∃ E : SRExtractor []ₒ StmtIn Tree W (fun _ _ => Unit), ∀ Q,
+    ∃ E : SRExtractor []ₒ StmtIn Tree W Unit, ∀ Q,
       (embedSaltedVerifier Salt V).srKnowledgeSoundnessWithExtractor (Out := Out)
         srEmptyWorld (srCounts StmtIn Salt pSpec) relation AcceptRelation
-        SROutcome.verdict (fun _ _ _ _ _ => some ()) (fun _ _ _ => id) E Q (error Q) := by
+        SROutcome.verdict (fun _ _ _ _ _ => some ()) E Q (error Q) := by
   obtain ⟨E, hE⟩ := h
   exact ⟨embedSRExtractor E, fun Q =>
     srKnowledgeSoundnessWithExtractor_of_legacy init hInit V relation E Q _ (hE Q)⟩

@@ -1073,10 +1073,9 @@ oracle supplies them, and the adversary cannot choose them as part of a prefix.
     an output in the output language is at most \(\epsilon\).
 
     The adversary's output carries a payload. An optional \textbf{payload reader} reads a decoded
-    output witness from the payload, the accepted output and the completed view, and a map
-    \texttt{readWitness} converts a decoded witness into the extractor's input type. A
-    \textbf{state-restoration extractor} is straight line: it receives the input statement, the
-    selected path, the completed view, the converted witness and both public query logs, and it
+    output witness from the payload, the accepted output and the completed view.
+    A straight-line \textbf{state-restoration extractor} receives the input statement, the
+    selected path, the completed view, the decoded witness and both public query logs. It
     may draw private coins and query the world and the challenge oracle, sharing their state with
     the game. A verifier has \textbf{state-restoration knowledge soundness} error \(\epsilon\)
     at budget \(Q\) if some extractor works for every adversary with budget \(Q\): extraction
@@ -1165,20 +1164,20 @@ oracle supplies them, and the adversary cannot choose them as part of a prefix.
     through the root extraction map, a witness in the input relation; and a valid terminal witness
     yields, through the leaf map, a true state at the leaf.
 
-    Suppose also that a \textbf{terminal decoder} maps the converted witness of
+    Suppose also that a \textbf{terminal decoder} maps the decoded witness of
     \Cref{def:interaction_sr_notions} to an optional terminal witness, and that it is compatible
     with the output relation: for every input statement \(z\), every transcript \(\tau\), every
     output \(t\) that the verifier, from some world state, can accept on \(z\) and \(\tau\),
-    and every external witness \(w\) with \((t, w)\) in the output relation, decoding
-    \(\texttt{readWitness}(w)\) succeeds and gives a terminal witness related to \(t\) by the
+    and every witness \(w\) with \((t, w)\) in the output relation, the decoder succeeds
+    on \(w\) and gives a terminal witness related to \(t\) by the
     terminal relation. The condition covers every such \(w\), not only the witnesses that the
     payload reader returns. The theorem needs it. Take a verifier with no challenges that accepts,
     an empty input relation, an empty terminal relation and a knowledge state that is false
     everywhere. The other conditions hold and the bound is zero, yet extraction fails with
     probability one against an adversary whose output lies in a nonempty output relation.
     Consider adversaries that make at most \(Q\) challenge-oracle queries, counted as in
-    \Cref{def:sr_experiment}. Then the completed-view extractor, which decodes the converted
-    witness and runs the named backward maps along the completed transcript, gives
+    \Cref{def:sr_experiment}. Then the completed-view extractor, which applies the terminal
+    decoder to the output witness and runs the backward maps along the transcript, gives
     state-restoration knowledge soundness at every budget \(Q\) with error
     \begin{equation*}
         Q \cdot \sup_c \epsilon_c + \sup_{\text{paths } p} \sum_{c \text{ on } p} \epsilon_c .

@@ -78,9 +78,8 @@ labeled permutation fingerprint for a uniform pair
 * `Plonk.plonkError ix`: the node error of PLONK, `0` for round 1 and then
   `plonkAfterWitnessError ix`.
 * `Plonk.plonkExtractor ix`: the straight-line extractor that returns the wire table of round 1.
-* `Plonk.plonkDecoder ix`, `Plonk.plonkOutputRelation`: the output decoder and the output relation
-  of PLONK. On acceptance, `plonkDecoder ix` returns the unit witness, and `plonkOutputRelation`
-  imposes no further condition.
+* PLONK uses `Extractor.OutputDecoder.unit` to read `()` on acceptance. The output relation
+  `Plonk.plonkOutputRelation` imposes no further condition.
 * `Plonk.hasUniformChallenges_plonkProtocolSpec`: the challenges of PLONK are uniform.
 
 ## Main statements
@@ -101,8 +100,6 @@ labeled permutation fingerprint for a uniform pair
   whose extractor returns the wire table of round 1, `tr.1`.
 * `Plonk.plonk_rbrKnowledgeSoundness`: round-by-round knowledge soundness from
   `wireRelation ix`.
-* `Plonk.plonkDecoder_judgement_valid_iff`: an outcome of PLONK decodes to a valid output exactly
-  when the verifier accepts.
 * `Plonk.nonAdaptiveKnowledgeSoundnessWithExtractor_of_extractAlong`: knowledge soundness of a PLONK
   verifier with error `(7N - 3) / |F|`, from a locally bounded state function whose extractor is a
   fixed function `e stmt tr` of the statement and the transcript.
@@ -520,39 +517,12 @@ section StraightLine
 returns the wire table `tr.1` of round 1. It ignores the prover's output and draws no coins. -/
 def plonkExtractor :
     Extractor.OracleStraightLine (plonkProtocolSpec ix) ((Fin ix.ℓ → F) × OracleBundle.empty.Data)
-      (Wires ix) (fun _ => Unit) :=
+      (Wires ix) Unit :=
   fun _ tr _ => OptionT.mk (pure (some tr.1))
-
-/-- **The output decoder of PLONK** (D20, section 6.3). The verifier outputs `()` with no oracle,
-and the prover outputs `()`. The decoder reads no claim, reads the output witness `()` from every
-accepted run, and converts it to `()`. -/
-def plonkDecoder :
-    Extractor.OutputDecoder (roles := oracleRoles) («protocol» := plonkProtocolSpec ix)
-      (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit)
-      (OracleVerifier.Output Unit OracleBundle.empty) Unit where
-  claim _ _ := none
-  witness _ _ _ := some ()
-  convert _ _ _ := ()
 
 /-- **The output relation of PLONK**: every output pair. The verifier's check is the only
 condition on an accepted run. -/
 def plonkOutputRelation : Set (OracleVerifier.Output Unit OracleBundle.empty × Unit) := Set.univ
-
-omit [DecidableEq F] in
-/-- **A PLONK output is valid exactly when the verifier accepts.** An outcome `obs` of `plonk ix`
-decodes to a valid output of `plonkOutputRelation` exactly when its verdict `obs.2.2` is `some`.
-The knowledge theorems below therefore bound the probability that the verifier accepts while the
-extracted wire table fails the input relation. -/
-theorem plonkDecoder_judgement_valid_iff
-    (obs : Outcome oracleRoles (plonkProtocolSpec ix) (fun _ => Unit)
-      (OracleVerifier.Output Unit OracleBundle.empty)) :
-    (plonkDecoder ix).judgement.valid plonkOutputRelation obs ↔ obs.2.2.isSome := by
-  constructor
-  · rintro ⟨stmt, h, -⟩
-    exact Option.isSome_iff_exists.2 ⟨stmt, h⟩
-  · intro h
-    obtain ⟨stmt, hs⟩ := Option.isSome_iff_exists.1 h
-    exact ⟨stmt, hs, (), rfl, Set.mem_univ _⟩
 
 variable [Fintype F] [SampleableType F]
 
@@ -561,7 +531,7 @@ omit [DecidableEq F] in
 Let `V` be a verifier of the protocol spec of PLONK, and let `K` be a knowledge state function of
 `V` from `inputRelation` that is locally bounded with the error `plonkError ix`. Suppose that
 backward extraction with `K` along every full transcript `tr` returns `e stmt tr`. Then the
-extractor that returns `e stmt tr` makes `V` knowledge sound with the decoder `plonkDecoder ix`, the
+extractor that returns `e stmt tr` makes `V` knowledge sound with the unit decoder, the
 output relation `plonkOutputRelation` and the error `(7N - 3) / |F|`.
 
 The proof applies
@@ -580,13 +550,14 @@ theorem nonAdaptiveKnowledgeSoundnessWithExtractor_of_extractAlong {WitIn : Type
     (e : (Fin ix.ℓ → F) × OracleBundle.empty.Data → OracleTranscript (plonkProtocolSpec ix) → WitIn)
     (hext : ∀ stmt tr, K.extractAlong stmt tr () = some (e stmt tr)) :
     V.nonAdaptiveKnowledgeSoundnessWithExtractor (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
-      inputRelation plonkOutputRelation (plonkDecoder ix)
+      inputRelation plonkOutputRelation (Extractor.OutputDecoder.unit (ProverOut := fun _ => Unit))
       (fun stmt tr _ => OptionT.mk (pure (some (e stmt tr))))
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) := by
   have h := OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing
     (outputRelation := plonkOutputRelation) (relOut := fun _ _ out (_ : Unit) => out ∈ Set.univ)
-    K hK (plonkDecoder ix) (fun _ _ _ => some ()) fun _ _ _ _ _ _ _ _ => ⟨(), rfl, trivial⟩
-  have hE : K.oracleStraightLineExtractor (WitOut := fun _ => Unit) (fun _ _ _ => some ()) =
+    K hK (Extractor.OutputDecoder.unit (ProverOut := fun _ => Unit))
+    (fun _ _ _ => some ()) fun _ _ _ _ _ _ _ _ => ⟨(), rfl, trivial⟩
+  have hE : K.oracleStraightLineExtractor (DecodedWit := Unit) (fun _ _ _ => some ()) =
       fun stmt tr _ => OptionT.mk (pure (some (e stmt tr))) := by
     funext stmt tr out
     simp only [KnowledgeStateFunction.oracleStraightLineExtractor, Option.bind_some, hext]
@@ -606,7 +577,8 @@ sum of the node errors along each path. -/
 theorem plonk_nonAdaptiveKnowledgeSoundnessWithExtractor :
     (oracleVerifier (plonk ix)).nonAdaptiveKnowledgeSoundnessWithExtractor
       (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
-      {q | wireRelation ix q.1 q.2} plonkOutputRelation (plonkDecoder ix) (plonkExtractor ix)
+      {q | wireRelation ix q.1 q.2} plonkOutputRelation
+      (Extractor.OutputDecoder.unit (ProverOut := fun _ => Unit)) (plonkExtractor ix)
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) := by
   obtain ⟨K, hK, hext⟩ := plonk_extractAlong ix
   exact nonAdaptiveKnowledgeSoundnessWithExtractor_of_extractAlong ix K hK (fun _ tr => tr.1) hext
@@ -617,7 +589,8 @@ challenges are uniform (D20, section 6.2). It forgets the extractor of
 theorem plonk_nonAdaptiveKnowledgeSoundness :
     (oracleVerifier (plonk ix)).nonAdaptiveKnowledgeSoundness
       (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
-      {q | wireRelation ix q.1 q.2} plonkOutputRelation (plonkDecoder ix)
+      {q | wireRelation ix q.1 q.2} plonkOutputRelation
+      (Extractor.OutputDecoder.unit (ProverOut := fun _ => Unit))
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=
   (OracleVerifier.nonAdaptiveKnowledgeSoundness_iff _ _ _ _ _ _).mpr
     ⟨_, (OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff _ _ _ _ _ _ _).mp

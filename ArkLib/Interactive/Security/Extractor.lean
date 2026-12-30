@@ -255,81 +255,91 @@ theorem Verifier.runWithLog_fst {ι : Type} {StmtIn : Type} {ambient : OracleSpe
 
 namespace Extractor
 
-/-- A straight-line extractor. It receives the input statement, the transcript `tr`, the
-prover's output witness of type `WitOut tr`, the prover's query log and the verifier's query log.
-It can draw private coins, query the world and return failure. It receives only the data from
-the completed run. -/
+/-- A straight-line extractor. It receives the input statement, the transcript, the decoded
+output witness of type `DecodedWit`, the prover's query log and the verifier's query log. It can
+draw private coins, query the world and return failure. It receives only the data from the
+completed run. -/
 abbrev StraightLine {ι : Type} (ambient : OracleSpec ι) (protocol : ProtocolSpec)
-    (StmtIn WitIn : Type) (WitOut : Transcript protocol → Type) :=
-  (stmt : StmtIn) → (tr : Transcript protocol) → WitOut tr → QueryLog ambient → QueryLog
-    ambient →
+    (StmtIn WitIn DecodedWit : Type) :=
+  StmtIn → Transcript protocol → DecodedWit → QueryLog ambient → QueryLog ambient →
     OptionT (OracleComp (unifSpec + ambient)) WitIn
 
 /-- A straight-line extractor that does not see the query logs: it receives the input
-statement, the transcript `tr` and the prover's output witness of type `WitOut tr`. -/
+statement, the transcript and the decoded output witness of type `DecodedWit`. -/
 abbrev TranscriptOnly {ι : Type} (ambient : OracleSpec ι) (protocol : ProtocolSpec)
-    (StmtIn WitIn : Type) (WitOut : Transcript protocol → Type) :=
-  (stmt : StmtIn) → (tr : Transcript protocol) → WitOut tr →
-    OptionT (OracleComp (unifSpec + ambient)) WitIn
+    (StmtIn WitIn DecodedWit : Type) :=
+  StmtIn → Transcript protocol → DecodedWit → OptionT (OracleComp (unifSpec + ambient)) WitIn
 
 /-- A transcript-only extractor as a straight-line extractor that ignores the logs. -/
 def TranscriptOnly.withLogs {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol :
     ProtocolSpec}
-    {WitIn : Type} {WitOut : Transcript protocol → Type}
-    (E : TranscriptOnly ambient protocol StmtIn WitIn WitOut) :
-    StraightLine ambient protocol StmtIn WitIn WitOut := fun stmt tr out _ _ => E stmt tr out
+    {WitIn DecodedWit : Type}
+    (E : TranscriptOnly ambient protocol StmtIn WitIn DecodedWit) :
+    StraightLine ambient protocol StmtIn WitIn DecodedWit := fun stmt tr out _ _ => E stmt tr out
 
 end Extractor
 
 /-- An output witness reader takes the outcome, the accepted statement and its acceptance proof.
-It returns an optional witness in the extractor's input type at the outcome's transcript. -/
+It returns an optional decoded output witness of type `DecodedWit`. -/
 abbrev Extractor.OutputReader {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
-    {protocol : FreeM P PUnit} {ProverOut WitOut : Generic.Transcript roles protocol → Type}
-    {StmtOut : Type} :=
-  ∀ (obs : Outcome roles protocol ProverOut StmtOut) t, obs.2.2 = some t → Option (WitOut obs.1)
+    {protocol : FreeM P PUnit} {ProverOut : Generic.Transcript roles protocol → Type}
+    {StmtOut DecodedWit : Type} :=
+  ∀ (obs : Outcome roles protocol ProverOut StmtOut) t, obs.2.2 = some t → Option DecodedWit
 
 /-- Read the witness in the second component of the prover's output. -/
 def Extractor.OutputReader.ofPair {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
-    {protocol : FreeM P PUnit} {Claim WitOut : Generic.Transcript roles protocol → Type}
-    {StmtOut : Type} :
-    OutputReader (ProverOut := fun tr => Claim tr × WitOut tr) (WitOut := WitOut)
-      (StmtOut := StmtOut) :=
+    {protocol : FreeM P PUnit} {Claim : Generic.Transcript roles protocol → Type}
+    {StmtOut DecodedWit : Type} :
+    OutputReader (ProverOut := fun tr => Claim tr × DecodedWit) (StmtOut := StmtOut)
+      (DecodedWit := DecodedWit) :=
   fun obs _ _ => some obs.2.1.2
 
-/-- A decoder reads an optional prover claim and an optional output witness of type
-`DecodedWit` for the statement the verifier accepts. It converts a decoded witness to the
-extractor's input type. -/
+/-- An output decoder reads two things from a run. `claim` reads the prover's optional claimed
+output statement; only completeness (`OutputJudgement.honest`) uses it. `witness` reads an
+optional output witness of type `DecodedWit` for the statement the verifier accepts. Extractors
+and output relations both take the decoded witness as it is. -/
 structure Extractor.OutputDecoder {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
-    {protocol : FreeM P PUnit} {ProverOut WitOut : Generic.Transcript roles protocol → Type}
+    {protocol : FreeM P PUnit} {ProverOut : Generic.Transcript roles protocol → Type}
     (StmtOut DecodedWit : Type) where
   /-- Read the prover's claimed output statement, if present. -/
   claim : ∀ tr, ProverOut tr → Option StmtOut
   /-- Decode the prover's witness for the statement accepted by the verifier. -/
   witness : ∀ (obs : Outcome roles protocol ProverOut StmtOut) t, obs.2.2 = some t →
     Option DecodedWit
-  /-- Convert a decoded witness to the extractor's input type at the transcript. -/
-  convert : (tr : Generic.Transcript roles protocol) → StmtOut → DecodedWit → WitOut tr
+
+/-- The decoder for a protocol whose output witness carries no data. It reads no claim and
+decodes the witness `()` from every accepted run. -/
+def Extractor.OutputDecoder.unit {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
+    {protocol : FreeM P PUnit} {ProverOut : Generic.Transcript roles protocol → Type}
+    {StmtOut : Type} :
+    OutputDecoder (roles := roles) (protocol := protocol) (ProverOut := ProverOut) StmtOut
+      Unit where
+  claim _ _ := none
+  witness _ _ _ := some ()
 
 /-- Build an outcome judgement from the verifier verdict and the decoder's claim and witness
 readers. -/
 def Extractor.OutputDecoder.judgement {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
-    {protocol : FreeM P PUnit} {ProverOut WitOut : Generic.Transcript roles protocol → Type}
+    {protocol : FreeM P PUnit} {ProverOut : Generic.Transcript roles protocol → Type}
     {StmtOut DecodedWit : Type}
-    (D : OutputDecoder (roles := roles) (ProverOut := ProverOut) (WitOut := WitOut)
-      StmtOut DecodedWit) :
+    (D : OutputDecoder (roles := roles) (ProverOut := ProverOut) StmtOut DecodedWit) :
     OutputJudgement (Outcome roles protocol ProverOut StmtOut) StmtOut DecodedWit :=
   OutputJudgement.ofOutcome D.claim D.witness
 
-/-- Decode an output witness for the accepted statement and convert it to the extractor's
-input type if decoding succeeds. -/
-def Extractor.OutputDecoder.reader {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
-    {protocol : FreeM P PUnit} {ProverOut WitOut : Generic.Transcript roles protocol → Type}
-    {StmtOut DecodedWit : Type}
-    (D : OutputDecoder (roles := roles) (ProverOut := ProverOut) (WitOut := WitOut)
-      StmtOut DecodedWit) :
-    OutputReader (roles := roles) (ProverOut := ProverOut) (WitOut := WitOut)
-      (StmtOut := StmtOut) :=
-  fun obs t h => (D.witness obs t h).map (D.convert obs.1 t)
+/-- For the universal output relation, the unit decoder judges an outcome valid exactly when
+the verifier accepts. -/
+theorem Extractor.OutputDecoder.unit_judgement_valid_univ_iff {P : PFunctor.{uA, 0}}
+    {roles : PFunctor.Lens P rolePoly} {protocol : FreeM P PUnit}
+    {ProverOut : Generic.Transcript roles protocol → Type} {StmtOut : Type}
+    (obs : Outcome roles protocol ProverOut StmtOut) :
+    (OutputDecoder.unit (ProverOut := ProverOut)).judgement.valid Set.univ obs ↔
+      obs.2.2.isSome := by
+  constructor
+  · rintro ⟨stmt, h, -⟩
+    exact Option.isSome_iff_exists.2 ⟨stmt, h⟩
+  · intro h
+    obtain ⟨stmt, hs⟩ := Option.isSome_iff_exists.1 h
+    exact ⟨stmt, hs, (), rfl, Set.mem_univ _⟩
 
 /-- Run `V` with logging and return the outcome with the optional input witness. After acceptance
 and successful decoding, give `E` the transcript, decoded output witness and both world query logs.
@@ -337,11 +347,11 @@ The input witness is `none` if the verifier rejects, decoding fails or extractio
 def extractionGame {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ} {protocol : ProtocolSpec}
     {StmtOut : Type}
-    {ProverOut WitOut : Transcript protocol → Type} {WitIn : Type}
+    {ProverOut : Transcript protocol → Type} {WitIn DecodedWit : Type}
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (readOut : Extractor.OutputReader (roles := plainRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) (StmtOut := StmtOut))
-    (E : Extractor.StraightLine ambient protocol StmtIn WitIn WitOut)
+      (StmtOut := StmtOut) (DecodedWit := DecodedWit))
+    (E : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit)
     (stmt : StmtIn) (prover : ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
@@ -360,11 +370,11 @@ extraction result comes from `E` on the decoded witness and some logs. -/
 theorem mem_support_extractionGame {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ} {protocol : ProtocolSpec}
     {StmtOut : Type}
-    {ProverOut WitOut : Transcript protocol → Type} {WitIn : Type}
+    {ProverOut : Transcript protocol → Type} {WitIn DecodedWit : Type}
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (readOut : Extractor.OutputReader (roles := plainRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) (StmtOut := StmtOut))
-    (E : Extractor.StraightLine ambient protocol StmtIn WitIn WitOut)
+      (StmtOut := StmtOut) (DecodedWit := DecodedWit))
+    (E : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit)
     (stmt : StmtIn) (prover : ProverStrategy (unifSpec + ambient) protocol ProverOut)
     {z : Outcome plainRoles protocol ProverOut StmtOut × Option WitIn}
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -418,13 +428,13 @@ The extractor resumes from the joint oracle state, including updates from challe
 It can draw private coins and query the world. The interface assigns cost `0`. -/
 noncomputable def nonAdaptiveStraightLine {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
-    {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut WitOut : Transcript
+    {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut : Transcript
       protocol → Type}
     (WitIn : Type)
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     {DecodedWit : Type}
-    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       StmtOut DecodedWit)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
@@ -434,21 +444,21 @@ noncomputable def nonAdaptiveStraightLine {ι κ : Type} {StmtIn : Type} {ambien
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     ExtractionInterface (V.nonAdaptiveModel (ProverOut := ProverOut) oracle embedding lawful
       injective) WitIn :=
-  ExtractionInterface.ofFamily (Extractor.StraightLine ambient protocol StmtIn WitIn WitOut)
+  ExtractionInterface.ofFamily (Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit)
     (fun E stmt adv =>
       letI : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut × Option WitIn) := ⊤
-      𝒟[oracle.experiment (extractionGame V D.reader E stmt adv embedding)]) (fun _ _ _ => 0)
+      𝒟[oracle.experiment (extractionGame V D.witness E stmt adv embedding)]) (fun _ _ _ => 0)
 
 /-- The tagged non-adaptive interface for straight-line extractors that ignore the logs. -/
 noncomputable def nonAdaptiveTranscriptOnly {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
-    {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut WitOut : Transcript
+    {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut : Transcript
       protocol → Type}
     (WitIn : Type)
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     {DecodedWit : Type}
-    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       StmtOut DecodedWit)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
@@ -458,10 +468,10 @@ noncomputable def nonAdaptiveTranscriptOnly {ι κ : Type} {StmtIn : Type} {ambi
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     ExtractionInterface (V.nonAdaptiveModel (ProverOut := ProverOut) oracle embedding lawful
       injective) WitIn :=
-  ExtractionInterface.ofFamily (Extractor.TranscriptOnly ambient protocol StmtIn WitIn WitOut)
+  ExtractionInterface.ofFamily (Extractor.TranscriptOnly ambient protocol StmtIn WitIn DecodedWit)
     (fun E stmt adv =>
       letI : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut × Option WitIn) := ⊤
-      𝒟[oracle.experiment (extractionGame V D.reader E.withLogs stmt adv embedding)])
+      𝒟[oracle.experiment (extractionGame V D.witness E.withLogs stmt adv embedding)])
     (fun _ _ _ => 0)
 
 /-- Once a stage has produced its result, discarding the output and final state of a later
@@ -481,14 +491,14 @@ theorem run'_bind_map_const {ι σ α γ : Type} {β : α → Type} {spec : Orac
 its outcome marginal. The extractor queries the ambient oracle only after the outcome is fixed. -/
 theorem nonAdaptiveStraightLine_marginal {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
-    {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut WitOut : Transcript
+    {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut : Transcript
       protocol → Type}
-    (WitIn : Type)
+    {DecodedWit : Type} (WitIn : Type)
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     (readOut : Extractor.OutputReader (roles := plainRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) (StmtOut := StmtOut))
-    (E : Extractor.StraightLine ambient protocol StmtIn WitIn WitOut)
+      (StmtOut := StmtOut) (DecodedWit := DecodedWit))
+    (E : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit)
     (stmt : StmtIn) (adv : ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
@@ -526,14 +536,14 @@ theorem nonAdaptiveStraightLine_marginal {ι κ : Type} {StmtIn : Type} {ambient
 as its outcome marginal. -/
 theorem nonAdaptiveTranscriptOnly_marginal {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
-    {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut WitOut : Transcript
+    {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut : Transcript
       protocol → Type}
-    (WitIn : Type)
+    {DecodedWit : Type} (WitIn : Type)
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     (readOut : Extractor.OutputReader (roles := plainRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) (StmtOut := StmtOut))
-    (E : Extractor.TranscriptOnly ambient protocol StmtIn WitIn WitOut)
+      (StmtOut := StmtOut) (DecodedWit := DecodedWit))
+    (E : Extractor.TranscriptOnly ambient protocol StmtIn WitIn DecodedWit)
     (stmt : StmtIn) (adv : ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
@@ -549,15 +559,15 @@ distribution of the statement and outcome. -/
 theorem nonAdaptiveStraightLine_marginal_tagged {ι κ : Type} {StmtIn : Type}
     {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
-    {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut WitOut : Transcript
+    {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut : Transcript
       protocol → Type}
     (WitIn : Type)
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     {DecodedWit : Type}
-    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       StmtOut DecodedWit)
-    (E : Extractor.StraightLine ambient protocol StmtIn WitIn WitOut)
+    (E : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit)
     (adv : Σ _ : StmtIn, ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
@@ -571,22 +581,22 @@ theorem nonAdaptiveStraightLine_marginal_tagged {ι κ : Type} {StmtIn : Type}
   rcases adv with ⟨stmt, p⟩
   simpa only [nonAdaptiveStraightLine, Verifier.nonAdaptiveModel,
     ExtractionInterface.ofFamily_marginal_iff] using
-    nonAdaptiveStraightLine_marginal WitIn V oracle D.reader E stmt p embedding
+    nonAdaptiveStraightLine_marginal WitIn V oracle D.witness E stmt p embedding
 
 /-- The non-adaptive transcript-only extraction experiment preserves the tagged adversary's joint
 distribution of the statement and outcome. -/
 theorem nonAdaptiveTranscriptOnly_marginal_tagged {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec
     ι}
     {verifierSpec : OracleSpec κ}
-    {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut WitOut : Transcript
+    {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut : Transcript
       protocol → Type}
     (WitIn : Type)
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     {DecodedWit : Type}
-    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       StmtOut DecodedWit)
-    (E : Extractor.TranscriptOnly ambient protocol StmtIn WitIn WitOut)
+    (E : Extractor.TranscriptOnly ambient protocol StmtIn WitIn DecodedWit)
     (adv : Σ _ : StmtIn, ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
@@ -725,14 +735,14 @@ end OracleVerifier
 
 namespace Extractor
 
-/-- `Extractor.StraightLine` for an oracle protocol. The transcript `tr` includes the prover's
-oracle messages, and the input statement is a pair `(x, d)` with the input oracle data. The
-extractor can draw private coins and return failure (`none`). An oracle verifier queries only its
-input and message oracles, whose values the extractor already reads, so there is no query log to
-pass. -/
-abbrev OracleStraightLine (protocol : OracleProtocolSpec) (StmtIn WitIn : Type)
-    (WitOut : OracleTranscript protocol → Type) :=
-  (stmt : StmtIn) → (tr : OracleTranscript protocol) → WitOut tr → OptionT ProbComp WitIn
+/-- `Extractor.StraightLine` for an oracle protocol. The extractor receives the input statement,
+the transcript and the decoded output witness of type `DecodedWit`. The transcript includes the
+prover's oracle messages, and the input statement is a pair `(x, d)` with the input oracle data.
+The extractor can draw private coins and return failure (`none`). An oracle verifier queries only
+its input and message oracles, whose values the extractor already reads, so there is no query log
+to pass. -/
+abbrev OracleStraightLine (protocol : OracleProtocolSpec) (StmtIn WitIn DecodedWit : Type) :=
+  StmtIn → OracleTranscript protocol → DecodedWit → OptionT ProbComp WitIn
 
 end Extractor
 
@@ -740,7 +750,7 @@ namespace OracleVerifier
 variable {StmtIn : Type} {protocol : OracleProtocolSpec}
   {StmtOut : Type} {inputOracles : OracleBundle}
   {outputOracles : OracleBundle}
-  {ProverOut WitOut : OracleTranscript protocol → Type}
+  {ProverOut : OracleTranscript protocol → Type} {DecodedWit : Type}
 
 /-- `extractionGame` for an oracle verifier. The run is `OracleVerifier.run` on the input
 `(stmt.1, stmt.2)`. After an accepted run, the game decodes the prover's output witness and passes
@@ -748,9 +758,8 @@ it to the extractor with the transcript. -/
 def extractionGame (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     {WitIn : Type}
     (readOut : Extractor.OutputReader (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut)
-      (StmtOut := OracleVerifier.Output StmtOut outputOracles))
-    (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn WitOut)
+      (StmtOut := OracleVerifier.Output StmtOut outputOracles) (DecodedWit := DecodedWit))
+    (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn DecodedWit)
     (stmt : StmtIn × inputOracles.Data)
     (prover : OracleProverStrategy unifSpec protocol ProverOut) :
     OracleComp (unifSpec + challengeSpec oracleRoles protocol)
@@ -770,16 +779,15 @@ answers the challenge queries. The extractor can draw private coins. The interfa
 noncomputable def nonAdaptiveStraightLine (WitIn : Type)
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
-    {DecodedWit : Type}
-    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (Output StmtOut outputOracles) DecodedWit) :
     ExtractionInterface (V.nonAdaptiveModel (ProverOut := ProverOut) oracle) WitIn :=
   ExtractionInterface.ofFamily (Extractor.OracleStraightLine protocol
-      (StmtIn × inputOracles.Data) WitIn WitOut)
+      (StmtIn × inputOracles.Data) WitIn DecodedWit)
     (fun E stmt adv =>
       letI : MeasurableSpace (Outcome oracleRoles protocol ProverOut
         (OracleVerifier.Output StmtOut outputOracles) × Option WitIn) := ⊤
-      𝒟[oracle.experiment (V.extractionGame D.reader E stmt adv)]) (fun _ _ _ => 0)
+      𝒟[oracle.experiment (V.extractionGame D.witness E stmt adv)]) (fun _ _ _ => 0)
 
 /-- At a fixed statement and input oracle data, the non-adaptive straight-line oracle experiment
 gives the verifier's run as its outcome marginal. -/
@@ -787,9 +795,8 @@ theorem nonAdaptiveStraightLine_marginal (WitIn : Type)
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (readOut : Extractor.OutputReader (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut)
-      (StmtOut := OracleVerifier.Output StmtOut outputOracles))
-    (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn WitOut)
+      (StmtOut := OracleVerifier.Output StmtOut outputOracles) (DecodedWit := DecodedWit))
+    (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn DecodedWit)
     (stmt : StmtIn × inputOracles.Data)
     (adv : OracleProverStrategy unifSpec protocol ProverOut) :
     letI : MeasurableSpace (Outcome oracleRoles protocol ProverOut
@@ -830,17 +837,16 @@ joint distribution of the statement, input oracle data, and outcome. -/
 theorem nonAdaptiveStraightLine_marginal_tagged (WitIn : Type)
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
-    {DecodedWit : Type}
-    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (Output StmtOut outputOracles) DecodedWit)
-    (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn WitOut)
+    (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn DecodedWit)
     (adv : Σ _ : StmtIn × inputOracles.Data, OracleProverStrategy unifSpec protocol ProverOut) :
     @Measure.map _ _ ⊤ ⊤ ExtractionInterface.observation
       ((V.nonAdaptiveStraightLine WitIn oracle D).experiment E adv) =
         (V.nonAdaptiveModel oracle).outcome adv := by
   rcases adv with ⟨stmt, p⟩
   simpa only [nonAdaptiveStraightLine, nonAdaptiveModel, ExtractionInterface.ofFamily_marginal_iff]
-    using V.nonAdaptiveStraightLine_marginal WitIn oracle D.reader E stmt p
+    using V.nonAdaptiveStraightLine_marginal WitIn oracle D.witness E stmt p
 
 end OracleVerifier
 

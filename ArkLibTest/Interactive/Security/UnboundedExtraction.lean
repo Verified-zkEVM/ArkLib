@@ -48,11 +48,11 @@ namespace Interactive.UnboundedExtractionTests
 
 variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
   {protocol : ProtocolSpec} {StmtIn WitIn StmtOut DecodedWit Kind : Type}
-  {ProverOut WitOut : Transcript protocol → Type}
+  {ProverOut : Transcript protocol → Type}
 
 /-- The classical choice extractor as a program without operations. -/
 noncomputable def chooseProgram (inputRelation : Set (StmtIn × WitIn)) :
-    Extractor.StraightLineProgram plainRoles protocol StmtIn WitIn WitOut (Kind → ℕ) :=
+    Extractor.StraightLineProgram plainRoles protocol StmtIn WitIn DecodedWit (Kind → ℕ) :=
   fun stmt _ => MeasuredProgram.ofFun fun _ => inputRelation.chooseWitness stmt
 
 /-- Relation soundness gives the measured contract at budget `0`. -/
@@ -60,8 +60,8 @@ theorem nonAdaptiveKnowledgeSoundnessWithResources_choose_of_relationSoundness
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × DecodedWit)}
-    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
-      StmtOut DecodedWit) {ε : ℝ≥0∞} (embedding : verifierSpec ⊂ₒ ambient)
+    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) StmtOut
+      DecodedWit) {ε : ℝ≥0∞} (embedding : verifierSpec ⊂ₒ ambient)
     (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding)
     (injective : Function.Injective embedding.onQuery)
     (h : (V.nonAdaptiveModel (ProverOut := ProverOut) oracle embedding lawful
@@ -101,8 +101,8 @@ theorem nonAdaptiveKnowledgeSoundness_of_nonAdaptiveSoundness
     (V : Verifier ambient protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × DecodedWit)}
-    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
-      StmtOut DecodedWit) {ε : ℝ≥0∞}
+    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) StmtOut
+      DecodedWit) {ε : ℝ≥0∞}
     (h : V.nonAdaptiveSoundness oracle inputRelation.language outputRelation.language ε) :
     V.nonAdaptiveKnowledgeSoundness oracle inputRelation outputRelation D ε :=
   (V.nonAdaptiveKnowledgeSoundness_iff_relationSoundness oracle D _ _ _).mpr
@@ -119,7 +119,6 @@ local instance : Fact (Nat.Prime 17) := ⟨by decide⟩
 `2 / 17`. -/
 example {ProverOut : OracleTranscript sumcheckTwo → Type}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := fun _ => Unit)
       (OracleVerifier.Output (ZMod 17 × Unit) ((oracleSummand (ZMod 17) 1).Oracle 0)) Unit) :
     ((oracleVerifier ((oracleSummand (ZMod 17) 1).sumcheck ![0, 1] 2)).toPlain.nonAdaptiveModel
       ((StatefulOracle.ofStateless ⟨uniformDraw sumcheckTwo⟩).route
@@ -159,11 +158,9 @@ def acceptAll : Verifier ([]ₒ : OracleSpec PEmpty) ProtocolSpec.done Unit Unit
 
 /-- The decoder that returns the constant `decoded`. -/
 def constDecoder (decoded : Option Bool) : Extractor.OutputDecoder (roles := plainRoles)
-    (protocol := ProtocolSpec.done) (ProverOut := fun _ => Bool) (WitOut := fun _ => Unit)
-    Unit Bool where
+    (protocol := ProtocolSpec.done) (ProverOut := fun _ => Bool) Unit Bool where
   claim _ _ := none
   witness _ _ _ := decoded
-  convert _ _ _ := ()
 
 /-- The relation whose only witness is `true`. It is used for the input and for the output. -/
 def onlyTrue : Set (Unit × Bool) := {pair | pair.2 = true}
@@ -260,8 +257,8 @@ example : acceptAll.nonAdaptiveKnowledgeSoundnessWithResources oracle onlyTrue o
     relationSoundness_onlyTrue
 
 /-- The extractor that always fails. -/
-def failing : Extractor.StraightLine ([]ₒ : OracleSpec PEmpty) ProtocolSpec.done Unit Bool
-    (fun _ => Unit) := fun _ _ _ _ _ => OptionT.mk (pure none)
+def failing : Extractor.StraightLine ([]ₒ : OracleSpec PEmpty) ProtocolSpec.done Unit Bool Bool :=
+  fun _ _ _ _ _ => OptionT.mk (pure none)
 
 /-- **A named extractor is constrained without a cost bound.** For the same game and relations,
 the extractor that always fails is not a knowledge extractor at any error below one. -/

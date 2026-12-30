@@ -109,7 +109,7 @@ def liftOracleExtractor
     (E : _root_.Extractor.StraightlineWithCoins emptySpec0
       (StmtIn × ∀ i, OStmtIn i) WitIn WitOut pSpec) :
     Interactive.Extractor.OracleStraightLine (oracleProtocol pSpec)
-      (StmtIn × ∀ i, OStmtIn i) WitIn (fun _ => WitOut) :=
+      (StmtIn × ∀ i, OStmtIn i) WitIn WitOut :=
   fun stmt tr w => OptionT.mk (simulateQ OracleProtocolSpec.coinsOfPlain
     (E stmt w (oracleDecode pSpec tr) [] []).run)
 
@@ -117,7 +117,7 @@ def liftOracleExtractor
 the two legacy query logs, which are empty, and lifts its coin queries into `unifSpec + []ₒ`. -/
 def lowerOracleExtractor
     (E : Interactive.Extractor.OracleStraightLine (oracleProtocol pSpec)
-      (StmtIn × ∀ i, OStmtIn i) WitIn (fun _ => WitOut)) :
+      (StmtIn × ∀ i, OStmtIn i) WitIn WitOut) :
     _root_.Extractor.StraightlineWithCoins emptySpec0 (StmtIn × ∀ i, OStmtIn i) WitIn WitOut
       pSpec :=
   fun stmt w T _ _ => OptionT.mk
@@ -127,7 +127,7 @@ omit Oₛᵢ Oₛₒ in
 /-- Lifting the legacy view of an interaction-layer extractor recovers the extractor. -/
 @[simp] theorem liftOracleExtractor_lowerOracleExtractor
     (E : Interactive.Extractor.OracleStraightLine (oracleProtocol pSpec)
-      (StmtIn × ∀ i, OStmtIn i) WitIn (fun _ => WitOut)) :
+      (StmtIn × ∀ i, OStmtIn i) WitIn WitOut) :
     liftOracleExtractor (lowerOracleExtractor E) = E := by
   funext stmt tr w
   simp only [liftOracleExtractor, lowerOracleExtractor, oracleDecode, OptionT.run_mk]
@@ -301,11 +301,10 @@ output witness. -/
 def knowledgeOutputDecoderOn {J T WOut : Type} {B : J → Type}
     (protocol : OracleProtocolSpec) :
     Interactive.Extractor.OutputDecoder (roles := oracleRoles) (protocol := protocol)
-      (ProverOut := fun _ => (T × (∀ j, B j)) × WOut) (WitOut := fun _ => WOut)
+      (ProverOut := fun _ => (T × (∀ j, B j)) × WOut)
       (T × ∀ j, B j) WOut where
   claim _ out := some out.1
   witness := Interactive.Extractor.OutputReader.ofPair
-  convert _ _ := id
 
 variable [∀ i, SampleableType (pSpec.Challenge i)]
 
@@ -417,7 +416,7 @@ theorem oracleNonAdaptiveKnowledgeSoundnessWithExtractor_iff
       (embedOracleProver P stmt.1 stmt.2 aux))).2.2
   · intro h stmt adv
     have hm := Interactive.OracleVerifier.nonAdaptiveStraightLine_marginal
-      (ProverOut := fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (WitOut := fun _ => WitOut)
+      (ProverOut := fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (DecodedWit := WitOut)
       WitIn (embedOracleVerifier V)
       (.ofStateless (oracleChallengeImpl _root_.ProtocolSpec.challengeQueryImpl))
       Interactive.Extractor.OutputReader.ofPair (liftOracleExtractor E) stmt adv
@@ -454,7 +453,7 @@ theorem oracleNonAdaptiveKnowledgeSoundness_iff (world : StatefulOracle unifSpec
   · rintro ⟨E', h⟩
     obtain ⟨E, rfl⟩ := Interactive.Extractor.OracleStraightLine.toPlain_surjective
       (protocol := oracleProtocol pSpec) (StmtIn := StmtIn × ∀ i, OStmtIn i)
-      (WitIn := WitIn) (WitOut := fun _ => WitOut) E'
+      (WitIn := WitIn) (DecodedWit := WitOut) E'
     refine ⟨lowerOracleExtractor E,
       (oracleNonAdaptiveKnowledgeSoundnessWithExtractor_iff world V relIn relOut _ ε).mp ?_⟩
     rw [liftOracleExtractor_lowerOracleExtractor]

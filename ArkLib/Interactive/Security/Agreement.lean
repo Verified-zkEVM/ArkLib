@@ -223,14 +223,14 @@ theorem Agrees.validAcceptance_iff (h : Agrees V V')
       ↔ V'.validAcceptance stmt tr outputLanguage := by
   simp only [OracleVerifier.validAcceptance, h.decisionOn_eq]
 
-/-- Agreeing verifiers have equal extraction games, for every extractor, prover and family
-of output witnesses. -/
-theorem Agrees.extractionGame_eq (h : Agrees V V') {ProverOut WitOut :
-    OracleTranscript protocol → Type} {WitIn : Type}
+/-- Agreeing verifiers have equal extraction games, for every extractor, prover and
+output witness reader. -/
+theorem Agrees.extractionGame_eq (h : Agrees V V') {ProverOut :
+    OracleTranscript protocol → Type} {WitIn DecodedWit : Type}
     (readOut : Extractor.OutputReader (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut)
+      (DecodedWit := DecodedWit)
       (StmtOut := OracleVerifier.Output StmtOut outputOracles))
-    (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn WitOut)
+    (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn DecodedWit)
     (stmt : StmtIn × inputOracles.Data) (p : OracleProverStrategy unifSpec protocol ProverOut) :
     V.extractionGame readOut E stmt p = V'.extractionGame readOut E stmt p := by
   simp only [OracleVerifier.extractionGame, h.run_eq]
@@ -243,13 +243,13 @@ theorem Agrees.nonAdaptiveModel_eq (h : Agrees V V') {ProverOut : OracleTranscri
   simp only [OracleVerifier.nonAdaptiveModel, h.run_eq]
 
 /-- Agreeing verifiers are knowledge sound together in the non-adaptive straight-line
-interface, for every family of output witnesses. -/
-theorem Agrees.nonAdaptiveKnowledgeSoundness_iff (h : Agrees V V') {ProverOut WitOut :
+interface, for every decoded witness type. -/
+theorem Agrees.nonAdaptiveKnowledgeSoundness_iff (h : Agrees V V') {ProverOut :
     OracleTranscript protocol → Type} {WitIn DecodedWit : Type}
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
     (outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × DecodedWit))
-    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (OracleVerifier.Output StmtOut outputOracles) DecodedWit)
     (ε : ℝ≥0∞) :
     V.nonAdaptiveKnowledgeSoundness oracle inputRelation outputRelation D ε ↔
@@ -262,7 +262,7 @@ theorem Agrees.nonAdaptiveKnowledgeSoundness_iff (h : Agrees V V') {ProverOut Wi
   unfold AdversaryModel.knowledgeSoundness
   apply exists_congr
   intro E
-  change Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn WitOut at E
+  change Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn DecodedWit at E
   simp only [OracleVerifier.nonAdaptiveStraightLine, OracleVerifier.nonAdaptiveModel,
     AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff, h.run_eq, h.extractionGame_eq]
 

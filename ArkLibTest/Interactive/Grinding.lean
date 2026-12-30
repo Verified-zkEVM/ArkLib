@@ -295,14 +295,13 @@ theorem coin_fiatShamir_soundness_withGrinding :
     card_challengeNodesOn_coin_le
   rwa [two_mul_quarter] at h
 
-/-- The decoder of the compiled coin verifier: the accepted statement is the claim and the decoded
-witness, and the extractor's input witness is `()`. -/
+/-- The coin decoder for grinding uses the prover's output as the claim and the accepted
+statement as the witness. The terminal decoder maps that witness to `()`. -/
 private def coinGroundDecoder :
     Extractor.OutputDecoder (protocol := ProtocolSpec.narg (Path coinGround))
-      (roles := plainRoles) (ProverOut := fun _ => Nat) (WitOut := fun _ => Unit) Nat Nat where
+      (roles := plainRoles) (ProverOut := fun _ => Nat) Nat Nat where
   claim _ n := some n
   witness _ t _ := some t
-  convert _ _ _ := ()
 
 /-- **Fiat–Shamir knowledge soundness of the coin verifier with grinding.** At one counted prover
 query, the extractor built from `coinKnowledge` meets the error `1 / 2` for the concrete decoder
@@ -312,7 +311,7 @@ theorem coin_fiatShamir_knowledgeSoundnessWithExtractor_withGrinding :
       (coinVerifier.withGrinding coinCheck coinNonce).fiatShamir (counterWorld.prod (.cached _))
       (fun _ => True) boolRelation anyOutput 1
       (fun _ => coinGroundDecoder)
-      (coinKnowledge.srExtractorOfInserted (fun _ x => x.2) (WitOut := fun _ _ => Unit)
+      (coinKnowledge.srExtractorOfInserted (fun _ x => x.2) (DecodedWit := Nat)
         fun _ _ _ => some ()).toNARG (1 / 2) := by
   have h := coinVerifier.fiatShamir_knowledgeSoundnessWithExtractor_withGrinding counterWorld
     (fun _ => True) (fun _ => coinGroundDecoder) (inputRelation := boolRelation)
@@ -358,13 +357,13 @@ private def runQueryFree {ι : Type} {spec : OracleSpec ι} {α : Type}
 /-- Extraction with `coinKnowledge` along a transcript with grinding, from the output witness
 `()`, at the false statement. -/
 def coinGroundExtract (tr : Transcript coinGround) : Option Unit :=
-  coinKnowledge.extractOfInserted (fun _ x => x.2) (WitOut := fun _ _ => Unit)
+  coinKnowledge.extractOfInserted (fun _ x => x.2) (DecodedWit := Unit)
     (fun _ _ _ => some ()) false tr ()
 
 /-- The Fiat–Shamir extractor of `coin_fiatShamir_knowledgeSoundnessWithExtractor_withGrinding`. -/
 def coinGroundExtractor : Extractor.StraightLine (counter + keyedChallengeSpec Bool coinGround)
-    (ProtocolSpec.narg (Path coinGround)) Bool Unit (fun _ => Unit) :=
-  (coinKnowledge.srExtractorOfInserted (fun _ x => x.2) (WitOut := fun _ _ => Unit)
+    (ProtocolSpec.narg (Path coinGround)) Bool Unit Nat :=
+  (coinKnowledge.srExtractorOfInserted (fun _ x => x.2) (DecodedWit := Nat)
     fun _ _ _ => some ()).toNARG
 
 /-- A knowledge state function of the coin protocol whose extracted witness depends on the
@@ -387,13 +386,13 @@ def coinXorKnowledge : KnowledgeStateFunction plainRoles coin Bool (fun _ _ => B
 /-- Extraction with `coinXorKnowledge` after grinding: the decoder returns the output witness `w`,
 and the extractor returns `w` exclusive-or the challenge of the transcript without grinding. -/
 def coinXorExtract (tr : Transcript coinGround) (w : Bool) : Option Bool :=
-  coinXorKnowledge.extractOfInserted (fun _ x => x.2) (WitOut := fun _ _ => Bool)
+  coinXorKnowledge.extractOfInserted (fun _ x => x.2) (DecodedWit := Bool)
     (fun _ _ out => some out) false tr w
 
 /-- The Fiat–Shamir extractor built from `coinXorKnowledge`. -/
 def coinXorExtractor : Extractor.StraightLine (counter + keyedChallengeSpec Bool coinGround)
-    (ProtocolSpec.narg (Path coinGround)) Bool Bool (fun _ => Bool) :=
-  (coinXorKnowledge.srExtractorOfInserted (fun _ x => x.2) (WitOut := fun _ _ => Bool)
+    (ProtocolSpec.narg (Path coinGround)) Bool Bool Bool :=
+  (coinXorKnowledge.srExtractorOfInserted (fun _ x => x.2) (DecodedWit := Bool)
     fun _ _ out => some out).toNARG
 
 -- The extracted witness follows the challenge and ignores the nonce and the word.
@@ -421,9 +420,9 @@ def coinXorExtractor : Extractor.StraightLine (counter + keyedChallengeSpec Bool
 #eval
   let tr : Transcript coinGround := ⟨true, (1, false), ⟨⟩⟩
   (coinGroundExtract tr,
-    runQueryFree (coinGroundExtractor false ⟨tr.path, ()⟩ () []
+    runQueryFree (coinGroundExtractor false ⟨tr.path, ()⟩ 0 []
       (FiatShamir.verifierLog false ⟨tr, rfl⟩ [])),
-    runQueryFree (coinGroundExtractor false ⟨tr.path, ()⟩ () [] []))
+    runQueryFree (coinGroundExtractor false ⟨tr.path, ()⟩ 0 [] []))
 
 end Coin
 
