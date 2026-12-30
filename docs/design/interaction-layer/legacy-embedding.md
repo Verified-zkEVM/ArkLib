@@ -335,8 +335,8 @@ unlogged correspondence applies unchanged (`runEq_ambientLogged_prover`).
 have the legacy statement's hypotheses only. They fix an instantiation of the core notion: the
 prover's output family is `fun _ => StmtOut × WitOut`, the judgement is
 `(knowledgeOutputDecoder).judgement` (the verifier's statement with the prover's output witness),
-the extractor reads that witness, and the non-adaptive definitions put the measurable structure `⊤`
-on the whole extraction product. The access budget is `0`, which the non-adaptive straight-line
+the extractor reads that witness, and the non-adaptive definitions put the measurable structure
+`⊤` on the whole extraction product. The access budget is `0`, which the non-adaptive straight-line
 interface meets. The qualification of entry 6 does not arise, because
 `nonAdaptiveStraightLine_marginal` gives marginal preservation for every extractor.
 
