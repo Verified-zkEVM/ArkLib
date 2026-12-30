@@ -264,7 +264,7 @@ theorem Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWithExtractor_of_sr
           (Fintype.card U : ℝ≥0∞) ^ SpongeSize.C U + Q * bias.max + bias.total) := by
   refine Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWithExtractor schedule sc haligned hpos
     bias δ V world ambientCounts inputRelation outputRelation D E.toNARG Q ε
-    (((prependSaltVerifier (U := U) V δ).fiatShamir_knowledgeSoundness_iff_sr world
+    (((prependSaltVerifier (U := U) V δ).fiatShamir_knowledgeSoundnessWithExtractor_iff_sr world
       (fsKeyedCountsWith ambientCounts)
       Q inputRelation (fun stmt => saltedDecoder (D stmt)) E.toNARG ε).mpr ?_)
   rw [SRExtractor.toSR_toNARG]

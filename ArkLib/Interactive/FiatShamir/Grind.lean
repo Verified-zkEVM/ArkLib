@@ -174,7 +174,7 @@ theorem Verifier.fiatShamir_knowledgeSoundnessWithExtractor_withGrinding
       (world.prod (.cached _)) counts inputRelation outputRelation Q D
       (F.srExtractorOfInserted (fun _ x => x.2)
         (WitOut := fun _ path => WitOut ⟨path, ()⟩) decode).toNARG ((Q + k : ℕ) * e) := by
-  apply ((V.withGrinding g Nonce).fiatShamir_knowledgeSoundness_iff_sr world counts Q
+  apply ((V.withGrinding g Nonce).fiatShamir_knowledgeSoundnessWithExtractor_iff_sr world counts Q
     inputRelation D _ _).mpr
   rw [SRExtractor.toSR_toNARG, ← F.srExtractor_ofInserted (S := Nonce)
     (Ch := fun c => (g c).Word × challengeSpec plainRoles p c) bounded (fun _ x => x.2)

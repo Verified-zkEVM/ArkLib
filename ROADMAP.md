@@ -118,7 +118,8 @@ entry says so, the specification is not claimed to be executable.
 - **Spartan** ([`ProofSystem/Spartan/`](ArkLib/ProofSystem/Spartan/)): Spartan
   for R1CS on the interaction layer, written as one `protocol` block, `Spartan.spartan`, with
   `Spartan.spartan_perfectlyComplete`, `Spartan.spartan_rbrKnowledgeSoundness`,
-  `Spartan.spartan_nonAdaptiveSoundness` and `Spartan.spartan_nonAdaptiveKnowledgeSoundness`, the last two with error
+  `Spartan.spartan_nonAdaptiveSoundness` and
+  `Spartan.spartan_nonAdaptiveKnowledgeSoundnessWithExtractor`. The last two theorems give error
   `(4 ℓ_m + 2 ℓ_n + 1) / |R|` over a finite field. The knowledge-soundness extractor is
   `Spartan.spartanStraightLineExtractor`. The block takes power-of-two R1CS sizes. ArkLib
   deleted the legacy seven-stage oracle reduction (`Spartan.oracleReduction`).

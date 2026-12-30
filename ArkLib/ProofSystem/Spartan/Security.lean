@@ -63,8 +63,8 @@ straight-line extractor `Spartan.spartanStraightLineExtractor`, which returns
   `r1csRelation`, as a corollary.
 * `Spartan.sum_spartanError_le`: the errors along a path sum to `(4 ℓ_m + 2 ℓ_n + 1) / |R|`.
 * `Spartan.spartan_nonAdaptiveSoundness`: soundness with that error.
-* `Spartan.spartan_nonAdaptiveKnowledgeSoundness`: non-adaptive knowledge soundness with that error
-  and the extractor `Spartan.spartanStraightLineExtractor`.
+* `Spartan.spartan_nonAdaptiveKnowledgeSoundnessWithExtractor`: non-adaptive knowledge soundness
+  with that error and the extractor `Spartan.spartanStraightLineExtractor`.
 
 ## Implementation notes
 
@@ -260,8 +260,8 @@ any output witness of the prover, it draws no coins and returns `spartanExtract 
 table that the prover sends as an oracle in step 1. It ignores the input and the output witness,
 and it returns this table whenever the extraction game calls it. The game calls it only after the
 verifier accepts and the output decoder returns an output witness.
-`Spartan.spartan_nonAdaptiveKnowledgeSoundness` bounds the probability of the runs in which this
-happens and the returned table fails `r1csRelation`. -/
+`Spartan.spartan_nonAdaptiveKnowledgeSoundnessWithExtractor` bounds the probability that the game
+calls the extractor and the returned table fails `r1csRelation`. -/
 def spartanStraightLineExtractor {WitOut : OracleTranscript (spartanProtocolSpec R pp) → Type} :
     Extractor.OracleStraightLine (spartanProtocolSpec R pp)
       (R1CS.Statement R pp.toSizeR1CS × (matrixOracle R pp pp.ℓ_m).Data)
@@ -401,7 +401,7 @@ knowledge state function of `spartan_extractAlong`, with the output-witness deco
 `()`. That state function returns `spartanExtract tr` along every transcript `tr`. The extractor of
 the implication is therefore `spartanStraightLineExtractor`. The path sums of `spartanError` are at
 most the error by `sum_spartanError_le`. -/
-theorem spartan_nonAdaptiveKnowledgeSoundness
+theorem spartan_nonAdaptiveKnowledgeSoundnessWithExtractor
     {ProverOut WitOut : OracleTranscript (spartanProtocolSpec R pp) → Type} {DecodedWit : Type}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) (OracleVerifier.Output Unit OracleBundle.empty) DecodedWit) :

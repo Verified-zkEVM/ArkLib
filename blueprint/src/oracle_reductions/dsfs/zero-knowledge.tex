@@ -138,10 +138,12 @@ Fix a reduction over a protocol tree with ambient oracles, a codec over a finite
     +\IPHVZKError+\sum_i\DSFSCodecBias{i},
   \]
   where \(H\) is the honest budget of \Cref{def:dsfs_interaction_honest_budget}.
-  \lean{Interactive.DuplexSponge.zeroKnowledgeError,
-    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator_of_chooserBound,
-    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator,
-    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledge}
+  \lean{
+Interactive.DuplexSponge.zeroKnowledgeError,
+Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator,
+Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledge,
+Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator_of_chooserBound
+  }
   \leanok
   \uses{def:dsfs_interaction_zk, def:dsfs_interaction_honest_budget,
     def:dsfs_interaction_nondegenerate, def:dsfs_interaction_decoder_bias}
@@ -170,10 +172,12 @@ Fix a reduction over a protocol tree with ambient oracles, a codec over a finite
     \min\left\{1,Q\mu+\frac{(Q+H)^2}{q^{\SpongeCapacity}}\right\}.
   \]
   Both theorems use the same simulator and add \(\IPHVZKError+\sum_i\DSFSCodecBias{i}\).
-  \lean{Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator_fullSalt,
-    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledge_fullSalt,
-    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator_firstMessageBound,
-    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledge_firstMessageBound}
+  \lean{
+Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator_fullSalt,
+Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledge_fullSalt,
+Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledge_firstMessageBound,
+Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator_firstMessageBound
+  }
   \leanok
   \uses{thm:dsfs_interaction_zero_knowledge, lem:dsfs_interaction_second_hybrid}
 \end{theorem}

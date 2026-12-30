@@ -126,8 +126,8 @@ theorem Verifier.fiatShamir_knowledgeSoundnessWithExtractor_ignoreSalt
       (world.prod (.cached _)) counts inputRelation outputRelation Q D
       (F.srExtractorOfInserted (fun _ x => x)
         (WitOut := fun _ path => WitOut ⟨path, ()⟩) decode).toNARG ((Q + k : ℕ) * e) := by
-  apply ((V.ignoreSalt S).fiatShamir_knowledgeSoundness_iff_sr world counts Q inputRelation D
-    _ _).mpr
+  apply ((V.ignoreSalt S).fiatShamir_knowledgeSoundnessWithExtractor_iff_sr world counts Q
+    inputRelation D _ _).mpr
   rw [SRExtractor.toSR_toNARG, ← F.srExtractor_ofInserted (S := S)
     (Ch := challengeSpec plainRoles p) bounded (fun _ x => x) (fun _ _ => true)
     ProtocolSpec.InsertBound.salt]
