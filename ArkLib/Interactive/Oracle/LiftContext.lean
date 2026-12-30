@@ -372,8 +372,9 @@ theorem liftContext_nonAdaptiveSoundness
       {ε : ℝ≥0∞}
     (hlens : lens.toStatementLens.IsSound outerLanguage innerLanguage outerOutputLanguage
       innerOutputLanguage V.Compatible)
-    (h : V.nonAdaptiveSoundness oracle innerLanguage innerOutputLanguage ε) :
-    (V.liftContext lens).nonAdaptiveSoundness oracle outerLanguage outerOutputLanguage ε := by
+    (h : V.nonAdaptiveSoundnessWithOracle oracle innerLanguage innerOutputLanguage ε) :
+    (V.liftContext lens).nonAdaptiveSoundnessWithOracle
+      oracle outerLanguage outerOutputLanguage ε := by
   rw [nonAdaptiveSoundness_iff] at h ⊢
   intro ProverOut stmt hlang p
   let : MeasurableSpace (Outcome oracleRoles protocol ProverOut
@@ -462,8 +463,8 @@ theorem liftContext_rbrSoundnessUsing
     {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞}
     (hlens : lens.toStatementLens.IsSound outerLanguage innerLanguage outerOutputLanguage
       innerOutputLanguage V.Compatible)
-    (h : V.rbrSoundnessUsing innerLanguage innerOutputLanguage draw ε) :
-    (V.liftContext lens).rbrSoundnessUsing outerLanguage outerOutputLanguage draw ε := by
+    (h : V.rbrSoundnessUsing draw innerLanguage innerOutputLanguage ε) :
+    (V.liftContext lens).rbrSoundnessUsing draw outerLanguage outerOutputLanguage ε := by
   rw [rbrSoundnessUsing_iff] at h ⊢
   refine rbrSoundnessUsing_liftContext lens.toStatementLens.proj hlens.proj_sound
     (fun x tr hlang hacc => ?_) h
@@ -500,8 +501,8 @@ theorem liftContext_rbrKnowledgeSoundnessUsing
       (fun x w => (x, w) ∈ relInO) (fun x w => (x, w) ∈ relInI)
       (fun _ _ t w => (t, w) ∈ relOutO) (fun _ _ t w => (t, w) ∈ relOutI)
       V.Compatible)
-    (h : V.rbrKnowledgeSoundnessUsing relInI relOutI draw ε) :
-    (V.liftContext lens).rbrKnowledgeSoundnessUsing relInO relOutO draw ε := by
+    (h : V.rbrKnowledgeSoundnessUsing draw relInI relOutI ε) :
+    (V.liftContext lens).rbrKnowledgeSoundnessUsing draw relInO relOutO ε := by
   rw [rbrKnowledgeSoundnessUsing_iff] at h ⊢
   refine rbrKnowledgeSoundnessUsing_liftContext
     (nonemptyWitness := fun x => hWit.map (fun f => f x))

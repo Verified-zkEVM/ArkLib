@@ -291,7 +291,7 @@ theorem sumcheckWith_completeness (n : ℕ)
     (hC : ∀ (k : Fin n) (x : S.Stmt (k.val + 1)), C.Lawful (S.rule x)) {W : Type}
     (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariant inv)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (C.sumcheckProtocolSpec n))) :
-    (Choreo.oracleReduction (S.sumcheckWith C n W)).completeness oracle
+    (Choreo.oracleReduction (S.sumcheckWith C n W)).completenessWithOracle oracle
       (S.relation inv n) (S.relation inv 0) 0 :=
   (S.sumcheckWith_perfectlyComplete C n hC inv hinv).completeness oracle
 
@@ -333,7 +333,7 @@ final claim with probability at most `n * deg / |R|`. The errors of `sumcheckWit
 sum to this bound along every path (`Codec.sum_challengeNodesOn_sumcheckRbrError_le`). -/
 theorem sumcheckWith_nonAdaptiveSoundness (n : ℕ) :
     (Choreo.oracleVerifier (S.sumcheckWith C n)).nonAdaptiveSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩) (S.language n)
+      (S.language n)
       (S.language 0) ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le (S.sumcheckWith_rbrSoundness C n)
     (C.sum_challengeNodesOn_sumcheckRbrError_le n)

@@ -693,7 +693,7 @@ theorem oracleReduction_completeness_of_jointRun
     (h : ∀ stmt w, (stmt, w) ∈ relIn → ∀ obs ∈ support (jointRun s stmt.1 stmt.2 w),
       obs.2.2 = some obs.2.1.1 ∧ obs.2.1 ∈ relOut)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles p)) :
-    (oracleReduction s).completeness oracle relIn relOut 0 := by
+    (oracleReduction s).completenessWithOracle oracle relIn relOut 0 := by
   let : MeasurableSpace (Outcome oracleRoles p (fun _ => OracleVerifier.Output StmtOut Out × Q)
     (OracleVerifier.Output StmtOut Out)) := ⊤
   intro stmt w hrel

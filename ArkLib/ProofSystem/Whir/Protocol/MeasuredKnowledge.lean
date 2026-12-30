@@ -569,7 +569,7 @@ theorem whir_nonAdaptiveKnowledgeSoundnessWithResources (W : WhirSpec F D k C)
       (OracleVerifier.Output (LinearClaim F W.nf × (Fin (2 ^ W.nf) → F))
         (wordSlot F W.Df.carrier W.kf).bundle) DecodedWit) :
     (oracleVerifier (whir W)).nonAdaptiveKnowledgeSoundnessWithResources
-      (.ofStateless ⟨uniformDraw (whirSpec W)⟩) (whirInRel C k A) outputRelation dec
+      (whirInRel C k A) outputRelation dec
       (whirStraightLineExtractor W P es.mark hsec.terminal)
       (⨆ path : FreeM.Path (whirSpec W),
         ∑ c ∈ challengeNodesOn oracleRoles (whirSpec W) path, whirRbrError W P es c)
@@ -600,12 +600,13 @@ theorem whir_nonAdaptiveKnowledgeSoundnessWithResources_le (W : WhirSpec F D k C
       (OracleVerifier.Output (LinearClaim F W.nf × (Fin (2 ^ W.nf) → F))
         (wordSlot F W.Df.carrier W.kf).bundle) DecodedWit) :
     (oracleVerifier (whir W)).nonAdaptiveKnowledgeSoundnessWithResources
-      (.ofStateless ⟨uniformDraw (whirSpec W)⟩) (whirInRel C k A) outputRelation dec
+      (whirInRel C k A) outputRelation dec
       (whirStraightLineExtractor W P es.mark hsec.terminal)
       (whirErrorSum W P es)
       (whirStraightLineProgram W P es.mark hsec.terminal)
       (fun _ tr => whirExtractCostBound W tr) :=
-  (whir_nonAdaptiveKnowledgeSoundnessWithResources W P es hsec outputRelation houtRel dec).mono
+  OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources.mono
+    (whir_nonAdaptiveKnowledgeSoundnessWithResources W P es hsec outputRelation houtRel dec)
     (iSup_le (whirRbrError_sum_le W P es)) fun _ _ => le_rfl
 
 /-! ## The state-restoration error -/

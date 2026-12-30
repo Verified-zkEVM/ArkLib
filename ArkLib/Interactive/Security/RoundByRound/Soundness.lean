@@ -331,9 +331,9 @@ challenge draw at a node is `draw` at its erased node (`plainDrawImpl`), and so 
 the leaf event `OracleVerifier.validAcceptance`. -/
 abbrev rbrSoundnessUsing
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (inputLanguage : Set (StmtIn × inputOracles.Data))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
-    (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) : Prop :=
   V.toPlain.rbrSoundnessUsing (σ := Unit) QueryImpl.empty inputLanguage outputLanguage
     (protocol.plainDrawImpl draw) (fun c => ε c.erase)
@@ -347,7 +347,7 @@ theorem rbrSoundnessUsing_iff
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
-    V.rbrSoundnessUsing inputLanguage outputLanguage draw ε ↔
+    V.rbrSoundnessUsing draw inputLanguage outputLanguage ε ↔
       Interactive.rbrSoundnessUsing oracleRoles protocol inputLanguage
         (fun stmt transcript => V.validAcceptance stmt transcript outputLanguage) draw ε := by
   rw [← OracleProtocolSpec.rbrSoundnessUsing_toPlain_iff]
@@ -368,7 +368,8 @@ abbrev rbrSoundness [∀ c, SampleableType (challengeSpec oracleRoles protocol c
     (inputLanguage : Set (StmtIn × inputOracles.Data))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) : Prop :=
-  V.rbrSoundnessUsing inputLanguage outputLanguage (challengeQueryImpl oracleRoles protocol) ε
+  V.rbrSoundnessUsing (challengeQueryImpl oracleRoles protocol)
+    inputLanguage outputLanguage ε
 
 /-- Round-by-round soundness of an oracle verifier is `OracleVerifier.rbrSoundnessUsing` with the
 uniform draw `challengeQueryImpl`. -/
@@ -378,8 +379,8 @@ theorem rbrSoundness_iff_using [∀ c, SampleableType (challengeSpec oracleRoles
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
     V.rbrSoundness inputLanguage outputLanguage ε ↔
-      V.rbrSoundnessUsing inputLanguage outputLanguage
-        (challengeQueryImpl oracleRoles protocol) ε :=
+      V.rbrSoundnessUsing
+        (challengeQueryImpl oracleRoles protocol) inputLanguage outputLanguage ε :=
   Iff.rfl
 
 end OracleVerifier

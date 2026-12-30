@@ -278,14 +278,14 @@ def runZeroCheck (p : Input F 2 2) (τ : Fin 2 → F) : Bool :=
 
 /-- Perfect completeness of the final check of plain Sum-check, with no prover state. -/
 example (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles OracleProtocolSpec.done)) :
-    (Choreo.oracleReduction E.finalCheck).completeness oracle
+    (Choreo.oracleReduction E.finalCheck).completenessWithOracle oracle
       (S.relation D (⊤ : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → Unit → Prop) 0) Set.univ 0 :=
   E.finalCheck_completeness D ⊤ oracle
 
 /-- Soundness of the final check of plain Sum-check, with error `0`. -/
 example :
-    (Choreo.oracleVerifier E.finalCheck).nonAdaptiveSoundness
-      (.ofStateless ⟨FinalEval.finalCheckDraw⟩)
+    (Choreo.oracleVerifier E.finalCheck).nonAdaptiveSoundnessUsing
+      ⟨FinalEval.finalCheckDraw⟩
       (S.language D 0) Set.univ 0 :=
   E.finalCheck_nonAdaptiveSoundness D
 

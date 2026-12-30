@@ -206,7 +206,7 @@ theorem OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledg
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (OracleVerifier.Output StmtOut outputOracles) DecodedWit) :
-    V.nonAdaptiveKnowledgeSoundnessWithResources (.ofStateless draw) inputRelation outputRelation D
+    V.nonAdaptiveKnowledgeSoundnessWithResourcesUsing draw inputRelation outputRelation D
       M.oracleStraightLineExtractor
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c)
       (fun stmt tr => (M.straightLineProgram stmt tr).program)
@@ -228,11 +228,12 @@ theorem nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (OracleVerifier.Output StmtOut outputOracles) DecodedWit)
     (hε : ∀ c, ε c ≤ e) (hcount : ∀ path, (challengeNodesOn oracleRoles protocol path).card ≤ k) :
-    V.nonAdaptiveKnowledgeSoundnessWithResources (.ofStateless draw) inputRelation outputRelation D
+    V.nonAdaptiveKnowledgeSoundnessWithResourcesUsing draw inputRelation outputRelation D
       M.oracleStraightLineExtractor (k • e)
       (fun stmt tr => (M.straightLineProgram stmt tr).program)
       (fun _ tr => leafBound + (completeSpine oracleRoles tr).length • stepBound + rootBound) :=
-  (nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing M bounded budget D).mono
+  nonAdaptiveKnowledgeSoundnessWithResources.mono
+    (nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing M bounded budget D)
     (iSup_sum_challengeNodesOn_le_nsmul hε hcount)
     fun _ _ => le_rfl
 

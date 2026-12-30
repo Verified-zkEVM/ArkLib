@@ -425,11 +425,11 @@ theorem OracleReduction.append_completeness
     (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
     (mid : Set (OracleVerifier.Output StmtMid middle × WitMid))
     (output : Set (OracleVerifier.Output StmtOut outputOracles × WitOut)) {ε₁ ε₂ : ℝ≥0∞}
-    (h₁ : R₁.completeness (.ofStateless ⟨prefixDraw oracleRoles protocol₁ protocol₂ challenges⟩)
+    (h₁ : R₁.completenessUsing ⟨prefixDraw oracleRoles protocol₁ protocol₂ challenges⟩
         inputRelation mid ε₁)
-    (h₂ : ∀ path, (R₂ path).completeness
-      (.ofStateless ⟨suffixDraw oracleRoles protocol₁ protocol₂ challenges path⟩) mid output ε₂) :
-    (R₁.append R₂ compatible).completeness (.ofStateless challenges) inputRelation output
+    (h₂ : ∀ path, (R₂ path).completenessUsing
+      ⟨suffixDraw oracleRoles protocol₁ protocol₂ challenges path⟩ mid output ε₂) :
+    (R₁.append R₂ compatible).completenessUsing challenges inputRelation output
       (ε₁ + ε₂) := by
   let : MeasurableSpace (Outcome oracleRoles (protocol₁.append protocol₂)
     (fun _ => OracleVerifier.Output StmtOut outputOracles × WitOut)
@@ -479,11 +479,11 @@ theorem OracleReduction.append_perfectCompleteness
     (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
     (mid : Set (OracleVerifier.Output StmtMid middle × WitMid))
     (output : Set (OracleVerifier.Output StmtOut outputOracles × WitOut))
-    (h₁ : R₁.completeness (.ofStateless ⟨prefixDraw oracleRoles protocol₁ protocol₂ challenges⟩)
+    (h₁ : R₁.completenessUsing ⟨prefixDraw oracleRoles protocol₁ protocol₂ challenges⟩
         inputRelation mid 0)
-    (h₂ : ∀ path, (R₂ path).completeness
-      (.ofStateless ⟨suffixDraw oracleRoles protocol₁ protocol₂ challenges path⟩) mid output 0) :
-    (R₁.append R₂ compatible).completeness (.ofStateless challenges) inputRelation output 0 := by
+    (h₂ : ∀ path, (R₂ path).completenessUsing
+      ⟨suffixDraw oracleRoles protocol₁ protocol₂ challenges path⟩ mid output 0) :
+    (R₁.append R₂ compatible).completenessUsing challenges inputRelation output 0 := by
   simpa only [add_zero] using OracleReduction.append_completeness R₁ R₂ compatible challenges
     inputRelation mid output h₁ h₂
 

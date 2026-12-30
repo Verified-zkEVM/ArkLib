@@ -155,8 +155,9 @@ theorem OracleVerifier.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing {StmtIn S
     {outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)}
     {draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp}
     {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞}
-    (h : V.rbrSoundnessUsing inputLanguage outputLanguage draw ε) :
-    V.rbrKnowledgeSoundnessUsing inputLanguage.unitRelation outputLanguage.unitRelation draw ε := by
+    (h : V.rbrSoundnessUsing draw inputLanguage outputLanguage ε) :
+    V.rbrKnowledgeSoundnessUsing
+      draw inputLanguage.unitRelation outputLanguage.unitRelation ε := by
   rw [OracleVerifier.rbrKnowledgeSoundnessUsing_iff]
   exact Interactive.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing
     ((V.rbrSoundnessUsing_iff ..).mp h)

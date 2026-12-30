@@ -559,7 +559,7 @@ theorem oracleVerifier_rbrSoundnessUsing {protocol : OracleProtocolSpec} {StmtIn
     (build : ∀ x ∉ inputLanguage,
       RBRSoundnessTree oracleRoles protocol False
         (fun tr => V.validAcceptance x tr outputLanguage) draw ε) :
-    V.rbrSoundnessUsing inputLanguage outputLanguage draw ε := by
+    V.rbrSoundnessUsing draw inputLanguage outputLanguage ε := by
   rw [OracleVerifier.rbrSoundnessUsing_iff]
   exact toRbrSoundnessUsing oracleRoles inputLanguage _ draw ε build
 

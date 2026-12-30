@@ -84,10 +84,9 @@ def five : ∀ i, InStmt i := fun _ => (5 : Nat)
 example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec emptySpec0)
     (relIn : Set ((Nat × ∀ i, InStmt i) × Nat)) (relOut : Set ((Nat × ∀ i, OutCopy i) × Nat))
     (ε : NNReal) :
-    let oracle : StatefulOracle unifSpec _ :=
-      .ofStateless (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := twoWay)))
-    (embedOracleVerifier copyVerifier).nonAdaptiveKnowledgeSoundnessWithExtractor oracle relIn
-      relOut (knowledgeOutputDecoderOn (oracleProtocol twoWay))
+    (embedOracleVerifier copyVerifier).nonAdaptiveKnowledgeSoundnessWithExtractorUsing
+      (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := twoWay)))
+      relIn relOut (knowledgeOutputDecoderOn (oracleProtocol twoWay))
       (liftOracleExtractor logExtractor.withCoins) ε ↔
       (copyVerifier.toVerifier.liftOracles
         (targetSpec := unifSpec + emptySpec0)).knowledgeSoundnessWith
@@ -99,10 +98,9 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
 example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec emptySpec0)
     (relIn : Set ((Nat × ∀ i, InStmt i) × Nat)) (relOut : Set ((Nat × ∀ i, OutCopy i) × Nat))
     (ε : NNReal) :
-    let oracle : StatefulOracle unifSpec _ :=
-      .ofStateless (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := twoWay)))
-    (embedOracleVerifier copyVerifier).nonAdaptiveKnowledgeSoundness oracle relIn
-      relOut (knowledgeOutputDecoderOn (oracleProtocol twoWay)) ε ↔
+    (embedOracleVerifier copyVerifier).nonAdaptiveKnowledgeSoundnessUsing
+      (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := twoWay)))
+      relIn relOut (knowledgeOutputDecoderOn (oracleProtocol twoWay)) ε ↔
       ∃ E : _root_.Extractor.StraightlineWithCoins emptySpec0 (Nat × ∀ i, InStmt i) Nat Nat
           twoWay,
         (copyVerifier.toVerifier.liftOracles

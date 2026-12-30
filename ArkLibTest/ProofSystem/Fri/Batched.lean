@@ -490,7 +490,6 @@ applies to the changed words. At these radii every agreement test needs full agr
 domain, and the reviewer's calculation outside Lean bounds the error by
 `3 / 17 + (15 / 16) ^ 8 < 1`. No Lean theorem here certifies that number. -/
 example : (Choreo.oracleVerifier (bfri 8)).nonAdaptiveSoundness
-    (.ofStateless ⟨uniformDraw (bfriProtocolSpec 8)⟩)
     (batchedProximityLanguage domain schedule 1 (1 / 16)) Set.univ
     (ProximityGap.caError gen
         ((ReedSolomon.code domain (2 ^ (∑ j, (schedule j : ℕ)) * 1) :

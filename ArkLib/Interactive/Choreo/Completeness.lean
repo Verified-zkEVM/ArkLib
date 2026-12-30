@@ -267,7 +267,7 @@ theorem completeness {p : OracleProtocolSpec}
     {relIn : Set ((StmtIn × In.Data) × P)} {relOut : Set ((StmtOut × Out.Data) × Q)}
     (h : PerfectlyComplete s relIn relOut)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles p)) :
-    (oracleReduction s).completeness oracle relIn relOut 0 :=
+    (oracleReduction s).completenessWithOracle oracle relIn relOut 0 :=
   oracleReduction_completeness_of_jointRun s relIn relOut h oracle
 
 /-- **Perfect completeness of `bindPath`.** Suppose `s₁` is perfectly complete from `relIn` to

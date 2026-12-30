@@ -574,7 +574,6 @@ example {ProverOut : OracleTranscript (friProtocolSpec (ZMod 17) 3 1 8) → Type
         (historySlot (ZMod 17) 1).bundle) Unit) :
     OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources
       (Choreo.oracleVerifier (fri domain schedule scheduleFits 1 8))
-      (.ofStateless ⟨uniformDraw (friProtocolSpec (ZMod 17) 3 1 8)⟩)
       (proximityRelation domain schedule 1 (5 / 16)) Set.univ D
       (friStraightLineExtractor domain schedule scheduleFits 1 8 (1 / 8) (5 / 16))
       (∑ j, (foldingError (ω := domain) schedule 1 (1 / 8) j : ℝ≥0∞) +
@@ -606,7 +605,6 @@ example {ProverOut : OracleTranscript (friProtocolSpec (ZMod 17) 3 1 8) → Type
       (OracleVerifier.Output (FinalStatement (ZMod 17) 1) (historySlot (ZMod 17) 1).bundle) Unit) :
     OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources
       (Choreo.oracleVerifier (fri domain schedule scheduleFits 1 8))
-      (.ofStateless ⟨uniformDraw (friProtocolSpec (ZMod 17) 3 1 8)⟩)
       (proximityRelation domain schedule 1 (5 / 16)) Set.univ D
       (friStraightLineExtractor domain schedule scheduleFits 1 8 (1 / 8) (5 / 16))
       (∑ j, (foldingError (ω := domain) schedule 1 (1 / 8) j : ℝ≥0∞) +
@@ -614,8 +612,9 @@ example {ProverOut : OracleTranscript (friProtocolSpec (ZMod 17) 3 1 8) → Type
       (fun stmt tr => (friStraightLineProgram domain schedule scheduleFits 1 8 (1 / 8) (5 / 16)
         stmt tr).mapCost totalCost)
       (fun _ _ => ∑ kind, extractCostBound 3 schedule 1 1 kind) :=
-  (fri_nonAdaptiveKnowledgeSoundnessWithResources_le domain schedule scheduleFits 1 8 (1 / 8)
-    (5 / 16) Set.univ D).mapCost totalCost totalCost_monotone
+  OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources.mapCost
+    (fri_nonAdaptiveKnowledgeSoundnessWithResources_le domain schedule scheduleFits 1 8 (1 / 8)
+      (5 / 16) Set.univ D) totalCost totalCost_monotone
 
 open PFunctor FreeM in
 /-- **An error below one.** With `θ = 1 / 8`, `δ = 5 / 16` and `l = 8` queries, the errors

@@ -311,8 +311,9 @@ holds only when `ρ` is orthogonal to the nonzero error vector, which has probab
 `1 / |R|` (`CoreDefinitions.prob_dotProduct_independentGenerator_eq_zero`). The shared lemma
 `Batching.IsGeneratorBatch.rbrSoundness` makes this bound the error of the challenge. -/
 theorem batch_rbrSoundnessUsing :
-    (Choreo.oracleVerifier (batch R pp)).rbrSoundnessUsing (rowValuesLanguage R pp)
-      ((batchedSummand R pp).language ![0, 1] pp.ℓ_n) ⟨batchDraw R⟩
+    (Choreo.oracleVerifier (batch R pp)).rbrSoundnessUsing ⟨batchDraw R⟩
+      (rowValuesLanguage R pp)
+      ((batchedSummand R pp).language ![0, 1] pp.ℓ_n)
       (fun _ => (((1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   rw [← uniformDraw_batchProtocolSpec]
   refine isGeneratorBatch_batch.rbrSoundness fun v hv => ?_

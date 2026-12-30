@@ -203,7 +203,6 @@ example : (Choreo.oracleVerifier (zeroTest P D₂)).rbrSoundness (P.language D�
   exact zeroTest_rbrSoundness P D₂ card₂
 
 example : (Choreo.oracleVerifier (zeroTest P D₁)).nonAdaptiveKnowledgeSoundness
-    (.ofStateless ⟨Choreo.uniformDraw _⟩)
     (P.language D₁.points).unitRelation Set.univ
     (Extractor.OutputDecoder.unit (ProverOut := fun _ => Unit)) (4 / 13) := by
   rw [← error_eq]

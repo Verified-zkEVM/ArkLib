@@ -166,7 +166,7 @@ theorem oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents
       (∀ chk ∈ ((s x.1).eval x.2 tr).1, chk.holds = true) →
       (((s x.1).eval x.2 tr).2, w) ∈ outputRelation →
       (x, leaf x tr w) ∈ inputRelation ∨ (bad x).Occurs tr) :
-    (oracleVerifier s).rbrKnowledgeSoundnessUsing inputRelation outputRelation draw ε :=
+    (oracleVerifier s).rbrKnowledgeSoundnessUsing draw inputRelation outputRelation ε :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨badEventsKnowledgeStateFunction s inputRelation outputRelation bad leaf hterminal,
       locallyBounded_badEventsKnowledgeStateFunction s inputRelation outputRelation bad leaf hbound

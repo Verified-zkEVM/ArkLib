@@ -409,7 +409,7 @@ theorem OracleVerifier.rbrSoundnessUsing_of_badEvents {protocol : OracleProtocol
     (hbound : ∀ x ∉ inputLanguage, (bad x).Bounded draw ε)
     (hterminal : ∀ x ∉ inputLanguage, ∀ tr,
       V.validAcceptance x tr outputLanguage → (bad x).Occurs tr) :
-    V.rbrSoundnessUsing inputLanguage outputLanguage draw ε := by
+    V.rbrSoundnessUsing draw inputLanguage outputLanguage ε := by
   rw [OracleVerifier.rbrSoundnessUsing_iff]
   exact Interactive.rbrSoundnessUsing_of_badEvents oracleRoles inputLanguage _ draw ε bad hbound
     hterminal

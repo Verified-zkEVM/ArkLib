@@ -384,8 +384,8 @@ theorem oracleNonAdaptiveSoundness_of_legacy [∀ i, SampleableType (pSpec.Chall
     (V : _root_.OracleVerifier emptySpec0 StmtIn OStmtIn StmtOut OStmtOut pSpec)
     {langIn : Set (StmtIn × (∀ i, OStmtIn i))} {langOut : Set (StmtOut × (∀ i, OStmtOut i))}
     {ε : ℝ≥0} (h : V.soundness world.init world.impl langIn langOut ε) :
-    (embedOracleVerifier V).nonAdaptiveSoundness
-      (.ofStateless (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
+    (embedOracleVerifier V).nonAdaptiveSoundnessUsing
+      (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       langIn langOut ε :=
   (Interactive.OracleVerifier.nonAdaptiveSoundness_iff_nonAdaptiveModel _ _ _ _ _).mpr
     ((oracleNonAdaptiveSoundness_iff world V langIn langOut ε).mpr
@@ -412,8 +412,8 @@ theorem embedOracleVerifier_rbrSoundnessUsing [Nonempty σ] (init : ProbComp σ)
     (hcert : ∀ S : V.toVerifier.StateFunction init impl langIn langOut,
       StateTerminalCertificate S)
     (h : V.rbrSoundness init impl langIn langOut ε) :
-    (embedOracleVerifier V).rbrSoundnessUsing langIn langOut
-      (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
+    (embedOracleVerifier V).rbrSoundnessUsing
+      (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))) langIn langOut
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c)) :=
   (Interactive.OracleVerifier.rbrSoundnessUsing_iff _ _ _ _ _).2
     ((oracleLayout pSpec).rbrSoundnessUsing_of_legacy
@@ -429,8 +429,8 @@ theorem rbrSoundness_of_embedOracleVerifier [Nonempty σ] (init : ProbComp σ)
     (V : _root_.OracleVerifier emptySpec0 StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (langIn : Set (StmtIn × (∀ i, OStmtIn i))) (langOut : Set (StmtOut × (∀ i, OStmtOut i)))
     (ε : pSpec.ChallengeIdx → ℝ≥0)
-    (h : (embedOracleVerifier V).rbrSoundnessUsing langIn langOut
-      (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
+    (h : (embedOracleVerifier V).rbrSoundnessUsing
+      (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))) langIn langOut
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c))) :
     V.rbrSoundness init impl langIn langOut ε :=
   (oracleLayout pSpec).legacy_rbrSoundness (oracleAcceptanceAgrees impl V) langIn langOut ε
@@ -453,8 +453,8 @@ theorem embedOracleVerifier_rbrKnowledgeSoundnessUsing [Nonempty σ] (init : Pro
     (h : V.rbrKnowledgeSoundness init impl relIn relOut ε) :
     Interactive.OracleVerifier.rbrKnowledgeSoundnessUsing
       (embedOracleVerifier V)
-      relIn relOut
       (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
+      relIn relOut
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c)) :=
   (Interactive.OracleVerifier.rbrKnowledgeSoundnessUsing_iff _ _ _ _ _).2
     ((oracleLayout pSpec).rbrKnowledgeSoundnessUsing_of_legacy (oracleAcceptanceAgrees impl V) relIn
@@ -473,8 +473,8 @@ theorem rbrKnowledgeSoundness_of_embedOracleVerifier [Nonempty σ] [Nonempty Wit
     (ε : pSpec.ChallengeIdx → ℝ≥0)
     (h : Interactive.OracleVerifier.rbrKnowledgeSoundnessUsing
       (embedOracleVerifier V)
-      relIn relOut
       (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
+      relIn relOut
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c))) :
     V.rbrKnowledgeSoundness init impl relIn relOut ε :=
   (oracleLayout pSpec).legacy_rbrKnowledgeSoundness (oracleAcceptanceAgrees impl V) relIn relOut

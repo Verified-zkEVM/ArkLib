@@ -479,7 +479,7 @@ theorem sumcheck_perfectlyComplete (n : ℕ) {W : Type}
 theorem sumcheck_completeness (n : ℕ) {W : Type}
     (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariant inv)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (sumcheckProtocolSpec R deg n))) :
-    (Choreo.oracleReduction (S.sumcheck D n W)).completeness oracle
+    (Choreo.oracleReduction (S.sumcheck D n W)).completenessWithOracle oracle
       (S.relation D inv n) (S.relation D inv 0) 0 :=
   (S.sumcheck_perfectlyComplete D n inv hinv).completeness oracle
 
@@ -488,7 +488,7 @@ from a true claim with `n` variables left, the verifier accepts and the final cl
 is `sumcheck_completeness` with the invariant `⊤` (`relation_top`). -/
 theorem sumcheck_completeness_top (n : ℕ)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (sumcheckProtocolSpec R deg n))) :
-    (Choreo.oracleReduction (S.sumcheck D n)).completeness oracle
+    (Choreo.oracleReduction (S.sumcheck D n)).completenessWithOracle oracle
       {q | q.1 ∈ S.language D n} {q | q.1 ∈ S.language D 0} 0 := by
   have h := S.sumcheck_completeness D n (W := Unit) ⊤ IsFixInvariant.top oracle
   rwa [relation_top, relation_top] at h
@@ -532,7 +532,7 @@ most `n * deg / |R|`. The errors of `sumcheck_rbrSoundness` sum to this bound al
 (`sum_challengeNodesOn_sumcheckRbrError_le`). -/
 theorem sumcheck_nonAdaptiveSoundness (n : ℕ) :
     (Choreo.oracleVerifier (S.sumcheck D n)).nonAdaptiveSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (sumcheckProtocolSpec R deg n)⟩) (S.language D n)
+      (S.language D n)
       (S.language D 0) ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le (S.sumcheck_rbrSoundness D n)
     (sum_challengeNodesOn_sumcheckRbrError_le R deg n)

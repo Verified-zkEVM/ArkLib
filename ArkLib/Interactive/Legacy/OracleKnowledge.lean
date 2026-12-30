@@ -395,11 +395,12 @@ theorem oracleNonAdaptiveKnowledgeSoundnessWithExtractor_iff
     (E : _root_.Extractor.StraightlineWithCoins emptySpec0 (StmtIn × ∀ i, OStmtIn i)
       WitIn WitOut pSpec)
     (ε : ℝ≥0) :
-    (embedOracleVerifier V).nonAdaptiveKnowledgeSoundnessWithExtractor
-      (.ofStateless (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
+    (embedOracleVerifier V).nonAdaptiveKnowledgeSoundnessWithExtractorUsing
+      (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       relIn relOut (knowledgeOutputDecoderOn (oracleProtocol pSpec)) (liftOracleExtractor E) ε ↔
       (V.toVerifier.liftOracles (targetSpec := CoinWorld)).knowledgeSoundnessWith
         world.init world.withImports.impl relIn relOut (combinedExtractor E) ε := by
+  unfold Interactive.OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractorUsing
   simp only [Interactive.OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff,
     Interactive.OracleVerifier.nonAdaptiveStraightLine,
     Interactive.OracleVerifier.nonAdaptiveModel,
@@ -443,8 +444,8 @@ theorem oracleNonAdaptiveKnowledgeSoundness_iff (world : StatefulOracle unifSpec
     (V : _root_.OracleVerifier emptySpec0 StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))
     (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut)) (ε : ℝ≥0) :
-    (embedOracleVerifier V).nonAdaptiveKnowledgeSoundness
-      (.ofStateless (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
+    (embedOracleVerifier V).nonAdaptiveKnowledgeSoundnessUsing
+      (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       relIn relOut (knowledgeOutputDecoderOn (oracleProtocol pSpec)) ε ↔
       ∃ E : _root_.Extractor.StraightlineWithCoins emptySpec0 (StmtIn × ∀ i, OStmtIn i) WitIn
         WitOut pSpec, (V.toVerifier.liftOracles (targetSpec := CoinWorld)).knowledgeSoundnessWith
@@ -472,8 +473,8 @@ theorem oracleNonAdaptiveKnowledgeSoundnessWithExtractor_of_legacy
     (E : _root_.Extractor.Straightline emptySpec0 (StmtIn × ∀ i, OStmtIn i) WitIn WitOut pSpec)
     (ε : ℝ≥0)
     (h : V.knowledgeSoundnessWith world.init world.impl relIn relOut E ε) :
-    (embedOracleVerifier V).nonAdaptiveKnowledgeSoundnessWithExtractor
-      (.ofStateless (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
+    (embedOracleVerifier V).nonAdaptiveKnowledgeSoundnessWithExtractorUsing
+      (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       relIn relOut (knowledgeOutputDecoderOn (oracleProtocol pSpec))
       (liftOracleExtractor E.withCoins) ε :=
   (oracleNonAdaptiveKnowledgeSoundnessWithExtractor_iff world V relIn relOut E.withCoins ε).mpr
@@ -486,8 +487,8 @@ theorem oracleNonAdaptiveKnowledgeSoundness_of_legacy (world : StatefulOracle un
     (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))
     (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut)) (ε : ℝ≥0)
     (h : V.knowledgeSoundness world.init world.impl relIn relOut ε) :
-    (embedOracleVerifier V).nonAdaptiveKnowledgeSoundness
-      (.ofStateless (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
+    (embedOracleVerifier V).nonAdaptiveKnowledgeSoundnessUsing
+      (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       relIn relOut (knowledgeOutputDecoderOn (oracleProtocol pSpec)) ε := by
   obtain ⟨E, hE⟩ := h
   exact ⟨(liftOracleExtractor E.withCoins).toPlain,
@@ -508,9 +509,9 @@ theorem nonAdaptiveKnowledgeSoundness_cast (e : protocol' = protocol) (V : Oracl
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol'))
     (relIn : Set ((StmtIn' × ∀ i, A i) × WIn)) (relOut : Set ((StmtOut' × ∀ j, B j) × WOut))
     (ε : ℝ≥0∞) :
-    ((e ▸ V).nonAdaptiveKnowledgeSoundness (e ▸ oracle) relIn
+    ((e ▸ V).nonAdaptiveKnowledgeSoundnessWithOracle (e ▸ oracle) relIn
       relOut (knowledgeOutputDecoderOn protocol) ε) ↔
-    (V.nonAdaptiveKnowledgeSoundness oracle relIn
+    (V.nonAdaptiveKnowledgeSoundnessWithOracle oracle relIn
       relOut (knowledgeOutputDecoderOn protocol') ε) := by
   subst e; exact Iff.rfl
 

@@ -225,8 +225,8 @@ theorem foldZeroBad_occurs (x : Unit × (zeroSlot R d).bundle.Data)
 challenge and `d / |R|` at the query challenge, through
 `Choreo.oracleVerifier_rbrSoundnessUsing_of_badEvents`. -/
 theorem foldZeroTest_rbrSoundnessUsing :
-    (Choreo.oracleVerifier (foldZeroTest R d)).rbrSoundnessUsing (zeroLanguage R d) Set.univ
-      (foldZeroDraw R d) (foldZeroErr R d) :=
+    (Choreo.oracleVerifier (foldZeroTest R d)).rbrSoundnessUsing
+      (foldZeroDraw R d) (zeroLanguage R d) Set.univ (foldZeroErr R d) :=
   Choreo.oracleVerifier_rbrSoundnessUsing_of_badEvents _ _ _ _ _ (foldZeroBad R d)
     foldZeroBad_bounded fun x _ tr hchecks _ => foldZeroBad_occurs x tr hchecks
 
@@ -246,16 +246,14 @@ theorem iSup_sum_foldZeroErr_le :
 /-- **Soundness of the batched zero test** with error `(1 + d) / |R|`, through
 `Choreo.oracleVerifier_nonAdaptiveSoundness_of_badEvents`. -/
 theorem foldZeroTest_nonAdaptiveSoundness :
-    (Choreo.oracleVerifier (foldZeroTest R d)).nonAdaptiveSoundness
-      (.ofStateless (foldZeroDraw R d))
+    (Choreo.oracleVerifier (foldZeroTest R d)).nonAdaptiveSoundnessUsing
+      (foldZeroDraw R d)
       (zeroLanguage R d) Set.univ ((1 + d : ℝ≥0∞) / Fintype.card R) := by
   have hs := Choreo.oracleVerifier_nonAdaptiveSoundness_of_badEvents (foldZeroTest R d)
     (zeroLanguage R d)
     Set.univ (foldZeroDraw R d) (foldZeroErr R d) (foldZeroBad R d) foldZeroBad_bounded
     fun x _ tr hchecks _ => foldZeroBad_occurs x tr hchecks
-  rw [OracleVerifier.nonAdaptiveSoundness_iff] at hs ⊢
-  intro ProverOut stmt hlang p
-  exact (hs ProverOut stmt hlang p).trans iSup_sum_foldZeroErr_le
+  exact OracleVerifier.nonAdaptiveSoundnessWithOracle_mono hs iSup_sum_foldZeroErr_le
 
 /-! ### Over `ZMod 5` -/
 
@@ -263,8 +261,8 @@ private instance : Fact (Nat.Prime 5) := ⟨by decide⟩
 
 /-- Over `ZMod 5` with linear inputs, the batched zero test is sound with error `2 / 5`. -/
 theorem foldZeroTest_nonAdaptiveSoundness_zmod5 :
-    (Choreo.oracleVerifier (foldZeroTest (ZMod 5) 1)).nonAdaptiveSoundness
-      (.ofStateless (foldZeroDraw (ZMod 5) 1)) (zeroLanguage (ZMod 5) 1) Set.univ (2 / 5) := by
+    (Choreo.oracleVerifier (foldZeroTest (ZMod 5) 1)).nonAdaptiveSoundnessUsing
+      (foldZeroDraw (ZMod 5) 1) (zeroLanguage (ZMod 5) 1) Set.univ (2 / 5) := by
   have hs := foldZeroTest_nonAdaptiveSoundness (R := ZMod 5) (d := 1)
   norm_num [ZMod.card] at hs
   exact hs

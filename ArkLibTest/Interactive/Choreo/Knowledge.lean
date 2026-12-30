@@ -105,7 +105,7 @@ theorem challengeStep_rbrSoundnessUsing
     (draw : QueryImpl (challengeSpec oracleRoles
       (OracleProtocolSpec.challenge F OracleProtocolSpec.done))
       ProbComp) :
-    (oracleVerifier (challengeStep (F := F))).rbrSoundnessUsing committedLang outLang draw 0 :=
+    (oracleVerifier (challengeStep (F := F))).rbrSoundnessUsing draw committedLang outLang 0 :=
   RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing _ _ _ _ _ fun x hx =>
     .oracleChallenge (fun _ => False) (fun _ => by simp) fun r =>
       .done fun _ hacc => hx ((oracleVerifier_validAcceptance_iff _ x.1 x.2 _ _).mp hacc).2
@@ -121,8 +121,8 @@ theorem toy_rbrKnowledgeSoundnessUsing
     (draw₂ : QueryImpl (challengeSpec oracleRoles
       (OracleProtocolSpec.challenge F OracleProtocolSpec.done)) ProbComp) :
     (oracleVerifier (toy (F := F))).rbrKnowledgeSoundnessUsing
-      {q | squareRel q.1 q.2} outLang.unitRelation
       ⟨combineDraw oracleRoles _ (fun _ => _) draw₁ fun _ => draw₂⟩
+      {q | squareRel q.1 q.2} outLang.unitRelation
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles _ (fun _ => _) 0 fun _ => 0) :=
   rbrKnowledgeSoundnessUsing_bind _ _
     (attachWitness_rbrKnowledgeSoundnessUsing (L := committedLang) (fun _ _ _ h => h) draw₁)
@@ -163,7 +163,7 @@ theorem scaleStep_rbrSoundnessUsing (a : F)
     (draw : QueryImpl (challengeSpec oracleRoles
       (OracleProtocolSpec.challenge F OracleProtocolSpec.done))
       ProbComp) :
-    (oracleVerifier (scaleStep a)).rbrSoundnessUsing (scaledLang a) outLang draw 0 :=
+    (oracleVerifier (scaleStep a)).rbrSoundnessUsing draw (scaledLang a) outLang 0 :=
   RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing _ _ _ _ _ fun x hx =>
     .oracleChallenge (fun _ => False) (fun _ => by simp) fun r =>
       .done fun _ hacc => hx ((oracleVerifier_validAcceptance_iff _ x.1 x.2 _ _).mp hacc).2
@@ -176,8 +176,8 @@ theorem readScale_rbrKnowledgeSoundnessUsing
       (OracleProtocolSpec.challenge F OracleProtocolSpec.done))
       ProbComp) :
     (oracleVerifier (readScale (F := F))).rbrKnowledgeSoundnessUsing
-      {q : _ × Unit | (q.1.1.2, q.1.2) ∈ scaledLang q.1.1.1}
-      outLang.unitRelation draw 0 := by
+      draw {q : _ × Unit | (q.1.1.2, q.1.2) ∈ scaledLang q.1.1.1}
+      outLang.unitRelation 0 := by
   have h (a : F) := Choreo.rbrKnowledgeSoundnessUsing_comap (scaleStep a) (Prod.snd : F × F → F)
     (Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing (scaleStep_rbrSoundnessUsing a draw))
   exact rbrKnowledgeSoundnessUsing_param (fun a (x : F × F) => scaleStep a x.2) Prod.fst h

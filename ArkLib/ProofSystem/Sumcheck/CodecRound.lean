@@ -200,7 +200,7 @@ is complete with error `0` (`roundWith_perfectlyComplete`). -/
 theorem roundWith_completeness (hC : C.Lawful (Rule.grid D)) (k : ℕ) {W : Type}
     (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariant inv)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles C.roundProtocolSpec)) :
-    (Choreo.oracleReduction (S.roundWith D C k W)).completeness oracle
+    (Choreo.oracleReduction (S.roundWith D C k W)).completenessWithOracle oracle
       (S.relation D inv (k + 1)) (S.relation D inv k) 0 :=
   (S.roundWith_perfectlyComplete D C hC k inv hinv).completeness oracle
 

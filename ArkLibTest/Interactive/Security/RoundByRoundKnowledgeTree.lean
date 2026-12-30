@@ -302,7 +302,7 @@ def friFoldCert [Fintype F] [SampleableType F] (d : ℕ) (enumF : List F)
 theorem friFold_rbrKnowledgeSoundnessUsing [Fintype F] [SampleableType F] (d : ℕ) (enumF : List F)
     (hEnum : ∀ x, x ∈ enumF) :
     (Choreo.oracleVerifier (friFoldChoreo F)).rbrKnowledgeSoundnessUsing
-      {q | friRelIn F d q.1 q.2} (friRelOut F d) (friFoldDraw F) (friFoldErr F) :=
+      (friFoldDraw F) {q | friRelIn F d q.1 q.2} (friRelOut F d) (friFoldErr F) :=
   RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _
     (friFoldCert d enumF hEnum (friFoldErr F) le_rfl fun _ _ => le_rfl)
 

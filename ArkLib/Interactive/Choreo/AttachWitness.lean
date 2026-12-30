@@ -142,7 +142,7 @@ theorem attachWitness_rbrKnowledgeSoundnessUsing
       (OracleProtocolSpec.oracle Wit I OracleProtocolSpec.done))
       ProbComp) :
     (oracleVerifier (attachWitness (StmtIn := StmtIn) (In := In) I)).rbrKnowledgeSoundnessUsing
-      {q | rel q.1 q.2} L.unitRelation draw 0 :=
+      draw {q | rel q.1 q.2} L.unitRelation 0 :=
   RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _
     (attachWitnessCert I hL draw 0)
 
@@ -157,7 +157,7 @@ theorem attachWitness_rbrSoundnessUsing
       (OracleProtocolSpec.oracle Wit I OracleProtocolSpec.done))
       ProbComp) :
     (oracleVerifier (attachWitness (StmtIn := StmtIn) (In := In) I)).rbrSoundnessUsing
-      {stmt | ∃ w, rel stmt w} L draw 0 :=
+      draw {stmt | ∃ w, rel stmt w} L 0 :=
   RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing _ _ _ _ _ fun stmt hfalse =>
     .oracleKeep fun w => .done fun _ hacc => hfalse
       (hL stmt.1 stmt.2 w ((oracleVerifier_validAcceptance_iff _ stmt.1 stmt.2 _ _).mp hacc).2)
@@ -190,7 +190,7 @@ theorem attachWitness_bind_extractAlong
       ProbComp)
     {draw : QueryImpl (challengeSpec oracleRoles p) ProbComp}
     {ε : ChallengeNode oracleRoles p → ℝ≥0∞}
-    (h : (oracleVerifier s).rbrSoundnessUsing L outputLanguage draw ε) :
+    (h : (oracleVerifier s).rbrSoundnessUsing draw L outputLanguage ε) :
     ∃ F : KnowledgeStateFunction oracleRoles
         (FreeM.append (OracleProtocolSpec.oracle Wit I OracleProtocolSpec.done) fun _ => p)
         (StmtIn × In.Data) (fun _ _ => Unit) (fun _ => Wit) rel

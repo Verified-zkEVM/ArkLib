@@ -146,7 +146,7 @@ theorem rbrKnowledgeSoundness_iff_uniformDraw [HasUniformChallenges p] {WitIn Wi
     (outputRelation : Set (OracleVerifier.Output StmtOut Out × WitOut))
     (ε : ChallengeNode oracleRoles p → ℝ≥0∞) :
     V.rbrKnowledgeSoundness inputRelation outputRelation ε ↔
-      V.rbrKnowledgeSoundnessUsing inputRelation outputRelation ⟨uniformDraw p⟩ ε :=
+      V.rbrKnowledgeSoundnessUsing ⟨uniformDraw p⟩ inputRelation outputRelation ε :=
   Iff.rfl
 
 end uniform
@@ -394,12 +394,14 @@ theorem rbrKnowledgeSoundnessUsing_bindPath {p₁ : OracleProtocolSpec}
     {draw₂ : (path : Path p₁) → QueryImpl (challengeSpec oracleRoles (p₂ path)) ProbComp}
     {ε₁ : ChallengeNode oracleRoles p₁ → ℝ≥0∞}
     {ε₂ : (path : Path p₁) → ChallengeNode oracleRoles (p₂ path) → ℝ≥0∞}
-    (h₁ : (oracleVerifier s₁).rbrKnowledgeSoundnessUsing inputRelation midRelation draw₁ ε₁)
-    (h₂ : ∀ path, (oracleVerifier (s₂ path)).rbrKnowledgeSoundnessUsing midRelation
-      outputRelation (draw₂ path) (ε₂ path)) :
-    (oracleVerifier fun stmt => (s₁ stmt).bindPath s₂).rbrKnowledgeSoundnessUsing inputRelation
-      outputRelation
+    (h₁ : (oracleVerifier s₁).rbrKnowledgeSoundnessUsing
+      draw₁ inputRelation midRelation ε₁)
+    (h₂ : ∀ path, (oracleVerifier (s₂ path)).rbrKnowledgeSoundnessUsing
+      (draw₂ path) midRelation
+      outputRelation (ε₂ path)) :
+    (oracleVerifier fun stmt => (s₁ stmt).bindPath s₂).rbrKnowledgeSoundnessUsing
       ⟨combineDraw oracleRoles p₁ p₂ draw₁ fun path => draw₂ path⟩
+      inputRelation outputRelation
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles p₁ p₂ ε₁ ε₂) := by
   obtain ⟨F₁, hF₁⟩ :=
     ((oracleVerifier s₁).rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mp h₁
@@ -421,11 +423,13 @@ theorem rbrKnowledgeSoundnessUsing_bind {p₁ p₂ : OracleProtocolSpec}
     {draw₁ : QueryImpl (challengeSpec oracleRoles p₁) ProbComp}
     {draw₂ : QueryImpl (challengeSpec oracleRoles p₂) ProbComp}
     {ε₁ : ChallengeNode oracleRoles p₁ → ℝ≥0∞} {ε₂ : ChallengeNode oracleRoles p₂ → ℝ≥0∞}
-    (h₁ : (oracleVerifier s₁).rbrKnowledgeSoundnessUsing inputRelation midRelation draw₁ ε₁)
-    (h₂ : (oracleVerifier s₂).rbrKnowledgeSoundnessUsing midRelation outputRelation draw₂ ε₂) :
-    (oracleVerifier fun stmt => (s₁ stmt).bind s₂).rbrKnowledgeSoundnessUsing inputRelation
-      outputRelation
+    (h₁ : (oracleVerifier s₁).rbrKnowledgeSoundnessUsing
+      draw₁ inputRelation midRelation ε₁)
+    (h₂ : (oracleVerifier s₂).rbrKnowledgeSoundnessUsing
+      draw₂ midRelation outputRelation ε₂) :
+    (oracleVerifier fun stmt => (s₁ stmt).bind s₂).rbrKnowledgeSoundnessUsing
       ⟨combineDraw oracleRoles p₁ (fun _ => p₂) draw₁ fun _ => draw₂⟩
+      inputRelation outputRelation
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles p₁ (fun _ => p₂) ε₁ fun _ => ε₂) := by
   obtain ⟨F₁, hF₁⟩ :=
     ((oracleVerifier s₁).rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mp h₁
@@ -530,12 +534,12 @@ theorem rbrKnowledgeSoundnessUsing_repeatUp (n : ℕ) {q : OracleProtocolSpec}
     (ε : (i : Fin n) → ChallengeNode oracleRoles (p i) → ℝ≥0∞)
     {drawTail : QueryImpl (challengeSpec oracleRoles q) ProbComp}
     {εTail : ChallengeNode oracleRoles q → ℝ≥0∞}
-    (hbody : ∀ i : Fin n, (oracleVerifier (body i)).rbrKnowledgeSoundnessUsing (rel i)
-      (rel (i + 1)) (draw i) (ε i))
-    (htail : (oracleVerifier tail).rbrKnowledgeSoundnessUsing (rel n) outputRelation drawTail
+    (hbody : ∀ i : Fin n, (oracleVerifier (body i)).rbrKnowledgeSoundnessUsing (draw i) (rel i)
+      (rel (i + 1)) (ε i))
+    (htail : (oracleVerifier tail).rbrKnowledgeSoundnessUsing drawTail (rel n) outputRelation
       εTail) :
-    (oracleVerifier (repeatUp n body tail)).rbrKnowledgeSoundnessUsing (rel 0) outputRelation
-      ⟨repeatNodes n q (fun i => draw i) drawTail⟩
+    (oracleVerifier (repeatUp n body tail)).rbrKnowledgeSoundnessUsing
+      ⟨repeatNodes n q (fun i => draw i) drawTail⟩ (rel 0) outputRelation
       (repeatNodes (M := fun _ => ℝ≥0∞) n q ε εTail) := by
   choose Fbody hFbody using fun i =>
     ((oracleVerifier (body i)).rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mp
@@ -695,12 +699,12 @@ theorem rbrKnowledgeSoundnessUsing_repeatDown (n : ℕ) {q : OracleProtocolSpec}
     (ε : (k : Fin n) → ChallengeNode oracleRoles (p k) → ℝ≥0∞)
     {drawTail : QueryImpl (challengeSpec oracleRoles q) ProbComp}
     {εTail : ChallengeNode oracleRoles q → ℝ≥0∞}
-    (hbody : ∀ k : Fin n, (oracleVerifier (body k)).rbrKnowledgeSoundnessUsing (rel (k + 1))
-      (rel k) (draw k) (ε k))
-    (htail : (oracleVerifier tail).rbrKnowledgeSoundnessUsing (rel 0) outputRelation drawTail
+    (hbody : ∀ k : Fin n, (oracleVerifier (body k)).rbrKnowledgeSoundnessUsing
+      (draw k) (rel (k + 1)) (rel k) (ε k))
+    (htail : (oracleVerifier tail).rbrKnowledgeSoundnessUsing drawTail (rel 0) outputRelation
       εTail) :
-    (oracleVerifier (repeatDown n body tail)).rbrKnowledgeSoundnessUsing (rel n) outputRelation
-      ⟨repeatDownNodes n q (fun k => draw k) drawTail⟩
+    (oracleVerifier (repeatDown n body tail)).rbrKnowledgeSoundnessUsing
+      ⟨repeatDownNodes n q (fun k => draw k) drawTail⟩ (rel n) outputRelation
       (repeatDownNodes (M := fun _ => ℝ≥0∞) n q ε εTail) := by
   choose Fbody hFbody using fun k =>
     ((oracleVerifier (body k)).rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mp
@@ -750,10 +754,10 @@ theorem rbrKnowledgeSoundnessUsing_comap {StmtIn' : Type}
     (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p) (f : StmtIn' → StmtIn)
     {WitIn WitOut : Type} {inputRelation : Set ((StmtIn × In.Data) × WitIn)}
     {outputRelation : Set (OracleVerifier.Output StmtOut Out × WitOut)}
-    (h : (oracleVerifier s).rbrKnowledgeSoundnessUsing inputRelation outputRelation draw ε) :
+    (h : (oracleVerifier s).rbrKnowledgeSoundnessUsing draw inputRelation outputRelation ε) :
     (oracleVerifier fun x => s (f x)).rbrKnowledgeSoundnessUsing
-      ((fun q : (StmtIn' × In.Data) × WitIn => ((f q.1.1, q.1.2), q.2)) ⁻¹' inputRelation)
-      outputRelation draw ε :=
+      draw ((fun q : (StmtIn' × In.Data) × WitIn => ((f q.1.1, q.1.2), q.2)) ⁻¹' inputRelation)
+      outputRelation ε :=
   Interactive.rbrKnowledgeSoundnessUsing_comap (fun _ => ())
     (fun x : StmtIn' × In.Data => (f x.1, x.2))
     fun _ => h
@@ -769,10 +773,10 @@ theorem rbrKnowledgeSoundnessUsing_param {ρ : Type*}
     (S : ρ → StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p) (param : StmtIn → ρ)
     {WitIn WitOut : Type} {inputRelation : ρ → Set ((StmtIn × In.Data) × WitIn)}
     {outputRelation : Set (OracleVerifier.Output StmtOut Out × WitOut)}
-    (h : ∀ r, (oracleVerifier (S r)).rbrKnowledgeSoundnessUsing (inputRelation r) outputRelation
-      draw ε) :
+    (h : ∀ r, (oracleVerifier (S r)).rbrKnowledgeSoundnessUsing
+      draw (inputRelation r) outputRelation ε) :
     (oracleVerifier fun x => S (param x) x).rbrKnowledgeSoundnessUsing
-      {q | q ∈ inputRelation (param q.1.1)} outputRelation draw ε :=
+      draw {q | q ∈ inputRelation (param q.1.1)} outputRelation ε :=
   Interactive.rbrKnowledgeSoundnessUsing_comap (fun x => param x.1) id h
 
 end comap
@@ -790,9 +794,9 @@ theorem rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing {In Out : OracleBundle}
     {outputLanguage : Set (OracleVerifier.Output StmtOut Out)}
     {draw : QueryImpl (challengeSpec oracleRoles p) ProbComp}
     {ε : ChallengeNode oracleRoles p → ℝ≥0∞}
-    (h : (oracleVerifier s).rbrSoundnessUsing inputLanguage outputLanguage draw ε) :
-    (oracleVerifier s).rbrKnowledgeSoundnessUsing inputLanguage.unitRelation
-      outputLanguage.unitRelation draw ε :=
+    (h : (oracleVerifier s).rbrSoundnessUsing draw inputLanguage outputLanguage ε) :
+    (oracleVerifier s).rbrKnowledgeSoundnessUsing draw inputLanguage.unitRelation
+      outputLanguage.unitRelation ε :=
   OracleVerifier.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing h
 
 end Choreo

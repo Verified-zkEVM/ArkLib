@@ -50,10 +50,9 @@ This module adds no definitions. The extractor is
 
 The statement takes an arbitrary oracle verifier `V` of `p`, as the corollaries of
 `ArkLib.Interactive.Choreo.FiatShamir` do. It applies to `Choreo.oracleVerifier s` and to every
-verifier built from it. The non-adaptive model of an oracle verifier draws the challenges of `p`
-itself, with the stateless oracle `.ofStateless ⟨uniformDraw p⟩`. The statement therefore needs
-neither the plain verifier `V.toPlain` nor the sampler lemmas of
-`ArkLib.Interactive.Choreo.FiatShamir`, which compare the samplers of `p.toPlain`.
+verifier built from it. The oracle notions draw fresh uniform challenges on `p`.
+`HasUniformChallenges.sampleableOracle` supplies the samplers, so
+`challengeQueryImpl oracleRoles p` is definitionally equal to `⟨uniformDraw p⟩`.
 
 ## References
 
@@ -91,7 +90,7 @@ theorem nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness
       (OracleVerifier.Output StmtOut Out) DecodedWit)
     (h : V.rbrKnowledgeSoundness inputRelation outputRelation errorAt)
     (hε : ∀ c, errorAt c ≤ e) (hcount : ∀ path, (challengeNodesOn oracleRoles p path).card ≤ k) :
-    V.nonAdaptiveKnowledgeSoundness (.ofStateless ⟨uniformDraw p⟩) inputRelation outputRelation D
+    V.nonAdaptiveKnowledgeSoundness inputRelation outputRelation D
       (k • e) :=
   OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform h D hε hcount
 
@@ -115,7 +114,7 @@ theorem nonAdaptiveKnowledgeSoundnessWithResources_of_locallyBounded
     (bounded : M.LocallyBounded ⟨uniformDraw p⟩ errorAt)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
     (hε : ∀ c, errorAt c ≤ e) (hcount : ∀ path, (challengeNodesOn oracleRoles p path).card ≤ k) :
-    V.nonAdaptiveKnowledgeSoundnessWithResources (.ofStateless ⟨uniformDraw p⟩) inputRelation
+    V.nonAdaptiveKnowledgeSoundnessWithResources inputRelation
       outputRelation D M.oracleStraightLineExtractor (k • e)
       (fun stmt tr => (M.straightLineProgram stmt tr).program)
       (fun _ tr => leafBound + (completeSpine oracleRoles tr).length • stepBound + rootBound) :=

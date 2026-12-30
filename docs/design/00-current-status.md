@@ -46,7 +46,7 @@ straight-line knowledge sound with that extractor and budget
 The round-by-round theorems imply non-adaptive knowledge soundness. A test applies
 `Choreo.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness` to two rounds of Sum-check.
 `Spartan.spartan_nonAdaptiveKnowledgeSoundness` applies
-`OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing` to the whole protocol.
+`OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness_le` to the whole protocol.
 `Spartan.spartan_nonAdaptiveKnowledgeSoundnessWithExtractor` also identifies the extractor.
 What remains open: no protocol under
 `ArkLib/ProofSystem/` instantiates the state-restoration certificates, and no protocol other than
@@ -280,7 +280,7 @@ It bounds the probability that the verifier accepts but extraction fails to prod
 satisfying witness. `spartan_nonAdaptiveKnowledgeSoundnessWithExtractor` allows any output
 decoder and names the extractor `spartanStraightLineExtractor`. On acceptance, if the decoder
 returns a witness, the extractor ignores it and returns `spartanExtract tr`. The proof applies
-`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing` to the
+`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness_le` to the
 state function of `spartan_extractAlong` with its output witness pulled back to the decoder's
 witness type.
 
@@ -398,6 +398,14 @@ old-layer security modules to these modules.
 | Measured state-restoration and Fiat–Shamir extraction | `StateRestoration/Measured` (`Verifier.srKnowledgeSoundnessWithResources`, `srGame_countedQueries_le`); `StateRestoration/MeasuredOfRoundByRound` (`MeasuredKnowledgeStateFunction.srProgram`, `Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` and its `_uniform` form); `FiatShamir/MeasuredKnowledgeSoundness` (`FiatShamir.extractorProgram`, `Verifier.fiatShamir_knowledgeSoundnessWithResources_of_sr`, `Verifier.fiatShamir_knowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`) | this branch |
 | Agreeing oracle verifiers | `Agreement` | #1484 |
 
+**Challenge sampling.** `OracleReduction.completeness` and the non-adaptive and round-by-round
+notions on `OracleVerifier` draw fresh uniform challenges. Their `Using` forms take a draw before
+the input and output languages or relations. For instance, the oracle soundness implication
+takes `V.rbrSoundnessUsing draw L M err` to `V.nonAdaptiveSoundnessUsing draw L M ε` for the same
+draw. Completeness and non-adaptive security also have `WithOracle` forms for stateful challenge
+oracles. Both `Summand.sumcheck_completeness` and `Fri.fri_completeness` prove
+`OracleReduction.completenessWithOracle` for every such oracle.
+
 The state-restoration row covers `StateRestoration/Notions` (`Verifier.srSoundness`,
 `Verifier.srKnowledgeSoundness`) and `StateRestoration/OfRoundByRound`
 (`Verifier.srSoundness_of_rbrSoundness`, `Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness`
@@ -435,7 +443,8 @@ round-by-round knowledge soundness implies non-adaptive straight-line knowledge 
 `OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`, and their
 `WithExtractor` forms for a given state function). As in
 `Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing`, the error is the supremum over protocol
-paths of the sum of the node errors along each path. The extractor
+paths of the sum of the node errors along each path. For oracle verifiers, the `_le` forms
+accept a bound on every path sum for either a supplied draw or uniform challenges. The extractor
 (`KnowledgeStateFunction.straightLineExtractor`, `oracleStraightLineExtractor`) runs the backward
 maps along the transcript from the witness that the output decoder returns for the accepted
 statement. The state function and the knowledge game use the same output relation and witness

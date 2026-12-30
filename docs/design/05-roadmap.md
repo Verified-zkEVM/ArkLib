@@ -58,8 +58,10 @@ port a protocol.
    with fresh uniform challenges and an error per challenge node.
    `OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`
    (`Security/Implications/KnowledgeSoundness.lean`) gives straight-line knowledge soundness, with
-   the state function's backward maps as the extractor. It takes
-   `OracleVerifier.rbrKnowledgeSoundnessUsing` with a draw and an error per challenge node.
+   the state function's backward maps as the extractor. For a supplied draw it takes
+   `V.rbrKnowledgeSoundnessUsing draw I O err` to
+   `V.nonAdaptiveKnowledgeSoundnessUsing draw I O D ε`. For uniform challenges, state the
+   conclusion as `V.nonAdaptiveKnowledgeSoundness I O D ε`.
    State the input and output relations as sets of statement-witness pairs. The output decoder
    returns a witness of the state function's output type. The extractor runs the backward maps
    directly on that witness, and the game checks the same output relation. With stage programs

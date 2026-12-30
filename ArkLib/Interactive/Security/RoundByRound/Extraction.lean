@@ -563,7 +563,7 @@ theorem rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded {WitIn WitOut : Typ
     (outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × WitOut))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
-    V.rbrKnowledgeSoundnessUsing inputRelation outputRelation draw ε ↔
+    V.rbrKnowledgeSoundnessUsing draw inputRelation outputRelation ε ↔
       ∃ F : V.KnowledgeStateFunction inputRelation outputRelation, F.LocallyBounded draw ε :=
   V.rbrKnowledgeSoundnessUsing_iff inputRelation outputRelation draw ε
 

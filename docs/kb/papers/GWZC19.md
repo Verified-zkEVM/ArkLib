@@ -52,6 +52,7 @@ and the departures from the paper (section 12).
   proves `Plonk.plonk_rbrSoundness`, `Plonk.plonk_nonAdaptiveSoundness`,
   `Plonk.plonk_rbrKnowledgeSoundness` and the straight-line
   `Plonk.plonk_nonAdaptiveKnowledgeSoundnessWithExtractor` by composing the theorems of the stages.
+  These theorems use fresh uniform challenges, as does `Plonk.plonk_completeness`.
   The extractor `Plonk.plonkExtractor` reads the wire table from round 1.
 - [`ArkLib/ProofSystem/Plonk/Completeness.lean`](../../../ArkLib/ProofSystem/Plonk/Completeness.lean)
   proves `Plonk.plonk_completeness` with error `3N / |F|`. The honest prover fails only when a

@@ -263,7 +263,7 @@ the grid rule, with error `0` for every challenge oracle `oracle`
 theorem sumcheckWith_completeness (hC : C.Lawful (Rule.grid D)) (n : ℕ) {W : Type}
     (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariant inv)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (C.sumcheckProtocolSpec n))) :
-    (Choreo.oracleReduction (S.sumcheckWith D C n W)).completeness oracle
+    (Choreo.oracleReduction (S.sumcheckWith D C n W)).completenessWithOracle oracle
       (S.relation D inv n) (S.relation D inv 0) 0 :=
   (S.sumcheckWith_perfectlyComplete D C hC n inv hinv).completeness oracle
 
@@ -294,7 +294,7 @@ a finite commutative semiring satisfying `IsDomain R` and the challenges are uni
 (`Codec.sum_challengeNodesOn_sumcheckRbrError_le`). -/
 theorem sumcheckWith_nonAdaptiveSoundness (n : ℕ) :
     (Choreo.oracleVerifier (S.sumcheckWith D C n)).nonAdaptiveSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩) (S.language D n)
+      (S.language D n)
       (S.language D 0) ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le (S.sumcheckWith_rbrSoundness D C n)
     (C.sum_challengeNodesOn_sumcheckRbrError_le n)

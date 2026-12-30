@@ -734,9 +734,9 @@ round-by-round knowledge soundness of `V.toPlain` with the draw `plainDrawImpl` 
 the erased node. -/
 abbrev rbrKnowledgeSoundnessUsing {WitIn WitOut : Type}
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
     (outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × WitOut))
-    (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) : Prop :=
   V.toPlain.rbrKnowledgeSoundnessUsing (σ := Unit) QueryImpl.empty inputRelation outputRelation
     (protocol.plainDrawImpl draw) (fun c => ε c.erase)
@@ -753,8 +753,8 @@ abbrev rbrKnowledgeSoundness [∀ c, SampleableType (challengeSpec oracleRoles p
     (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
     (outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × WitOut))
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) : Prop :=
-  V.rbrKnowledgeSoundnessUsing inputRelation outputRelation
-    (challengeQueryImpl oracleRoles protocol) ε
+  V.rbrKnowledgeSoundnessUsing (challengeQueryImpl oracleRoles protocol)
+    inputRelation outputRelation ε
 
 /-- Round-by-round knowledge soundness of an oracle verifier is
 `OracleVerifier.rbrKnowledgeSoundnessUsing` with the uniform draw `challengeQueryImpl`. -/
@@ -765,8 +765,8 @@ theorem rbrKnowledgeSoundness_iff_using
     (outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × WitOut))
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
     V.rbrKnowledgeSoundness inputRelation outputRelation ε ↔
-      V.rbrKnowledgeSoundnessUsing inputRelation outputRelation
-        (challengeQueryImpl oracleRoles protocol) ε :=
+      V.rbrKnowledgeSoundnessUsing
+        (challengeQueryImpl oracleRoles protocol) inputRelation outputRelation ε :=
   Iff.rfl
 
 /-- `OracleVerifier.rbrKnowledgeSoundnessUsing` over the partial transcripts of the oracle
@@ -777,7 +777,7 @@ theorem rbrKnowledgeSoundnessUsing_iff {WitIn WitOut : Type}
     (outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × WitOut))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
-    V.rbrKnowledgeSoundnessUsing inputRelation outputRelation draw ε ↔
+    V.rbrKnowledgeSoundnessUsing draw inputRelation outputRelation ε ↔
       Interactive.rbrKnowledgeSoundnessUsing oracleRoles protocol (WitIn := fun _ => WitIn)
         (W := fun _ _ => WitOut) (fun stmt w => (stmt, w) ∈ inputRelation)
         (fun stmt tr w => V.validAcceptance stmt tr {t | (t, w) ∈ outputRelation}) draw ε := by

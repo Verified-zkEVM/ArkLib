@@ -216,7 +216,7 @@ about `sumOf S` is true (`batchedSumcheck_perfectlyComplete`). -/
 theorem batchedSumcheck_completeness (G : Generator Seed ℓ R) (n : ℕ)
     (oracle : StatefulOracle unifSpec
       (challengeSpec oracleRoles (batchedSumcheckProtocolSpec R deg Seed n))) :
-    (Choreo.oracleReduction (batchedSumcheck S D G n)).completeness oracle
+    (Choreo.oracleReduction (batchedSumcheck S D G n)).completenessWithOracle oracle
       {q | q.1 ∈ Batching.claimsLanguage (gridSum S D n)} {q | q.1 ∈ (sumOf S).language D 0} 0 :=
   (batchedSumcheck_perfectlyComplete S D G n Unit).completeness oracle
 
@@ -258,7 +258,6 @@ of `batchedSumcheck_rbrSoundness` sum to this bound along every path
 theorem batchedSumcheck_nonAdaptiveSoundness (G : Generator Seed ℓ R) (n : ℕ) {ε : ℝ≥0∞}
     (hG : ∀ v : ℓ → R, v ≠ 0 → Pr{let σ ← $ᵗ Seed}[G σ ⬝ᵥ v = 0] ≤ ε) :
     (Choreo.oracleVerifier (batchedSumcheck S D G n)).nonAdaptiveSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (batchedSumcheckProtocolSpec R deg Seed n)⟩)
       (Batching.claimsLanguage (gridSum S D n)) ((sumOf S).language D 0)
       (ε + (n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le (batchedSumcheck_rbrSoundness S D G n hG)
