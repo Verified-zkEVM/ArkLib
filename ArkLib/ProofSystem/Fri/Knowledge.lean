@@ -168,6 +168,14 @@ def boundaryRelationNat (i : ℕ) :
     Set (((Fin i → F) × (Fin (i + 1) → F → F)) × CPolynomial F) :=
   if h : i < k + 1 then boundaryRelation ω s d θ δ ⟨i, h⟩ else Set.univ
 
+@[simp]
+theorem mem_boundaryRelationNat_iff (i : ℕ) (x : (Fin i → F) × (Fin (i + 1) → F → F))
+    (p : CPolynomial F) :
+    (x, p) ∈ boundaryRelationNat ω s d θ δ i ↔
+      if h : i < k + 1 then (x, p) ∈ boundaryRelation ω s d θ δ ⟨i, h⟩ else True := by
+  unfold boundaryRelationNat
+  split_ifs <;> rfl
+
 /-- At a boundary `i ≤ k`, the `ℕ`-indexed relation is `boundaryRelation ω s d θ δ i`. -/
 theorem boundaryRelationNat_of_lt (i : ℕ) (h : i < k + 1) :
     boundaryRelationNat ω s d θ δ i = boundaryRelation ω s d θ δ ⟨i, h⟩ :=
