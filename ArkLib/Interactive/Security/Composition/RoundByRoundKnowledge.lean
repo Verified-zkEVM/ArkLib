@@ -380,7 +380,14 @@ variable {protocol₁ : FreeM P Unit} {protocol₂ : Path protocol₁ → FreeM 
     → W stmt tr → Prop}
 
 /-- Round-by-round knowledge soundness composes when each suffix input relation implies the
-prefix output relation. Each challenge node keeps the draw and error of its stage. -/
+prefix output relation. Each challenge node keeps the draw and error of its stage.
+
+Use `rbrKnowledgeSoundnessUsing_append_of_mid` for explicit witness maps when `mid` computes
+the suffix statement. If the prefix can reject, adapt the suffix state function with
+`KnowledgeStateFunction.comap` to map the statement and witnesses. Then use
+`KnowledgeStateFunction.condition` to require prefix acceptance in the middle relation before
+applying `rbrKnowledgeSoundnessUsing_append`. See `appendTagged` in
+`ArkLibTest/Interactive/Security/RoundByRoundComposition.lean:683–705`. -/
 theorem rbrKnowledgeSoundnessUsing_append
     {draw₁ : QueryImpl (challengeSpec roles protocol₁) ProbComp}
     {draw₂ : (path : Path protocol₁) → QueryImpl (challengeSpec roles (protocol₂ path)) ProbComp}

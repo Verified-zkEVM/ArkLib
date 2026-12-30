@@ -41,7 +41,7 @@ evaluations of `X ^ 3 + 2 * X + 5` and of `X ^ 2 + 1`, with the generator `x ↦
 7. Knowledge soundness. Axiom guards on the knowledge theorems. At every radius the honest words
    satisfy the input relation `batchedProximityRelation` with the honest polynomials, and
    `batchedFri_rbrKnowledgeSoundness` instantiates on the fixture at `θ = δ = 1 / 16` with eight
-   queries and the output relation `True`.
+   queries and the universal relation with unit witnesses.
 8. The radius of the input relation at `1 / 8`. Change both words by `1` at the same domain point:
    the joint distance is `1 / 8`, and the honest polynomials witness `batchedProximityRelation`.
    Change them at two different points: each word is at distance `1 / 8` from its honest word,
@@ -514,8 +514,8 @@ private theorem honest_batchedProximityRelation (δ : ℝ≥0) :
 
 open scoped ENNReal NNReal in
 /-- Round-by-round knowledge soundness of the verifier of `batchedFri` on the fixture with eight
-queries, radii `θ = δ = 1 / 16` and the output relation `True`. The errors are those of
-`batchedFri_rbrSoundness`. -/
+queries, radii `θ = δ = 1 / 16` and the universal relation with unit witnesses. The errors are those
+of `batchedFri_rbrSoundness`. -/
 example : (Choreo.oracleVerifier (bfri 8)).rbrKnowledgeSoundness
     {q | batchedProximityRelation domain schedule 1 (1 / 16) q.1 q.2}
       (Set.univ : Set (_ × Unit))
