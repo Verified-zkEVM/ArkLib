@@ -67,11 +67,11 @@ info: 'Fri.Spec.knowledge_soundness' depends on axioms:
 #print axioms Fri.Spec.knowledge_soundness
 
 /--
-info: 'Verifier.knowledgeSoundnessWithExtractor_of_transcript_event' depends on axioms:
+info: 'Verifier.knowledgeSoundnessWith_of_transcript_event' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Verifier.knowledgeSoundnessWithExtractor_of_transcript_event
+#print axioms Verifier.knowledgeSoundnessWith_of_transcript_event
 
 /--
 info: 'Fri.Spec.Extractor.profile_extractProgram_word_le' depends on axioms:
