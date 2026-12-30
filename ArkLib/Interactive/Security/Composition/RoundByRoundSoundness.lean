@@ -896,8 +896,8 @@ theorem boundedAt_appendKnowledgeStateFunction
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles protocol₁ protocol₂ ε₁ ε₂) stmt :=
   Interactive.KnowledgeStateFunction.BoundedAt.append _ stmt h₁ fun tr₁ => by
     unfold appendSuffixKnowledgeStateFunction
-    exact Interactive.KnowledgeStateFunction.BoundedAtPrefixDraw.condition
-      (Interactive.KnowledgeStateFunction.BoundedAtPrefixDraw.comap (h₂ tr₁))
+    exact Interactive.KnowledgeStateFunction.BoundedAt.condition
+      (Interactive.KnowledgeStateFunction.BoundedAt.comap (h₂ tr₁))
 
 /-- **The composed state function is locally bounded** with the combined draws and errors, if `F₁`
 and every `F₂ path` are locally bounded. -/

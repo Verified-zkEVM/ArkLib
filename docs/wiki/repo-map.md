@@ -54,8 +54,9 @@ home_page/            site assets and assembled website root
   `Soundness.lean` states non-adaptive soundness of a verifier. `Extractor.lean` defines the
   extraction interfaces, and `KnowledgeSoundness.lean` states non-adaptive knowledge soundness of a
   verifier with an extractor. `UnboundedExtraction.lean` shows that the existence of such an
-  extractor, without a cost bound, is equivalent to relation soundness. `RoundByRound/` holds the prefix draws (`Prefix.lean`),
-  round-by-round soundness and knowledge soundness, step-by-step inductive round-by-round soundness trees (`Tree.lean`,
+  extractor, without a cost bound, is equivalent to relation soundness. `RoundByRound/` holds
+  partial transcripts, challenge nodes and node draws (`Prefix.lean`), round-by-round soundness
+  and knowledge soundness, step-by-step inductive round-by-round soundness trees (`Tree.lean`,
   `RBRSoundnessTree`), their knowledge counterparts (`KnowledgeTree.lean`, `RBRKnowledgeTree` and
   `RBRKnowledgeCert`), backward extraction and local bounds (`Extraction.lean`), and measured
   extraction.

@@ -60,7 +60,7 @@ oracle data. A lifted run is the inner run with its output lifted along it
   event exactly when the inner decision accepts an output whose lift is in the event.
 * `OracleVerifier.liftContext_completeness`, `OracleVerifier.liftContext_nonAdaptiveSoundness`,
   `OracleVerifier.liftContext_rbrSoundnessUsing`,
-  `OracleVerifier.liftContext_rbrKnowledgeSoundnessPrefixDraw`: completeness, soundness,
+  `OracleVerifier.liftContext_rbrKnowledgeSoundnessUsing`: completeness, soundness,
   round-by-round soundness and round-by-round knowledge soundness transfer along a lens that
   satisfies the matching condition, with the same error.
 -/
@@ -477,7 +477,7 @@ with oracle data is knowledge sound for `V.Compatible`, the lifted verifier is r
 knowledge sound with the same draw and error. The inner input witness type at each projected
 statement is nonempty so that the lens's second disjunct, which makes every lifted inner witness
 valid, supplies an outer witness. -/
-theorem liftContext_rbrKnowledgeSoundnessPrefixDraw
+theorem liftContext_rbrKnowledgeSoundnessUsing
     {OuterWitIn : OuterIn × inputsO.Data → Type} {InnerWitIn : InnerIn × inputsI.Data → Type}
     {OuterWitOut : OuterIn × inputsO.Data → OracleTranscript protocol → Type}
     {InnerWitOut : InnerIn × inputsI.Data → OracleTranscript protocol → Type}
@@ -494,13 +494,14 @@ theorem liftContext_rbrKnowledgeSoundnessPrefixDraw
       OracleVerifier.Output OuterOut outputsO → OuterWitOut stmt tr → Prop}
     {relOutI : (stmt : InnerIn × inputsI.Data) → (tr : OracleTranscript protocol) →
       OracleVerifier.Output InnerOut outputsI → InnerWitOut stmt tr → Prop}
-    {draw : PrefixDraw viewRoles ProbComp protocol} {ε : PrefixError oracleRoles protocol}
+    {draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp}
+    {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞}
     (hlens : (lens.toExtractorLens witOutProj witInLift).IsKnowledgeSound
       relInO relInI relOutO relOutI V.Compatible)
-    (h : V.rbrKnowledgeSoundnessPrefixDraw relInI relOutI draw ε) :
-    (V.liftContext lens).rbrKnowledgeSoundnessPrefixDraw relInO relOutO draw ε := by
-  rw [rbrKnowledgeSoundnessPrefixDraw_iff] at h ⊢
-  refine rbrKnowledgeSoundnessPrefixDraw_liftContext lens.toStatementLens.proj witOutProj witInLift
+    (h : V.rbrKnowledgeSoundnessUsing relInI relOutI draw ε) :
+    (V.liftContext lens).rbrKnowledgeSoundnessUsing relInO relOutO draw ε := by
+  rw [rbrKnowledgeSoundnessUsing_iff] at h ⊢
+  refine rbrKnowledgeSoundnessUsing_liftContext lens.toStatementLens.proj witOutProj witInLift
     hlens.lift_knowledgeSound (fun x tr wo hacc => ?_) h
   rw [validAcceptance_liftContext] at hacc
   obtain ⟨t, hdecision, hout⟩ := hacc

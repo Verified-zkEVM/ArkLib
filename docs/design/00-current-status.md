@@ -380,10 +380,10 @@ old-layer security modules to these modules.
 | Result | Modules and principal declarations | Landed in |
 |---|---|---|
 | Completeness, soundness and round-by-round definitions | `Completeness`, `Soundness`, `RoundByRound` (`rbrSoundness`, `KnowledgeStateFunction`, `rbrKnowledgeSoundness`) | #1473 |
-| Round-by-round soundness implies soundness | `Implications` (`prEvent_runPrefixChallenges_soundness`, `Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform`, `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform`) | #1486 |
+| Round-by-round soundness implies soundness | `Implications/RoundByRound` (`prEvent_run_state_le_of_local`, `Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform`, `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform`) | #1486 |
 | Round-by-round knowledge soundness implies straight-line knowledge soundness | `Implications/KnowledgeSoundness` (`Verifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`, `OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`, their `WithExtractor` and `_uniform` forms, `KnowledgeStateFunction.straightLineExtractor`, `KnowledgeStateFunction.oracleStraightLineExtractor`); the acceptance client is `ArkLibTest/Interactive/Choreo/Extraction.lean` | this branch |
 | Composition soundness | `CompositionSoundness` (`Verifier.append_soundness`, `OracleVerifier.append_soundness_ae`, weighted and runtime forms) | #1485 |
-| Knowledge composition | `KnowledgeComposition` (`rbrKnowledgeSoundnessPrefixDraw_append_prefix`, `Verifier.rbrKnowledgeSoundnessPrefixDraw_append_prefix`, `OracleVerifier.validAcceptance_append`); `KnowledgeComposition/Extraction` (`KnowledgeStateFunction.LocallyBounded`) | #1482 |
+| Knowledge composition | `Composition/RoundByRoundKnowledge` (`rbrKnowledgeSoundnessUsing_append`, `Verifier.rbrKnowledgeSoundnessUsing_append`, `KnowledgeStateFunction.LocallyBounded.append`) and `Composition/RoundByRoundSoundness` (`OracleVerifier.rbrKnowledgeSoundnessUsing_append`) | #1482 |
 | Measured extraction stages | `MeasuredExtraction` (`KnowledgeStateFunction.MeasuredStages`, `MeasuredStages.programAlong`, `MeasuredKnowledgeStateFunction`) | #1482 |
 | Measured straight-line extraction | `MeasuredKnowledgeSoundness` (`Verifier.nonAdaptiveKnowledgeSoundnessWithResources`, `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources`); `Implications/MeasuredKnowledgeSoundness` (`MeasuredKnowledgeStateFunction.straightLineProgram`, `Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing`, `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing`, their `_uniform` forms); `Choreo.nonAdaptiveKnowledgeSoundnessWithResources_of_locallyBounded` | this branch |
 | State-restoration soundness and knowledge soundness | see below the table | #1647, #1648 |
@@ -401,12 +401,17 @@ the supremum, over paths of the protocol spec, of the sum of the node errors alo
 any lawful monad with distribution semantics, and the run may lose mass in a subprobability monad.
 `Sumcheck.Summand.sumcheck_nonAdaptiveSoundness` applies `Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le`.
 
-**Knowledge state functions.** A `KnowledgeStateFunction` carries intermediate witnesses and names,
-at every move, a backward map from a witness after the move to a witness before it.
-`rbrKnowledgeSoundness` asks for such a function whose local error at every receiver prefix is
-bounded before the challenge is drawn. The leaf and step maps are total functions, and the root
-map returns an `Option`, which may be `none`. None of them has a computational restriction. `KnowledgeComposition` composes these bounds across a deterministic
-middle claim.
+**Knowledge state functions.** A `KnowledgeStateFunction` assigns a witness type to each
+partial transcript and a backward map to each move. The map takes a witness after the move
+to a witness before it. The leaf and step maps are total, and the root map can return `none`.
+The definition places no computational restriction on these maps.
+
+`rbrKnowledgeSoundnessUsing` requires a state function that bounds the probability of a bad
+challenge at every receiver prefix. The challenge node determines the draw and the error.
+The set of bad challenges can depend on the full partial transcript.
+`rbrKnowledgeSoundness` uses fresh uniform challenges.
+`KnowledgeStateFunction.LocallyBounded.append` combines the bounds of two stages and preserves
+each node's draw and error.
 
 **Straight-line extraction.** `Security/Implications/KnowledgeSoundness.lean` proves that
 round-by-round knowledge soundness implies non-adaptive straight-line knowledge soundness

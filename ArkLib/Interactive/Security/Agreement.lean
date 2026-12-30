@@ -46,13 +46,13 @@ agree exactly when their plain verifiers are equal, so agreement transfers every
 * `Agrees.nonAdaptiveSoundness_iff`, `Agrees.oracleVerifier_nonAdaptiveSoundness_iff`,
   `Agrees.nonAdaptiveKnowledgeSoundness_iff`, `Agrees.completeness_iff`,
   `Agrees.oracleReduction_completeness_iff`, `Agrees.rbrSoundnessUsing_iff`,
-  `Agrees.rbrKnowledgeSoundnessPrefixDraw_iff`: every security notion of the non-adaptive and
+  `Agrees.rbrKnowledgeSoundnessUsing_iff`: every security notion of the non-adaptive and
   round-by-round models holds for one of two agreeing verifiers exactly when it holds for the other,
   with the same languages or relations, challenge oracle and error.
 * `runWithLog_eq_of_verify_eq`: verifiers whose decisions are equal programs and whose output
   oracle data agree have equal logged runs.
 * `run_cast`, `nonAdaptiveSoundness_cast`, `rbrSoundnessUsing_cast`,
-  `rbrKnowledgeSoundnessPrefixDraw_cast`: transport along an equality of oracle protocols keeps the
+  `rbrKnowledgeSoundnessUsing_cast`: transport along an equality of oracle protocols keeps the
   run and the security notions.
 
 ## Implementation notes
@@ -73,8 +73,6 @@ agree exactly when their plain verifiers are equal, so agreement transfers every
   16 and that of the appended verifier to 1.
 -/
 @[expose] public section
-
-universe vDraw
 
 namespace Interactive.OracleVerifier
 open scoped ENNReal
@@ -352,21 +350,22 @@ theorem Agrees.rbrSoundnessUsing_iff (h : Agrees V V')
 
 /-- Agreeing verifiers are round-by-round knowledge sound together, for every family of
 output witnesses and every statement-and-transcript-indexed output relation. -/
-theorem Agrees.rbrKnowledgeSoundnessPrefixDraw_iff (h : Agrees V V')
+theorem Agrees.rbrKnowledgeSoundnessUsing_iff (h : Agrees V V')
     {WitIn : (StmtIn × inputOracles.Data) → Type}
     {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
     (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
     (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
       OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
-    (draw : PrefixDraw viewRoles ProbComp protocol) (ε : PrefixError oracleRoles protocol) :
-    V.rbrKnowledgeSoundnessPrefixDraw relIn relOut draw ε ↔
-      V'.rbrKnowledgeSoundnessPrefixDraw relIn relOut draw ε := by
+    (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
+    (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
+    V.rbrKnowledgeSoundnessUsing relIn relOut draw ε ↔
+      V'.rbrKnowledgeSoundnessUsing relIn relOut draw ε := by
   have eq : (fun stmt tr wit => V.validAcceptance stmt tr {t | relOut stmt tr t wit}) =
       (fun stmt tr wit => V'.validAcceptance stmt tr {t | relOut stmt tr t wit}) := by
     funext stmt tr _
     exact propext (h.validAcceptance_iff stmt tr _)
-  rw [OracleVerifier.rbrKnowledgeSoundnessPrefixDraw_iff,
-    OracleVerifier.rbrKnowledgeSoundnessPrefixDraw_iff, eq]
+  rw [OracleVerifier.rbrKnowledgeSoundnessUsing_iff,
+    OracleVerifier.rbrKnowledgeSoundnessUsing_iff, eq]
 
 end Classical
 
@@ -432,32 +431,6 @@ theorem outputMap_cast (e : protocol' = protocol)
 theorem eqRec_const (e : protocol' = protocol) (x : ℝ≥0∞) :
     (e ▸ fun _ : ChallengeNode oracleRoles protocol' => x) = fun _ : ChallengeNode oracleRoles
       protocol => x := by
-  subst e; rfl
-
-/-- Lifting a node-indexed draw to full prefixes commutes with tree transport. -/
-theorem prefixDraw_ofNodes_cast {m : Type → Type vDraw} [Functor m] (e : protocol' = protocol)
-    (draw : QueryImpl (challengeSpec oracleRoles protocol') m) :
-    @Eq (PrefixDraw oracleRoles m protocol)
-      (fun {a next} => e ▸ (@PrefixDraw.ofNodes _ oracleRoles m _ protocol' draw a next))
-      (@PrefixDraw.ofNodes _ oracleRoles m _ protocol (e ▸ draw)) := by
-  subst e; rfl
-
-/-- Reading a node-indexed draw through the verifier's view commutes with tree transport. -/
-theorem prefixDraw_ofNodesView_cast {m : Type → Type vDraw} [Functor m] (e : protocol' = protocol)
-    (draw : QueryImpl (challengeSpec oracleRoles protocol') m) :
-    @Eq (PrefixDraw viewRoles m protocol)
-      (fun {a next} => e ▸ (PrefixDraw.ofNodesView (protocol := protocol') draw (a := a)
-        (next := next)))
-      (PrefixDraw.ofNodesView (protocol := protocol)
-        (e ▸ draw : QueryImpl (challengeSpec oracleRoles protocol) m)) := by
-  subst e; rfl
-
-/-- Lifting a node-indexed error to full prefixes commutes with tree transport. -/
-theorem prefixError_ofNodes_cast (e : protocol' = protocol) (ε : ChallengeNode oracleRoles
-    protocol' → ℝ≥0∞) :
-    @Eq (PrefixError oracleRoles protocol)
-      (fun {a next} => e ▸ (@PrefixError.ofNodes _ oracleRoles protocol' ε a next))
-      (@PrefixError.ofNodes _ oracleRoles protocol (e ▸ ε)) := by
   subst e; rfl
 
 end Cast
@@ -534,10 +507,9 @@ theorem rbrSoundnessUsing_cast (e : protocol' = protocol)
       V.rbrSoundnessUsing inputLanguage outputLanguage draw ε := by
   subst e; exact Iff.rfl
 
-/-- Transporting a verifier, its prefix-dependent challenge sampler and its error along a tree
-equality preserves round-by-round knowledge soundness. Input witnesses depend on statements;
-output witnesses and their relations depend on statements and completed transcripts. -/
-theorem rbrKnowledgeSoundnessPrefixDraw_cast (e : protocol' = protocol)
+/-- Transport along a protocol equality preserves round-by-round knowledge soundness with
+the corresponding node draw and error. -/
+theorem rbrKnowledgeSoundnessUsing_cast (e : protocol' = protocol)
     (V : OracleVerifier protocol' StmtIn StmtOut inputOracles
       outputOracles)
     {WitIn : (StmtIn × inputOracles.Data) → Type}
@@ -545,10 +517,11 @@ theorem rbrKnowledgeSoundnessPrefixDraw_cast (e : protocol' = protocol)
     (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
     (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
       OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
-    (draw : PrefixDraw viewRoles ProbComp protocol') (ε : PrefixError oracleRoles protocol') :
-    (V.cast e).rbrKnowledgeSoundnessPrefixDraw
+    (draw : QueryImpl (challengeSpec oracleRoles protocol') ProbComp)
+    (ε : ChallengeNode oracleRoles protocol' → ℝ≥0∞) :
+    (V.cast e).rbrKnowledgeSoundnessUsing
         relIn relOut (e ▸ draw) (e ▸ ε) ↔
-      V.rbrKnowledgeSoundnessPrefixDraw
+      V.rbrKnowledgeSoundnessUsing
         relIn (W := fun stmt tr => W stmt (e ▸ tr))
         (fun stmt tr out wit => relOut stmt (e ▸ tr) out wit) draw ε := by
   subst e; rfl

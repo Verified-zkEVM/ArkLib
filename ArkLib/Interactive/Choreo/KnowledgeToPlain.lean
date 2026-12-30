@@ -95,7 +95,7 @@ theorem boundedAt_of_prEvent_eq
       Pr{let x ← draw c}[event x] = Pr{let x ← draw' c}[event x])
     {stmt : StmtIn} (h : F.BoundedAt draw ε stmt) : F.BoundedAt draw' ε stmt := by
   intro a next pathPrefix hr history
-  simp only [prefixSampleAt_ofNodes, sampleAt]
+  unfold sampleAt
   exact prEvent_map_le_of_prEvent_eq (hdraw (spineChallenge roles pathPrefix hr))
     _ _ (h a next pathPrefix hr history)
 
@@ -170,8 +170,8 @@ theorem badEvents_bounded (K : KnowledgeStateFunction oracleRoles p X W Wit rel 
     | challenge C =>
       refine ⟨?_, fun r _ => child r⟩
       have hr := h _ _ (.root _) rfl ⟨⟩
-      have he : prefixSampleAt oracleRoles (PrefixDraw.ofNodes oracleRoles draw)
-          (.root _) rfl ⟨⟩ = rootDraw oracleRoles _ _ draw rfl := LawfulFunctor.id_map _
+      have he : sampleAt oracleRoles draw (.root _) rfl =
+          rootDraw oracleRoles _ _ draw rfl := LawfulFunctor.id_map _
       rw [he] at hr
       exact hr
 
@@ -264,7 +264,7 @@ theorem plainBadEvents_bounded (K : KnowledgeStateFunction oracleRoles p X W Wit
       refine ⟨?_, fun r _ =>
         ih _ (K.child r) (drawChild oracleRoles draw r) (errChild oracleRoles ε r) (h.child r)⟩
       have h₀ := h _ _ (.root _) rfl ⟨⟩
-      simp only [prefixSampleAt, PrefixDraw.ofNodes] at h₀
+      unfold sampleAt at h₀
       have hid {T : Type} (d : ProbComp T) (q : T → Prop) :
           Pr{let y ← (fun y => y) <$> d}[q y] = Pr{let y ← d}[q y] := by
         rw [prEvent_map]

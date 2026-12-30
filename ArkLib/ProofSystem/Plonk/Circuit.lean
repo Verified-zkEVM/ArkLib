@@ -38,8 +38,8 @@ verifier projection drops prover updates.
 * **Knowledge.** `Plonk.plonk_circuit_extractAlong` maps the knowledge state function of
   `Plonk.plonk_extractAlong`. `KnowledgeStateFunction.comap` decodes the extracted wire table with
   `circuitWitness`, and `KnowledgeStateFunction.weakenInput` replaces the image relation with the
-  circuit relation. Both keep the local bounds (`BoundedAtPrefixDraw.comap`,
-  `BoundedAtPrefixDraw.weakenInput`), and the extraction equation follows from
+  circuit relation. Both keep the local bounds (`BoundedAt.comap`,
+  `BoundedAt.weakenInput`), and the extraction equation follows from
   `KnowledgeStateFunction.extractAlong_comap` and `KnowledgeStateFunction.extractAlong_weakenInput`.
   The straight-line theorems follow from
   `Plonk.nonAdaptiveKnowledgeSoundnessWithExtractor_of_extractAlong`.

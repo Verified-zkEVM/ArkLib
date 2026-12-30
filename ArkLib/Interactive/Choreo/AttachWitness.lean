@@ -240,7 +240,7 @@ theorem attachWitness_bind_extractAlong
   have h₁ : F₁.LocallyBounded draw₀ 0 := fun stmt _ _ pathPrefix hr history =>
     (attachWitnessCert I hL draw₀ 0 stmt).tree.stateAt_challengeBound pathPrefix hr history
   have h₂ : ∀ tr₁, (F₂ tr₁).LocallyBounded draw ε := fun tr₁ stmt =>
-    KnowledgeStateFunction.BoundedAtPrefixDraw.comap
+    KnowledgeStateFunction.BoundedAt.comap
       (S.locallyBounded_toKnowledgeStateFunction hS (mid stmt tr₁))
   let F := KnowledgeStateFunction.append (protocol₂ := fun _ => p) (W := fun _ _ => Unit)
     (validOutput := fun stmt tr _ =>

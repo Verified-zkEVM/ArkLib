@@ -103,7 +103,7 @@ private theorem replyBound (x : (ReadStmt R × List ι) × (readOracles F ι ι'
     trivial
   | announce =>
     unfold replyStageKnowledgeStateFunction
-    refine KnowledgeStateFunction.BoundedAtPrefixDraw.restrictOutput ?_
+    refine KnowledgeStateFunction.BoundedAt.restrictOutput ?_
     exact KnowledgeStateFunction.boundedAt_of_prEvent_eq _
       (draw := ⟨uniformDraw (replySpec F)⟩) (draw' := ⟨v.draw⟩)
       (fun c event => UniformChallenges.prEvent_draw_eq HasUniformChallenges.uniform v c event)

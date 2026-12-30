@@ -91,7 +91,7 @@ named composite. For a loop that counts down, `repeatDownKnowledgeStateFunction`
 first round to the rest of the loop, just as `Choreo.repeatDown` does.
 
 `rbrKnowledgeSoundnessUsing_comap` and `rbrKnowledgeSoundnessUsing_param` are the two cases of
-`Interactive.rbrKnowledgeSoundnessPrefixDraw_comap`. The verifier of `fun x => S (param x) x` at the
+`Interactive.rbrKnowledgeSoundnessUsing_comap`. The verifier of `fun x => S (param x) x` at the
 statement `x` is the verifier of `S (param x)` at `x`, by definition. The knowledge state function
 may depend on the statement, and the proof uses the state function of `S (param x)` at `x`. The
 protocol, the sampler and the errors must be the same for every parameter. A script such as
@@ -250,7 +250,7 @@ theorem locallyBounded_bindPathKnowledgeStateFunction {p₁ : OracleProtocolSpec
       (bindPathKnowledgeStateFunction s₁ s₂ midWitness outWitness F₁ F₂ glue hout)
       ⟨combineDraw oracleRoles p₁ p₂ draw₁ fun path => draw₂ path⟩
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles p₁ p₂ ε₁ ε₂) := fun stmt =>
-  KnowledgeStateFunction.BoundedAtPrefixDraw.restrictOutput
+  KnowledgeStateFunction.BoundedAt.restrictOutput
     (OracleVerifier.locallyBounded_appendKnowledgeStateFunction _ _ _ _ midWitness
       outWitness F₁ F₂ glue hout h₁ h₂ stmt)
 
@@ -299,7 +299,7 @@ theorem boundedAt_bindPathKnowledgeStateFunction {p₁ : OracleProtocolSpec}
       (bindPathKnowledgeStateFunction s₁ s₂ midWitness outWitness F₁ F₂ glue hout)
       ⟨combineDraw oracleRoles p₁ p₂ draw₁ fun path => draw₂ path⟩
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles p₁ p₂ ε₁ ε₂) stmt :=
-  KnowledgeStateFunction.BoundedAtPrefixDraw.restrictOutput
+  KnowledgeStateFunction.BoundedAt.restrictOutput
     (OracleVerifier.boundedAt_appendKnowledgeStateFunction _ _ _ _ midWitness
       outWitness F₁ F₂ glue hout stmt h₁ h₂)
 
@@ -933,7 +933,7 @@ theorem rbrKnowledgeSoundnessUsing_comap {StmtIn' : Type}
     (oracleVerifier fun x => s (f x)).rbrKnowledgeSoundnessUsing
       (fun (x : StmtIn' × In.Data) w => relIn (f x.1, x.2) w)
       (fun (x : StmtIn' × In.Data) tr out w => relOut (f x.1, x.2) tr out w) draw ε :=
-  Interactive.rbrKnowledgeSoundnessPrefixDraw_comap (fun _ => ())
+  Interactive.rbrKnowledgeSoundnessUsing_comap (fun _ => ())
     (fun x : StmtIn' × In.Data => (f x.1, x.2))
     fun _ => h
 
@@ -952,7 +952,7 @@ theorem rbrKnowledgeSoundnessUsing_param {ρ : Type*}
     (h : ∀ r, (oracleVerifier (S r)).rbrKnowledgeSoundnessUsing (relIn r) (relOut r) draw ε) :
     (oracleVerifier fun x => S (param x) x).rbrKnowledgeSoundnessUsing
       (fun (x : StmtIn × In.Data) => relIn (param x.1) x) (fun x => relOut (param x.1) x) draw ε :=
-  Interactive.rbrKnowledgeSoundnessPrefixDraw_comap (fun x => param x.1) id h
+  Interactive.rbrKnowledgeSoundnessUsing_comap (fun x => param x.1) id h
 
 end comap
 

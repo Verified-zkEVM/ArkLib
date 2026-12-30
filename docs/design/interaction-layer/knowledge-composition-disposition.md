@@ -120,7 +120,7 @@ actions. It does not retire dependence on earlier public challenges or prover me
 visibility restriction is separate from the fresh uniform draw premise of the public-coin
 specialization: a view draw may still depend on earlier public challenges and prover messages.
 The fixed two-challenge Boolean regression in
-[`PrefixKnowledge.lean`](../../../ArkLibTest/Interactive/Security/PrefixKnowledge.lean)
+[`PrefixKnowledge.lean`](https://github.com/Verified-zkEVM/ArkLib/blob/8da4ebc873ed4851c620833ebf1aec727ceead78/ArkLibTest/Interactive/Security/PrefixKnowledge.lean)
 samples the second bit as the complement of the first, uses unit witnesses and identity backward
 maps, and proves zero error with false root/intermediate predicates and equality of the bits at the
 leaf. It sends no prover message. A second assertion checks different suffix errors for first

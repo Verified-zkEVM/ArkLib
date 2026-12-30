@@ -43,10 +43,11 @@ example {WitIn : (StmtIn × (∀ i, A i)) → Type}
     (relIn : (stmt : StmtIn × (∀ i, A i)) → WitIn stmt → Prop)
     (relOut : (stmt : StmtIn × (∀ i, A i)) → (tr : OracleTranscript protocol) →
       OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
-    (draw : PrefixDraw viewRoles ProbComp protocol) (ε : PrefixError oracleRoles protocol) :
-    V.rbrKnowledgeSoundnessPrefixDraw relIn relOut draw ε ↔
-      V'.rbrKnowledgeSoundnessPrefixDraw relIn relOut draw ε :=
-  h.rbrKnowledgeSoundnessPrefixDraw_iff relIn relOut draw ε
+    (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
+    (ε : ChallengeNode oracleRoles protocol → ENNReal) :
+    V.rbrKnowledgeSoundnessUsing relIn relOut draw ε ↔
+      V'.rbrKnowledgeSoundnessUsing relIn relOut draw ε :=
+  h.rbrKnowledgeSoundnessUsing_iff relIn relOut draw ε
 
 -- These applications specialize the Cast APIs before any tree equality is supplied.
 #check OracleVerifier.nonAdaptiveSoundness_cast (StmtIn := StmtIn) (StmtOut := StmtOut)
@@ -56,7 +57,7 @@ section KnowledgeCast
 variable {WitIn : (StmtIn × (∀ i, A i)) → Type}
   {W : (StmtIn × (∀ i, A i)) → OracleTranscript protocol → Type}
 
-#check OracleVerifier.rbrKnowledgeSoundnessPrefixDraw_cast (StmtIn := StmtIn) (StmtOut := StmtOut)
+#check OracleVerifier.rbrKnowledgeSoundnessUsing_cast (StmtIn := StmtIn) (StmtOut := StmtOut)
   (inputOracles := .ofIndexed A O) (outputOracles := outputOracles) (WitIn := WitIn) (W := W)
 end KnowledgeCast
 section LegacyOutputs
