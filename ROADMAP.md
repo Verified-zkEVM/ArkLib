@@ -122,8 +122,8 @@ entry says so, the specification is not claimed to be executable.
   `Spartan.spartan_nonAdaptiveSoundness` and `Spartan.spartan_nonAdaptiveKnowledgeSoundness`
   give error `(4 ℓ_m + 2 ℓ_n + 1) / |R|`. The latter uses the unit decoder.
   `Spartan.spartan_nonAdaptiveKnowledgeSoundnessWithExtractor` gives the same bound for any
-  decoder with `Spartan.spartanStraightLineExtractor`. The block takes power-of-two R1CS sizes. ArkLib
-  deleted the legacy seven-stage oracle reduction (`Spartan.oracleReduction`).
+  decoder with `Spartan.spartanStraightLineExtractor`. The block takes power-of-two R1CS sizes.
+  ArkLib deleted the legacy seven-stage oracle reduction (`Spartan.oracleReduction`).
 - **Plonk** ([`ProofSystem/Plonk/`](ArkLib/ProofSystem/Plonk/)): the unblinded polynomial IOP
   of Plonk on the interaction layer, written as one `protocol` block, `Plonk.plonk`, for the wire
   relation `Plonk.wireRelation`, and `Plonk.plonkCircuit` for the circuit relation

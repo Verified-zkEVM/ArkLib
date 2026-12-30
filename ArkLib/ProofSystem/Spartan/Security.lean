@@ -18,9 +18,10 @@ for R1CS, and that it is sound and knowledge sound with error
 theorems of the stages with `Choreo.PerfectlyComplete.bind`, `Choreo.rbrSoundnessUsing_bind` and
 `Choreo.attachWitness_bind_extractAlong`. No proof unfolds the whole script.
 
-The input relation `Spartan.r1csRelation` holds at `((x, M), w)` when the witness `w` satisfies
-the R1CS instance with public input `x` and the matrices that the tables `M` present. The proof
-splits Spartan after step 1, in which the prover sends its witness as an oracle:
+`FirstSumcheck.lean` defines both the input relation `Spartan.r1csRelation` and the language
+`Spartan.r1csLanguage` after step 1. The proof splits Spartan at this step, where the prover
+sends the witness `w` as an oracle. The claim `(x, (M, w))` belongs to the language exactly
+when `((x, M), w)` belongs to the input relation.
 
 * Step 1 is knowledge sound with error `0` (`Choreo.attachWitness_rbrKnowledgeSoundnessUsing`). Its
   extractor reads the witness from the oracle message.
@@ -44,7 +45,6 @@ straight-line extractor `Spartan.spartanStraightLineExtractor`, which returns
 
 ## Main definitions
 
-* `Spartan.r1csRelation`: the input relation of Spartan.
 * `Spartan.spartanAfterWitnessError`, `Spartan.spartanError`: the round-by-round errors of the
   part after step 1 and of the whole protocol.
 * `Spartan.spartanStraightLineExtractor`: the straight-line extractor, which draws no coins and
@@ -52,6 +52,8 @@ straight-line extractor `Spartan.spartanStraightLineExtractor`, which returns
 
 ## Main statements
 
+* `Spartan.r1csRelation_encodeMatrices`: for the tables of given matrices, the input relation
+  agrees with the R1CS relation for those matrices.
 * `Spartan.spartan_perfectlyComplete`: perfect completeness from `r1csRelation`.
 * `Spartan.spartanAfterWitness_rbrSoundness`: round-by-round soundness of steps 2 to 7, from
   `r1csLanguage`.
@@ -88,30 +90,14 @@ open scoped ENNReal NNReal
 open CPoly Interactive Interaction OracleComp PFunctor FreeM Sumcheck
   Sumcheck.Summand
 
-/-! ### The input relation -/
+/-! ### The input relation on encoded matrices -/
 
 section Relation
 
-variable (R : Type) [CommRing R] [DecidableEq R] (pp : PublicParams)
-
-/-- **The input relation of Spartan** is the set of pairs `((x, M), w)` where `w` satisfies the
-R1CS instance with public input `x` and matrices `decodeMatrices M`. -/
-def r1csRelation :
-    Set ((R1CS.Statement R pp.toSizeR1CS × (matrixOracle R pp pp.ℓ_m).Data) ×
-      R1CS.Witness R pp.toSizeR1CS) :=
-  {q | R1CS.relation R pp.toSizeR1CS q.1.1 (decodeMatrices q.1.2) q.2}
-
-variable {R pp}
-
-omit [DecidableEq R] in
-/-- A witness belongs to the input relation exactly when it satisfies the decoded instance. -/
-@[simp] theorem mem_r1csRelation_iff (x : R1CS.Statement R pp.toSizeR1CS)
-    (M : (matrixOracle R pp pp.ℓ_m).Data) (w : R1CS.Witness R pp.toSizeR1CS) :
-    ((x, M), w) ∈ r1csRelation R pp ↔ R1CS.relation R pp.toSizeR1CS x (decodeMatrices M) w :=
-  Iff.rfl
+variable {R : Type} [CommRing R] [DecidableEq R] {pp : PublicParams}
 
 /-- **The relation on encoded matrices.** For the tables `encodeMatrices M` of given matrices `M`,
-`r1csRelation` is the R1CS relation of `M`. -/
+the input relation `r1csRelation` from `FirstSumcheck.lean` is the R1CS relation of `M`. -/
 theorem r1csRelation_encodeMatrices (x : R1CS.Statement R pp.toSizeR1CS)
     (M : ∀ i, R1CS.OracleStatement R pp.toSizeR1CS i) (w : R1CS.Witness R pp.toSizeR1CS) :
     ((x, encodeMatrices M), w) ∈ r1csRelation R pp ↔ R1CS.relation R pp.toSizeR1CS x M w := by
