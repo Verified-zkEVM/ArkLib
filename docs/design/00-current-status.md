@@ -43,11 +43,12 @@ knowledge state function (`Fri.friMeasuredKnowledgeStateFunction`), whose compos
 extraction program fits the budget `extractCostBound n s d d`, and the verifier of `fri` is
 straight-line knowledge sound with that extractor and budget
 (`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources`).
-Two forms of one implication derive plain (not round-by-round) knowledge soundness from the
-round-by-round theorems. A test applies `Choreo.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness`
-to two rounds of Sum-check. `Spartan.spartan_nonAdaptiveKnowledgeSoundnessWithExtractor` applies
-`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing`, the form
-with a named extractor, to the whole protocol. What remains open: no protocol under
+The round-by-round theorems imply non-adaptive knowledge soundness. A test applies
+`Choreo.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness` to two rounds of Sum-check.
+`Spartan.spartan_nonAdaptiveKnowledgeSoundness` applies
+`OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing` to the whole protocol.
+`Spartan.spartan_nonAdaptiveKnowledgeSoundnessWithExtractor` also identifies the extractor.
+What remains open: no protocol under
 `ArkLib/ProofSystem/` instantiates the state-restoration certificates, and no protocol other than
 FRI (`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources`) proves measured straight-line knowledge
 soundness. There is no interaction-layer rewinding extractor. The state-restoration and
@@ -264,24 +265,30 @@ whole protocol is one `protocol` block, `Spartan.spartan`, with seven lines: the
 witness as an oracle (`Choreo.attachWitness`), then the zero-check round, the first Sum-check, the
 row values, the batching challenge, the second Sum-check and the final check run in order.
 `eval_spartan` lists the verifier's checks for a full transcript in the paper's order.
-`spartan_perfectlyComplete` proves perfect completeness from `r1csRelation`.
-`spartan_rbrKnowledgeSoundness` proves round-by-round knowledge soundness from `r1csRelation`.
+`r1csRelation` is the set of pairs `((x, M), w)` where `w` satisfies the instance encoded by
+the public input `x` and the matrix tables `M`. For this relation, `spartan_perfectlyComplete`
+proves perfect completeness and `spartan_rbrKnowledgeSoundness` proves round-by-round knowledge
+soundness.
 `spartan_extractAlong` certifies the extractor: its knowledge state function returns
 `spartanExtract tr`, the witness table of the oracle message, along every full transcript `tr`.
 `spartan_rbrKnowledgeSoundness` forgets this extractor. `spartan_rbrSoundness` and
 `spartan_nonAdaptiveSoundness` prove round-by-round soundness and soundness for instances with no satisfying
 witness, with error `(4 ℓ_m + 2 ℓ_n + 1) / |R|` over a finite field with uniform challenges
-(`sum_spartanError_le`). The proofs compose the theorems of the stages, and no result transfers
+(`sum_spartanError_le`).
+`spartan_nonAdaptiveKnowledgeSoundness` gives the same error bound with the unit decoder.
+It bounds the probability that the verifier accepts but extraction fails to produce a
+satisfying witness. `spartan_nonAdaptiveKnowledgeSoundnessWithExtractor` allows any output
+decoder and names the extractor `spartanStraightLineExtractor`. On acceptance, if the decoder
+returns a witness, the extractor ignores it and returns `spartanExtract tr`. The proof applies
+`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing` to the
+state function of `spartan_extractAlong` with its output witness pulled back to the decoder's
+witness type.
+
+The proofs compose the theorems of the stages, and no result transfers
 from the legacy layer. ArkLib deleted the legacy Spartan reductions on the
 `ArkLib.OracleReduction` layer, with the legacy Sum-check modules that only they used. Their last
 version is at commit
 [`2799d53bc6`](https://github.com/Verified-zkEVM/ArkLib/tree/2799d53bc6c119c3f3749283495fe8c396c39be3/ArkLib/ProofSystem/Spartan/).
-`spartan_nonAdaptiveKnowledgeSoundnessWithExtractor` proves non-adaptive knowledge soundness
-with the same error and fresh uniform challenges. The extractor
-`spartanStraightLineExtractor` returns `spartanExtract tr`. The proof applies
-`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing` to the
-state function of `spartan_extractAlong` with its output witness pulled back to the decoder's
-witness type. The extractor ignores that witness.
 
 Sumcheck on the interaction layer is the Sumcheck in
 [`ArkLib/ProofSystem/Sumcheck/`](../../ArkLib/ProofSystem/Sumcheck/), which

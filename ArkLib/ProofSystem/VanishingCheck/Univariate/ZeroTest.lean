@@ -176,7 +176,7 @@ The check therefore passes at every point `ζ`, where `D.evalNodal ζ = Z(ζ)`
 (`Domain.evalNodal_eq`). The output relation is `Set.univ`. Completeness needs no bound on the
 size of the domain. -/
 theorem zeroTest_perfectlyComplete :
-    PerfectlyComplete (zeroTest P D) {x | x.1 ∈ P.language D.points} Set.univ := by
+    PerfectlyComplete (zeroTest P D) (P.language D.points).unitRelation Set.univ := by
   rintro ⟨s, o⟩ w hrel obs hobs
   simp only [Choreo.jointRun, zeroTest, Choreo.withInputOracles, Choreo.jointRunAux_sendOracle,
     Choreo.jointRunAux_challenge, Choreo.jointRunAux_finish, Choreo.liftUnif_pure, pure_bind,
