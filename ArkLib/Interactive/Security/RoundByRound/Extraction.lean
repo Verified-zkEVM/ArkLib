@@ -481,32 +481,21 @@ variable {protocol : FreeM P Unit} {WitIn : StmtIn → Type}
   {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop}
   (F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput)
 
-/-- For one statement, every receiver prefix draws a bad challenge with probability at most the
-error at that same full prefix. -/
-def BoundedAtPrefixDraw (draw : PrefixDraw roles ProbComp protocol) (ε : PrefixError roles protocol)
-    (stmt : StmtIn) : Prop :=
+/-- For one statement, at every receiver cursor and every history at it, the challenge that
+`draw` draws at the cursor's challenge node is bad with probability at most the error `ε` of that
+node. The draw and the error read only the challenge node. -/
+def BoundedAt (draw : QueryImpl (challengeSpec roles protocol) ProbComp)
+    (ε : ChallengeNode roles protocol → ℝ≥0∞) (stmt : StmtIn) : Prop :=
   ∀ (a : P.A) (next : P.B a → FreeM P Unit) (pathPrefix : Cursor.Spine protocol (.liftBind a next))
     (h : owner roles a = .receiver) (history : PartialTranscriptAt roles pathPrefix),
-    Pr{let challenge ← prefixSampleAt roles draw pathPrefix h history}[
+    Pr{let challenge ← sampleAt roles draw pathPrefix h}[
       challenge ∈ F.badChallenge pathPrefix history stmt] ≤
-      ε pathPrefix h history
+      ε (spineChallenge roles pathPrefix h)
 
-/-- Every statement has the local error bound at every receiver prefix. -/
-def LocallyBoundedPrefixDraw (draw : PrefixDraw roles ProbComp protocol)
-    (ε : PrefixError roles protocol) : Prop :=
-  ∀ stmt, F.BoundedAtPrefixDraw draw ε stmt
-
-/-- `BoundedAtPrefixDraw` for a draw and an error per challenge node, which ignore the
-history. -/
-abbrev BoundedAt (draw : QueryImpl (challengeSpec roles protocol) ProbComp)
-    (ε : ChallengeNode roles protocol → ℝ≥0∞) (stmt : StmtIn) : Prop :=
-  F.BoundedAtPrefixDraw (PrefixDraw.ofNodes roles draw) (PrefixError.ofNodes roles ε) stmt
-
-/-- `LocallyBoundedPrefixDraw` for a draw and an error per challenge node, which ignore the
-history. -/
-abbrev LocallyBounded (draw : QueryImpl (challengeSpec roles protocol) ProbComp)
+/-- Every statement has the local error bound `BoundedAt` at every receiver cursor. -/
+def LocallyBounded (draw : QueryImpl (challengeSpec roles protocol) ProbComp)
     (ε : ChallengeNode roles protocol → ℝ≥0∞) : Prop :=
-  F.LocallyBoundedPrefixDraw (PrefixDraw.ofNodes roles draw) (PrefixError.ofNodes roles ε)
+  ∀ stmt, F.BoundedAt draw ε stmt
 
 end KnowledgeStateFunction
 
