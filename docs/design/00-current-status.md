@@ -490,8 +490,8 @@ is the leaf bound plus the step bound once per move and the root bound.
 The classical and measured theorems give the same error. The budget excludes the choice
 of program from the statement and transcript, the verifier's run and the output decoder `D`.
 The [accounting boundary](03a-extractor-efficiency.md#proof-and-accounting-boundary) applies to all
-these certificates. The [roadmap](05-roadmap.md#native-resource-composition) lists the remaining work on clients
-and resource bounds.
+these certificates. The [roadmap](05-roadmap.md#native-resource-composition) lists the
+remaining work on clients and resource bounds.
 
 **Scripts.** `ArkLib/Interactive/Choreo/FiatShamir.lean` connects the Choreo knowledge API to
 state restoration and Fiat–Shamir. A script states round-by-round knowledge soundness of its

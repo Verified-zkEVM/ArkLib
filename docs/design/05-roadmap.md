@@ -246,9 +246,12 @@ supplies `KnowledgeStateFunction.toPlain`, `locallyBounded_toPlain` and `extract
 `toPlain` needs a leaf map `leaf` with `K.extractAlong x tr w = some (leaf x tr w)` for every
 input, transcript and output witness (`hleaf`), rejected transcripts included. Local boundedness
 does not give this equation, since the root map may return `none`, so a FRI proof has to show
-that its oracle state function extracts on every transcript. With that equation and the
-output-validity premise, `Choreo.toPlain_srKnowledgeSoundnessWithResources`
-(`Choreo/MeasuredFiatShamir.lean`) gives the measured transfer. The cost proof can then run the
+that its oracle state function extracts on every transcript. With that equation,
+`Choreo.toPlain_srKnowledgeSoundnessWithResources` (`Choreo/MeasuredFiatShamir.lean`) gives the
+measured transfer. Its other premises are the agreement of the measured and the plain extractor
+(`agree`), local boundedness, the stage budget, the move bound and the keyed-query counting
+proof. It takes no output-validity premise: the state functions and the game share one output
+relation. The cost proof can then run the
 original oracle stage programs at `p.ofPlainTranscript tr`, with no transport of measured stages.
 The world and sampler facts are already public
 (`OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript`,
