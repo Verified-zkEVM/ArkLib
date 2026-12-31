@@ -23,6 +23,8 @@ page under [`papers/`](papers/README.md); that directory, not this list, is the 
   `ReedSolomon`, `ListDecodability`, and `ProximityGap`.
 - [`papers/ACFY24stir.md`](papers/ACFY24stir.md) - STIR paper page for the active
   `ProofSystem/Stir` development.
+- [`papers/CFW26.md`](papers/CFW26.md) - ZOOK; the protocol, its round-by-round soundness and
+  knowledge soundness, and completeness in `ProofSystem/Zook`.
 - [`papers/BRW26.md`](papers/BRW26.md) - Flock; the quirky layout and the multiplication-matrix
   multiplier evaluator.
 - [`papers/BCFW25.md`](papers/BCFW25.md) - cited only for Lemma D.3 (extension-code list size);
