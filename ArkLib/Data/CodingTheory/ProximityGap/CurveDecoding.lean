@@ -404,7 +404,7 @@ private theorem exists_relHammingDist_gt_of_isCurveDecodable (C : ModuleCode ι 
 
 omit [DecidableEq ι] [DecidableEq F] [Fintype A] in
 open scoped NNReal in
-/-- For a nonzero `(ℓ, δ, a, b)`-curve-decodable code with `a ≤ |F|` and
+/-- For a nonzero `(ℓ, δ, a, b)`-curve-decodable code with `1 ≤ ℓ`, `a ≤ |F|` and
 `b ≥ ℓ (⌊δ n⌋ + 1) + 1`, every word has a codeword farther than `δ`. With `⌊δ n⌋ = 0`, closeness
 is equality and the code has two codewords. Otherwise `b ≥ 2 ℓ + 1 > ℓ + 1`, and
 `exists_relHammingDist_gt_of_isCurveDecodable` applies. -/
