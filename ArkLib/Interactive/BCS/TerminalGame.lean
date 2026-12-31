@@ -46,19 +46,6 @@ open FunctionalCommitment
 variable {ι : Type} {ambient : OracleSpec.{0, 0} ι} {p : OracleProtocolSpec}
   {S T Z : Type} {B : OracleBundle}
 
-/-- Submit a selected batch only if the verifier can reproduce the decision on the
-claimed answers and the claimed domains match the logged reads. -/
-def terminalPlan (b : Backend ambient) (s : Schemes ambient p) (m : SlotSelection s b)
-    (V : OracleVerifier p S T B .empty) (input : S × B.Data) (v : ViewTranscript p)
-    (draw : Draw (terminal s v.path)) (P : OpeningStrategy ambient (terminal s v.path)) :
-    OracleComp (unifSpec + ambient) b.slot.fc.sequentialBatch.OnlineOpenings := do
-  let ⟨c, more⟩ ← P
-  let draws : Draw (openings s v.path c) :=
-    ⟨fun i => draw ⟨.inr ⟨c, i.val⟩, i.property⟩⟩
-  match replay s V input v c with
-  | some _ => selectBatch b s m v.path c draws more
-  | none => pure ⟨0, Fin.elim0, runRemainder draws more⟩
-
 /-- Once the claims are fixed, the selected game preserves the logged opening run. -/
 private theorem openingPlan_run (b : Backend ambient) (s : Schemes ambient p)
     (m : SlotSelection s b)

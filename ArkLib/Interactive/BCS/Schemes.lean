@@ -12,7 +12,7 @@ public import ArkLib.Interactive.Oracle.Reduction
 /-!
 # Commitment slots and claims for interactive BCS
 
-Each oracle move in [ChiesaYogev2024, Construction 24.1.1] gets a backend. Public messages
+Each oracle move in Construction 24.1.1 of [ChiesaYogev2024] gets a backend. Public messages
 can select different subtrees. The compiler needs query equality for exact replay. Extraction
 and query budgets are separate inputs to the security theorems.
 
@@ -29,7 +29,8 @@ and query budgets are separate inputs to the security theorems.
 
 ## References
 
-* [ChiesaYogev2024, Construction 24.1.1]
+* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024],
+  Construction 24.1.1.
 
 Parts of this file were produced with Claude (Anthropic) and Codex (OpenAI).
 -/

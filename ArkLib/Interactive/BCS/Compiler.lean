@@ -12,7 +12,7 @@ public import ArkLib.Interactive.BCS.Schemes
 
 The prefix replaces each oracle message by its commitment. A single claims message selects
 the opening protocols. The verifier checks exact replay before any ambient call. This
-strengthens the coverage test in [ChiesaYogev2024, Construction 24.1.1].
+strengthens the coverage test in Construction 24.1.1 of [ChiesaYogev2024].
 
 ## Main definitions
 
@@ -27,7 +27,8 @@ Only public messages determine which slots occur. The claims determine the openi
 
 ## References
 
-* [ChiesaYogev2024, Construction 24.1.1]
+* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024],
+  Construction 24.1.1.
 
 Parts of this file were produced with Claude (Anthropic) and Codex (OpenAI).
 -/
@@ -111,6 +112,71 @@ def front : {p : OracleProtocolSpec} → Schemes ambient p → (Path p → Proto
 
 /-- The interactive argument has a commitment prefix and a claims and opening suffix. -/
 def protocol (s : Schemes ambient p) : ProtocolSpec := front s (terminal s)
+
+/-- Uniform sampling data for the challenges of a plain protocol. -/
+abbrev Samples (q : ProtocolSpec) := ∀ c, SampleableType (challengeSpec plainRoles q c)
+
+/-- Lift the sampling data of each single opening to any ordered batch. -/
+@[instance_reducible]
+def batchSamples (fc : FunctionalCommitment ambient X I)
+    (single : ∀ q, Samples (fc.openProtocolSpec q)) :
+    (qs : List I.Query) → Samples (fc.sequentialBatch.openProtocolSpec qs)
+  | [] => fun c => c.val.elim
+  | q :: qs => combineDraw (m := SampleableType) plainRoles (fc.openProtocolSpec q)
+      (fun _ => fc.sequentialBatch.openProtocolSpec qs) (single q)
+      (fun _ => batchSamples fc single qs)
+
+/-- Supply sampling data for the single openings at every slot, including public alternatives. -/
+abbrev SlotSamples (s : Schemes ambient p) :=
+  ∀ (i : Address p) q, Samples ((backend s i).slot.fc.openProtocolSpec q)
+
+/-- Assemble the samplers for the claimed batches along one path. -/
+@[instance_reducible]
+def openingSamples : {p : OracleProtocolSpec} → (s : Schemes ambient p) →
+    SlotSamples s → (r : Path p) → (c : Claims s r) → Samples (openings s r c)
+  | .pure _, _, _, _, _ => fun c => c.val.elim
+  | .liftBind (.message _) next, s, d, ⟨x, r⟩, c =>
+    openingSamples (p := next x) (s x) (fun i => d ⟨x, i⟩) r c
+  | .liftBind (.challenge _) next, s, d, ⟨_, r⟩, c =>
+    openingSamples (p := next ()) s d r c
+  | .liftBind (.oracle _ _) next, s, d, ⟨_, r⟩, c =>
+    combineDraw (m := SampleableType) plainRoles (s.1.fc.sequentialBatch.openProtocolSpec c.1.1)
+      (fun _ => openings (p := next ()) s.2 r c.2) (batchSamples s.1.fc (d (.inl ())) c.1.1)
+      (fun _ => openingSamples (p := next ()) s.2 (fun i => d (.inr i)) r c.2)
+
+/-- A public message selects the sampling data for its continuation. -/
+@[instance_reducible]
+def messageSamples {A : Type} {k : A → ProtocolSpec} (d : ∀ x, Samples (k x)) :
+    Samples (.message A k) := by
+  rintro ⟨_ | ⟨x, i⟩, h⟩
+  · contradiction
+  · exact d x ⟨i, h⟩
+
+/-- Use the source sampling data until the chosen path reaches its continuation. -/
+@[instance_reducible]
+def frontSamples : {p : OracleProtocolSpec} → (s : Schemes ambient p) →
+    (k : Path p → ProtocolSpec) → (∀ c, SampleableType (challengeSpec oracleRoles p c)) →
+    (∀ r, Samples (k r)) → Samples (front s k)
+  | .pure _, _, _, _, tail => tail ⟨⟩
+  | .liftBind (.message _) next, s, k, src, tail =>
+    messageSamples fun x => frontSamples (p := next x) (s x) (fun r => k ⟨x, r⟩)
+      (fun c => src ⟨.inr ⟨x, c.val⟩, c.property⟩) (fun r => tail ⟨x, r⟩)
+  | .liftBind (.challenge _) next, s, k, src, tail => by
+    rintro ⟨_ | ⟨⟨⟩, i⟩, h⟩
+    · exact src ⟨.inl ⟨⟩, rfl⟩
+    · exact frontSamples (p := next ()) s (fun r => k ⟨(), r⟩)
+        (fun c => src ⟨.inr ⟨(), c.val⟩, c.property⟩) (fun r => tail ⟨(), r⟩) ⟨i, h⟩
+  | .liftBind (.oracle _ _) next, s, k, src, tail =>
+    messageSamples fun _ => frontSamples (p := next ()) s.2 (fun r => k ⟨(), r⟩)
+      (fun c => src ⟨.inr ⟨(), c.val⟩, c.property⟩) (fun r => tail ⟨(), r⟩)
+
+/-- Use the source samplers through the commitment prefix and the slot samplers for the
+batches selected by the claims. Callers can install this family as a local instance. -/
+@[instance_reducible]
+def protocolSamples (s : Schemes ambient p)
+    (src : ∀ c, SampleableType (challengeSpec oracleRoles p c)) (slots : SlotSamples s) :
+    Samples (protocol s) :=
+  frontSamples s (terminal s) src fun r => messageSamples (openingSamples s slots r)
 
 /-- Split the compiled transcript without assuming any honesty of the prover. -/
 def parse : {p : OracleProtocolSpec} → (s : Schemes ambient p) → (k : Path p → ProtocolSpec) →

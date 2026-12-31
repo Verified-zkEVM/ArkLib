@@ -11,6 +11,7 @@ related_concepts:
   - interactive-oracle-proofs
 related_modules:
   - ArkLib/Interactive/BCS/Compiler.lean
+  - ArkLib/Interactive/BCS/Completeness.lean
   - ArkLib/Interactive/BCS/Soundness.lean
   - ArkLib/Interactive/ProtocolSpec.lean
   - ArkLib/Interactive/Security/Composition/Soundness.lean
@@ -155,6 +156,17 @@ answer, duplicate or permutation before making a world query. The opening protoc
 on the query list. The compiler imposes no power-of-two restriction. A Merkle adapter may
 impose one. The book's communication and hash counts need separate analysis for each adapter.
 
+The book alternates roots and challenges. ArkLib keeps the source schedule, including
+consecutive commitments and a final send with no following challenge. Even a path with no
+slots sends a unit claims message. An unread slot contributes an empty batch. Queries in
+a single slot can select different answer types.
+
+The book checks a decision bit. On success the compiled verifier returns the source
+statement, and the prover retains its own statement and witness.
+[Completeness](../../../ArkLib/Interactive/BCS/Completeness.lean) requires the statements
+to agree and the witness to satisfy the output relation. Perfect single openings preserve
+the source completeness error for a lazy random oracle starting from any cache.
+
 [Theorem 24.3.1 and Lemma 24.3.2][bcs-security] motivate
 [adaptive soundness](../../../ArkLib/Interactive/BCS/Soundness.lean). The prover chooses the
 input before interaction. The theorem allows arbitrary languages and charges a sum over
@@ -166,8 +178,10 @@ extraction at the final prover log. A single-opening bound need not transfer to 
 a stateful world because rejection can skip checks and change the state seen by later claims.
 
 The proof transfers local views only from compiled acceptance to source acceptance.
-Straight-line knowledge soundness for this interactive variant extends the results of
-Chapter 24. The state-restoration and noninteractive arguments are separate questions.
+
+The [Merkle tests](../../../ArkLibTest/Interactive/BCS/Merkle.lean) bound the cost of one
+check by the tree depth for ArkLib's unsalted commitment and by depth plus one for the
+salted adapter. The extra call hashes the salted leaf.
 
 [bcs-construction]: https://github.com/hash-based-snargs-book/hash-based-snargs-book/blob/305fa3d9d19ee6dba135de64b3156d1760df8426/snargs-book.tex#L16994-L17059
 [bcs-security]: https://github.com/hash-based-snargs-book/hash-based-snargs-book/blob/305fa3d9d19ee6dba135de64b3156d1760df8426/snargs-book.tex#L17341-L17425

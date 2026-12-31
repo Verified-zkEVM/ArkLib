@@ -6,6 +6,7 @@ Authors: Alexander Hicks, Quang Dao
 
 import ArkLib.Interactive.BCS.Stability
 import ArkLib.Commitments.FunctionalCommitment.Merkle
+import VCVio.CryptoFoundations.MerkleTree.Inductive.QueryBound
 import VCVio.CryptoFoundations.MerkleTree.Salted.Defs
 
 /-!
@@ -23,7 +24,9 @@ inputs, so the rejection cases depend on the path, index, root or salt under tes
 
 ## Main statements
 
-The salted slot satisfies `CheckBound` at depth plus one for every submitted proof.
+The salted adapter hashes the leaf and checks the path, so its `CheckBound` is depth plus
+one. ArkLib's built-in `plainSlot` uses raw leaves and satisfies `CheckBound` at the tree depth.
+Both bounds include malformed proofs.
 
 ## Implementation notes
 
@@ -284,7 +287,7 @@ private theorem recheck_bound (log : (Input →ₒ Digest).QueryLog) :
     rw [pure_bind, Nat.add_sub_cancel]
     exact ih _
 
-/-- The BCS cost premise holds even for malformed proofs and wrong answers. -/
+/-- The salted adapter charges one leaf hash in addition to the path. -/
 example (tag d : ℕ) : CheckBound ⟨_, word d, slot tag d⟩ (d + 1) := by
   intro i pp root b tr
   let ans := PartialVec.restrict (fun _ => b) {i}
@@ -309,6 +312,15 @@ abbrev shape : Skeleton := .internal .leaf .leaf
 /-- The built-in Merkle commitment as a BCS slot. -/
 abbrev plainSlot : Slot (InductiveMerkleTree.spec Bool) (Merkle.leafInterface Bool shape) :=
   ⟨Merkle.functionalCommitment Bool shape, ⟨⟩, (SkeletonLeafIndex.perfectEquiv 1).symm.decidableEq⟩
+
+/-- Checking a raw leaf costs at most one hash per level of the built-in tree. -/
+example : CheckBound ⟨_, _, plainSlot⟩ shape.depth := by
+  intro i pp root b tr
+  rw [isQueryBoundP_true_iff]
+  change IsTotalQueryBound ((fun ok => if ok then some PUnit.unit else none) <$>
+    Merkle.check Bool shape pp root i b tr.1) _
+  rw [isTotalQueryBound_map_iff]
+  exact InductiveMerkleTree.verifyProof_isTotalQueryBound_skeleton_depth (α := Bool) i b root tr.1
 
 /-- The built-in Merkle slot is stable from every initial random-oracle cache. -/
 example (cache : (InductiveMerkleTree.spec Bool).QueryCache) :

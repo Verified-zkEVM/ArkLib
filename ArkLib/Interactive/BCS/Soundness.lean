@@ -11,7 +11,7 @@ public import ArkLib.Interactive.Security.Implications.RoundByRound
 /-!
 # Adaptive soundness of interactive BCS
 
-T1 generalizes [ChiesaYogev2024, Theorem 24.3.1] to functional commitments. The cover
+T1 generalizes Theorem 24.3.1 of [ChiesaYogev2024] to functional commitments. The cover
 accounts for adaptive backend selection. Stability lets the reduction check the selected
 opening alone in the shared world.
 
@@ -28,7 +28,8 @@ The source theorem holds uniformly in the input, so this first draw adds no erro
 
 ## References
 
-* [ChiesaYogev2024, Theorem 24.3.1 and Lemma 24.3.2]
+* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024],
+  Theorem 24.3.1 and Lemma 24.3.2.
 
 Parts of this file were produced with Claude (Anthropic) and Codex (OpenAI).
 -/
@@ -121,9 +122,11 @@ theorem bcs_boundedSoundness_clear (eqs : Comparisons p)
 variable (s : Schemes ambient p) (d : Budgets s) (C : Cover s d)
   [∀ c, SampleableType (challengeSpec plainRoles (protocol s) c)]
 
-/-- **T1 of #1876**, following [ChiesaYogev2024, Theorem 24.3.1 and Lemma 24.3.2].
-Every adaptive prover making at most `t` world queries chooses a false input
-and obtains an accepted output in `K` with probability at most `ε + C.error t`. -/
+/-- Suppose the source has soundness error at most `ε` and every supported decision log
+respects the slot read caps. Each backend must satisfy stability, its verification cost
+bound and online batch extractability. Then any adaptive prover making at most `t` world
+queries chooses an input outside `L` and obtains an accepted output in `K` with probability
+at most `ε + C.error t`. -/
 theorem bcs_boundedSoundness (source : V.nonAdaptiveSoundness L {y | y.1 ∈ K} ε)
     (reads : ReadBound s d V) (secure : Secure s d world C) :
     (verifier s V).boundedSoundness world (fun _ => True) L K t (ε + C.error t) := by
@@ -131,7 +134,7 @@ theorem bcs_boundedSoundness (source : V.nonAdaptiveSoundness L {y | y.1 ∈ K} 
     fun adv h => bad_le s d world V adv C t h reads secure
 
 /-- With at most `k` challenges per source path and node errors at most `e`, the source
-contribution to T1 is at most `k • e`. -/
+contribution to the compiled error is at most `k • e`. -/
 theorem bcs_boundedSoundness_of_rbr (err : ChallengeNode oracleRoles p → ℝ≥0∞) (e : ℝ≥0∞) (k : ℕ)
     (source : V.rbrSoundnessUsing (challengeQueryImpl oracleRoles p) L {y | y.1 ∈ K} err)
     (node : ∀ c, err c ≤ e) (count : ∀ r, (challengeNodesOn oracleRoles p r).card ≤ k)

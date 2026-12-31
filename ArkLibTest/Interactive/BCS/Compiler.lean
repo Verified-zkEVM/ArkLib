@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Alexander Hicks, Quang Dao
 -/
 
-import ArkLib.Interactive.BCS.Compiler
+import ArkLib.Interactive.BCS.Completeness
 
 /-!
 # Public choices and exact replay in the interactive BCS compiler
@@ -13,6 +13,9 @@ The prover chooses a branch with no slots or a branch with two. On the second br
 the verifier reads a bit at the challenge, consults the clear input and reads the second
 slot at the selected bit. It repeats the first read. The response and the proof at the
 second slot have type `Bool` or `ℕ` according to the selected bit.
+
+A separate clear slot checks completeness for both bits and tests the witness returned
+by the compiled prover at the leaf.
 
 ## Main definitions
 
@@ -28,7 +31,8 @@ list supplies well-typed proofs, including for duplicates and unread positions.
 
 ## References
 
-* [ChiesaYogev2024, Construction 24.1.1]
+* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024],
+  Construction 24.1.1.
 
 Parts of this file were produced with Claude (Anthropic) and Codex (OpenAI).
 -/
@@ -263,3 +267,80 @@ def authentic (wire : Transcript (protocol schemes)) : Bool :=
   fun claims => (rebuild false claims).map authentic
 
 end Interactive.BCS.CompilerTests
+
+namespace Interactive.BCS.CompletenessTests
+
+open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec FunctionalCommitment
+
+private abbrev ambient : OracleSpec Unit := Unit →ₒ Bool
+private abbrev bit : OracleInterface Bool := ⟨Unit, Unit →ₒ Bool, fun b _ => b⟩
+private abbrev p : OracleProtocolSpec := .oracle Bool bit .done
+
+private def source : OracleReduction p Unit .empty Bool Bool .empty Bool where
+  prover _ _ b := pure ⟨b, pure ((b, ()), !b)⟩
+  verifier := {
+    verify _ v := match v with
+      | ⟨(), ⟨⟩⟩ =>
+        let o := (pathBundle .empty p ⟨(), ⟨⟩⟩).spec
+        OptionT.mk do
+          let b ← (liftM (o.query (.inr (.inl ()))) : OracleComp o Bool)
+          return some b
+    outputMap _ _ := OracleMap.toEmpty _ }
+
+local instance (u : bit.Query) : DecidableEq (bit.spec u) := inferInstanceAs (DecidableEq Bool)
+
+private abbrev s : Schemes ambient p :=
+  (⟨clear bit, (), inferInstanceAs (DecidableEq Unit)⟩, ⟨⟩)
+
+local instance src (c : ChallengeNode oracleRoles p) :
+    SampleableType (challengeSpec oracleRoles p c) := by
+  rcases c with ⟨_ | ⟨_, i⟩, h⟩
+  · contradiction
+  · exact i.elim
+
+local instance (c : ChallengeNode plainRoles (protocol s)) :
+    SampleableType (challengeSpec plainRoles (protocol s) c) :=
+  protocolSamples s src (fun
+    | .inl _ => fun _ i => i.val.elim
+    | .inr i => nomatch i) c
+
+private def output : Set (Bool × Bool) := {z | z.2 = !z.1}
+
+private theorem source_complete :
+    source.completeness Set.univ {z | (z.1.1, z.2) ∈ output} 0 := by
+  let : MeasurableSpace (Outcome oracleRoles p (fun _ => (Bool × Unit) × Bool) (Bool × Unit)) := ⊤
+  rintro ⟨⟨⟩, ⟨⟩⟩ b _
+  change 1 - 0 ≤ 𝒟[(StatefulOracle.fresh _).experiment (source.runOutcome () () b)] _
+  rw [← prEvent_eq_evalDist_of_discrete, prEvent_eq_one_of_forall_mem_support]
+  · simp
+  · intro z hz
+    have h := StatefulOracle.support_experiment_subset _ _ hz
+    change z ∈ support (pure ⟨⟨b, ⟨⟩⟩, ((b, ()), !b), some (b, ())⟩ :
+      OracleComp (unifSpec + challengeSpec oracleRoles p) _) at h
+    rw [mem_support_pure_iff] at h
+    subst z
+    exact OutputJudgement.ofPair_honest_iff.mpr ⟨(b, ()), rfl, rfl, rfl⟩
+
+private theorem perfect : Perfect s :=
+  ⟨⟨rfl, fun _ i => i.val.elim, clear_fixedOracleCorrectness bit _⟩, trivial⟩
+
+/-- Both input witnesses give completeness error zero starting with an empty cache. -/
+example : (compile s source).completeness (.ofHandler ambient.randomOracle ∅)
+    Set.univ output 0 :=
+  compile_completeness_of_perfect s source Set.univ output 0 ∅ source_complete perfect
+
+/-- Observe the actual leaf action and verdict. Any unexpected draw or world call fails. -/
+private def result (b : Bool) : Option ((Bool × Bool) × Option Bool) :=
+  match (compile s source).runOutcome ((), ()) b with
+  | .pure z => some z.2
+  | .liftBind _ _ => none
+
+/-- info: [some ((false, true), some false), some ((true, false), some true)] -/
+#guard_msgs in
+#eval [result false, result true]
+
+example (b : Bool) : ∃ w, result b = some ((b, w), some b) ∧
+    (b, w) ∈ output ∧ (b, b) ∉ output := by
+  cases b <;> exact ⟨_, rfl, rfl, by simp [output]⟩
+
+end Interactive.BCS.CompletenessTests
