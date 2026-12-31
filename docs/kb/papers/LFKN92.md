@@ -58,8 +58,8 @@ sum-check protocol formalization under `ProofSystem/Sumcheck`.
   random point and comparing the
   value with the last claim. A client of the loop must check the final claim or reduce it
   further; `Summand.checkedSumcheck` checks it. The soundness error `k * deg / |R|` of
-  `Summand.sumcheck_nonAdaptiveSoundness` bounds the probability
-  that the verifier accepts a false input claim and outputs a true final claim.
+  `Summand.sumcheck_nonAdaptiveSoundness` bounds the probability that the verifier accepts a
+  false input claim and outputs a true final claim under fresh uniform challenges.
 
 ## Open Formalization Gaps
 

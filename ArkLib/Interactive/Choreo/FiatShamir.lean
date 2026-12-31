@@ -11,11 +11,13 @@ public import ArkLib.Interactive.FiatShamir.KnowledgeSoundness
 /-!
 # State restoration and Fiat–Shamir for scripts with uniform challenges
 
-A Choreo script states round-by-round knowledge soundness of its oracle verifier with the uniform
-sampler of its protocol `p`:
+A Choreo script uses two sets of statement–witness pairs to state round-by-round knowledge
+soundness with the uniform sampler of its protocol `p`.
+
 ```text
-(oracleVerifier s).rbrKnowledgeSoundness relIn relOut errorAt
+(oracleVerifier s).rbrKnowledgeSoundness inputRelation outputRelation errorAt
 ```
+
 The theorems that turn round-by-round knowledge soundness into state-restoration and Fiat–Shamir
 knowledge soundness are `Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform` and
 `Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness`. They ask for it of a plain
@@ -66,8 +68,7 @@ The oracle statement is, by definition, round-by-round knowledge soundness of th
   of the plain verifier with error `(Q + k) * e` at every budget `Q`.
 
 In the last two, every node error is at most `e`, and every path of `p` meets at most `k`
-challenges. The decoder hypothesis reads the oracle verifier's valid acceptance and the oracle
-transcript of the plain transcript.
+challenges. The two games and the oracle verifier use the same input and output relations.
 
 ## Implementation notes
 
@@ -190,7 +191,7 @@ theorem toPlain_validAcceptance_iff_ofPlainTranscript {σ : Type} [Nonempty σ]
     (impl : QueryImpl ([]ₒ : OracleSpec PEmpty.{1}) (StateT σ ProbComp))
     (stmt : StmtIn × In.Data) (tr : Transcript protocol.toPlain)
     (outputLanguage : Set (OracleVerifier.Output StmtOut Out)) :
-    V.toPlain.validAcceptance impl stmt tr outputLanguage ↔
+    V.toPlain.validAcceptanceWithImpl impl stmt tr outputLanguage ↔
       V.validAcceptance stmt (protocol.ofPlainTranscript tr) outputLanguage := by
   conv_lhs => rw [← protocol.toPlainTranscript_ofPlainTranscript tr]
   exact toPlain_validAcceptance_iff V impl stmt _ outputLanguage
@@ -278,33 +279,28 @@ variable {p : OracleProtocolSpec} [HasUniformChallenges p]
 be round-by-round knowledge sound with the uniform sampler of `p` and the node errors `errorAt`.
 Then its plain verifier `V.toPlain` is round-by-round knowledge sound over every world `world` for
 the empty spec. The sampler is `challengeQueryImpl plainRoles p.toPlain`, and the error at each
-plain challenge node is the error of the erased node. The output witnesses and the output relation
-read the oracle transcript of the plain transcript. This is the hypothesis of the state-restoration
-and Fiat–Shamir theorems for plain verifiers. -/
+plain challenge node is the error of the erased node. The oracle and plain verifiers use the
+same sets of statement–witness pairs. -/
 theorem toPlain_rbrKnowledgeSoundness
-    {WitIn : (StmtIn × In.Data) → Type} {W : (StmtIn × In.Data) → OracleTranscript p → Type}
+    {WitIn WitOut : Type}
     (V : OracleVerifier p StmtIn StmtOut In Out)
     (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
-    {relIn : (stmt : StmtIn × In.Data) → WitIn stmt → Prop}
-    {relOut : (stmt : StmtIn × In.Data) → (tr : OracleTranscript p) →
-      OracleVerifier.Output StmtOut Out → W stmt tr → Prop}
+    {inputRelation : Set ((StmtIn × In.Data) × WitIn)}
+    {outputRelation : Set (OracleVerifier.Output StmtOut Out × WitOut)}
     {errorAt : ChallengeNode oracleRoles p → ℝ≥0∞}
-    (h : V.rbrKnowledgeSoundness relIn relOut errorAt) :
-    V.toPlain.rbrKnowledgeSoundness world.impl relIn
-      (W := fun stmt tr => W stmt (p.ofPlainTranscript tr))
-      (fun stmt tr out wit => relOut stmt (p.ofPlainTranscript tr) out wit)
+    (h : V.rbrKnowledgeSoundness inputRelation outputRelation errorAt) :
+    V.toPlain.rbrKnowledgeSoundness world inputRelation outputRelation
       (fun c => errorAt c.erase) := by
   have hvalid : ∀ stmt tr outputLanguage,
-      V.toPlain.validAcceptance world.impl stmt tr outputLanguage ↔
-        V.toPlain.validAcceptance (σ := Unit) QueryImpl.empty stmt tr outputLanguage :=
+      V.toPlain.validAcceptanceWithImpl world.impl stmt tr outputLanguage ↔
+        V.toPlain.validAcceptanceWithImpl (σ := Unit) QueryImpl.empty stmt tr outputLanguage :=
     fun stmt tr outputLanguage =>
       (OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript V _ stmt tr
         outputLanguage).trans
       (OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript V _ stmt tr
         outputLanguage).symm
   unfold Verifier.rbrKnowledgeSoundness Verifier.rbrKnowledgeSoundnessUsing
-    Verifier.rbrKnowledgeSoundnessPrefixDraw
-  simp only [hvalid]
+  simp only [Verifier.validAcceptance, hvalid]
   exact rbrKnowledgeSoundnessUsing_of_prEvent_eq
     (fun c event => (prEvent_challengeQueryImpl_toPlain p c event).symm) h
 
@@ -318,11 +314,9 @@ variable {p : OracleProtocolSpec} [HasUniformChallenges p]
   [∀ c, SampleableType (challengeSpec plainRoles p.toPlain c)]
   [DecidableEq (ChallengeNode plainRoles p.toPlain)]
   {StmtIn StmtOut : Type} {In Out : OracleBundle} [DecidableEq (StmtIn × In.Data)]
-  {WitIn DecodedWit : Type} {W : (StmtIn × In.Data) → OracleTranscript p → Type}
+  {WitIn DecodedWit : Type}
   {inputRelation : Set ((StmtIn × In.Data) × WitIn)}
   {outputRelation : Set (OracleVerifier.Output StmtOut Out × DecodedWit)}
-  {relOut : (stmt : StmtIn × In.Data) → (tr : OracleTranscript p) →
-    OracleVerifier.Output StmtOut Out → W stmt tr → Prop}
   {errorAt : ChallengeNode oracleRoles p → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
   {counts : ℕ ⊕ (PEmpty.{1} ⊕ ((StmtIn × In.Data) × ChallengeNode plainRoles p.toPlain)) → Prop}
   [DecidablePred counts]
@@ -330,70 +324,47 @@ variable {p : OracleProtocolSpec} [HasUniformChallenges p]
 /-- **State-restoration knowledge soundness from round-by-round knowledge soundness with the uniform
 sampler.** Let the oracle verifier `V` of `p` be round-by-round knowledge sound with the uniform
 sampler of `p` and node errors at most `e`, and let every path of `p` meet at most `k` challenges.
-Then the plain verifier `V.toPlain` is state-restoration knowledge sound over `world` with error `(Q
-+ k) * e` at budget `Q`. All keyed challenge queries must count toward the budget. The decoder
-`decode` must turn every valid decoded output witness of an accepted output into an output witness
-of `relOut` at the oracle transcript (`hrel`). -/
+Then the plain verifier `V.toPlain` is state-restoration knowledge sound between the same relations
+over `world` with error `(Q + k) * e` at budget `Q`. All keyed challenge queries count toward the
+budget. -/
 theorem srKnowledgeSoundness_of_rbrKnowledgeSoundness
-    {Payload WitOut : (StmtIn × In.Data) → Path p.toPlain → Type}
+    {Payload : (StmtIn × In.Data) → Path p.toPlain → Type}
     {statement : SROutcome ([]ₒ : OracleSpec PEmpty.{1}) (StmtIn × In.Data) p.toPlain Payload
       (OracleVerifier.Output StmtOut Out) → Option (OracleVerifier.Output StmtOut Out)}
     {witness : ∀ stmt path, TranscriptAt plainRoles p.toPlain path →
       OracleVerifier.Output StmtOut Out → Payload stmt path → Option DecodedWit}
-    {readWitness : ∀ stmt path, OracleVerifier.Output StmtOut Out → DecodedWit →
-      WitOut stmt path}
     (V : OracleVerifier p StmtIn StmtOut In Out)
     (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
     (Q : ℕ)
-    (h : V.rbrKnowledgeSoundness (fun stmt wit => (stmt, wit) ∈ inputRelation) relOut errorAt)
-    (decode : ∀ stmt (tr : Transcript p.toPlain), WitOut stmt tr.path →
-      Option (W stmt (p.ofPlainTranscript tr)))
-    (hrel : ∀ stmt tr t w, V.validAcceptance stmt (p.ofPlainTranscript tr) {out | out = t} →
-      (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧
-        relOut stmt (p.ofPlainTranscript tr) t d)
+    (h : V.rbrKnowledgeSoundness inputRelation outputRelation errorAt)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, errorAt c ≤ e)
     (hcount : ∀ path, (challengeNodesOn oracleRoles p path).card ≤ k) :
     V.toPlain.srKnowledgeSoundness (Out := Payload) world counts inputRelation outputRelation
-      statement witness readWitness Q ((Q + k : ℕ) * e) :=
+      statement witness Q ((Q + k : ℕ) * e) :=
   Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform
-    (toPlain_rbrKnowledgeSoundness V world h) decode
-    (fun stmt tr t w hacc hw => hrel stmt tr t w
-      ((OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript V _ stmt tr _).mp hacc) hw)
-    hcounts (fun c => hε c.erase)
+    (toPlain_rbrKnowledgeSoundness V world h) hcounts (fun c => hε c.erase)
     (fun path => (OracleProtocolSpec.card_challengeNodesOn_pathOfPlain p path).trans_le
       (hcount _))
 
 /-- **Fiat–Shamir knowledge soundness from round-by-round knowledge soundness with the uniform
 sampler.** Let the oracle verifier `V` of `p` be round-by-round knowledge sound with the uniform
 sampler of `p` and node errors at most `e`, and let every path of `p` meet at most `k` challenges.
-Then the Fiat–Shamir transform of the plain verifier `V.toPlain` has one extractor with error `(Q +
-k) * e` at every budget `Q`. All keyed challenge queries must count toward the budget. The decoder
-`decode` must turn every valid output witness that `D` decodes from an accepted proof into an output
-witness of `relOut` at the oracle transcript (`hrel`). -/
+Then the Fiat–Shamir transform of `V.toPlain` has one extractor between the same relations
+with error `(Q + k) * e` at every budget `Q`. All keyed queries count toward the budget. -/
 theorem fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness
-    {ProverOut WitOut : Transcript (ProtocolSpec.narg (Path p.toPlain)) → Type}
+    {ProverOut : Transcript (ProtocolSpec.narg (Path p.toPlain)) → Type}
     (V : OracleVerifier p StmtIn StmtOut In Out)
     (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
     (D : StmtIn × In.Data → Extractor.OutputDecoder (protocol := ProtocolSpec.narg (Path p.toPlain))
-      (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+      (roles := plainRoles) (ProverOut := ProverOut)
       (OracleVerifier.Output StmtOut Out) DecodedWit)
-    (h : V.rbrKnowledgeSoundness (fun stmt wit => (stmt, wit) ∈ inputRelation) relOut errorAt)
-    (decode : ∀ stmt (tr : Transcript p.toPlain), WitOut ⟨tr.path, ()⟩ →
-      Option (W stmt (p.ofPlainTranscript tr)))
-    (hrel : ∀ stmt tr t w, V.validAcceptance stmt (p.ofPlainTranscript tr) {out | out = t} →
-      (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (FiatShamir.srReadOut D stmt tr.path t w) = some d ∧
-        relOut stmt (p.ofPlainTranscript tr) t d)
+    (h : V.rbrKnowledgeSoundness inputRelation outputRelation errorAt)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, errorAt c ≤ e)
     (hcount : ∀ path, (challengeNodesOn oracleRoles p path).card ≤ k) :
     NARG.Verifier.knowledgeSoundness V.toPlain.fiatShamir (world.prod (.cached _)) counts
       inputRelation outputRelation D (fun q => (q + k : ℕ) * e) :=
   V.toPlain.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness world counts D
-    (toPlain_rbrKnowledgeSoundness V world h) decode
-    (fun stmt tr t w hacc hw => hrel stmt tr t w
-      ((OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript V _ stmt tr _).mp hacc) hw)
-    hcounts (fun c => hε c.erase)
+    (toPlain_rbrKnowledgeSoundness V world h) hcounts (fun c => hε c.erase)
     (fun path => (OracleProtocolSpec.card_challengeNodesOn_pathOfPlain p path).trans_le
       (hcount _))
 

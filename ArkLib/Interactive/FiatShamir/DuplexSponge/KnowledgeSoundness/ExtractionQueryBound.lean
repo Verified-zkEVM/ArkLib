@@ -98,16 +98,16 @@ variable [DecidableEq U] [DecidableEq (ChallengeNode plainRoles schedule.toProto
   [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ schedule.toProtocol))]
   [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ schedule.toProtocol) q)]
   [∀ n, SampleableType (Vector U n)]
-  {ProverOut WitOut :
+  {ProverOut :
     Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
   {WitIn DecodedWit : Type}
   (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles)
       (protocol := ProtocolSpec.narg (Proof U δ schedule.toProtocol)) (ProverOut := ProverOut)
-      (WitOut := WitOut) StmtOut DecodedWit)
+      StmtOut DecodedWit)
   (E : Extractor.StraightLine
       (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ schedule.toProtocol))
       (ProtocolSpec.narg (Path (saltedProtocol U δ schedule.toProtocol))) StmtIn WitIn
-        (saltedFamily WitOut))
+        DecodedWit)
 
 omit [DecidableEq StmtIn] [DecidableEq U]
   [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
@@ -146,7 +146,7 @@ theorem isQueryBoundP_liftPublic_d2sExtractionProgram [SampleableType U]
     (liftPublic (δ := δ) (codec := StaticCodec.toCodec schedule sc)
         (NARG.extractionProgram
           (Verifier.duplexSpongeFiatShamir V (StaticCodec.toCodec schedule sc) δ)
-          (fun stmt => (D stmt).reader) (d2sExtractor (StaticCodec.toCodec schedule sc) E)
+          (fun stmt => (D stmt).witness) (d2sExtractor (StaticCodec.toCodec schedule sc) E)
           adv)).IsQueryBoundP
       (hybridSpongeCounts (ι := ι) (StmtIn := StmtIn) (U := U) (δ := δ)
         (protocol := schedule.toProtocol)) (Q + sc.verifierQueryCount δ) := by

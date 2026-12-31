@@ -49,7 +49,7 @@ private def recorded {A B : Type} (program : MeasuredProgram A B Nat) (input : A
 
 /-- Whether the reading program finds the view, and the number of reads it charges. -/
 private def readOutcome (log : QueryLog World) : Bool × Nat :=
-  let r := recorded (FiatShamir.viewProgram (ambient := worldSpec) (WitOut := fun _ => Unit)
+  let r := recorded (FiatShamir.viewProgram (ambient := worldSpec) (DecodedWit := Unit)
     (1 : Nat) () path) ((), [], log)
   (r.1.isSome, r.2)
 
@@ -68,7 +68,7 @@ private def readOutcome (log : QueryLog World) : Bool × Nat :=
 /-- The extractor program of a free SR program that returns the output witness. -/
 private def extractorProgram :
     Extractor.StraightLine.LogProgram World (ProtocolSpec.narg (Path protocolSpec)) Unit Bool
-      (fun _ => Bool) Nat :=
+      Bool Nat :=
   FiatShamir.extractorProgram (1 : Nat) fun _ _ _ => MeasuredProgram.ofFun fun x => some x.1
 
 /-- info: (some true, 1) -/

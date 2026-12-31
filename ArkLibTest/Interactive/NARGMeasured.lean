@@ -104,13 +104,12 @@ private def verifier : NARG.Verifier worldSpec Bool Bool Unit where
 
 private def decoder (_ : Bool) :
     Extractor.OutputDecoder (roles := plainRoles) (protocol := ProtocolSpec.narg Bool)
-      (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit) Unit Unit where
+      (ProverOut := fun _ => Unit) Unit Unit where
   claim _ _ := some ()
   witness _ _ _ := some ()
-  convert _ _ := id
 
 private def extract :
-    Extractor.StraightLine worldSpec (ProtocolSpec.narg Bool) Bool Unit (fun _ => Unit) :=
+    Extractor.StraightLine worldSpec (ProtocolSpec.narg Bool) Bool Unit Unit :=
   fun _ _ _ _ _ => failure
 
 /-- `n` operations, each with the single answer `()`, then the result `none`. -/
@@ -150,7 +149,7 @@ private theorem readProgram_run (x : Unit × QueryLog worldSpec × QueryLog worl
 
 private def program :
     Extractor.StraightLine.LogProgram worldSpec (ProtocolSpec.narg Bool) Bool Unit
-      (fun _ => Unit) ℕ :=
+      Unit ℕ :=
   fun _ _ => readProgram
 
 private abbrev RunOutcome := Outcome plainRoles (ProtocolSpec.narg Bool) (fun _ => Unit) Unit
@@ -168,7 +167,7 @@ private theorem verdict_eq_none {stmt : Bool}
 private theorem observation_adaptiveExtractionGame
     (adv : AdaptiveProver worldSpec Bool (ProtocolSpec.narg Bool) (fun _ => Unit)) :
     ExtractionInterface.observation <$>
-      verifier.adaptiveExtractionGame (fun stmt => (decoder stmt).reader) extract adv =
+      verifier.adaptiveExtractionGame (fun stmt => (decoder stmt).witness) extract adv =
       verifier.adaptiveRun adv := by
   unfold Verifier.adaptiveExtractionGame Verifier.adaptiveRun
   rw [_root_.map_bind]
@@ -193,7 +192,7 @@ private theorem knowledgeSoundnessWithResources :
     let _ : MeasurableSpace (Bool × RunOutcome) := ⊤
     let _ : MeasurableSpace (Bool × RunOutcome × Option Unit) := ⊤
     let oracle := world.prod (.fresh (challengeSpec plainRoles (ProtocolSpec.narg Bool)))
-    let game := verifier.adaptiveExtractionGame (fun stmt => (decoder stmt).reader) extract adv
+    let game := verifier.adaptiveExtractionGame (fun stmt => (decoder stmt).witness) extract adv
     change @MeasureTheory.Measure.map _ _ ⊤ ⊤ ExtractionInterface.observation
           𝒟[oracle.experiment game] =
         𝒟[oracle.experiment (verifier.adaptiveRun adv)] ∧
@@ -212,7 +211,7 @@ private theorem knowledgeSoundnessWithResources :
       obtain ⟨⟨⟨stmt, state⟩, log⟩, -, htagged⟩ := mem_support_bind_peel _ _ hgame
       obtain ⟨result, hresult, rfl⟩ := mem_support_map_peel (Prod.mk stmt) _ htagged
       rintro ⟨⟨t, ht, -⟩, -⟩
-      have hrun := (mem_support_extractionGame verifier (decoder stmt).reader
+      have hrun := (mem_support_extractionGame verifier (decoder stmt).witness
         (fun x tr out proveLog verifyLog => extract x tr out (log ++ proveLog) verifyLog)
         stmt (adv.prover stmt state) (h := hresult)).1
       change result.1.2.2 = some t at ht

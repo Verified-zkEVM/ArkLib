@@ -258,16 +258,30 @@ the forward permutation. The full verifier embeds those calls into the oracle in
 available to the adversary, which also includes the inverse permutation. Both protocol layers
 use the sponge and oracle specifications in `ArkLib/Security/DuplexSponge/`.
 
-At a fixed salt and sponge oracle realization,
-`Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_completeness_fixed` preserves the completeness
-error of the source experiment when the source uses the same sponge-derived verifier messages.
-`Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_perfectCompleteness_fixed` also transfers perfect
-completeness from fresh uniform verifier messages. Both experiments use the same stateful ambient
-handler. `Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_perfectCompleteness` transfers
-perfect completeness to the compiled reduction against `Interactive.DuplexSponge.randomSpongeOracle`,
-which draws the hash and permutation once and answers every sponge query from that draw. The salt
-comes from a private-coin sampler. The quantitative bound for a source with nonzero error under
-fresh uniform verifier messages is available only in the legacy layer.
+### Completeness and the ambient oracle
+
+The compiled one-message protocol has no challenge nodes. Its ambient oracle includes the
+cache or sponge that supplies the source protocol's challenges. For canonical Fiat–Shamir,
+`Interactive.Reduction.fiatShamir_completeness` takes `R.completeness world I O ε` to
+`R.fiatShamir.completeness (world.prod (.cached _)) I O ε`. The cache starts empty and
+stores one answer per statement and challenge node.
+
+For a fixed salt and sponge family `f`, the following theorems in `Interactive.DuplexSponge`
+use the same stateful ambient oracle `world` in both experiments.
+
+- `Reduction.duplexSpongeFiatShamir_completeness_fixed` preserves the source error when the
+  source uses the same sponge-derived verifier messages. Its premise for each statement uses
+  `R.completenessWithOracle (fixedChallengeWorld world f codec stmt salt)`. The compiled
+  reduction takes `fixedSpongeWorld world f` as its ambient oracle.
+- `Reduction.duplexSpongeFiatShamir_perfectCompleteness_fixed` transfers perfect completeness
+  from fresh uniform verifier messages.
+
+`Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_perfectCompleteness` transfers
+perfect completeness from `R.completeness world I O 0` to the compiled reduction over
+`world.prod (randomSpongeOracle StmtIn U)`. The sponge draws the hash and permutation once
+and answers every sponge query from that draw. The salt comes from a private-coin sampler.
+The quantitative bound for a source with nonzero error under fresh uniform verifier messages
+is available only in the legacy layer.
 
 ### Zero-knowledge simulator and first hybrid
 
@@ -298,12 +312,12 @@ along every protocol branch. `HonestBudget.runProverFromStartTagged_bound` adds
 
 ### Adaptive zero knowledge
 
-`Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith` in
+`Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator` in
 `ZeroKnowledge.lean` adapts [CO25, Theorem 7.1] to a single-proof adaptive game;
-`duplexSpongeFiatShamir_zeroKnowledgeWith_of_chooserBound` exposes the chooser-only query bound
-without constraining the distinguisher's second stage, and `duplexSpongeFiatShamir_zeroKnowledge`
-packages the single `Q`-independent simulator as `NARG.zeroKnowledge` (matching
-[CO25, Definition 7.4]). The theorem uses a stateless ambient handler
+`duplexSpongeFiatShamir_zeroKnowledgeWithSimulator_of_chooserBound` exposes the chooser-only query
+bound without constraining the distinguisher's second stage, and
+`duplexSpongeFiatShamir_zeroKnowledge` packages the single `Q`-independent simulator as
+`NARG.zeroKnowledge` (matching [CO25, Definition 7.4]). The theorem uses a stateless ambient handler
 (`StatefulOracle.ofStateless ambImpl`, which excludes stateful or programmable random-oracle IOPs
 such as BCS/WHIR/leanVM and multi-proof adaptive signing queries), an honest-verifier simulator, a
 uniform salt, and uniform decoder preimages. The codec must satisfy `NondegenerateRounds` along
@@ -314,10 +328,10 @@ honest-verifier error and the total decoder bias to the first-hybrid bound cappe
 
 The first hybrid also admits a full-salt estimate
 `min 1 (Q / |U|^δ + (Q + H)² / |U|^C)`.
-`Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_fullSalt` (and its existential form
+`Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator_fullSalt` (and its existential form
 `duplexSpongeFiatShamir_zeroKnowledge_fullSalt`) takes its minimum with the
 first-block estimate. For a protocol starting with a prover message and an empty salt,
-`Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_firstMessageBound` (and
+`Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator_firstMessageBound` (and
 `duplexSpongeFiatShamir_zeroKnowledge_firstMessageBound`) uses
 `min 1 (Q * μ + (Q + H)² / |U|^C)` when every first-message value has probability at most
 `μ` on each related input. Both estimates use the full encoded prefix, including across
@@ -333,10 +347,10 @@ failure of the source simulator.
 
 `Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir_soundness`, in
 `DuplexSponge/Soundness.lean`, is adapted from [CO25, Theorem 6.1].
-`Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith` and its `_of_sr`
-corollary, in `DuplexSponge/KnowledgeSoundness.lean`, are adapted from the straight-line case of
-[CO25, Theorem 6.2] (with no extractor running-time bound). Knowledge soundness also needs every
-verifier message to have positive encoded length. The proof uses a static codec
+`Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWithExtractor` and its
+`_of_sr` corollary, in `DuplexSponge/KnowledgeSoundness.lean`, are adapted from the straight-line
+case of [CO25, Theorem 6.2] (with no extractor running-time bound). Knowledge soundness also needs
+every verifier message to have positive encoded length. The proof uses a static codec
 (`Interactive.DuplexSponge.StaticCodec`) with rate-aligned verifier messages and a per-position
 decoder bias. The compiler itself takes a general protocol tree. The premise concerns the salted
 verifier `Interactive.DuplexSponge.prependSaltVerifier V δ`, which receives one salt as its first
@@ -347,6 +361,11 @@ counts hash, forward, inverse, and `ambientCounts`-selected ambient queries
 outside this budget.
 The error is `ε + (Q + L)² / |U|^C + Q * bias.max + bias.total`, where
 `L = StaticCodec.verifierQueryCount` bounds the verifier's sponge queries.
+`Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir_soundness_of_rbrSoundness` derives the
+premise from round-by-round soundness of `V` without the salt
+(`Interactive.DuplexSponge.srSoundness_prependSaltVerifier`). Then `ε` is
+`Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles _ path, ε c`, at most
+`(Q + k) * e` for node errors at most `e` and at most `k` challenges on each path.
 
 The protocol-independent trace index, BackTrack scan, LookAhead scan and pending rate cache live
 in `ArkLib/Security/DuplexSponge/{Trace,Backtrack,Lookahead,RateOnlyCache}.lean`.
@@ -403,10 +422,12 @@ decoys, conflicting predecessors, multi-block squeezing and rate-cache consumpti
 queries.
 
 `ArkLibTest/Interactive/DuplexSpongeFiatShamirSoundness.lean` instantiates both public theorems on a
-byte protocol with one message and one two-byte verifier message (rate `2`). It proves the
-state-restoration premises from their round-by-round counterparts and obtains the error bound
-`3201/32768` at one sponge query in both cases. It also runs the codec, the salted verifier and the
-DSFS verifier. The module docstrings of `DuplexSponge/Soundness.lean` and
+byte protocol with one message and one two-byte verifier message (rate `2`). Both `soundness` and
+`soundness_withAmbient` start from unsalted round-by-round certificates. The latter counts every
+ambient query. The knowledge-soundness examples use salted round-by-round certificates.
+All four examples obtain the error bound `3201/32768` at query budget one. The test also runs
+the codec, the salted verifier and the DSFS verifier.
+The module docstrings of `DuplexSponge/Soundness.lean` and
 `DuplexSponge/KnowledgeSoundness.lean` and the blueprint remarks
 `rem:dsfs_interaction_soundness_comparison` and
 `rem:dsfs_interaction_knowledge_soundness_comparison` list the differences from [CO25].

@@ -872,9 +872,9 @@ end ErrorBounds
 columns, where `c` is the number of code bits at that stage. -/
 def acfy24KnowledgeStateFunction {k c n : ℕ} (P : ACFY24Params F k c n)
     (cs : ACFY24Cert P) (h : cs.Secure) :
-    (oracleVerifier (acfy24Whir P)).KnowledgeStateFunction (W := fun _ _ => Unit)
+    (oracleVerifier (acfy24Whir P)).KnowledgeStateFunction
       (whirInRel (foldedCode P.domain c) k cs.thr)
-      (fun _ _ => whirOutRel (acfy24WhirSpec P).close.terminalMode) :=
+      (whirOutRel (acfy24WhirSpec P).close.terminalMode) :=
   whirKnowledgeStateFunction (acfy24WhirSpec P) (acfy24WhirBounds P cs)
     (acfy24WhirErrors P cs).mark (acfy24WhirSecurity P cs h).terminal
 
@@ -912,7 +912,7 @@ theorem acfy24_rbrKnowledgeSoundness {k c n : ℕ} (P : ACFY24Params F k c n)
     (cs : ACFY24Cert P) (h : cs.Secure) :
     (oracleVerifier (acfy24Whir P)).rbrKnowledgeSoundness
       (whirInRel (foldedCode P.domain c) k cs.thr)
-      (fun _ _ => whirOutRel (acfy24WhirSpec P).close.terminalMode)
+      (whirOutRel (acfy24WhirSpec P).close.terminalMode)
       (whirRbrError (acfy24WhirSpec P) (acfy24WhirBounds P cs) (acfy24WhirErrors P cs)) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨_, acfy24KnowledgeStateFunction_locallyBounded P cs h⟩
@@ -925,13 +925,15 @@ the oracle is at most `2 ^ n - cs.thr`. -/
 theorem acfy24_rbrKnowledgeSoundness_smooth {k c n : ℕ} (P : ACFY24Params F k c n)
     (cs : ACFY24Cert P) (h : cs.Secure) :
     (oracleVerifier (acfy24Whir P)).rbrKnowledgeSoundness
-      (fun x m => SmoothRel P.domain c cs.thr (x.1, smoothWord P.domain x.2) m)
-      (fun _ _ => whirOutRel (acfy24WhirSpec P).close.terminalMode)
+      (smoothWordRel P.domain c cs.thr)
+      (whirOutRel (acfy24WhirSpec P).close.terminalMode)
       (whirRbrError (acfy24WhirSpec P) (acfy24WhirBounds P cs) (acfy24WhirErrors P cs)) := by
   have he : whirInRel (foldedCode P.domain c) k cs.thr =
-      fun x m => SmoothRel P.domain c cs.thr (x.1, smoothWord P.domain x.2) m :=
-    funext fun x => funext fun m => propext (whirInRel_iff_smoothRel P.domain h.le cs.thr x m)
-  exact he ▸ acfy24_rbrKnowledgeSoundness P cs h
+      smoothWordRel P.domain c cs.thr :=
+    Set.ext fun q => whirInRel_iff_smoothRel P.domain h.le cs.thr q.1 q.2
+  have hR := acfy24_rbrKnowledgeSoundness P cs h
+  rw [he] at hR
+  exact hR
 
 /-- With uniform challenges, the straight-line extractor achieves classical knowledge
 soundness with error at most `acfy24ErrorSum` for every output relation that implies `whirOutRel`.
@@ -939,15 +941,14 @@ On transcript `tr`, each execution costs at most
 `whirExtractCostBound (acfy24WhirSpec P) tr` in the WHIR arithmetic cost model. -/
 theorem acfy24_nonAdaptiveKnowledgeSoundnessWithResources {k c n : ℕ} (P : ACFY24Params F k c n)
     (cs : ACFY24Cert P) (h : cs.Secure)
-    {ProverOut WitOut : OracleTranscript (whirSpec (acfy24WhirSpec P)) → Type}
+    {ProverOut : OracleTranscript (whirSpec (acfy24WhirSpec P)) → Type}
     {DecodedWit : Type}
     (outputRelation : Set (ExtractOutput (acfy24WhirSpec P) × DecodedWit))
-    (houtRel : ∀ z ∈ outputRelation, whirOutRel (acfy24WhirSpec P).close.terminalMode z.1 ())
+    (houtRel : ∀ z ∈ outputRelation, (z.1, ()) ∈ whirOutRel (acfy24WhirSpec P).close.terminalMode)
     (dec : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) (ExtractOutput (acfy24WhirSpec P)) DecodedWit) :
+      (ExtractOutput (acfy24WhirSpec P)) DecodedWit) :
     (oracleVerifier (acfy24Whir P)).nonAdaptiveKnowledgeSoundnessWithResources
-      (.ofStateless ⟨uniformDraw (whirSpec (acfy24WhirSpec P))⟩)
-      {z | whirInRel (foldedCode P.domain c) k cs.thr z.1 z.2} outputRelation dec
+      (whirInRel (foldedCode P.domain c) k cs.thr) outputRelation dec
       (whirStraightLineExtractor (acfy24WhirSpec P) (acfy24WhirBounds P cs)
         (acfy24WhirErrors P cs).mark (acfy24WhirSecurity P cs h).terminal)
       (acfy24ErrorSum P cs)
@@ -981,7 +982,7 @@ theorem acfy24_srKnowledgeSoundnessWithResources {k c n : ℕ} (P : ACFY24Params
     [DecidableEq (ChallengeNode plainRoles (whirSpec (acfy24WhirSpec P)).toPlain)]
     [DecidableEq (ExtractInput F ⟨Fin (2 ^ n)⟩ k c)]
     {DecodedWit : Type} {outputRelation : Set (ExtractOutput (acfy24WhirSpec P) × DecodedWit)}
-    (houtRel : ∀ z ∈ outputRelation, whirOutRel (acfy24WhirSpec P).close.terminalMode z.1 ())
+    (houtRel : ∀ z ∈ outputRelation, (z.1, ()) ∈ whirOutRel (acfy24WhirSpec P).close.terminalMode)
     {counts : ℕ ⊕ (PEmpty.{1} ⊕ (ExtractInput F ⟨Fin (2 ^ n)⟩ k c ×
       ChallengeNode plainRoles (whirSpec (acfy24WhirSpec P)).toPlain)) → Prop}
     [DecidablePred counts]
@@ -992,14 +993,11 @@ theorem acfy24_srKnowledgeSoundnessWithResources {k c n : ℕ} (P : ACFY24Params
       Option (ExtractOutput (acfy24WhirSpec P))}
     {witness : ∀ stmt path, TranscriptAt plainRoles (whirSpec (acfy24WhirSpec P)).toPlain path →
       ExtractOutput (acfy24WhirSpec P) → Payload stmt path → Option DecodedWit}
-    {WitOut : ExtractInput F ⟨Fin (2 ^ n)⟩ k c → FreeM.Path (whirSpec (acfy24WhirSpec P)).toPlain →
-      Type}
-    {readWitness : ∀ stmt path, ExtractOutput (acfy24WhirSpec P) → DecodedWit → WitOut stmt path}
     (world : StatefulOracle unifSpec whirAmbient) [Nonempty world.State]
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     (oracleVerifier (acfy24Whir P)).toPlain.srKnowledgeSoundnessWithResources
-      (Out := Payload) world counts {z | whirInRel (foldedCode P.domain c) k cs.thr z.1 z.2}
-      outputRelation statement witness readWitness
+      (Out := Payload) world counts (whirInRel (foldedCode P.domain c) k cs.thr)
+      outputRelation statement witness
       (whirSRExtractor (acfy24WhirSpec P) (acfy24WhirBounds P cs)
         (acfy24WhirErrors P cs).mark (acfy24WhirSecurity P cs h).terminal)
       (whirSRError (acfy24WhirSpec P) (acfy24WhirBounds P cs) (acfy24WhirErrors P cs))
@@ -1017,21 +1015,21 @@ theorem acfy24_fiatShamir_knowledgeSoundness {k c n : ℕ} (P : ACFY24Params F k
     [DecidableEq (ChallengeNode plainRoles (whirSpec (acfy24WhirSpec P)).toPlain)]
     [DecidableEq (ExtractInput F ⟨Fin (2 ^ n)⟩ k c)]
     {DecodedWit : Type} {outputRelation : Set (ExtractOutput (acfy24WhirSpec P) × DecodedWit)}
-    (houtRel : ∀ z ∈ outputRelation, whirOutRel (acfy24WhirSpec P).close.terminalMode z.1 ())
+    (houtRel : ∀ z ∈ outputRelation, (z.1, ()) ∈ whirOutRel (acfy24WhirSpec P).close.terminalMode)
     {counts : ℕ ⊕ (PEmpty.{1} ⊕ (ExtractInput F ⟨Fin (2 ^ n)⟩ k c ×
       ChallengeNode plainRoles (whirSpec (acfy24WhirSpec P)).toPlain)) → Prop}
     [DecidablePred counts]
-    {ProverOut WitOut :
+    {ProverOut :
       Transcript (ProtocolSpec.narg (FreeM.Path (whirSpec (acfy24WhirSpec P)).toPlain)) → Type}
     (world : StatefulOracle unifSpec whirAmbient) [Nonempty world.State]
     (dec : ExtractInput F ⟨Fin (2 ^ n)⟩ k c →
       Extractor.OutputDecoder
         (protocol := ProtocolSpec.narg (FreeM.Path (whirSpec (acfy24WhirSpec P)).toPlain))
-        (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+        (roles := plainRoles) (ProverOut := ProverOut)
         (ExtractOutput (acfy24WhirSpec P)) DecodedWit)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     NARG.Verifier.knowledgeSoundness (oracleVerifier (acfy24Whir P)).toPlain.fiatShamir
-      (world.prod (.cached _)) counts {z | whirInRel (foldedCode P.domain c) k cs.thr z.1 z.2}
+      (world.prod (.cached _)) counts (whirInRel (foldedCode P.domain c) k cs.thr)
       outputRelation dec
       (whirSRError (acfy24WhirSpec P) (acfy24WhirBounds P cs) (acfy24WhirErrors P cs)) :=
   whir_fiatShamir_knowledgeSoundness _ _ _ (acfy24WhirSecurity P cs h) houtRel world dec hcounts
@@ -1047,21 +1045,21 @@ theorem acfy24_fiatShamir_knowledgeSoundnessWithResources
     [DecidableEq (ChallengeNode plainRoles (whirSpec (acfy24WhirSpec P)).toPlain)]
     [DecidableEq (ExtractInput F ⟨Fin (2 ^ n)⟩ k c)]
     {DecodedWit : Type} {outputRelation : Set (ExtractOutput (acfy24WhirSpec P) × DecodedWit)}
-    (houtRel : ∀ z ∈ outputRelation, whirOutRel (acfy24WhirSpec P).close.terminalMode z.1 ())
+    (houtRel : ∀ z ∈ outputRelation, (z.1, ()) ∈ whirOutRel (acfy24WhirSpec P).close.terminalMode)
     {counts : ℕ ⊕ (PEmpty.{1} ⊕ (ExtractInput F ⟨Fin (2 ^ n)⟩ k c ×
       ChallengeNode plainRoles (whirSpec (acfy24WhirSpec P)).toPlain)) → Prop}
     [DecidablePred counts]
-    {ProverOut WitOut :
+    {ProverOut :
       Transcript (ProtocolSpec.narg (FreeM.Path (whirSpec (acfy24WhirSpec P)).toPlain)) → Type}
     (world : StatefulOracle unifSpec whirAmbient) [Nonempty world.State]
     (dec : ExtractInput F ⟨Fin (2 ^ n)⟩ k c →
       Extractor.OutputDecoder
         (protocol := ProtocolSpec.narg (FreeM.Path (whirSpec (acfy24WhirSpec P)).toPlain))
-        (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+        (roles := plainRoles) (ProverOut := ProverOut)
         (ExtractOutput (acfy24WhirSpec P)) DecodedWit)
     (hcounts : ∀ key, counts (.inr (.inr key))) (readCost : ArithmeticCost) :
     NARG.Verifier.knowledgeSoundnessWithResources (oracleVerifier (acfy24Whir P)).toPlain.fiatShamir
-      (world.prod (.cached _)) counts {z | whirInRel (foldedCode P.domain c) k cs.thr z.1 z.2}
+      (world.prod (.cached _)) counts (whirInRel (foldedCode P.domain c) k cs.thr)
       outputRelation dec
       (whirFiatShamirExtractor (acfy24WhirSpec P) (acfy24WhirBounds P cs)
         (acfy24WhirErrors P cs).mark (acfy24WhirSecurity P cs h).terminal)

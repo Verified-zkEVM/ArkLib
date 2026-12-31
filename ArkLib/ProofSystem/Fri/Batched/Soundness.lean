@@ -216,7 +216,6 @@ The output language is `Set.univ`. The theorem holds for every generator `G`, ra
 along a path (`sum_challengeNodesOn_batchedFriRbrError_le`). -/
 theorem batchedFri_nonAdaptiveSoundness :
     (oracleVerifier (batchedFri ω s hs d l G)).nonAdaptiveSoundness
-      (.ofStateless ⟨uniformDraw (batchedFriProtocolSpec F S n k l)⟩)
       (batchedProximityLanguage ω s d δ) Set.univ
       (caError G ((code ω (2 ^ (∑ j, (s j : ℕ)) * (d : ℕ)) : Submodule F (Fin (2 ^ n) → F)) :
           Set (Fin (2 ^ n) → F)) δ δ +

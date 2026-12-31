@@ -7,15 +7,12 @@ import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound
 
 /-! State-restoration tests for witness decoding that can fail or use completed challenges.
 
-Output statement types are plain since the PR that made verifier outputs plain, and relations
-are sets of statement-witness pairs. The first output relation had a witness type that depended
-on the statement (`Bool` after `true`, `Empty` after `false`). It now uses the tagged witness type
-`(t : Bool) × OutputWitness t` and requires the tag to equal the statement, which keeps the same
-valid pairs. The other relations had one witness type and are now plain sets. In
-`Branch`, the output statement type used to depend on the prover's Boolean (`Unit` after `true`,
-`Empty` after `false`). It is now the tagged type `(b : Bool) × BranchTarget b`, which keeps the
-same runs: the `true` branch accepts with `⟨true, ()⟩`, and the `false` branch has no statement
-to accept. A new example checks that the tag of the accepted statement is the path's Boolean. -/
+Relations are sets of statement-witness pairs. The first output relation uses the tagged witness
+type `(t : Bool) × OutputWitness t`, where `OutputWitness true` is `Bool` and `OutputWitness false`
+is `Empty`, and requires the tag to equal the statement. The other relations have one witness
+type. In `Branch`, the output statement has the tagged type `(b : Bool) × BranchTarget b`: the
+`true` branch accepts with `⟨true, ()⟩`, and the `false` branch has no statement to accept. An
+example checks that the tag of the accepted statement is the path's Boolean. -/
 
 namespace Interactive.Tests.SRWitness
 
@@ -56,7 +53,7 @@ example : judgement.witness (obs false true) false rfl = none := rfl
 private def prover (b : Bool) : SRProver emptySpec Unit s (fun _ _ => Bool) :=
   pure ⟨(), (), b⟩
 
-private def failExtract : SRExtractor emptySpec Unit s Unit (fun _ _ => Unit) :=
+private def failExtract : SRExtractor emptySpec Unit s Unit ((t : Bool) × OutputWitness t) :=
   .ofDeterministic fun _ _ _ => none
 
 private def world : StatefulOracle unifSpec emptySpec := .ofStateless ⟨fun q => nomatch q⟩
@@ -72,7 +69,7 @@ private abbrev input : Set (Unit × Unit) := ∅
 
 private def game (b : Bool) :=
   (world.prod (.cached _)).experiment
-    (srExtractionGame verifier decode (fun _ _ _ _ => ()) failExtract (prover b))
+    (srExtractionGame verifier decode failExtract (prover b))
 
 private theorem game_eq (b : Bool) : game b = pure ((), obs true b, none) := rfl
 
@@ -167,11 +164,11 @@ example : observed <$>
 example : (fun obs : Record => (obs.path.1, obs.verdict.map Sigma.fst)) <$>
     srGame branchVerifier (bounded true).val = pure (true, some true) := rfl
 
-example (E : SRExtractor emptySpec Unit protocolSpec Unit Payload)
-    (h : branchVerifier.srKnowledgeSoundnessWith world counts input branchOutput claim
-      branchDecode (fun _ _ _ w => w) E 0 0) :
+example (E : SRExtractor emptySpec Unit protocolSpec Unit Unit)
+    (h : branchVerifier.srKnowledgeSoundnessWithExtractor world counts input branchOutput claim
+      branchDecode E 0 0) :
     branchVerifier.srKnowledgeSoundness world counts input branchOutput claim branchDecode
-      (fun _ _ _ w => w) 0 0 :=
+      0 0 :=
   ⟨E, h⟩
 
 end Branch
@@ -225,14 +222,14 @@ private def prover (payload : Bool) : SRProver emptySpec Unit protocolSpec Paylo
   pure ⟨(), ⟨(), ()⟩, payload⟩
 
 private def failExtract :
-    SRExtractor emptySpec Unit protocolSpec Unit (fun _ _ => Unit) :=
+    SRExtractor emptySpec Unit protocolSpec Unit Bool :=
   .ofDeterministic fun _ _ _ => none
 
 private abbrev Result := Unit × Record × Option Unit
 
 private def game (adv : SRProver emptySpec Unit protocolSpec Payload) : ProbComp Result :=
   (world.prod (.cached _)).experiment
-    (srExtractionGame accept decode (fun _ _ _ _ => ()) failExtract adv)
+    (srExtractionGame accept decode failExtract adv)
 
 private def bad (z : Result) : Prop :=
   judgement.valid output z.2.1 ∧ ∀ w ∈ z.2.2, (z.1, w) ∉ input
@@ -244,13 +241,13 @@ private theorem game_eq (payload : Bool) :
   change Fin 2 at answer
   fin_cases answer <;> rfl
 
-private def returnBit : SRExtractor emptySpec Unit protocolSpec Bool Payload where
+private def returnBit : SRExtractor emptySpec Unit protocolSpec Bool Bool where
   extract _ _ _ bit _ _ := OptionT.mk (pure (some bit))
 
 /-- With payload `false`, extraction returns the challenge from the same completion. -/
 example :
     (world.prod (.cached _)).experiment
-        (srExtractionGame accept decode (fun _ _ _ bit => bit) returnBit (prover false)) =
+        (srExtractionGame accept decode returnBit (prover false)) =
       (fun b => ((), obs false b, some b)) <$> ($ᵗ Bool : ProbComp Bool) := by
   apply congrArg (OracleComp.queryBind (spec := unifSpec) (α := Unit × Record × Option Bool) 1)
   funext answer
@@ -269,8 +266,8 @@ private theorem bad_probability (payload : Bool) :
 
 /-- At budget zero, one half is the sharp SR knowledge error for the failing extractor. -/
 example (ε : ℝ≥0∞) :
-    accept.srKnowledgeSoundnessWith world counts input output (SROutcome.verdict : Record → _)
-      decode (fun _ _ _ _ => ()) failExtract 0 ε ↔ 1 / 2 ≤ ε := by
+    accept.srKnowledgeSoundnessWithExtractor world counts input output
+      (SROutcome.verdict : Record → _) decode failExtract 0 ε ↔ 1 / 2 ≤ ε := by
   let : MeasurableSpace Result := ⊤
   have hbad : MeasurableSet {z : Result | bad z} := MeasurableSpace.measurableSet_top
   have hmeasure (adv : SRProver emptySpec Unit protocolSpec Payload) :
@@ -282,7 +279,7 @@ example (ε : ℝ≥0∞) :
     change 𝒟[game (prover false)] {z | bad z} ≤ ε at hb
     rwa [hmeasure, bad_probability] at hb
   · intro hε adv
-    refine ⟨accept.srExtractionInterface_marginal world counts 0 decode (fun _ _ _ _ => ())
+    refine ⟨accept.srExtractionInterface_marginal world counts 0 decode
       failExtract adv, le_rfl, ?_⟩
     change 𝒟[game adv.val] {z | bad z} ≤ ε
     rw [hmeasure]
@@ -300,59 +297,52 @@ private def challenge (tr : Transcript protocolSpec) : Bool := tr.1
 private def acceptTrue : Verifier emptySpec protocolSpec Unit Unit where
   verify _ tr := OptionT.mk (pure (if challenge tr = true then some () else none))
 
-private abbrev Witness (_ : Unit) (tr : Transcript protocolSpec) :=
-  { _u : Unit // challenge tr = true }
-
-private def decodeRBR (stmt : Unit) (tr : Transcript protocolSpec) (_ : Unit) :
-    Option (Witness stmt tr) :=
-  if h : challenge tr = true then some ⟨(), h⟩ else none
-
 private abbrev unitRelation : Set (Unit × Unit) := Set.univ
 
-private def relOut (stmt : Unit) (tr : Transcript protocolSpec) (_ : Unit)
-    (_ : Witness stmt tr) : Prop := True
+/-- Leaf extraction records the challenge. Root extraction succeeds only for `true`. -/
+private def challengeState :
+    KnowledgeStateFunction plainRoles protocolSpec Unit (fun _ _ => Unit) (fun _ => Unit)
+      (fun x w => (x, w) ∈ unitRelation)
+      (fun x tr w => acceptTrue.validAcceptance world x tr {t | (t, w) ∈ unitRelation}) where
+  Witness _ {_} _ _ := Bool
+  toFun _ {_} _ _ w := w = true
+  extractRoot _ b := if b then some () else none
+  extractStep _ {_ _} _ _ _ w := w
+  extractLeaf _ path history _ := challenge (PartialTranscriptAt.complete plainRoles path history)
+  emptyTranscript _ _ h := ⟨(), by simp [h], trivial⟩
+  proverMove _ _ _ _ _ _ h := h
+  fullTranscript path history stmt _ h := by
+    let tr := PartialTranscriptAt.complete plainRoles path history
+    obtain ⟨st, verdict, final, hrun, _⟩ :=
+      (acceptTrue.validAcceptance_iff_support world.impl stmt tr _).mp h
+    change (some verdict, final) ∈ support
+      (pure ((if challenge tr = true then some () else none), st) : ProbComp _) at hrun
+    change challenge tr = true
+    by_contra hfalse
+    simp [hfalse] at hrun
 
 private theorem rbr :
-    acceptTrue.rbrKnowledgeSoundness world.impl (fun stmt wit => (stmt, wit) ∈ unitRelation)
-      relOut (fun _ => 0) := by
-  refine ⟨{
-    Witness := fun _ {_} _ _ => Unit
-    toFun := fun _ {_} _ _ _ => True
-    extractRoot := fun _ _ => some ()
-    extractStep := fun _ {_ _} _ _ _ _ => ()
-    extractLeaf := fun _ _ _ _ => ()
-    emptyTranscript := fun _ _ _ => ⟨(), rfl, trivial⟩
-    proverMove := fun {_ _} _ _ _ _ _ _ _ => trivial
-    fullTranscript := fun _ _ _ _ _ => trivial }, ?_⟩
+    acceptTrue.rbrKnowledgeSoundness world unitRelation unitRelation (fun _ => 0) := by
+  refine ⟨challengeState, ?_⟩
   intros
-  simp
+  simp [challengeState]
 
 /-- On the rejecting view, the completed-view extractor returns no witness. -/
 example :
-    ((rbr.choose.srExtractor (ambient := emptySpec) (WitOut := fun _ _ => Unit) decodeRBR).extract
+    ((challengeState.srExtractor (ambient := emptySpec)).extract
       () _ (⟨⟨false, ()⟩, rfl⟩) () [] []).run = pure none := rfl
 
 /-- The verifier that accepts only challenge `true` has zero SR knowledge error at every budget
-with a decoder that succeeds at challenge `true`. -/
+with the unit output witness. -/
 example (Q : ℕ) :
     acceptTrue.srKnowledgeSoundness (Out := fun _ _ => Unit) world counts unitRelation
       unitRelation SROutcome.verdict (fun _ _ _ _ w => some w)
-      (fun _ _ _ w => w) Q 0 := by
+      Q 0 := by
   simpa using Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness
     (world := world) (counts := counts) (inputRelation := unitRelation)
     (outputRelation := unitRelation) (Out := fun _ _ => Unit)
-    (WitOut := fun _ _ => Unit) (Q := Q) (statement := SROutcome.verdict)
-    (witness := fun _ _ _ _ w => some w) (readWitness := fun _ _ _ w => w) rbr decodeRBR
-    (by
-      intro stmt tr t w h _
-      obtain ⟨st, verdict, final, hrun, rfl⟩ :=
-        (acceptTrue.validAcceptance_iff_support world.impl stmt tr _).mp h
-      change (some verdict, final) ∈ support
-        (pure ((if challenge tr = true then some () else none), st) : ProbComp _) at hrun
-      rw [support_pure, Set.mem_singleton_iff] at hrun
-      cases hb : challenge tr with
-      | false => simp [hb] at hrun
-      | true => exact ⟨⟨(), hb⟩, by simp [decodeRBR, hb], trivial⟩)
+    (DecodedWit := Unit) (Q := Q) (statement := SROutcome.verdict)
+    (witness := fun _ _ _ _ w => some w) rbr
     (fun _ => trivial)
 
 end Coin

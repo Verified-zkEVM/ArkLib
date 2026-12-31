@@ -28,9 +28,9 @@ embedding uses the world slot.
 * `nonAdaptiveSoundness_iff` compares the embedded verifier with the coin-enabled legacy soundness
   predicate. `nonAdaptiveSoundness_of_legacy` transfers the original legacy soundness guarantee at
   the same error.
-* `nonAdaptiveKnowledgeSoundnessWith_iff` and `nonAdaptiveKnowledgeSoundness_iff` compare the
-  embedded verifier with the coin-enabled legacy knowledge-soundness predicates. Both games give the
-  extractor the public logs. `nonAdaptiveKnowledgeSoundnessWith_of_legacy` and
+* `nonAdaptiveKnowledgeSoundnessWithExtractor_iff` and `nonAdaptiveKnowledgeSoundness_iff` compare
+  the embedded verifier with the coin-enabled legacy knowledge-soundness predicates. Both games give
+  the extractor the public logs. `nonAdaptiveKnowledgeSoundnessWithExtractor_of_legacy` and
   `nonAdaptiveKnowledgeSoundness_of_legacy` transfer original legacy guarantees, with the lifted
   extractor sampling no coins.
 * Round-by-round soundness and knowledge soundness: a full prefix of the plain tree corresponds
@@ -121,9 +121,8 @@ reduction is complete, with the same relations and error. -/
 theorem completeness_iff (world : StatefulOracle unifSpec oSpec)
     (R : _root_.Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut)) (ε : ℝ≥0) :
-    (embedReduction R).completeness
-      (world.prod (.ofStateless
-        (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
+    (embedReduction R).completenessUsing world
+        (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       relIn relOut ε ↔
       R.completeness world.init world.impl relIn relOut ε := by
   have hset :
@@ -324,13 +323,13 @@ theorem nonAdaptiveSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
     (world : StatefulOracle unifSpec oSpec)
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec) (langIn : Set StmtIn)
     (langOut : Set StmtOut) (ε : ℝ≥0) :
-    (embedVerifier V).nonAdaptiveSoundness
-      (world.prod (.ofStateless
-        (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
+    (embedVerifier V).nonAdaptiveSoundnessUsing world
+        (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       langIn langOut ε ↔
       (V.liftOracles (targetSpec := unifSpec + oSpec)).soundness
         world.init world.withImports.impl langIn langOut ε := by
-  rw [Interactive.Verifier.nonAdaptiveSoundness_iff]
+  rw [Interactive.Verifier.nonAdaptiveSoundnessUsing,
+    Interactive.Verifier.nonAdaptiveSoundness_iff]
   let V' := V.liftOracles (targetSpec := unifSpec + oSpec)
   have run_eq {ProverOut : Transcript (protocol pSpec) → Type} (stmt : StmtIn)
       (p : Interactive.ProverStrategy (unifSpec + oSpec) (protocol pSpec) ProverOut) :
@@ -393,9 +392,8 @@ theorem nonAdaptiveSoundness_of_legacy [∀ i, SampleableType (pSpec.Challenge i
     (world : StatefulOracle unifSpec oSpec) (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     {langIn : Set StmtIn} {langOut : Set StmtOut} {ε : ℝ≥0}
     (h : V.soundness world.init world.impl langIn langOut ε) :
-    (embedVerifier V).nonAdaptiveSoundness
-      (world.prod (.ofStateless
-        (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
+    (embedVerifier V).nonAdaptiveSoundnessUsing world
+        (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       langIn langOut ε :=
   (nonAdaptiveSoundness_iff world V langIn langOut ε).mpr
     (_root_.Verifier.soundness_withCoins world.init world.impl h)
@@ -421,20 +419,20 @@ theorem challengeMoveInvariant_extractor {κ : Type} {chal : OracleSpec κ}
 /-- The interaction-layer view of a legacy straight-line extractor. -/
 def liftExtractor (E : _root_.Extractor.StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec) :
     Interactive.Extractor.StraightLine oSpec (protocol pSpec) StmtIn WitIn
-      (fun _ => WitOut) :=
+      WitOut :=
   fun stmt tr w pl vl => E stmt w (decode pSpec tr) pl vl
 
 /-- The legacy view of an interaction-layer straight-line extractor on the plain tree. -/
 def lowerExtractor
     (E : Interactive.Extractor.StraightLine oSpec (protocol pSpec) StmtIn WitIn
-      (fun _ => WitOut)) :
+      WitOut) :
     _root_.Extractor.StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec :=
   fun stmt w tr pl vl => E stmt ((transcriptEquiv pSpec).symm tr) w pl vl
 
 /-- Lifting the legacy view of an interaction-layer extractor recovers the extractor. -/
 @[simp] theorem liftExtractor_lowerExtractor
     (E : Interactive.Extractor.StraightLine oSpec (protocol pSpec) StmtIn WitIn
-      (fun _ => WitOut)) :
+      WitOut) :
     liftExtractor (lowerExtractor E) = E := by
   funext stmt tr w pl vl
   simp only [liftExtractor, lowerExtractor, decode]
@@ -493,10 +491,9 @@ theorem runEq_knowledgeTail {σ κ₁ κ₂ : Type} {chal₁ : OracleSpec κ₁}
 and extraction. -/
 def knowledgeOutputDecoder :
     Interactive.Extractor.OutputDecoder (roles := plainRoles) (protocol := protocol pSpec)
-      (ProverOut := fun _ => StmtOut × WitOut) (WitOut := fun _ => WitOut) StmtOut WitOut where
+      (ProverOut := fun _ => StmtOut × WitOut) StmtOut WitOut where
   claim _ out := some out.1
   witness := Interactive.Extractor.OutputReader.ofPair
-  convert _ _ := id
 
 variable [∀ i, SampleableType (pSpec.Challenge i)]
 
@@ -557,36 +554,28 @@ embedded slot for slot. An interaction-layer prover is translated into a legacy 
 `translate`, which keeps its outputs. The extractor receives the prover's output witness and
 returns an optional input witness. The output relation is judged on the verifier's statement
 with the prover's output witness. -/
-theorem nonAdaptiveKnowledgeSoundnessWith_iff (world : StatefulOracle unifSpec oSpec)
+theorem nonAdaptiveKnowledgeSoundnessWithExtractor_iff (world : StatefulOracle unifSpec oSpec)
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (E : _root_.Extractor.StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec) (ε : ℝ≥0) :
-    let oracle := world.prod (.ofStateless
-      (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
-    (embedVerifier V).nonAdaptiveKnowledgeSoundnessWith oracle relIn
+    (embedVerifier V).nonAdaptiveKnowledgeSoundnessWithExtractorUsing world
+      (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))) relIn
       relOut (knowledgeOutputDecoder) (liftExtractor E) ε ↔
       (V.liftOracles (targetSpec := unifSpec + oSpec)).knowledgeSoundnessWith
         world.init world.withImports.impl relIn relOut
         (combinedExtractor E) ε := by
-  simp only [Interactive.Verifier.nonAdaptiveKnowledgeSoundnessWith, nonAdaptiveStraightLine,
-    Interactive.Verifier.nonAdaptiveModel,
-    AdversaryModel.knowledgeSoundnessWith_ofFamily_iff]
+  refine ((embedVerifier V).nonAdaptiveKnowledgeSoundnessWithExtractor_iff
+    (world.prod (.ofStateless
+      (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
+    relIn relOut knowledgeOutputDecoder (liftExtractor E) ε).trans ?_
   constructor
   · intro h Aux stmt aux P
     dsimp only
     rw [legacy_exec_run]
     have hp := prEvent_legacy_knowledge world V E relIn relOut stmt aux P
     rw [StatefulOracle.experiment_prod_ofStateless] at hp
-    exact le_of_eq_of_le hp (h stmt (embedProver P stmt aux)).2.2
+    exact le_of_eq_of_le hp (h stmt (embedProver P stmt aux))
   · intro h stmt adv
-    have hm := nonAdaptiveStraightLine_marginal (ambient := oSpec) (verifierSpec := oSpec)
-      (ProverOut := fun _ => StmtOut × WitOut) (WitOut := fun _ => WitOut)
-      WitIn (embedVerifier V)
-      (world.prod (.ofStateless
-        (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
-      Interactive.Extractor.OutputReader.ofPair (liftExtractor E) stmt adv
-      (OracleSpec.SubSpec.identity _)
-    refine ⟨hm, le_rfl, ?_⟩
     have h' := h PUnit stmt ⟨⟩ (translate adv)
     dsimp only at h'
     rw [legacy_exec_run] at h'
@@ -601,9 +590,8 @@ legacy challenge distribution. Extractors correspond by decoding transcripts
 theorem nonAdaptiveKnowledgeSoundness_iff (world : StatefulOracle unifSpec oSpec)
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut)) (ε : ℝ≥0) :
-    let oracle := world.prod (.ofStateless
-      (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
-    (embedVerifier V).nonAdaptiveKnowledgeSoundness oracle relIn
+    (embedVerifier V).nonAdaptiveKnowledgeSoundnessUsing world
+      (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))) relIn
       relOut (knowledgeOutputDecoder) ε ↔
       ∃ E : _root_.Extractor.StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec,
         (V.liftOracles (targetSpec := unifSpec + oSpec)).knowledgeSoundnessWith
@@ -612,23 +600,23 @@ theorem nonAdaptiveKnowledgeSoundness_iff (world : StatefulOracle unifSpec oSpec
   constructor
   · rintro ⟨E, h⟩
     refine ⟨lowerExtractor E,
-      (nonAdaptiveKnowledgeSoundnessWith_iff world V relIn relOut _ ε).mp ?_⟩
+      (nonAdaptiveKnowledgeSoundnessWithExtractor_iff world V relIn relOut _ ε).mp ?_⟩
     exact (liftExtractor_lowerExtractor E).symm ▸ h
   · rintro ⟨E, h⟩
-    exact ⟨liftExtractor E, (nonAdaptiveKnowledgeSoundnessWith_iff world V relIn relOut E ε).mpr h⟩
+    exact ⟨liftExtractor E,
+      (nonAdaptiveKnowledgeSoundnessWithExtractor_iff world V relIn relOut E ε).mpr h⟩
 
 /-- Lift a named original legacy extractor and its knowledge-soundness guarantee to the embedded
 verifier at the same error. The extractor sees the public logs. -/
-theorem nonAdaptiveKnowledgeSoundnessWith_of_legacy (world : StatefulOracle unifSpec oSpec)
+theorem nonAdaptiveKnowledgeSoundnessWithExtractor_of_legacy (world : StatefulOracle unifSpec oSpec)
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     {relIn : Set (StmtIn × WitIn)} {relOut : Set (StmtOut × WitOut)}
     {E : _root_.Extractor.Straightline oSpec StmtIn WitIn WitOut pSpec} {ε : ℝ≥0}
     (h : V.knowledgeSoundnessWith world.init world.impl relIn relOut E ε) :
-    let oracle := world.prod (.ofStateless
-      (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
-    (embedVerifier V).nonAdaptiveKnowledgeSoundnessWith oracle relIn
+    (embedVerifier V).nonAdaptiveKnowledgeSoundnessWithExtractorUsing world
+      (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))) relIn
       relOut (knowledgeOutputDecoder) (liftExtractor E.withCoins) ε :=
-  (nonAdaptiveKnowledgeSoundnessWith_iff world V relIn relOut E.withCoins ε).mpr
+  (nonAdaptiveKnowledgeSoundnessWithExtractor_iff world V relIn relOut E.withCoins ε).mpr
     (_root_.Verifier.knowledgeSoundnessWith_withCoins world.init world.impl h)
 
 /-- Transfer an original legacy knowledge-soundness guarantee to the embedded verifier against
@@ -637,12 +625,11 @@ theorem nonAdaptiveKnowledgeSoundness_of_legacy (world : StatefulOracle unifSpec
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     {relIn : Set (StmtIn × WitIn)} {relOut : Set (StmtOut × WitOut)} {ε : ℝ≥0}
     (h : V.knowledgeSoundness world.init world.impl relIn relOut ε) :
-    let oracle := world.prod (.ofStateless
-      (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
-    (embedVerifier V).nonAdaptiveKnowledgeSoundness oracle relIn
+    (embedVerifier V).nonAdaptiveKnowledgeSoundnessUsing world
+      (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))) relIn
       relOut (knowledgeOutputDecoder) ε := by
   obtain ⟨E, hE⟩ := h
-  exact ⟨liftExtractor E.withCoins, nonAdaptiveKnowledgeSoundnessWith_of_legacy world V hE⟩
+  exact ⟨liftExtractor E.withCoins, nonAdaptiveKnowledgeSoundnessWithExtractor_of_legacy world V hE⟩
 
 end Knowledge
 
@@ -704,7 +691,7 @@ the legacy verifier, run from that state on the decoded transcript. -/
 theorem validAcceptance_embed_iff (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (impl : QueryImpl oSpec (StateT σ ProbComp)) :
     (plainLayout pSpec).AcceptanceAgrees impl V
-      (fun p stmt tr => (embedVerifier V).validAcceptance impl stmt tr p) := by
+      (fun p stmt tr => (embedVerifier V).validAcceptanceWithImpl impl stmt tr p) := by
   intro p stmt tr
   let : MeasurableSpace (Option StmtOut) := ⊤
   refine exists_congr fun st => ?_
@@ -1160,7 +1147,6 @@ theorem rbrKnowledgeSoundnessUsing_of_legacyWith (hacc : L.AcceptanceAgrees impl
       (L.challengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (L.challengeRound 0 n (Nat.zero_add n) c)) := by
   refine ⟨L.embedKnowledgeStateFunction hacc K hK, fun stmt a next pathPrefix hc hist => ?_⟩
-  rw [prefixSampleAt_ofNodes]
   obtain ⟨j, rfl, tr, h1, h2, hch⟩ := L.prefixFrom_step 0 n _ default pathPrefix hist
   obtain ⟨hd, hcr, hmap⟩ := hch hc
   have hbound := h stmt ⟨j, hd⟩ tr
@@ -1252,9 +1238,9 @@ theorem embedVerifier_rbrSoundnessUsing [Nonempty σ] (init : ProbComp σ)
     (ε : pSpec.ChallengeIdx → ℝ≥0)
     (hcert : ∀ S : V.StateFunction init impl langIn langOut, StateTerminalCertificate S)
     (h : V.rbrSoundness init impl langIn langOut ε) :
-    (embedVerifier V).rbrSoundnessUsing impl langIn langOut
+    (embedVerifier V).rbrSoundnessUsing (StatefulOracle.mk σ init impl)
       (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
-      (fun c => ε (challengeRound 0 n (Nat.zero_add n) c)) :=
+      langIn langOut (fun c => ε (challengeRound 0 n (Nat.zero_add n) c)) :=
   (plainLayout pSpec).rbrSoundnessUsing_of_legacy
     (validAcceptance_embed_iff V impl) langIn langOut ε
     hcert h
@@ -1265,9 +1251,9 @@ of each node's round, then the legacy verifier is round-by-round sound, for ever
 theorem rbrSoundness_of_embedVerifier [Nonempty σ] (init : ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp)) (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (langIn : Set StmtIn) (langOut : Set StmtOut) (ε : pSpec.ChallengeIdx → ℝ≥0)
-    (h : (embedVerifier V).rbrSoundnessUsing impl langIn langOut
+    (h : (embedVerifier V).rbrSoundnessUsing (StatefulOracle.mk σ init impl)
       (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
-      (fun c => ε (challengeRound 0 n (Nat.zero_add n) c))) :
+      langIn langOut (fun c => ε (challengeRound 0 n (Nat.zero_add n) c))) :
     V.rbrSoundness init impl langIn langOut ε :=
   (plainLayout pSpec).legacy_rbrSoundness (validAcceptance_embed_iff V impl) langIn langOut ε h
 
@@ -1279,9 +1265,9 @@ theorem rbrSoundness_iff [Nonempty σ] (init : ProbComp σ)
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec) (langIn : Set StmtIn) (langOut : Set StmtOut)
     (ε : pSpec.ChallengeIdx → ℝ≥0)
     (hcert : ∀ S : V.StateFunction init impl langIn langOut, StateTerminalCertificate S) :
-    (embedVerifier V).rbrSoundnessUsing impl langIn langOut
+    (embedVerifier V).rbrSoundnessUsing (StatefulOracle.mk σ init impl)
         (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
-        (fun c => ε (challengeRound 0 n (Nat.zero_add n) c)) ↔
+        langIn langOut (fun c => ε (challengeRound 0 n (Nat.zero_add n) c)) ↔
       V.rbrSoundness init impl langIn langOut ε :=
   ⟨rbrSoundness_of_embedVerifier init impl V langIn langOut ε,
     embedVerifier_rbrSoundnessUsing init impl V langIn langOut ε hcert⟩
@@ -1300,11 +1286,10 @@ theorem embedVerifier_rbrKnowledgeSoundnessUsing [Nonempty σ] (init : ProbComp 
       (E : Extractor.RoundByRound oSpec StmtIn WitIn WitOut pSpec M)
       (K : V.KnowledgeStateFunction init impl relIn relOut E), KnowledgeTerminalCertificate K)
     (h : V.rbrKnowledgeSoundness init impl relIn relOut ε) :
-    Interactive.Verifier.rbrKnowledgeSoundnessUsing (embedVerifier V) impl
-      (fun stmt w => (stmt, w) ∈ relIn)
-      (fun _ _ t w => (t, w) ∈ relOut)
+    Interactive.Verifier.rbrKnowledgeSoundnessUsing (embedVerifier V)
+      (StatefulOracle.mk σ init impl)
         (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
-      (fun c => ε (challengeRound 0 n (Nat.zero_add n) c)) :=
+      relIn relOut (fun c => ε (challengeRound 0 n (Nat.zero_add n) c)) :=
   (plainLayout pSpec).rbrKnowledgeSoundnessUsing_of_legacy (validAcceptance_embed_iff V impl) relIn
     relOut ε hcert h
 
@@ -1316,10 +1301,10 @@ theorem rbrKnowledgeSoundness_of_embedVerifier [Nonempty σ] [Nonempty WitIn] (i
     (impl : QueryImpl oSpec (StateT σ ProbComp)) (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (ε : pSpec.ChallengeIdx → ℝ≥0)
-    (h : Interactive.Verifier.rbrKnowledgeSoundnessUsing (embedVerifier V) impl
-      (fun stmt w => (stmt, w) ∈ relIn) (fun _ _ t w => (t, w) ∈ relOut)
+    (h : Interactive.Verifier.rbrKnowledgeSoundnessUsing (embedVerifier V)
+      (StatefulOracle.mk σ init impl)
       (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
-      (fun c => ε (challengeRound 0 n (Nat.zero_add n) c))) :
+      relIn relOut (fun c => ε (challengeRound 0 n (Nat.zero_add n) c))) :
     V.rbrKnowledgeSoundness init impl relIn relOut ε :=
   (plainLayout pSpec).legacy_rbrKnowledgeSoundness (validAcceptance_embed_iff V impl) relIn relOut
     ε h
@@ -1335,10 +1320,10 @@ theorem rbrKnowledgeSoundness_iff [Nonempty σ] [Nonempty WitIn] (init : ProbCom
     (hcert : ∀ (M : Fin (n + 1) → Type)
       (E : Extractor.RoundByRound oSpec StmtIn WitIn WitOut pSpec M)
       (K : V.KnowledgeStateFunction init impl relIn relOut E), KnowledgeTerminalCertificate K) :
-    Interactive.Verifier.rbrKnowledgeSoundnessUsing (embedVerifier V) impl
-        (fun stmt w => (stmt, w) ∈ relIn) (fun _ _ t w => (t, w) ∈ relOut)
+    Interactive.Verifier.rbrKnowledgeSoundnessUsing (embedVerifier V)
+      (StatefulOracle.mk σ init impl)
         (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
-        (fun c => ε (challengeRound 0 n (Nat.zero_add n) c)) ↔
+        relIn relOut (fun c => ε (challengeRound 0 n (Nat.zero_add n) c)) ↔
       V.rbrKnowledgeSoundness init impl relIn relOut ε :=
   ⟨rbrKnowledgeSoundness_of_embedVerifier init impl V relIn relOut ε,
     embedVerifier_rbrKnowledgeSoundnessUsing init impl V relIn relOut ε hcert⟩

@@ -54,8 +54,9 @@ eight-point coset `3 * ⟨2⟩`, with two binary folds, final degree bound `1`, 
    item 8 whose guard passes, charges exactly the instructions of `extractProgram` there, and
    fits the budget `extractCostBound 3 schedule 1 1`. When the guard fails it returns `some 0`
    with no instruction. `fri_nonAdaptiveKnowledgeSoundnessWithResources_le` instantiates on the
-   fixture at the parameters of item 7, with the closed-form error. The new statements depend
-   only on the standard axioms.
+   fixture at the parameters of item 7, with the closed-form error. Its `mapCost` bounds the sum of
+   the prices over all nine kinds, and every arithmetic instruction has total price one. The new
+   statements depend only on the standard axioms.
 -/
 
 /--
@@ -353,10 +354,10 @@ private def measuredRun (θ δ : ℝ) (v : ZMod 17 → ZMod 17)
     (tr : OracleTranscript (friProtocolSpec (ZMod 17) 3 1 2)) :
     Bool × Option (CPolynomial (ZMod 17)) × Bool :=
   let M := (friMeasuredStages domain schedule scheduleFits 1 2 θ δ
-    (fun _ (_ : Unit) => True)).programAlong (friInput v) tr
+    (Set.univ : Set (_ × Unit))).programAlong (friInput v) tr
   let r := M.program.run ()
   (r == (friKnowledgeStateFunction domain schedule scheduleFits 1 2 θ δ
-      (fun _ (_ : Unit) => True)).extractAlong (friInput v) tr (),
+      (Set.univ : Set (_ × Unit))).extractAlong (friInput v) tr (),
     r,
     costKinds.all fun kind =>
       runCharge M.program () kind ≤ M.budget kind ∧ M.budget kind ≤ budget kind)
@@ -380,7 +381,7 @@ private def inputChangedAtOne : ZMod 17 → ZMod 17 := changedAt [1] 0
 #guard_msgs in
 #eval [(word₀ 0, finalWords), (inputChangedAtOne, changedAt [1])].map fun (v, w) =>
   let M := (friMeasuredStages domain schedule scheduleFits 1 2 0 0
-    (fun _ (_ : Unit) => True)).programAlong (friInput v)
+    (Set.univ : Set (_ × Unit))).programAlong (friInput v)
       (friTranscript (finalWords 1) finalStmt.2 ![0, 5])
   costKinds.map (runCharge M.program ()) == costKinds.map (extractRun w).2
 
@@ -392,7 +393,7 @@ private def inputChangedAtOne : ZMod 17 → ZMod 17 := changedAt [1] 0
   let tr := friTranscript (finalWords 1) CPolynomial.X ![0, 5]
   let r := measuredRun 0 0 (word₀ 0) tr
   let M := (friMeasuredStages domain schedule scheduleFits 1 2 0 0
-    (fun _ (_ : Unit) => True)).programAlong (friInput (word₀ 0)) tr
+    (Set.univ : Set (_ × Unit))).programAlong (friInput (word₀ 0)) tr
   ((CPolynomial.X : CPolynomial (ZMod 17)).val.size == 2, r.1, r.2.1 == some 0,
     costKinds.all fun kind => runCharge M.program () kind = 0)
 
@@ -402,7 +403,7 @@ private def inputChangedAtOne : ZMod 17 → ZMod 17 := changedAt [1] 0
 input word `v` and the transcript `tr`, with the output witness `Unit`. -/
 private def straightLine (v : ZMod 17 → ZMod 17)
     (tr : OracleTranscript (friProtocolSpec (ZMod 17) 3 1 2)) :=
-  friStraightLineProgram domain schedule scheduleFits 1 2 0 0 (WitOut := fun _ => Unit)
+  friStraightLineProgram domain schedule scheduleFits 1 2 0 0 (DecodedWit := Unit)
     (friInput v) tr
 
 -- On the honest words, and with the input word changed at `domain 1`, the program of the
@@ -415,8 +416,7 @@ private def straightLine (v : ZMod 17 → ZMod 17)
   (P.run () == some p₀, costKinds.all fun kind => runCharge P () kind ≤ budget kind)
 
 -- When the guard passes, the program of the straight-line extractor charges exactly the
--- instructions of `extractProgram` on the words of the transcript: decoding and every other stage
--- are free.
+-- instructions of `extractProgram` on the words of the transcript. Every other stage is free.
 /-- info: [true, true] -/
 #guard_msgs in
 #eval [(word₀ 0, finalWords), (inputChangedAtOne, changedAt [1])].map fun (v, w) =>
@@ -436,10 +436,11 @@ private def straightLine (v : ZMod 17 → ZMod 17)
 private instance : SampleableType (ZMod 17) := inferInstanceAs (SampleableType (Fin 17))
 
 /-- Round-by-round knowledge soundness of the verifier of `fri` on the fixture, with two queries,
-`θ = 1 / 4` and `δ = 1 / 2`, and the output relation `True`. -/
+`θ = 1 / 4` and `δ = 1 / 2`, and the output relation `Set.univ`. -/
 example :
     (Choreo.oracleVerifier (fri domain schedule scheduleFits 1 2)).rbrKnowledgeSoundness
-      (proximityRelation domain schedule 1 (1 / 2)) (fun _ _ _ (_ : Unit) => True)
+      (proximityRelation domain schedule 1 (1 / 2))
+      (Set.univ : Set (_ × Unit))
       (friRbrError domain schedule 1 2 (1 / 4) (1 / 2)) :=
   fri_rbrKnowledgeSoundness domain schedule scheduleFits 1 2 (1 / 4) (1 / 2) _
 
@@ -479,7 +480,7 @@ private theorem natDegree_p₀ : p₀.natDegree < 2 ^ (∑ j, (schedule j : ℕ)
   exact this.trans_lt (by simp [schedule])
 
 /-- At radius `5 / 16`, the cubic `p₀` is a witness for the changed word. -/
-example : proximityRelation domain schedule 1 (5 / 16) (Fin.elim0, oneChange) p₀ := by
+example : ((Fin.elim0, oneChange), p₀) ∈ proximityRelation domain schedule 1 (5 / 16) := by
   refine ⟨natDegree_p₀, ?_⟩
   change ((Code.relHammingDist (fun z ↦ oneChange 0 (domain z))
     (fun z ↦ p₀.eval (domain z)) : ℚ≥0) : ℝ) < 5 / 16
@@ -487,7 +488,7 @@ example : proximityRelation domain schedule 1 (5 / 16) (Fin.elim0, oneChange) p�
   norm_num
 
 /-- At radius exactly `1 / 8` the relation is strict, and `p₀` is not a witness. -/
-example : ¬ proximityRelation domain schedule 1 (1 / 8) (Fin.elim0, oneChange) p₀ := by
+example : ((Fin.elim0, oneChange), p₀) ∉ proximityRelation domain schedule 1 (1 / 8) := by
   rintro ⟨-, h⟩
   change ((Code.relHammingDist (fun z ↦ oneChange 0 (domain z))
     (fun z ↦ p₀.eval (domain z)) : ℚ≥0) : ℝ) < 1 / 8 at h
@@ -558,7 +559,8 @@ example : ENNReal.ofReal (1 - min (1 / 8 : ℝ) (5 / 16)) ^ 8 = ENNReal.ofReal (
 `θ = 1 / 8`, `δ = 5 / 16` and `l = 8`. -/
 example :
     (Choreo.oracleVerifier (fri domain schedule scheduleFits 1 8)).rbrKnowledgeSoundness
-      (proximityRelation domain schedule 1 (5 / 16)) (fun _ _ _ (_ : Unit) => True)
+      (proximityRelation domain schedule 1 (5 / 16))
+      (Set.univ : Set (_ × Unit))
       (friRbrError domain schedule 1 8 (1 / 8) (5 / 16)) :=
   fri_rbrKnowledgeSoundness domain schedule scheduleFits 1 8 (1 / 8) (5 / 16) _
 
@@ -566,14 +568,13 @@ example :
 this section, with the closed-form error `foldingError 0 + foldingError 1 + (7 / 8) ^ 8`, for every
 output decoder and the output relation `Set.univ`. Every execution path of the extractor's program
 costs at most `extractCostBound 3 schedule 1 1`. -/
-example {ProverOut WitOut : OracleTranscript (friProtocolSpec (ZMod 17) 3 1 8) → Type}
+example {ProverOut : OracleTranscript (friProtocolSpec (ZMod 17) 3 1 8) → Type}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) (OracleVerifier.Output (FinalStatement (ZMod 17) 1)
+      (OracleVerifier.Output (FinalStatement (ZMod 17) 1)
         (historySlot (ZMod 17) 1).bundle) Unit) :
     OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources
       (Choreo.oracleVerifier (fri domain schedule scheduleFits 1 8))
-      (.ofStateless ⟨uniformDraw (friProtocolSpec (ZMod 17) 3 1 8)⟩)
-      {z | proximityRelation domain schedule 1 (5 / 16) z.1 z.2} Set.univ D
+      (proximityRelation domain schedule 1 (5 / 16)) Set.univ D
       (friStraightLineExtractor domain schedule scheduleFits 1 8 (1 / 8) (5 / 16))
       (∑ j, (foldingError (ω := domain) schedule 1 (1 / 8) j : ℝ≥0∞) +
         ENNReal.ofReal (1 - min (1 / 8 : ℝ) (5 / 16)) ^ 8)
@@ -581,6 +582,39 @@ example {ProverOut WitOut : OracleTranscript (friProtocolSpec (ZMod 17) 3 1 8) �
       (fun _ _ => extractCostBound 3 schedule 1 1) :=
   fri_nonAdaptiveKnowledgeSoundnessWithResources_le domain schedule scheduleFits 1 8 (1 / 8)
     (5 / 16) Set.univ D
+
+/-- The total of a vector of instruction counts, over all nine kinds. -/
+private def totalCost : ArithmeticCost →+ ℕ where
+  toFun cost := ∑ kind, cost kind
+  map_zero' := by simp
+  map_add' _ _ := Finset.sum_add_distrib
+
+private theorem totalCost_monotone : Monotone totalCost := fun a b h =>
+  show ∑ kind, a kind ≤ ∑ kind, b kind from Finset.sum_le_sum fun kind _ => h kind
+
+/-- Every arithmetic instruction has total price one. The total of a charge is therefore the number
+of arithmetic instructions, and a new instruction with price `0` would fail this check. -/
+example {F : Type} (op : ArithmeticOp F) : totalCost (arithmeticCost op) = 1 := by
+  change (∑ kind : ArithmeticCostKind, if kind = op.costKind then 1 else 0) = 1
+  simp
+
+/-- Change of cost model: the same extractor and error, with the sum of the prices over all nine
+kinds bounded by the total of `extractCostBound`. -/
+example {ProverOut : OracleTranscript (friProtocolSpec (ZMod 17) 3 1 8) → Type}
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+      (OracleVerifier.Output (FinalStatement (ZMod 17) 1) (historySlot (ZMod 17) 1).bundle) Unit) :
+    OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources
+      (Choreo.oracleVerifier (fri domain schedule scheduleFits 1 8))
+      (proximityRelation domain schedule 1 (5 / 16)) Set.univ D
+      (friStraightLineExtractor domain schedule scheduleFits 1 8 (1 / 8) (5 / 16))
+      (∑ j, (foldingError (ω := domain) schedule 1 (1 / 8) j : ℝ≥0∞) +
+        ENNReal.ofReal (1 - min (1 / 8 : ℝ) (5 / 16)) ^ 8)
+      (fun stmt tr => (friStraightLineProgram domain schedule scheduleFits 1 8 (1 / 8) (5 / 16)
+        stmt tr).mapCost totalCost)
+      (fun _ _ => ∑ kind, extractCostBound 3 schedule 1 1 kind) :=
+  OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources.mapCost
+    (fri_nonAdaptiveKnowledgeSoundnessWithResources_le domain schedule scheduleFits 1 8 (1 / 8)
+      (5 / 16) Set.univ D) totalCost totalCost_monotone
 
 open PFunctor FreeM in
 /-- **An error below one.** With `θ = 1 / 8`, `δ = 5 / 16` and `l = 8` queries, the errors

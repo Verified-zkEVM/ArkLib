@@ -443,7 +443,7 @@ theorem verifier_validAcceptance_iff {σ : Type} [Nonempty σ]
     (s : StmtIn → PlainChoreo P Q StmtOut p)
     (impl : QueryImpl ([]ₒ : OracleSpec PEmpty.{1}) (StateT σ ProbComp))
     (stmt : StmtIn) (tr : Transcript p) (outputLanguage : Set StmtOut) :
-    (verifier s).validAcceptance impl stmt tr outputLanguage ↔
+    (verifier s).validAcceptanceWithImpl impl stmt tr outputLanguage ↔
       (∀ chk ∈ ((s stmt).eval () tr).1, chk.holds = true) ∧
       ((s stmt).eval () tr).2.1 ∈ outputLanguage := by
   rw [← eval_toPublic]

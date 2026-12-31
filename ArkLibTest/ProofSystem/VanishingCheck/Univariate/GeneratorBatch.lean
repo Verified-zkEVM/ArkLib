@@ -192,7 +192,8 @@ def run (s : Stmt) (σ : Fin 2 → F) (ζ : F) :=
 /-! ### The security theorems -/
 
 example : Choreo.PerfectlyComplete batchStage
-    {x | x.1 ∈ familyLanguage (fun i => (R i).poly) H.points} {x | x.1 ∈ B.language H.points} :=
+    (familyLanguage (fun i => (R i).poly) H.points).unitRelation
+    (B.language H.points).unitRelation :=
   generatorBatch_perfectlyComplete G _ B _ H.points
 
 example : (Choreo.oracleVerifier batchStage).rbrSoundness

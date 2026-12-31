@@ -204,7 +204,7 @@ Sum-check with no variables left. It is `sumcheck_completeness_top` with
 `language_oracleSummandRev`. -/
 theorem oracleSummandRev_sumcheck_completeness [Nontrivial R] (n : ℕ)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (sumcheckProtocolSpec R deg n))) :
-    (Choreo.oracleReduction ((oracleSummandRev R deg).sumcheck D n)).completeness oracle
+    (Choreo.oracleReduction ((oracleSummandRev R deg).sumcheck D n)).completenessWithOracle oracle
       {q | q.1 ∈ (oracleSummand R deg).language D n}
       {q | q.1 ∈ (oracleSummand R deg).language D 0} 0 := by
   have h := (oracleSummandRev R deg).sumcheck_completeness_top D n oracle
@@ -234,7 +234,6 @@ challenges are uniform: binding the last variable first costs no error. It is
 `sumcheck_nonAdaptiveSoundness` with `language_oracleSummandRev`. -/
 theorem oracleSummandRev_sumcheck_nonAdaptiveSoundness (n : ℕ) :
     (Choreo.oracleVerifier ((oracleSummandRev R deg).sumcheck D n)).nonAdaptiveSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (sumcheckProtocolSpec R deg n)⟩)
       ((oracleSummand R deg).language D n) ((oracleSummand R deg).language D 0)
       ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   have h := (oracleSummandRev R deg).sumcheck_nonAdaptiveSoundness D n
@@ -245,8 +244,8 @@ language of plain Sum-check and the errors of `oracleSummandRev_sumcheck_rbrSoun
 `sumcheck_rbrKnowledgeSoundness` with `language_oracleSummandRev`. -/
 theorem oracleSummandRev_sumcheck_rbrKnowledgeSoundness (n : ℕ) :
     (Choreo.oracleVerifier ((oracleSummandRev R deg).sumcheck D n)).rbrKnowledgeSoundness
-      (fun c (_ : Unit) => c ∈ (oracleSummand R deg).language D n)
-      (fun _ _ out (_ : Unit) => out ∈ (oracleSummand R deg).language D 0)
+      ((oracleSummand R deg).language D n).unitRelation
+      ((oracleSummand R deg).language D 0).unitRelation
       (sumcheckRbrError R deg n) := by
   have h := (oracleSummandRev R deg).sumcheck_rbrKnowledgeSoundness D n
   rwa [language_oracleSummandRev, language_oracleSummandRev] at h

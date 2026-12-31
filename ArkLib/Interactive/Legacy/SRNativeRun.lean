@@ -116,7 +116,7 @@ theorem srNativeSoundnessRun {Out : StmtIn → Path (saltedProtocol Salt pSpec) 
 
 /-- Run the legacy extractor on the salt, decoded transcript and relabelled prover log. -/
 def embedSRExtractor (E : IP.SRExtractor StmtIn W pSpec (Salt := Salt)) :
-    SRExtractor emptySpec.{0, 0} StmtIn Tree W (fun _ _ => Unit) where
+    SRExtractor emptySpec.{0, 0} StmtIn Tree W Unit where
   extract stmt path view _ log _ := OptionT.mk (liftComp
     (E stmt path.1 (decode pSpec view.val.2) (srTranslateLog StmtIn Salt pSpec log.snd)).run _)
 
@@ -142,7 +142,7 @@ theorem srNativeKnowledgeRun {Out : StmtIn → Path (saltedProtocol Salt pSpec) 
       (srTransportTable (srKeyEquiv StmtIn Salt pSpec) (srAnswerEquiv StmtIn Salt pSpec) table))
       (srExtractionGame (embedSaltedVerifier Salt V)
         (fun _ _ _ _ _ => some ())
-        (fun _ _ _ => id) (embedSRExtractor E) adv))}[
+        (embedSRExtractor E) adv))}[
       relationKSFailEvent relation IP.acceptRelation (z.1, z.2.2, z.2.1.verdict, ())] =
     Pr{let z ← (do
       let result ← simulateQ (srFixedTableImpl
@@ -167,7 +167,7 @@ theorem srNativeKnowledgeRun {Out : StmtIn → Path (saltedProtocol Salt pSpec) 
     rw [prEvent_congr _ _ (fun _ => False) (fun w => by cases w <;> rfl)]
     simp [relationKSFailEvent]
   | some verdict =>
-    simp only [SROutcome.extractWith, embedSRExtractor, OptionT.run_mk, id_eq]
+    simp only [SROutcome.extractWith, embedSRExtractor, OptionT.run_mk]
     erw [simulate_nativeCoins, fixedView_decode]
     rw [← map_eq_pure_bind, prEvent_map, prEvent_map]
 

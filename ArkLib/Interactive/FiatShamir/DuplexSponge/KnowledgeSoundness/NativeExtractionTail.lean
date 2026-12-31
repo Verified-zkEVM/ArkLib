@@ -106,7 +106,7 @@ section Extraction
 variable [SpongeSize U] [DecidableEq StmtIn]
   [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ protocol))]
   [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ protocol) q)]
-  {ProverOut WitOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
+  {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
   {WitIn DecodedWit : Type}
 
 /-- Once the translated trace supplies the prover log, verifier log and replies of the word
@@ -114,9 +114,9 @@ game, both extraction tails run the same extractor from the same ambient state. 
 theorem run_nativeCacheExtractionTail_evalDistEq_keyed
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles)
       (protocol := ProtocolSpec.narg (Proof U δ protocol)) (ProverOut := ProverOut)
-      (WitOut := WitOut) StmtOut DecodedWit)
+      StmtOut DecodedWit)
     (E : Extractor.StraightLine (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))
-      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn (saltedFamily WitOut))
+      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn DecodedWit)
     (codec : Codec protocol U) (world : StatefulOracle unifSpec ambient)
     (x : StmtIn × (proof : Proof U δ protocol) × ProverOut ⟨proof, ()⟩)
     (slog : (Full).QueryLog) (vlog : (ambient + duplexSpongeOracle StmtIn U).QueryLog)
@@ -145,7 +145,7 @@ theorem run_nativeCacheExtractionTail_evalDistEq_keyed
       simulateQ_pure, StateT.run'_eq, StateT.run_pure, LawfulApplicative.map_pure]
     exact EvalDistEq.rfl
   · simp only [extractionTailWithTranslation, keyedExtractionTail]
-    generalize (D x.1).reader _ t _ = r
+    generalize (D x.1).witness _ t _ = r
     rcases r with _ | out
     · simp only [Option.elim_none, LawfulMonad.pure_bind, simulateQ_pure,
         StateT.run'_eq, StateT.run_pure, LawfulApplicative.map_pure]

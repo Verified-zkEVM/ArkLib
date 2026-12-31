@@ -315,7 +315,6 @@ open scoped ENNReal in
 covers inputs at relative distance at least `1 / 2` from the code of degree below
 `2 ^ 2 * 1`. -/
 example : (Choreo.oracleVerifier (friScript 2)).nonAdaptiveSoundness
-    (.ofStateless ⟨uniformDraw (friFixtureProtocolSpec 2)⟩)
     (proximityLanguage domain schedule 1 (1 / 2)) Set.univ
     (∑ j, (foldingError (ω := domain) schedule 1 (1 / 4) j : ℝ≥0∞) +
       ENNReal.ofReal (1 - min (1 / 4) (1 / 2)) ^ 2) :=

@@ -33,8 +33,8 @@ with `t(r') = c` (`exists_closeToCommitment_of_finalConsistent`), and `honestCla
 
 The legacy lemmas are stated on the legacy oracle statements after the last round.
 `finalSumcheckOracleConsistent_iff` shows that the legacy `FinalSumcheckOracleConsistent` of the
-words is the right disjunct of `finalKnowledgeRel` without its claim. The query phase needs the same
-link.
+words is the right disjunct of `finalKnowledgeLanguage` without its claim. The query phase needs
+the same link.
 
 ## Main definitions
 
@@ -135,7 +135,7 @@ compliant with the constant word `c` for the challenges of block `k`. Compliance
 source word is fiberwise close to the code, the destination word is within unique-decoding distance
 of the code, and folding the decoded source codeword by the challenges gives the decoded
 destination codeword. The two conjuncts are the right disjunct of
-`finalKnowledgeRel` without its claim `s' = eq̃(r, r') · c`. -/
+`finalKnowledgeLanguage` without its claim `s' = eq̃(r, r') · c`. -/
 theorem finalSumcheckOracleConsistent_iff (w : Fin (k + 1) → L → L)
     (oStmt : ∀ j, OracleStatement 𝔽q β' (h_ℓ_add_R_rate := hrate) ϑ (Fin.last (ϑ * (k + 1))) j)
     (hw : ∀ j y, oStmt j y = w ⟨j, j.isLt.trans_eq toOutCodewordsCount_last_mul_succ⟩ y)
@@ -301,8 +301,9 @@ gives `honestClaim r t r' = eq̃(r, r') · t(r') = s`. -/
 theorem roundKnowledgeRel_decodeCommitment_of_finalKnowledgeRel
     (hbasis : ∀ j : Fin d, β j = β' j) (r : Fin (ϑ * (k + 1)) → L) (s : L)
     (r' : Fin (ϑ * k + ϑ) → L) (c : L) (w : Fin (k + 1) → L → L)
-    (h : finalKnowledgeRel 𝔽q β' hrate r ((s, r', c), w) ()) :
-    roundKnowledgeRel 𝔽q β' hrate β r k ϑ ((s, r'), w) (decodeCommitment 𝔽q β' hrate β (w 0)) := by
+    (h : (((s, r', c), w), ()) ∈ finalKnowledgeRel 𝔽q β' hrate r) :
+    (((s, r'), w), decodeCommitment 𝔽q β' hrate β (w 0)) ∈
+      roundKnowledgeRel 𝔽q β' hrate β r k ϑ := by
   rcases h with hbad | ⟨hs, hcons, hlast⟩
   · exact .inl hbad
   · obtain ⟨t, hclose, hc⟩ :=
@@ -321,11 +322,11 @@ theorem finalTail_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j)
     (r : Fin (ϑ * (k + 1)) → L) :
     (oracleVerifier (finalTail β (ϑ := ϑ) (k := k)))
       |>.rbrKnowledgeSoundness (roundKnowledgeRel 𝔽q β' hrate β r k ϑ)
-        (fun _ _ => finalKnowledgeRel 𝔽q β' hrate r) 0 := by
+        (finalKnowledgeRel 𝔽q β' hrate r) 0 := by
   refine RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _ fun x => ?_
   obtain ⟨⟨s, r'⟩, w⟩ := x
   refine .ofTree <| .message (fun _ => Unit)
-    (fun c _ => finalKnowledgeRel 𝔽q β' hrate r ((s, r', c), w) ())
+    (fun c u => (((s, r', c), w), u) ∈ finalKnowledgeRel 𝔽q β' hrate r)
     (fun _ _ => decodeCommitment 𝔽q β' hrate β (w 0)) ?_ fun c => .done id ?_
   · -- the relation after the final value gives the relation before it, with the decoded witness
     intro c _ h

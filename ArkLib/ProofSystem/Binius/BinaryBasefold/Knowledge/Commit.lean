@@ -101,13 +101,15 @@ conjunct in `Consistent`: word `b` is compliant with `g` for the challenges of b
 theorem roundKnowledgeRel_succ_zero_snoc_iff (β : ℕ → L) (r : Fin (ϑ * (k + 1)) → L) {b : ℕ}
     (s : L) (r' : Fin (ϑ * b + ϑ) → L) (w : Fin (b + 1) → L → L) (g : L → L)
     (t : Input L 1 (ϑ * (k + 1))) :
-    roundKnowledgeRel 𝔽q β' hrate β r (b + 1) 0 ((s, r'), Fin.snoc (α := fun _ => L → L) w g) t ↔
+    (((s, r'), Fin.snoc (α := fun _ => L → L) w g), t) ∈
+      roundKnowledgeRel 𝔽q β' hrate β r (b + 1) 0 ↔
       HasFoldingBadEvent 𝔽q β' hrate b ϑ r' w ∨
         (s = honestClaim r t r' ∧ CloseToCommitment 𝔽q β' hrate β (w 0) t ∧
           FoldingConsistent 𝔽q β' hrate b ϑ r' w ∧
           BlockCompliant 𝔽q β' hrate b (w (Fin.last b)) g
             (challengeSlice r' (ϑ * b) ϑ le_rfl)) := by
-  unfold roundKnowledgeRel
+  refine (mem_roundKnowledgeRel_iff 𝔽q β' hrate β r (b + 1) 0
+    ((s, r'), Fin.snoc (α := fun _ => L → L) w g) t).trans ?_
   rw [hasFoldingBadEvent_succ_zero_snoc_iff, foldingConsistent_succ_zero_snoc_iff]
   rfl
 
@@ -121,13 +123,13 @@ witness `t`. -/
 theorem commitTail_rbrKnowledgeSoundness (β : ℕ → L) (r : Fin (ϑ * (k + 1)) → L) (b : ℕ) :
     (oracleVerifier (commitTail β (ϑ := ϑ) (k := k) b))
       |>.rbrKnowledgeSoundness (roundKnowledgeRel 𝔽q β' hrate β r b ϑ)
-        (fun _ _ => roundKnowledgeRel 𝔽q β' hrate β r (b + 1) 0)
+        (roundKnowledgeRel 𝔽q β' hrate β r (b + 1) 0)
         0 := by
   refine RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _ fun x => ?_
   obtain ⟨⟨s, r'⟩, w⟩ := x
   refine .ofTree <| .oracle (fun _ => Input L 1 (ϑ * (k + 1)))
-    (fun g t => roundKnowledgeRel 𝔽q β' hrate β r (b + 1) 0
-      ((s, r'), Fin.snoc (α := fun _ => L → L) w g) t) (fun _ t => t) ?_ fun g => .done id ?_
+    (fun g t => (((s, r'), Fin.snoc (α := fun _ => L → L) w g), t) ∈
+      roundKnowledgeRel 𝔽q β' hrate β r (b + 1) 0) (fun _ t => t) ?_ fun g => .done id ?_
   · -- the relation after the commitment gives the relation before it
     intro g t ht
     rcases (roundKnowledgeRel_succ_zero_snoc_iff 𝔽q β' hrate β r s r' w g t).mp ht with

@@ -105,7 +105,7 @@ theorem challengeStep_rbrSoundnessUsing
     (draw : QueryImpl (challengeSpec oracleRoles
       (OracleProtocolSpec.challenge F OracleProtocolSpec.done))
       ProbComp) :
-    (oracleVerifier (challengeStep (F := F))).rbrSoundnessUsing committedLang outLang draw 0 :=
+    (oracleVerifier (challengeStep (F := F))).rbrSoundnessUsing draw committedLang outLang 0 :=
   RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing _ _ _ _ _ fun x hx =>
     .oracleChallenge (fun _ => False) (fun _ => by simp) fun r =>
       .done fun _ hacc => hx ((oracleVerifier_validAcceptance_iff _ x.1 x.2 _ _).mp hacc).2
@@ -120,9 +120,9 @@ theorem toy_rbrKnowledgeSoundnessUsing
       (OracleProtocolSpec.oracle F (witInterface F) OracleProtocolSpec.done)) ProbComp)
     (draw₂ : QueryImpl (challengeSpec oracleRoles
       (OracleProtocolSpec.challenge F OracleProtocolSpec.done)) ProbComp) :
-    (oracleVerifier (toy (F := F))).rbrKnowledgeSoundnessUsing squareRel
-      (fun _ _ out (_ : Unit) => out ∈ outLang)
+    (oracleVerifier (toy (F := F))).rbrKnowledgeSoundnessUsing
       ⟨combineDraw oracleRoles _ (fun _ => _) draw₁ fun _ => draw₂⟩
+      {q | squareRel q.1 q.2} outLang.unitRelation
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles _ (fun _ => _) 0 fun _ => 0) :=
   rbrKnowledgeSoundnessUsing_bind _ _
     (attachWitness_rbrKnowledgeSoundnessUsing (L := committedLang) (fun _ _ _ h => h) draw₁)
@@ -163,7 +163,7 @@ theorem scaleStep_rbrSoundnessUsing (a : F)
     (draw : QueryImpl (challengeSpec oracleRoles
       (OracleProtocolSpec.challenge F OracleProtocolSpec.done))
       ProbComp) :
-    (oracleVerifier (scaleStep a)).rbrSoundnessUsing (scaledLang a) outLang draw 0 :=
+    (oracleVerifier (scaleStep a)).rbrSoundnessUsing draw (scaledLang a) outLang 0 :=
   RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing _ _ _ _ _ fun x hx =>
     .oracleChallenge (fun _ => False) (fun _ => by simp) fun r =>
       .done fun _ hacc => hx ((oracleVerifier_validAcceptance_iff _ x.1 x.2 _ _).mp hacc).2
@@ -176,9 +176,9 @@ theorem readScale_rbrKnowledgeSoundnessUsing
       (OracleProtocolSpec.challenge F OracleProtocolSpec.done))
       ProbComp) :
     (oracleVerifier (readScale (F := F))).rbrKnowledgeSoundnessUsing
-      (fun x (_ : Unit) => (x.1.2, x.2) ∈ scaledLang x.1.1)
-      (fun _ _ out (_ : Unit) => out ∈ outLang) draw 0 := by
-  have h (a : F) := rbrKnowledgeSoundnessUsing_comap (scaleStep a) (Prod.snd : F × F → F)
+      draw {q : _ × Unit | (q.1.1.2, q.1.2) ∈ scaledLang q.1.1.1}
+      outLang.unitRelation 0 := by
+  have h (a : F) := Choreo.rbrKnowledgeSoundnessUsing_comap (scaleStep a) (Prod.snd : F × F → F)
     (Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing (scaleStep_rbrSoundnessUsing a draw))
   exact rbrKnowledgeSoundnessUsing_param (fun a (x : F × F) => scaleStep a x.2) Prod.fst h
 
@@ -188,7 +188,6 @@ run_cmd do
   for decl in [``Interactive.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing,
       ``Interactive.OracleVerifier.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing,
       ``Interactive.Verifier.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing,
-      ``Interactive.Choreo.rbrKnowledgeSoundnessUsing_bindPath_general,
       ``Interactive.Choreo.rbrKnowledgeSoundnessUsing_bindPath,
       ``Interactive.Choreo.rbrKnowledgeSoundnessUsing_bind,
       ``Interactive.Choreo.rbrKnowledgeSoundnessUsing_repeatUp,
@@ -196,7 +195,7 @@ run_cmd do
       ``Interactive.Choreo.rbrKnowledgeSoundnessUsing_repeatDown,
       ``Interactive.Choreo.rbrKnowledgeSoundness_repeatDown,
       ``Interactive.Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing,
-      ``Interactive.rbrKnowledgeSoundnessPrefixDraw_comap,
+      ``Interactive.rbrKnowledgeSoundnessUsing_comap,
       ``Interactive.Choreo.rbrKnowledgeSoundnessUsing_comap,
       ``Interactive.Choreo.rbrKnowledgeSoundnessUsing_param,
       ``Interactive.Choreo.attachWitness_perfectlyComplete,

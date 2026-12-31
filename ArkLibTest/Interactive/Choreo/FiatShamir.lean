@@ -50,8 +50,8 @@ abbrev toyProtocolSpec (F : Type) : OracleProtocolSpec :=
 uniform sampler of an appended protocol is the combination of the uniform samplers of its parts
 (`uniformDraw_append`). -/
 theorem toy_rbrKnowledgeSoundness_uniform [CommRing F] [SampleableType F] :
-    (oracleVerifier (toy (F := F))).rbrKnowledgeSoundness squareRel
-      (fun _ _ out (_ : Unit) => out ∈ outLang)
+    (oracleVerifier (toy (F := F))).rbrKnowledgeSoundness
+      {z | squareRel z.1 z.2} outLang.unitRelation
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles _ (fun _ => _) 0 fun _ => 0) := by
   rw [rbrKnowledgeSoundness_iff_uniformDraw, uniformDraw_append]
   exact toy_rbrKnowledgeSoundnessUsing ⟨uniformDraw _⟩ ⟨uniformDraw _⟩
@@ -100,11 +100,10 @@ theorem toy_srKnowledgeSoundness
     (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
     (hcounts : ∀ key, counts (.inr (.inr key))) (Q : ℕ) :
     (oracleVerifier (toy (F := F))).toPlain.srKnowledgeSoundness (Out := Payload)
-      (WitOut := fun _ _ => Unit) world counts {z | squareRel z.1 z.2} {z | z.1 ∈ outLang}
-      statement witness (fun _ _ _ _ => ()) Q ((Q + 1 : ℕ) * 0) :=
-  srKnowledgeSoundness_of_rbrKnowledgeSoundness (W := fun _ _ => Unit)
-    (relOut := fun _ _ out _ => out ∈ outLang) _ world Q toy_rbrKnowledgeSoundness_uniform
-    (fun _ _ _ => some ()) (fun _ _ _ _ _ hw => ⟨(), rfl, hw⟩) hcounts toy_error_le
+      (DecodedWit := Unit) world counts {z | squareRel z.1 z.2} outLang.unitRelation
+      statement witness Q ((Q + 1 : ℕ) * 0) :=
+  srKnowledgeSoundness_of_rbrKnowledgeSoundness _ world Q toy_rbrKnowledgeSoundness_uniform
+    hcounts toy_error_le
     toy_card_challengeNodesOn
 
 /-! ### 4. Fiat–Shamir -/
@@ -118,15 +117,14 @@ theorem toy_fiatShamir_knowledgeSoundness
     (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
     (D : F × OracleBundle.empty.Data → Extractor.OutputDecoder
       (protocol := ProtocolSpec.narg (FreeM.Path (toyProtocolSpec F).toPlain)) (roles := plainRoles)
-      (ProverOut := ProverOut) (WitOut := fun _ => Unit)
+      (ProverOut := ProverOut)
       (OracleVerifier.Output (F × F) (Committed F)) Unit)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     NARG.Verifier.knowledgeSoundness (oracleVerifier (toy (F := F))).toPlain.fiatShamir
-      (world.prod (.cached _)) counts {z | squareRel z.1 z.2} {z | z.1 ∈ outLang} D
+      (world.prod (.cached _)) counts {z | squareRel z.1 z.2} outLang.unitRelation D
       (fun q => (q + 1 : ℕ) * 0) :=
-  fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness (W := fun _ _ => Unit)
-    (relOut := fun _ _ out _ => out ∈ outLang) _ world D toy_rbrKnowledgeSoundness_uniform
-    (fun _ _ _ => some ()) (fun _ _ _ _ _ hw => ⟨(), rfl, hw⟩) hcounts toy_error_le
+  fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness _ world D toy_rbrKnowledgeSoundness_uniform
+    hcounts toy_error_le
     toy_card_challengeNodesOn
 
 /-! ### 5. Another uniform sampler
@@ -213,22 +211,20 @@ theorem sumcheck_fiatShamir_knowledgeSoundness
     {ProverOut : Transcript (ProtocolSpec.narg (FreeM.Path sumcheckTwo.toPlain)) → Type}
     (D : (ZMod 17 × Unit) × Input (ZMod 17) 1 2 → Extractor.OutputDecoder
       (protocol := ProtocolSpec.narg (FreeM.Path sumcheckTwo.toPlain)) (roles := plainRoles)
-      (ProverOut := ProverOut) (WitOut := fun _ => Unit)
+      (ProverOut := ProverOut)
       (OracleVerifier.Output (ZMod 17 × Unit) ((oracleSummand (ZMod 17) 1).Oracle 0)) Unit) :
     NARG.Verifier.knowledgeSoundness
       (oracleVerifier ((oracleSummand (ZMod 17) 1).sumcheck ![0, 1] 2)).toPlain.fiatShamir
       ((StatefulOracle.empty (I := unifSpec)).prod (.cached _)) (fun _ => True)
-      {z : _ × Unit | z.1 ∈ (oracleSummand (ZMod 17) 1).language ![0, 1] 2}
-      {z : _ × Unit | z.1 ∈ (oracleSummand (ZMod 17) 1).language ![0, 1] 0} D
+      ((oracleSummand (ZMod 17) 1).language ![0, 1] 2).unitRelation
+      ((oracleSummand (ZMod 17) 1).language ![0, 1] 0).unitRelation D
       (fun q => (q + 2 : ℕ) * (1 / 17)) := by
   refine fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness (p := sumcheckTwo)
-    (inputRelation := {z : _ × Unit | z.1 ∈ (oracleSummand (ZMod 17) 1).language ![0, 1] 2})
-    (outputRelation := {z : _ × Unit | z.1 ∈ (oracleSummand (ZMod 17) 1).language ![0, 1] 0})
-    (W := fun _ _ => Unit)
-    (relOut := fun _ _ out _ => out ∈ (oracleSummand (ZMod 17) 1).language ![0, 1] 0)
+    (inputRelation := ((oracleSummand (ZMod 17) 1).language ![0, 1] 2).unitRelation)
+    (outputRelation := ((oracleSummand (ZMod 17) 1).language ![0, 1] 0).unitRelation)
     (counts := fun _ => True) (k := 2) (e := 1 / 17)
     _ _ D ((oracleSummand (ZMod 17) 1).sumcheck_rbrKnowledgeSoundness ![0, 1] 2)
-    (fun _ _ _ => some ()) (fun _ _ _ _ _ hw => ⟨(), rfl, hw⟩) (fun _ => trivial)
+    (fun _ => trivial)
     (fun c => (sumcheckRbrError_le (ZMod 17) 1 2 c).trans_eq ?_) ?_
   · simp [ZMod.card]
   · refine fun path => (card_challengeNodesOn_repeatDownProtocolSpec_le 2 OracleProtocolSpec.done

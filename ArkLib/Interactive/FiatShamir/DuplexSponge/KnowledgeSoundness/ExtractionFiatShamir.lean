@@ -43,7 +43,7 @@ section Decoders
 
 variable
   {DecodedWit : Type}
-  {ProverOut WitOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
+  {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
 
 /-- A salted Fiat–Shamir outcome as a DSFS outcome: the same proof, output and verdict. -/
 def proofOutcome
@@ -57,14 +57,13 @@ the proof, output and verdict. -/
 def saltedDecoder
     (D : Extractor.OutputDecoder (roles := plainRoles)
       (protocol := ProtocolSpec.narg (Proof U δ protocol)) (ProverOut := ProverOut)
-      (WitOut := WitOut) StmtOut DecodedWit) :
+      StmtOut DecodedWit) :
     Extractor.OutputDecoder (roles := plainRoles)
       (protocol := ProtocolSpec.narg (Path (saltedProtocol U δ protocol)))
-      (ProverOut := saltedFamily ProverOut) (WitOut := saltedFamily WitOut)
+      (ProverOut := saltedFamily ProverOut)
       StmtOut DecodedWit where
   claim tr out := D.claim (proofTranscript tr) out
   witness obs t h := D.witness (proofOutcome obs) t h
-  convert tr t w := D.convert (proofTranscript tr) t w
 
 end Decoders
 
@@ -190,13 +189,13 @@ variable [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
   [Fintype U] [∀ n, SampleableType (Vector U n)]
   [∀ node : ChallengeNode plainRoles protocol,
     SampleableType (Move plainRoles (node.val.position protocol))]
-  {ProverOut WitOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
+  {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
   {WitIn DecodedWit : Type}
   (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles)
       (protocol := ProtocolSpec.narg (Proof U δ protocol)) (ProverOut := ProverOut)
-      (WitOut := WitOut) StmtOut DecodedWit)
+      StmtOut DecodedWit)
   (E : Extractor.StraightLine (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))
-      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn (saltedFamily WitOut))
+      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn DecodedWit)
 
 /-- The extraction tail in the Fiat–Shamir game, from a game state: on acceptance with a
 decoded output witness, complete the salted path from the keyed cache and run `E` in the
@@ -212,7 +211,7 @@ noncomputable def keyedExtractionTail (world : StatefulOracle unifSpec ambient)
   let obs : DuplexSpongeOutcome (δ := δ) StmtOut ProverOut := ⟨tr, x.2.2, d.1⟩
   let wit ← match h : obs.2.2 with
     | none => pure none
-    | some t => ((D x.1).reader obs t h).elim (pure none) fun out =>
+    | some t => ((D x.1).witness obs t h).elim (pure none) fun out =>
         match keyedView state.2 x.1 (saltedPath tr.1) with
         | none => pure none
         | some view => Prod.fst <$> (simulateQ (fsGameImpl (U := U) (δ := δ) world)
@@ -391,7 +390,7 @@ theorem nativeWordGameThen_challenge_eq_fiatShamirExtraction
       (fun z => (⟨z.1, proofOutcome z.2.1, z.2.2⟩ : Extracted)) <$>
         (world.prod (.cached _)).experiment
           (NARG.extractionProgram (prependSaltVerifier (U := U) V δ).fiatShamir
-            (fun stmt => (saltedDecoder (D stmt)).reader) E
+            (fun stmt => (saltedDecoder (D stmt)).witness) E
             (d2sProver codec adv)) := by
   simp only [nativeWordGameThen, nativeDirectLoggedPrefix, StatefulOracle.experiment,
     StatefulOracle.runGame, StatefulOracle.prod, simulateQ_bind, StateT.run_bind,
@@ -434,12 +433,12 @@ theorem nativeWordGameThen_challenge_eq_fiatShamirExtraction
       rfl
     · dsimp only at hK ⊢
       unfold keyedExtractionTail
-      simp only [Extractor.OutputDecoder.reader, saltedDecoder, proofOutcome, proofTranscript]
+      simp only [saltedDecoder, proofOutcome, proofTranscript]
       generalize (D stmt).witness _ t _ = r
       rcases r with _ | wout
-      · simp only [Option.map_none, Option.elim_none, LawfulMonad.pure_bind]
+      · simp only [Option.elim_none, LawfulMonad.pure_bind]
         exact EvalDistEq.rfl
-      · simp only [Option.map_some, Option.elim_some, hK, simulateQ_bind, StateT.run_bind,
+      · simp only [Option.elim_some, hK, simulateQ_bind, StateT.run_bind,
           _root_.map_bind, simulateQ_pure, StateT.run_pure, LawfulApplicative.map_pure,
           bind_map_left]
         exact EvalDistEq.rfl
