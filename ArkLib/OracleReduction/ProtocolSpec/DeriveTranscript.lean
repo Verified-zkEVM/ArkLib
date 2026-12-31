@@ -261,9 +261,8 @@ variable [∀ i, Inhabited (pSpec.Challenge i)]
 the round-`i` challenge is the logged answer at the round-`i` key (the statement together
 with the message prefix), defaulting when the key was never queried.
 
-This is the Fiat-Shamir extractor's transcript reconstruction, reading the challenges off the
-verifier's trace. It is computable and scans the log once per round. No extraction-time
-bound is established by this definition. -/
+The reconstruction scans the verifier's log once per round. This definition gives no
+extraction-time bound. -/
 def Messages.challengesOfLog (stmt : Statement) (m : pSpec.Messages)
     (log : QueryLog (srVerifierMessageOracle Statement pSpec)) :
     pSpec.Challenges :=

@@ -17,11 +17,10 @@ Its encodings are prefix-free: \(\NARGSerializer(t)\mathbin\Vert s=\NARGSerializ
 
 \end{definition}
 
-\paragraph{Lean correspondence.}
-The security proofs use the general reduction definitions below. The conversion to a reduction supplies a dummy terminal prover output, which NARG-string generation never executes, and embeds the verifier's Boolean decision without adding oracle queries. After these output conversions, the protocol execution and both transformations agree with their reduction formulations, including oracle queries. The security hypotheses are unchanged.
-The Lean correspondence lemmas are linked from \Cref{constr:basic_fiat_shamir,constr:dsfs_transformation}.
-
-In the reduction formulation, the prover computes all prover messages at once, and the verifier reconstructs the verifier messages from oracle queries on the statement and the preceding prover messages.
+\paragraph{Interaction-layer reductions.}
+The Lean compiler also handles reductions. The prover sends the path of prover messages
+and keeps the source reduction's output statement and witness locally. The verifier
+reconstructs the transcript and runs the source verifier on it.
 
 \subsection{Oracle Interface for Fiat--Shamir Verifier Messages}\label{sec:fiat_shamir_oracle_interface}
 
@@ -50,7 +49,9 @@ The key insight of the Fiat--Shamir transformation is to replace interactive ver
     A sampled function table supplies deterministic, repeatable answers; choosing that
     table uniformly gives the random-oracle model. In the salted construction, oracle queries
     use \((\Instance,\SaltString)\), while the original statement remains \(\Instance\).
-    \lean{ProtocolSpec.fsVerifierMessageOracle, ProtocolSpec.srVerifierMessageOracle, ProtocolSpec.MessagesUpTo}
+    \lean{ProtocolSpec.fsVerifierMessageOracle, ProtocolSpec.srVerifierMessageOracle, ProtocolSpec.MessagesUpTo,
+      ProtocolSpec.Messages.deriveTranscriptFS, ProtocolSpec.Messages.deriveTranscriptSR,
+      ProtocolSpec.MessagesUpTo.deriveTranscriptSRAux}
     \uses{def:protocol_spec_components, def:transcript}
     \leanok
 \end{definition}
@@ -61,104 +62,39 @@ The Fiat--Shamir transformation modifies the prover's execution to compute all p
 
 \begin{definition}[Fiat--Shamir Round Processing]
     \label{def:prover_process_round_fs}
-    The modified round processing function for Fiat--Shamir maintains the prover messages and a fixed oracle context throughout execution.
-
-    \begin{equation*} \mathsf{processRoundFS} \;j \;\mathsf{prover} \;\mathsf{currentResult} \end{equation*}
-
-    For each round \(j\):
-    \begin{itemize}
-        \item If \(j\) is a verifier-message round: Run the prover's receive-step computation to obtain its state-update function, query the Fiat--Shamir oracle with the context and preceding prover messages, then apply that function to the response
-        \item If \(j\) is a prover-message round: Generate the prover message using the prover's \(\mathsf{sendMessage}\) function and append it to the prover-message history
-    \end{itemize}
-
-    The key difference from interactive execution is that verifier messages are derived via oracle queries rather than received from an interactive verifier.
-    The oracle context is \(\Instance\) for the unsalted transform and
-    \((\Instance,\SaltString)\) for the salted transform.
-    \lean{Prover.processRoundFS}
+    At a prover node, the prover generates a message and follows the branch selected by
+    that message. At a verifier node, the prover queries the oracle with the input
+    statement and the current challenge node, then continues with the answer. The node
+    determines the preceding prover messages, including any salt sent as a first message.
+    \lean{Interactive.keyedChallengeSpec, Interactive.FiatShamir.runProver}
     \uses{def:fiat_shamir_spec, def:prover}
 \end{definition}
 
 \begin{definition}[Fiat--Shamir Prover Execution]
     \label{def:prover_run_to_round_fs}
-    The Fiat--Shamir prover execution up to round \(i\) is defined as:
-
-    \begin{equation*} \mathsf{runToRoundFS} \;i \;\mathsf{context} \;\mathsf{prover} \;\mathsf{state} \end{equation*}
-
-    Starting from the initial state, iterate \(\mathsf{processRoundFS}\) through the first
-    \(i\) rounds. The result contains the prover messages, the oracle context, and the state at
-    round \(i\).
-    \lean{Prover.runToRoundFS}
+    The prover follows \Cref{def:prover_process_round_fs} to the end of the selected path
+    and runs the source prover's terminal computation. It retains the source transcript
+    and the local output.
+    \lean{Interactive.FiatShamir.runProver}
     \uses{def:prover_process_round_fs}
 \end{definition}
 
 \begin{definition}[Fiat--Shamir Prover Transformation]
     \label{def:prover_fiat_shamir}
-    In the reduction formulation, let \(\SaltLength\) be the salt length, \(U\) be the salt alphabet, and \(\mathsf{sampleSalt}:\OracleComp\;\oSpec\;(U^{\SaltLength})\) be a salt sampler using the ambient/shared oracle interface. For an interactive reduction prover \(P\), the transformation produces:
-
-    \begin{equation*}
-    \begin{aligned}
-      &P.\mathsf{fiatShamirSalted}\;\SaltLength\;\mathsf{sampleSalt} :\\
-      &\quad\NonInteractiveProver\;(\mathsf{FiatShamirNARGString}\;\pSpec\;U\;\SaltLength)\\
-      &\quad(\oSpec\mathrel{++_\mathsf{o}}\mathsf{canonicalFSOracle}\;\StmtIn\;\pSpec\;U\;\SaltLength)\\
-      &\quad\StmtIn\;\WitIn\;\StmtOut\;\WitOut
-    \end{aligned}
-    \end{equation*}
-
-    The transformed prover:
-    \begin{itemize}
-        \item Has state type that combines the statement with the original prover's state at round 0, and uses the final state type for subsequent rounds
-        \item On input, stores both the statement and initializes the original prover's state
-        \item Samples one salt and sends the NARG string \((\SaltString,\IPProverMessages)\), where \(\IPProverMessages\) contains all original prover messages computed via \(\mathsf{runToRoundFS}\); every verifier-message query uses context \((\Instance,\SaltString)\)
-        \item Never receives verifier messages (since it is non-interactive)
-        \item Retains the original terminal output function for reduction execution; the argument prover does not execute it
-    \end{itemize}
-    \lean{Prover.fiatShamirSalted, Prover.compileFiatShamir, Prover.runToRoundFS}
+    The compiled prover sends the prover-message path as its only message and returns
+    the source prover's output statement and witness locally.
+    \lean{Interactive.Reduction.fiatShamir}
     \uses{def:prover_run_to_round_fs}
 \end{definition}
 
 \subsection{Transcript Derivation and Verifier Transformation}\label{sec:fiat_shamir_verifier}
 
-The Fiat--Shamir verifier must reconstruct the full interactive transcript from the prover messages in order to run the original verification logic.
-
-The full transcript of a public-coin IP is defined in \Cref{def:transcript}; the basic
-Fiat--Shamir transformation (\Cref{constr:basic_fiat_shamir}) fixes each of its
-verifier messages as the oracle answer on the statement, the salt, and the prover messages sent
-so far. In Lean, given prover messages and an input statement, \(\mathsf{deriveTranscriptFS}\)
-reconstructs the full protocol transcript:
-
-\begin{equation*}
-\begin{aligned}
-  &\mathsf{messages}.\mathsf{deriveTranscriptFS}\;\mathsf{stmt} :\\
-  &\quad\OracleComp\;(\oSpec\mathrel{++_\mathsf{o}}\mathsf{fsVerifierMessageOracle}\;\StmtIn\;\pSpec)
-    \;(\FullTranscript\;\pSpec)
-\end{aligned}
-\end{equation*}
-
-For verifier-message rounds it queries the Fiat--Shamir oracle of
-\Cref{def:fiat_shamir_spec} with the statement and the prover messages up to that
-point; for prover-message rounds it uses the corresponding prover message. The salt, when present, is carried in the proof and included in the oracle key.
-
 \begin{definition}[Fiat--Shamir Verifier Transformation]
     \label{def:verifier_fiat_shamir}
-    In the reduction formulation, for the same salt alphabet \(U\) and salt length \(\SaltLength\), an interactive verifier \(V\) is transformed into:
-
-    \begin{equation*}
-    \begin{aligned}
-      &V.\mathsf{fiatShamirSalted}\;\SaltLength :\\
-      &\quad\NonInteractiveVerifier\;(\mathsf{FiatShamirNARGString}\;\pSpec\;U\;\SaltLength)\\
-      &\quad(\oSpec\mathrel{++_\mathsf{o}}\mathsf{canonicalFSOracle}\;\StmtIn\;\pSpec\;U\;\SaltLength)\\
-      &\quad\StmtIn\;\StmtOut
-    \end{aligned}
-    \end{equation*}
-
-    The transformed verifier:
-    \begin{itemize}
-        \item Takes the original statement and a NARG string consisting of a salt and all prover messages
-        \item Derives the transcript \((\IPProverMessages,\IPVerifierMessages)\) of
-        \Cref{def:transcript} using \(\mathsf{deriveTranscriptFS}\) on context \((\Instance,\SaltString)\)
-        \item Runs the original verifier's verification logic on the reconstructed transcript
-    \end{itemize}
-    \lean{Verifier.fiatShamirSalted, ProtocolSpec.Messages.deriveTranscriptFS}
+    Given the input statement and the proof path, the verifier reconstructs the transcript
+    by querying the same oracle at each challenge node along the path. It runs the source
+    verifier on the statement and the completed transcript.
+    \lean{Interactive.complete, Interactive.Verifier.fiatShamir}
     \uses{def:transcript, def:fiat_shamir_spec, def:verifier}
 \end{definition}
 

@@ -12,21 +12,15 @@ public import VCVio.OracleComp.SimSemantics.StateT.StateProjection
 /-!
 # Duplex-sponge Fiat–Shamir oracles
 
-The ideal hash and permutation oracles of duplex-sponge Fiat–Shamir, and their sampled
-realizations. They import neither interaction layer, so the legacy construction in
-`ArkLib/OracleReduction/NARG/FiatShamir/DuplexSponge/Construction.lean` and an interaction-layer
-compiler can share them.
+This module defines the ideal hash and permutation oracles and samples their realizations
+for the compiler in `ArkLib/Interactive/FiatShamir/DuplexSponge/Compiler.lean`.
 
 ## Main definitions
 
 * `OracleSpec.duplexSpongeOracle` and `OracleSpec.duplexSpongeForwardOracle` specify the full
   public oracle and the verifier's restricted oracle.
 * `OracleSpec.DuplexSpongeOracleFamily.sample` samples the ideal public oracle once.
-  `OracleSpec.DuplexSpongeOracleFamily.sampleWithState` pairs it with an independent
-  ambient initialization.
 * `OracleSpec.DuplexSpongeOracleFamily.realizationAnswer` interprets a fixed realization.
-  `OracleSpec.DuplexSpongeOracleFamily.withStatefulOracle` combines it with the ambient
-  stateful handler.
 
 ## Main results
 
@@ -60,8 +54,9 @@ def duplexSpongeOracle (StartType : Type) (U : Type) [SpongeSize U] :
 the permutation slot `p` are exposed. The backward slot `p⁻¹` is omitted.
 
 This encodes the oracle access of the honest verifier in Construction 4.3, invoked as
-`𝒱^{h,p}` in Hyb₀, line 3 of Figure 4. It is used by `deriveTranscriptDSFS` and
-`Verifier.duplexSpongeFiatShamirForward`. The protocol compiler lifts the verifier into the full
+`𝒱^{h,p}` in Hyb₀, line 3 of Figure 4.
+`Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamirForward` uses this interface.
+The protocol compiler lifts the verifier into the full
 `duplexSpongeOracle` so the prover and verifier share one oracle specification.
 -/
 @[reducible]
@@ -119,18 +114,6 @@ def DuplexSpongeOracleFamily.withOracle {ι : Type} {oSpec : OracleSpec ι} {Sta
   | .inl q => StateT.lift (oSpecImpl q)
   | .inr q => DuplexSpongeOracleFamily.answer q
 
-/-- Interpret the ambient oracles statefully and keep the public sponge realization fixed. -/
-@[simps]
-def DuplexSpongeOracleFamily.withStatefulOracle {ι σ StmtIn U : Type} {oSpec : OracleSpec ι}
-    [SpongeSize U] (impl : QueryImpl oSpec (StateT σ ProbComp)) :
-    QueryImpl (oSpec + duplexSpongeOracle StmtIn U)
-      (StateT (σ × DuplexSpongeOracleFamily StmtIn U) ProbComp) where
-  toFun
-  | .inl q => StateT.mk fun (s, realization) =>
-      (fun x => (x.1, x.2, realization)) <$> (impl q).run s
-  | .inr q => StateT.mk fun (s, realization) =>
-      pure (DuplexSpongeOracleFamily.realizationAnswer realization q, (s, realization))
-
 /-- **[CO25, Definition 4.2]** Fixed-oracle contract: every query returns the prescribed
 deterministic answer together with the unchanged realization. In particular there is no per-query
 resampling or failure. This equation applies to every realization, irrespective of the distribution
@@ -181,12 +164,6 @@ noncomputable def DuplexSpongeOracleFamily.sample (StartType U : Type) [SpongeSi
   let h ← duplexSpongeHashOracleDistribution StartType U
   let p ← duplexSpongePermutationOracleDistribution U
   pure (h, p)
-
-/-- Initialize ambient state and independently sample the public sponge realization. -/
-noncomputable def DuplexSpongeOracleFamily.sampleWithState {σ StmtIn U : Type}
-    [SpongeSize U] [VCVCompatible StmtIn] [VCVCompatible U]
-    (init : ProbComp σ) : ProbComp (σ × DuplexSpongeOracleFamily StmtIn U) := do
-  return (← init, ← DuplexSpongeOracleFamily.sample StmtIn U)
 
 /-- Supporting lemma for **[CO25, Definition 4.2]**: `DuplexSpongeOracleFamily.sample`
 samples `h` and `p` uniformly. -/
