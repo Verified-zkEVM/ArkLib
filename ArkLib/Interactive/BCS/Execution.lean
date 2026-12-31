@@ -14,7 +14,7 @@ public import ArkLib.Interactive.Security.Adaptive
 
 The step equations describe the actual effects. Only the last theorem reorders independent
 draws. It compares the honest outputs after sampling the source first, as needed for
-completeness of the variant of [ChiesaYogev2024, Construction 24.1.1].
+completeness of the variant of Construction 24.1.1 of [ChiesaYogev2024].
 
 ## Main statements
 
@@ -29,7 +29,8 @@ perform the remaining checks because their result and final world state are disc
 
 ## References
 
-* [ChiesaYogev2024, Construction 24.1.1]
+* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024],
+  Construction 24.1.1.
 
 Parts of this file were produced with Claude (Anthropic) and Codex (OpenAI).
 -/

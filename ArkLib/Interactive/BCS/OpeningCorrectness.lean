@@ -25,7 +25,8 @@ the actual sampler, which can depend on all the roots.
 
 ## References
 
-* [ChiesaYogev2024, Construction 24.1.1]
+* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024],
+  Construction 24.1.1.
 
 Parts of this file were produced with Claude (Anthropic) and Codex (OpenAI).
 -/
