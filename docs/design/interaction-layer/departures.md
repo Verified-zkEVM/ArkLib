@@ -1,6 +1,7 @@
 # Departures of the interaction layer from its design records
 
-> ArkLib deleted the legacy bridge on 2026-12-31.
+> On 2026-12-31 ArkLib deleted the legacy bridge (`ArkLib/Interactive/Legacy/`) and the legacy
+> modules that only the bridge used. This record still cites some of them.
 
 This page indexes every recorded departure of the interaction layer from the design records in
 [`docs/design/`](..). Each entry links to the page that states the departure in full: what the
