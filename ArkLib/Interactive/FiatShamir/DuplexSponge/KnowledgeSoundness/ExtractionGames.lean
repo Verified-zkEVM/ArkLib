@@ -54,7 +54,7 @@ theorem run_simulateQ_gameImpl_liftComp_coins {σ τ β : Type}
 section Programs
 
 variable {δ : Nat} {protocol : ProtocolSpec}
-  {ProverOut WitOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
+  {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
 
 /-- The DSFS outcome type. -/
 abbrev DuplexSpongeOutcome (StmtOut : Type) (ProverOut :
@@ -264,15 +264,15 @@ variable {δ : Nat} {protocol : ProtocolSpec}
   [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ protocol))]
   [SampleableType U]
   [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ protocol) q)]
-  {ProverOut WitOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
+  {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
   {WitIn DecodedWit : Type}
 
 /-- Translate the prover and verifier slices separately and seed the extractor's reply cache. -/
 def extractFromTranslatedLogs
     (E : Extractor.StraightLine (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))
-      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn (saltedFamily WitOut))
+      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn DecodedWit)
     (stmt : StmtIn) (tr : Transcript (ProtocolSpec.narg (Proof U δ protocol)))
-    (out : WitOut tr)
+    (out : DecodedWit)
     (translated : Option (TaggedLog Bool (ambient + targetSpec StmtIn U δ protocol))) :
     OracleComp (unifSpec + ambient) (Option WitIn) := do
   match translated with
@@ -297,9 +297,9 @@ def taggedPrefixLogs
 def extractionTailWithTranslation
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles)
       (protocol := ProtocolSpec.narg (Proof U δ protocol)) (ProverOut := ProverOut)
-      (WitOut := WitOut) StmtOut DecodedWit)
+      StmtOut DecodedWit)
     (E : Extractor.StraightLine (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))
-      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn (saltedFamily WitOut))
+      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn DecodedWit)
     (p : ((StmtIn × (proof : Proof U δ protocol) × ProverOut ⟨proof, ()⟩) ×
       QueryLog (unifSpec + (ambient + duplexSpongeOracle StmtIn U))) ×
       (Option StmtOut × QueryLog (ambient + duplexSpongeOracle StmtIn U)))
@@ -312,7 +312,7 @@ def extractionTailWithTranslation
   let obs : DuplexSpongeOutcome (δ := δ) StmtOut ProverOut := ⟨tr, z.2.2, p.2.1⟩
   let wit ← match h : obs.2.2 with
     | none => pure none
-    | some t => ((D z.1).reader obs t h).elim (pure none) fun out => do
+    | some t => ((D z.1).witness obs t h).elim (pure none) fun out => do
         let translated ← translation
         extractFromTranslatedLogs E z.1 tr out translated
   pure ⟨z.1, obs, wit⟩
@@ -321,9 +321,9 @@ def extractionTailWithTranslation
 def nativeExtractionTail (codec : Codec protocol U)
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles)
       (protocol := ProtocolSpec.narg (Proof U δ protocol)) (ProverOut := ProverOut)
-      (WitOut := WitOut) StmtOut DecodedWit)
+      StmtOut DecodedWit)
     (E : Extractor.StraightLine (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))
-      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn (saltedFamily WitOut))
+      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn DecodedWit)
     (p : ((StmtIn × (proof : Proof U δ protocol) × ProverOut ⟨proof, ()⟩) ×
       QueryLog (unifSpec + (ambient + duplexSpongeOracle StmtIn U))) ×
       (Option StmtOut × QueryLog (ambient + duplexSpongeOracle StmtIn U))) :
@@ -339,13 +339,13 @@ theorem extractionProgram_eq_nativeExtractionTail
     (codec : Codec protocol U)
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles)
       (protocol := ProtocolSpec.narg (Proof U δ protocol)) (ProverOut := ProverOut)
-      (WitOut := WitOut) StmtOut DecodedWit)
+      StmtOut DecodedWit)
     (E : Extractor.StraightLine (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))
-      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn (saltedFamily WitOut))
+      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn DecodedWit)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
       (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     NARG.extractionProgram (Verifier.duplexSpongeFiatShamir V codec δ)
-        (fun stmt => (D stmt).reader) (d2sExtractor codec E) adv =
+        (fun stmt => (D stmt).witness) (d2sExtractor codec E) adv =
       (do
         let p ← dsfsLoggedPrefix V codec adv
         liftComp (nativeExtractionTail codec D E p)
@@ -360,7 +360,7 @@ theorem extractionProgram_eq_nativeExtractionTail
   | none => simp [nativeExtractionTail, extractionTailWithTranslation]; rfl
   | some t =>
     simp only [nativeExtractionTail, extractionTailWithTranslation]
-    cases (D stmt).reader ⟨⟨proof, ()⟩, out, some t⟩ t rfl with
+    cases (D stmt).witness ⟨⟨proof, ()⟩, out, some t⟩ t rfl with
     | none => simp; rfl
     | some wit =>
       simp only [Option.elim_some, d2sExtractor, taggedPrefixLogs, OptionT.run_mk, liftComp_bind,
@@ -381,9 +381,9 @@ theorem run_extractionTailWithTranslation_evalDistEq
     (world : StatefulOracle unifSpec ambient) (a : world.State)
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles)
       (protocol := ProtocolSpec.narg (Proof U δ protocol)) (ProverOut := ProverOut)
-      (WitOut := WitOut) StmtOut DecodedWit)
+      StmtOut DecodedWit)
     (E : Extractor.StraightLine (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))
-      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn (saltedFamily WitOut))
+      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn DecodedWit)
     (p : ((StmtIn × (proof : Proof U δ protocol) × ProverOut ⟨proof, ()⟩) ×
       QueryLog (unifSpec + (ambient + duplexSpongeOracle StmtIn U))) ×
       (Option StmtOut × QueryLog (ambient + duplexSpongeOracle StmtIn U)))
@@ -398,7 +398,7 @@ theorem run_extractionTailWithTranslation_evalDistEq
   | none => exact EvalDistEq.rfl
   | some r =>
     simp only [extractionTailWithTranslation]
-    cases (D stmt).reader ⟨⟨proof, ()⟩, out, some r⟩ r rfl with
+    cases (D stmt).witness ⟨⟨proof, ()⟩, out, some r⟩ r rfl with
     | none => exact EvalDistEq.rfl
     | some wit =>
       have hcoins {α : Type} (pc : ProbComp α) :
@@ -416,9 +416,9 @@ theorem run_nativeExtractionTail_evalDistEq_fillHistories
     (codec : Codec protocol U)
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles)
       (protocol := ProtocolSpec.narg (Proof U δ protocol)) (ProverOut := ProverOut)
-      (WitOut := WitOut) StmtOut DecodedWit)
+      StmtOut DecodedWit)
     (E : Extractor.StraightLine (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))
-      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn (saltedFamily WitOut))
+      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn DecodedWit)
     (p : ((StmtIn × (proof : Proof U δ protocol) × ProverOut ⟨proof, ()⟩) ×
       QueryLog (unifSpec + (ambient + duplexSpongeOracle StmtIn U))) ×
       (Option StmtOut × QueryLog (ambient + duplexSpongeOracle StmtIn U)))
@@ -448,9 +448,9 @@ theorem run_extractionTailWithTranslation_sample {T : Type}
     (world : StatefulOracle unifSpec ambient) (a : world.State)
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles)
       (protocol := ProtocolSpec.narg (Proof U δ protocol)) (ProverOut := ProverOut)
-      (WitOut := WitOut) StmtOut DecodedWit)
+      StmtOut DecodedWit)
     (E : Extractor.StraightLine (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))
-      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn (saltedFamily WitOut))
+      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn DecodedWit)
     (p : ((StmtIn × (proof : Proof U δ protocol) × ProverOut ⟨proof, ()⟩) ×
       QueryLog (unifSpec + (ambient + duplexSpongeOracle StmtIn U))) ×
       (Option StmtOut × QueryLog (ambient + duplexSpongeOracle StmtIn U)))
@@ -474,7 +474,7 @@ theorem run_extractionTailWithTranslation_sample {T : Type}
     exact hdrop _
   | some r =>
     simp only [extractionTailWithTranslation]
-    cases (D stmt).reader ⟨⟨proof, ()⟩, out, some r⟩ r rfl with
+    cases (D stmt).witness ⟨⟨proof, ()⟩, out, some r⟩ r rfl with
     | none =>
       simp only [Option.elim_none, LawfulMonad.pure_bind, simulateQ_pure, StateT.run_pure]
       exact hdrop _

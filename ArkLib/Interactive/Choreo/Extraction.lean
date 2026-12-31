@@ -12,11 +12,13 @@ public import ArkLib.Interactive.Security.Implications.MeasuredKnowledgeSoundnes
 /-!
 # Straight-line extraction for scripts with uniform challenges
 
-A Choreo script states round-by-round knowledge soundness of its oracle verifier with the uniform
-sampler of its protocol `p`:
+A Choreo script uses two sets of statement–witness pairs to state round-by-round knowledge
+soundness with the uniform sampler of its protocol `p`.
+
 ```text
-(oracleVerifier s).rbrKnowledgeSoundness relIn relOut errorAt
+(oracleVerifier s).rbrKnowledgeSoundness inputRelation outputRelation errorAt
 ```
+
 This module turns that statement into non-adaptive knowledge soundness of the oracle verifier, in
 which every challenge of `p` is drawn by `uniformDraw p` and one straight-line extractor serves
 every prover. The extractor is `KnowledgeStateFunction.oracleStraightLineExtractor` of a
@@ -26,9 +28,8 @@ knowledge state function that the round-by-round statement provides
 A script whose knowledge state function is named and has stage programs (a
 `MeasuredKnowledgeStateFunction`) also gets a cost bound for that extractor
 (`ArkLib/Interactive/Security/Implications/MeasuredKnowledgeSoundness.lean`). The extractor
-returns the run of a named program, which decodes the output witness and runs the stage programs
-along the transcript, and every execution path of that program costs at most the decoding budget
-plus the stage bounds along the transcript.
+runs the stage programs along the transcript from the witness the game supplies.
+The stage bounds along the transcript bound the cost of every execution path.
 
 ## Main definitions
 
@@ -49,10 +50,9 @@ This module adds no definitions. The extractor is
 
 The statement takes an arbitrary oracle verifier `V` of `p`, as the corollaries of
 `ArkLib.Interactive.Choreo.FiatShamir` do. It applies to `Choreo.oracleVerifier s` and to every
-verifier built from it. The non-adaptive model of an oracle verifier draws the challenges of `p`
-itself, with the stateless oracle `.ofStateless ⟨uniformDraw p⟩`. The statement therefore needs
-neither the plain verifier `V.toPlain` nor the sampler lemmas of
-`ArkLib.Interactive.Choreo.FiatShamir`, which compare the samplers of `p.toPlain`.
+verifier built from it. The oracle notions draw fresh uniform challenges on `p`.
+`HasUniformChallenges.sampleableOracle` supplies the samplers, so
+`challengeQueryImpl oracleRoles p` is definitionally equal to `⟨uniformDraw p⟩`.
 
 ## References
 
@@ -73,36 +73,26 @@ namespace Choreo
 
 variable {p : OracleProtocolSpec} [HasUniformChallenges p]
   {StmtIn StmtOut : Type} {In Out : OracleBundle}
-  {WitIn DecodedWit : Type} {W : (StmtIn × In.Data) → OracleTranscript p → Type}
-  {ProverOut WitOut : OracleTranscript p → Type}
+  {WitIn DecodedWit : Type}
+  {ProverOut : OracleTranscript p → Type}
   {inputRelation : Set ((StmtIn × In.Data) × WitIn)}
   {outputRelation : Set (OracleVerifier.Output StmtOut Out × DecodedWit)}
-  {relOut : (stmt : StmtIn × In.Data) → (tr : OracleTranscript p) →
-    OracleVerifier.Output StmtOut Out → W stmt tr → Prop}
   {errorAt : ChallengeNode oracleRoles p → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
 
 /-- **Non-adaptive knowledge soundness from round-by-round knowledge soundness with the uniform
 sampler.** Let the oracle verifier `V` of `p` be round-by-round knowledge sound with the uniform
 sampler of `p` and node errors at most `e`, and let every path of `p` meet at most `k` challenges.
-Then `V` is non-adaptively knowledge sound with every challenge drawn by the uniform sampler, with
-error `k • e`. The map `decode` must turn every witness that `D` reads from an accepted output,
-and that is related to the output, into an output witness of `relOut` at the oracle transcript
-(`hrel`). -/
+Then `V` is non-adaptively knowledge sound between the same relations with error `k • e` for
+every output decoder `D`. The uniform sampler draws each challenge. -/
 theorem nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness
     (V : OracleVerifier p StmtIn StmtOut In Out)
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) (OracleVerifier.Output StmtOut Out) DecodedWit)
-    (h : V.rbrKnowledgeSoundness (fun stmt wit => (stmt, wit) ∈ inputRelation) relOut errorAt)
-    (decode : ∀ stmt tr, WitOut tr → Option (W stmt tr))
-    (hrel : ∀ stmt tr (out : ProverOut tr) t w, V.validAcceptance stmt tr {t} →
-      D.witness ⟨tr, out, some t⟩ t rfl = some w → (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (D.convert tr t w) = some d ∧ relOut stmt tr t d)
+      (OracleVerifier.Output StmtOut Out) DecodedWit)
+    (h : V.rbrKnowledgeSoundness inputRelation outputRelation errorAt)
     (hε : ∀ c, errorAt c ≤ e) (hcount : ∀ path, (challengeNodesOn oracleRoles p path).card ≤ k) :
-    V.nonAdaptiveKnowledgeSoundness (.ofStateless ⟨uniformDraw p⟩) inputRelation outputRelation D
+    V.nonAdaptiveKnowledgeSoundness inputRelation outputRelation D
       (k • e) :=
-  OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform h D decode hrel
-    hε
-    hcount
+  OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform h D hε hcount
 
 variable {Kind : Type} [Finite Kind] {rootBound stepBound leafBound : Kind → ℕ}
 
@@ -110,35 +100,26 @@ variable {Kind : Type} [Finite Kind] {rootBound stepBound leafBound : Kind → �
 soundness with the uniform sampler.** Let `M` be a measured knowledge state function of the
 oracle verifier `V` of `p` whose bad challenges at each node have probability at most the node
 error under the uniform sampler, and whose stage budgets are at most `rootBound`, `stepBound` and
-`leafBound`. Let the node errors be at most `e`, let every path of `p` meet at most `k`
-challenges, and let `decodeProgram` compute `decode`, with `decode` as in `hrel`. Then `V` is
-non-adaptively knowledge sound with every challenge drawn by the uniform sampler, the extractor
-`M.oracleStraightLineExtractor decode` and error `k • e`. The extractor returns the run of
-`M.straightLineProgram decodeProgram stmt tr`, and every execution path of that program costs at
-most the decoding budget, plus the leaf bound, the step bound once per move of `tr`, and the root
-bound. -/
+`leafBound`. Let the node errors be at most `e` and let every path of `p` meet at most `k`
+challenges. Then `V` is non-adaptively knowledge sound with uniform challenges, the extractor
+`M.oracleStraightLineExtractor` and error `k • e`. The extractor runs `M.straightLineProgram`.
+Each execution path costs at most the leaf bound, one step bound per move and the root bound. -/
 theorem nonAdaptiveKnowledgeSoundnessWithResources_of_locallyBounded
     (V : OracleVerifier p StmtIn StmtOut In Out)
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) (OracleVerifier.Output StmtOut Out) DecodedWit)
-    (M : MeasuredKnowledgeStateFunction Kind oracleRoles p (StmtIn × In.Data) W (fun _ => WitIn)
-      (fun stmt wit => (stmt, wit) ∈ inputRelation)
-      (fun stmt tr wit => V.validAcceptance stmt tr (Set.ofPred fun t => relOut stmt tr t wit)))
+      (OracleVerifier.Output StmtOut Out) DecodedWit)
+    (M : MeasuredKnowledgeStateFunction Kind oracleRoles p (StmtIn × In.Data)
+      (fun _ _ => DecodedWit) (fun _ => WitIn) (fun stmt wit => (stmt, wit) ∈ inputRelation)
+      (fun stmt tr wit => V.validAcceptance stmt tr {t | (t, wit) ∈ outputRelation}))
     (bounded : M.LocallyBounded ⟨uniformDraw p⟩ errorAt)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
-    (decode : ∀ stmt tr, WitOut tr → Option (W stmt tr))
-    (decodeProgram : ∀ stmt tr, BudgetedProgram (decode stmt tr) (Kind → ℕ))
-    (hrel : ∀ stmt tr (out : ProverOut tr) t w, V.validAcceptance stmt tr {t} →
-      D.witness ⟨tr, out, some t⟩ t rfl = some w → (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (D.convert tr t w) = some d ∧ relOut stmt tr t d)
     (hε : ∀ c, errorAt c ≤ e) (hcount : ∀ path, (challengeNodesOn oracleRoles p path).card ≤ k) :
-    V.nonAdaptiveKnowledgeSoundnessWithResources (.ofStateless ⟨uniformDraw p⟩) inputRelation
-      outputRelation D (M.oracleStraightLineExtractor decode) (k • e)
-      (fun stmt tr => (M.straightLineProgram decodeProgram stmt tr).program)
-      (fun stmt tr => (decodeProgram stmt tr).budget +
-        (leafBound + (completeSpine oracleRoles tr).length • stepBound + rootBound)) :=
+    V.nonAdaptiveKnowledgeSoundnessWithResources inputRelation
+      outputRelation D M.oracleStraightLineExtractor (k • e)
+      (fun stmt tr => (M.straightLineProgram stmt tr).program)
+      (fun _ tr => leafBound + (completeSpine oracleRoles tr).length • stepBound + rootBound) :=
   OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing_uniform M
-    bounded budget D decode decodeProgram hrel hε hcount
+    bounded budget D hε hcount
 
 end Choreo
 

@@ -501,8 +501,7 @@ verifier of `fri`, with every challenge drawn uniformly, accepts with probabilit
 bound is `fri_rbrSoundness` summed along a path (`sum_challengeNodesOn_friRbrError_le`). -/
 theorem fri_nonAdaptiveSoundness :
     (oracleVerifier (fri ω s hs d l)).nonAdaptiveSoundness
-    (.ofStateless ⟨uniformDraw (friProtocolSpec F n k l)⟩)
-      (proximityLanguage ω s d δ) Set.univ
+    (proximityLanguage ω s d δ) Set.univ
       (∑ j, (foldingError (ω := ω) s d θ j : ℝ≥0∞) + ENNReal.ofReal (1 - min θ δ) ^ l) :=
   nonAdaptiveSoundness_of_rbrSoundnessUsing_le (fri_rbrSoundness ω s hs d l θ δ)
     (sum_challengeNodesOn_friRbrError_le ω s d l θ δ)

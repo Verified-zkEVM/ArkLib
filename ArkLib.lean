@@ -369,6 +369,7 @@ public import ArkLib.Data.CodingTheory.ProximityGap.GrandChallenges.CapacityBoun
 public import ArkLib.Data.CodingTheory.ProximityGap.GrandChallenges.CertificateWitnesses
 public import ArkLib.Data.CodingTheory.ProximityGap.GrandChallenges.ListDecoding
 public import ArkLib.Data.CodingTheory.ProximityGap.GrandChallenges.SlotArithmetic
+public import ArkLib.Data.CodingTheory.ProximityGap.GrandChallenges.SlotClosedForm
 public import ArkLib.Data.CodingTheory.ProximityGap.GrandChallenges.UniqueDecoding
 public import ArkLib.Data.CodingTheory.ProximityGap.InformationSetLowerBound
 public import ArkLib.Data.CodingTheory.ProximityGap.LineDecoding
@@ -708,7 +709,12 @@ public import ArkLib.Data.Lattices.CyclotomicRing.NormBounds.MultiplicationNorm
 public import ArkLib.Data.Lattices.CyclotomicRing.Norms
 public import ArkLib.Data.Lattices.CyclotomicRing.PowTwo
 public import ArkLib.Data.Lattices.CyclotomicRing.QuotientLift
+public import ArkLib.Data.Lattices.CyclotomicRing.ResponseNorm.Direct
+public import ArkLib.Data.Lattices.CyclotomicRing.ResponseNorm.Expanded
+public import ArkLib.Data.Lattices.CyclotomicRing.ResponseNorm.Verification
 public import ArkLib.Data.Lattices.CyclotomicRing.Rq
+public import ArkLib.Data.Lattices.CyclotomicRing.SetupView
+public import ArkLib.Data.Lattices.CyclotomicRing.SharedSetup
 public import ArkLib.Data.Lattices.CyclotomicRing.Subfield
 public import ArkLib.Data.Lattices.CyclotomicRing.Subfield.Basis
 public import ArkLib.Data.Lattices.CyclotomicRing.Subfield.Bijectivity
@@ -850,6 +856,7 @@ public import ArkLib.Data.Probability.Instances
 public import ArkLib.Data.Probability.KoalaBear
 public import ArkLib.Data.Probability.MarkedFraction
 public import ArkLib.Data.Probability.MaxEventProbability
+public import ArkLib.Data.Probability.SharedPool
 public import ArkLib.Data.Probability.SubsetAgreement
 public import ArkLib.Data.Probability.Uniform
 public import ArkLib.Interactive.Choreo.AttachWitness
@@ -1083,6 +1090,7 @@ public import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeTree
 public import ArkLib.Interactive.Security.RoundByRound.MeasuredExtraction
 public import ArkLib.Interactive.Security.RoundByRound.Prefix
+public import ArkLib.Interactive.Security.RoundByRound.PrependMessage
 public import ArkLib.Interactive.Security.RoundByRound.Salt
 public import ArkLib.Interactive.Security.RoundByRound.Soundness
 public import ArkLib.Interactive.Security.RoundByRound.SoundnessOfKnowledge
@@ -1103,6 +1111,7 @@ public import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound.BadKey
 public import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound.Charge
 public import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound.Trace
 public import ArkLib.Interactive.Security.StateRestoration.Salt
+public import ArkLib.Interactive.Security.UnboundedExtraction
 public import ArkLib.Interactive.Security.ZeroKnowledge
 public import ArkLib.Interactive.Signature
 public import ArkLib.Interactive.StageChain
@@ -1399,6 +1408,8 @@ public import ArkLib.ProofSystem.Plonk.Residuals
 public import ArkLib.ProofSystem.Plonk.Security
 public import ArkLib.ProofSystem.RingSwitching.Basic
 public import ArkLib.ProofSystem.RingSwitching.Lift
+public import ArkLib.ProofSystem.RingSwitching.Lift.MixedDegree
+public import ArkLib.ProofSystem.RingSwitching.Lift.PowerLadder
 public import ArkLib.ProofSystem.RingSwitching.Lift.Presentation
 public import ArkLib.ProofSystem.RingSwitching.Lift.Reduction
 public import ArkLib.ProofSystem.RingSwitching.Packing
@@ -1435,6 +1446,9 @@ public import ArkLib.ProofSystem.RingSwitching.Packing.ProfileLayout
 public import ArkLib.ProofSystem.RingSwitching.Packing.Relations
 public import ArkLib.ProofSystem.RingSwitching.Packing.RingSwitch
 public import ArkLib.ProofSystem.RingSwitching.Packing.TensorPrefix
+public import ArkLib.ProofSystem.RingSwitching.Residue.Kernel
+public import ArkLib.ProofSystem.RingSwitching.Residue.Recurrence
+public import ArkLib.ProofSystem.RingSwitching.Residue.Soundness
 public import ArkLib.ProofSystem.RingSwitching.RoundVerifiers
 public import ArkLib.ProofSystem.RingSwitching.Transport
 public import ArkLib.ProofSystem.RingSwitching.Transport.Coeffs
@@ -1501,6 +1515,7 @@ public import ArkLib.ProofSystem.ToyProblem.Spec.ErasureDecoder
 public import ArkLib.ProofSystem.ToyProblem.Spec.General
 public import ArkLib.ProofSystem.ToyProblem.Spec.KnowledgeSoundness
 public import ArkLib.ProofSystem.ToyProblem.Spec.SimplifiedIOR
+public import ArkLib.ProofSystem.VanishingCheck.DigitRange
 public import ArkLib.ProofSystem.VanishingCheck.Univariate.GeneratorBatch
 public import ArkLib.ProofSystem.VanishingCheck.Univariate.GrandProduct
 public import ArkLib.ProofSystem.VanishingCheck.Univariate.Residual

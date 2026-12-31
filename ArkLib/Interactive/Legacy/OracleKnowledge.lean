@@ -25,10 +25,11 @@ extractor access to the same uniform coin oracle, and its world over `[]ₒ` ans
   oracle tree (`oracleExtractionGame_embed`). The legacy query logs are over `[]ₒ`, so they are
   empty, and the legacy decision answers its input-oracle and message queries by `simOracle2`.
 * Extractors correspond through the oracle transcript equivalence (`liftOracleExtractor`,
-  `lowerOracleExtractor`). The equivalences `oracleNonAdaptiveKnowledgeSoundnessWith_iff` and
-  `oracleNonAdaptiveKnowledgeSoundness_iff` compare the coin-enabled legacy predicates to their
-  interaction-layer counterparts. The theorems `oracleNonAdaptiveKnowledgeSoundnessWith_of_legacy`
-  and `oracleNonAdaptiveKnowledgeSoundness_of_legacy` transfer guarantees for the original legacy
+  `lowerOracleExtractor`). The equivalences `oracleNonAdaptiveKnowledgeSoundnessWithExtractor_iff`
+  and `oracleNonAdaptiveKnowledgeSoundness_iff` compare the coin-enabled legacy predicates to their
+  interaction-layer counterparts. The theorems
+  `oracleNonAdaptiveKnowledgeSoundnessWithExtractor_of_legacy` and
+  `oracleNonAdaptiveKnowledgeSoundness_of_legacy` transfer guarantees for the original legacy
   predicates.
 * Along an equality of oracle trees, transporting a verifier, its challenge oracle and its honest
   prover preserves knowledge soundness and completeness for legacy relations
@@ -108,7 +109,7 @@ def liftOracleExtractor
     (E : _root_.Extractor.StraightlineWithCoins emptySpec0
       (StmtIn × ∀ i, OStmtIn i) WitIn WitOut pSpec) :
     Interactive.Extractor.OracleStraightLine (oracleProtocol pSpec)
-      (StmtIn × ∀ i, OStmtIn i) WitIn (fun _ => WitOut) :=
+      (StmtIn × ∀ i, OStmtIn i) WitIn WitOut :=
   fun stmt tr w => OptionT.mk (simulateQ OracleProtocolSpec.coinsOfPlain
     (E stmt w (oracleDecode pSpec tr) [] []).run)
 
@@ -116,7 +117,7 @@ def liftOracleExtractor
 the two legacy query logs, which are empty, and lifts its coin queries into `unifSpec + []ₒ`. -/
 def lowerOracleExtractor
     (E : Interactive.Extractor.OracleStraightLine (oracleProtocol pSpec)
-      (StmtIn × ∀ i, OStmtIn i) WitIn (fun _ => WitOut)) :
+      (StmtIn × ∀ i, OStmtIn i) WitIn WitOut) :
     _root_.Extractor.StraightlineWithCoins emptySpec0 (StmtIn × ∀ i, OStmtIn i) WitIn WitOut
       pSpec :=
   fun stmt w T _ _ => OptionT.mk
@@ -126,7 +127,7 @@ omit Oₛᵢ Oₛₒ in
 /-- Lifting the legacy view of an interaction-layer extractor recovers the extractor. -/
 @[simp] theorem liftOracleExtractor_lowerOracleExtractor
     (E : Interactive.Extractor.OracleStraightLine (oracleProtocol pSpec)
-      (StmtIn × ∀ i, OStmtIn i) WitIn (fun _ => WitOut)) :
+      (StmtIn × ∀ i, OStmtIn i) WitIn WitOut) :
     liftOracleExtractor (lowerOracleExtractor E) = E := by
   funext stmt tr w
   simp only [liftOracleExtractor, lowerOracleExtractor, oracleDecode, OptionT.run_mk]
@@ -300,11 +301,10 @@ output witness. -/
 def knowledgeOutputDecoderOn {J T WOut : Type} {B : J → Type}
     (protocol : OracleProtocolSpec) :
     Interactive.Extractor.OutputDecoder (roles := oracleRoles) (protocol := protocol)
-      (ProverOut := fun _ => (T × (∀ j, B j)) × WOut) (WitOut := fun _ => WOut)
+      (ProverOut := fun _ => (T × (∀ j, B j)) × WOut)
       (T × ∀ j, B j) WOut where
   claim _ out := some out.1
   witness := Interactive.Extractor.OutputReader.ofPair
-  convert _ _ := id
 
 variable [∀ i, SampleableType (pSpec.Challenge i)]
 
@@ -387,21 +387,24 @@ the bad event whenever the output relation holds. A legacy prover embeds on the 
 reads as a prover with private coins through `coinsOfPlain`. A prover with private coins lifts its
 coins into `unifSpec + []ₒ`, transports to the plain tree and translates to a legacy prover with
 the same outputs. -/
-theorem oracleNonAdaptiveKnowledgeSoundnessWith_iff (world : StatefulOracle unifSpec emptySpec0)
+theorem oracleNonAdaptiveKnowledgeSoundnessWithExtractor_iff
+    (world : StatefulOracle unifSpec emptySpec0)
     (V : _root_.OracleVerifier emptySpec0 StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))
     (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut))
     (E : _root_.Extractor.StraightlineWithCoins emptySpec0 (StmtIn × ∀ i, OStmtIn i)
       WitIn WitOut pSpec)
     (ε : ℝ≥0) :
-    (embedOracleVerifier V).nonAdaptiveKnowledgeSoundnessWith
-      (.ofStateless (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
+    (embedOracleVerifier V).nonAdaptiveKnowledgeSoundnessWithExtractorUsing
+      (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       relIn relOut (knowledgeOutputDecoderOn (oracleProtocol pSpec)) (liftOracleExtractor E) ε ↔
       (V.toVerifier.liftOracles (targetSpec := CoinWorld)).knowledgeSoundnessWith
         world.init world.withImports.impl relIn relOut (combinedExtractor E) ε := by
-  simp only [Interactive.OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_iff,
+  unfold Interactive.OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractorUsing
+  simp only [Interactive.OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff,
     Interactive.OracleVerifier.nonAdaptiveStraightLine,
-    Interactive.OracleVerifier.nonAdaptiveModel, AdversaryModel.knowledgeSoundnessWith_ofFamily_iff]
+    Interactive.OracleVerifier.nonAdaptiveModel,
+    AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff]
   constructor
   · intro h Aux stmt aux P
     dsimp only
@@ -414,7 +417,7 @@ theorem oracleNonAdaptiveKnowledgeSoundnessWith_iff (world : StatefulOracle unif
       (embedOracleProver P stmt.1 stmt.2 aux))).2.2
   · intro h stmt adv
     have hm := Interactive.OracleVerifier.nonAdaptiveStraightLine_marginal
-      (ProverOut := fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (WitOut := fun _ => WitOut)
+      (ProverOut := fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (DecodedWit := WitOut)
       WitIn (embedOracleVerifier V)
       (.ofStateless (oracleChallengeImpl _root_.ProtocolSpec.challengeQueryImpl))
       Interactive.Extractor.OutputReader.ofPair (liftOracleExtractor E) stmt adv
@@ -441,8 +444,8 @@ theorem oracleNonAdaptiveKnowledgeSoundness_iff (world : StatefulOracle unifSpec
     (V : _root_.OracleVerifier emptySpec0 StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))
     (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut)) (ε : ℝ≥0) :
-    (embedOracleVerifier V).nonAdaptiveKnowledgeSoundness
-      (.ofStateless (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
+    (embedOracleVerifier V).nonAdaptiveKnowledgeSoundnessUsing
+      (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       relIn relOut (knowledgeOutputDecoderOn (oracleProtocol pSpec)) ε ↔
       ∃ E : _root_.Extractor.StraightlineWithCoins emptySpec0 (StmtIn × ∀ i, OStmtIn i) WitIn
         WitOut pSpec, (V.toVerifier.liftOracles (targetSpec := CoinWorld)).knowledgeSoundnessWith
@@ -451,18 +454,18 @@ theorem oracleNonAdaptiveKnowledgeSoundness_iff (world : StatefulOracle unifSpec
   · rintro ⟨E', h⟩
     obtain ⟨E, rfl⟩ := Interactive.Extractor.OracleStraightLine.toPlain_surjective
       (protocol := oracleProtocol pSpec) (StmtIn := StmtIn × ∀ i, OStmtIn i)
-      (WitIn := WitIn) (WitOut := fun _ => WitOut) E'
+      (WitIn := WitIn) (DecodedWit := WitOut) E'
     refine ⟨lowerOracleExtractor E,
-      (oracleNonAdaptiveKnowledgeSoundnessWith_iff world V relIn relOut _ ε).mp ?_⟩
+      (oracleNonAdaptiveKnowledgeSoundnessWithExtractor_iff world V relIn relOut _ ε).mp ?_⟩
     rw [liftOracleExtractor_lowerOracleExtractor]
     exact h
   · rintro ⟨E, h⟩
     exact ⟨(liftOracleExtractor E).toPlain,
-      (oracleNonAdaptiveKnowledgeSoundnessWith_iff world V relIn relOut E ε).mpr h⟩
+      (oracleNonAdaptiveKnowledgeSoundnessWithExtractor_iff world V relIn relOut E ε).mpr h⟩
 
 /-- Transfer original legacy knowledge soundness for a fixed extractor to the embedded oracle
 verifier. The lifted extractor preserves the error bound. -/
-theorem oracleNonAdaptiveKnowledgeSoundnessWith_of_legacy
+theorem oracleNonAdaptiveKnowledgeSoundnessWithExtractor_of_legacy
     (world : StatefulOracle unifSpec emptySpec0)
     (V : _root_.OracleVerifier emptySpec0 StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))
@@ -470,11 +473,11 @@ theorem oracleNonAdaptiveKnowledgeSoundnessWith_of_legacy
     (E : _root_.Extractor.Straightline emptySpec0 (StmtIn × ∀ i, OStmtIn i) WitIn WitOut pSpec)
     (ε : ℝ≥0)
     (h : V.knowledgeSoundnessWith world.init world.impl relIn relOut E ε) :
-    (embedOracleVerifier V).nonAdaptiveKnowledgeSoundnessWith
-      (.ofStateless (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
+    (embedOracleVerifier V).nonAdaptiveKnowledgeSoundnessWithExtractorUsing
+      (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       relIn relOut (knowledgeOutputDecoderOn (oracleProtocol pSpec))
       (liftOracleExtractor E.withCoins) ε :=
-  (oracleNonAdaptiveKnowledgeSoundnessWith_iff world V relIn relOut E.withCoins ε).mpr
+  (oracleNonAdaptiveKnowledgeSoundnessWithExtractor_iff world V relIn relOut E.withCoins ε).mpr
     (_root_.Verifier.knowledgeSoundnessWith_withCoins world.init world.impl h)
 
 /-- Transfer original legacy knowledge soundness to the embedded oracle verifier.
@@ -484,12 +487,12 @@ theorem oracleNonAdaptiveKnowledgeSoundness_of_legacy (world : StatefulOracle un
     (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))
     (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut)) (ε : ℝ≥0)
     (h : V.knowledgeSoundness world.init world.impl relIn relOut ε) :
-    (embedOracleVerifier V).nonAdaptiveKnowledgeSoundness
-      (.ofStateless (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
+    (embedOracleVerifier V).nonAdaptiveKnowledgeSoundnessUsing
+      (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       relIn relOut (knowledgeOutputDecoderOn (oracleProtocol pSpec)) ε := by
   obtain ⟨E, hE⟩ := h
   exact ⟨(liftOracleExtractor E.withCoins).toPlain,
-    oracleNonAdaptiveKnowledgeSoundnessWith_of_legacy world V relIn relOut E ε hE⟩
+    oracleNonAdaptiveKnowledgeSoundnessWithExtractor_of_legacy world V relIn relOut E ε hE⟩
 
 /-! ### Transport along a tree equality -/
 
@@ -506,9 +509,9 @@ theorem nonAdaptiveKnowledgeSoundness_cast (e : protocol' = protocol) (V : Oracl
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol'))
     (relIn : Set ((StmtIn' × ∀ i, A i) × WIn)) (relOut : Set ((StmtOut' × ∀ j, B j) × WOut))
     (ε : ℝ≥0∞) :
-    ((e ▸ V).nonAdaptiveKnowledgeSoundness (e ▸ oracle) relIn
+    ((e ▸ V).nonAdaptiveKnowledgeSoundnessWithOracle (e ▸ oracle) relIn
       relOut (knowledgeOutputDecoderOn protocol) ε) ↔
-    (V.nonAdaptiveKnowledgeSoundness oracle relIn
+    (V.nonAdaptiveKnowledgeSoundnessWithOracle oracle relIn
       relOut (knowledgeOutputDecoderOn protocol') ε) := by
   subst e; exact Iff.rfl
 

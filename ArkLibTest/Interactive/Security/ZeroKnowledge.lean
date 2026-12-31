@@ -96,9 +96,9 @@ private theorem honestVerifierView_eq_simulateQ {protocol : ProtocolSpec} [∀ c
 
 /-- A prover draw with a uniform bit distribution gives zero-error simulation by sampling the
 message uniformly. -/
-private theorem sendBit_hvzkWith (draw : OracleComp (unifSpec + emptySpec) Bool)
+private theorem sendBit_hvzkWithSimulator (draw : OracleComp (unifSpec + emptySpec) Bool)
     (hdraw : simulateQ (proverHandler tree) draw =ᵈ ($ᵗ Bool)) :
-    (sendBit draw).hvzkWith world input
+    (sendBit draw).hvzkWithSimulator world input
     (fun _ => (some ∘ messageView) <$> ($ᵗ Bool)) (fun _ => 0) := by
   intro stmt w _
   suffices h : (sendBit draw).honestVerifierView world stmt w =ᵈ messageView <$> ($ᵗ Bool) by
@@ -120,12 +120,12 @@ private theorem sendBit_hvzkWith (draw : OracleComp (unifSpec + emptySpec) Bool)
     hdraw.map messageView
 
 /-- Sampling a uniform bit simulates the private-coin prover's view with zero error. -/
-example : coinProof.hvzkWith world input
+example : coinProof.hvzkWithSimulator world input
     (fun _ => (some ∘ messageView) <$> ($ᵗ Bool)) (fun _ => 0) :=
-  sendBit_hvzkWith _ (simulateQ_samplePrivateUniform_evalDist_eq tree)
+  sendBit_hvzkWithSimulator _ (simulateQ_samplePrivateUniform_evalDist_eq tree)
 
 /-- A simulator that always sends false needs error at least one on the true witness. -/
-example (ε : Unit → ℝ≥0∞) (h : revealingProof.hvzkWith world input
+example (ε : Unit → ℝ≥0∞) (h : revealingProof.hvzkWithSimulator world input
     (fun _ => pure (some (messageView false))) ε) : 1 ≤ ε () := by
   have bound := h () true trivial
   change ENNReal.ofReal (discreteTVDist (pure (some (messageView true)) : ProbComp _)
@@ -191,7 +191,7 @@ def xorView (r c : Bool) : HonestVerifierView emptySpec xorTree :=
   ⟨tr.path, ⟨tr, rfl⟩, []⟩
 
 /-- Two independent uniform bits simulate the private bit, fresh challenge and XOR reply. -/
-example : xorProof.hvzkWith world input
+example : xorProof.hvzkWithSimulator world input
     (fun _ => do let r ← $ᵗ Bool; let c ← $ᵗ Bool; pure (some (xorView r c))) (fun _ => 0) := by
   intro stmt w _
   apply le_of_eq

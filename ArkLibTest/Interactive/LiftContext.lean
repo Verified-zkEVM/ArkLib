@@ -84,7 +84,7 @@ theorem evenReduction_runOutcome (n : ℕ) (w : Unit) (h : n % 2 = 0) :
   rfl
 
 theorem evenReduction_completeness :
-    evenReduction.completeness zeroOracle evenInput evenOutput 0 := by
+    evenReduction.completenessWithOracle zeroOracle evenInput evenOutput 0 := by
   let : MeasurableSpace (Outcome plainRoles zero (fun _ => ℕ × Unit) ℕ) := ⊤
   intro n w (h : n % 2 = 0)
   change 1 - 0 ≤ 𝒟[zeroOracle.experiment (evenReduction.runOutcome n w)] _
@@ -98,8 +98,8 @@ theorem evenReduction_completeness :
     exact OutputJudgement.ofPair_honest_iff.mpr ⟨n, rfl, rfl, h⟩
 
 theorem evenVerifier_nonAdaptiveSoundness :
-    evenVerifier.nonAdaptiveSoundness zeroOracle evenLanguage evenLanguage 0 := by
-  rw [Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessUsing]
+    evenVerifier.nonAdaptiveSoundnessWithOracle zeroOracle evenLanguage evenLanguage 0 := by
+  rw [Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessWithRun]
   intro ProverOut n hlang p
   refine le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun obs hobs => ?_)
   rintro ⟨t, ht, -⟩
@@ -133,13 +133,14 @@ theorem tagLens_isComplete :
 
 /-- Perfect completeness of the lifted reduction, from the inner one. -/
 theorem taggedReduction_completeness :
-    taggedReduction.completeness zeroOracle taggedInput taggedOutput 0 :=
+    taggedReduction.completenessWithOracle zeroOracle taggedInput taggedOutput 0 :=
   Reduction.liftContext_completeness tagLens evenReduction zeroOracle
     tagLens_isComplete evenReduction_completeness
 
 /-- Soundness with error `0` of the lifted verifier, from the inner one. -/
 theorem taggedVerifier_nonAdaptiveSoundness :
-    taggedReduction.verifier.nonAdaptiveSoundness zeroOracle taggedLanguage taggedLanguage 0 :=
+    taggedReduction.verifier.nonAdaptiveSoundnessWithOracle zeroOracle
+      taggedLanguage taggedLanguage 0 :=
   Verifier.liftContext_nonAdaptiveSoundness tagLens.stmt evenVerifier zeroOracle tagLens_isSound
     evenVerifier_nonAdaptiveSoundness
 

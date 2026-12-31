@@ -55,17 +55,17 @@ port a protocol.
 2. **An interaction-layer knowledge client.** Instantiate `KnowledgeStateFunction` for a protocol
    with a nontrivial witness, for example a committed or hidden polynomial. State the witness
    relation explicitly and prove `OracleVerifier.rbrKnowledgeSoundness` for the actual verifier,
-   with challenge draws that read only the verifier view.
+   with fresh uniform challenges and an error per challenge node.
    `OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`
    (`Security/Implications/KnowledgeSoundness.lean`) gives straight-line knowledge soundness, with
-   the state function's backward maps as the extractor, under two further conditions. First, it
-   takes the node form `OracleVerifier.rbrKnowledgeSoundnessUsing`, in which the draw and the
-   error depend only on the challenge node. It does not cover draws that read the verifier view.
-   Second, it needs a decoder compatible with the output relation: a map `decode` from the
-   prover's output witness to an output witness of the state function, and the hypothesis `hrel`.
-   `hrel` asks that `decode` gives a valid output witness whenever the verifier accepts and the
-   output decoder reads a related witness from the prover's output. With stage programs
-   (`MeasuredKnowledgeStateFunction`) and a budgeted program for `decode`,
+   the state function's backward maps as the extractor. For a supplied draw it takes
+   `V.rbrKnowledgeSoundnessUsing draw I O err` to
+   `V.nonAdaptiveKnowledgeSoundnessUsing draw I O D ε`. For uniform challenges, state the
+   conclusion as `V.nonAdaptiveKnowledgeSoundness I O D ε`.
+   State the input and output relations as sets of statement-witness pairs. The output decoder
+   returns a witness of the state function's output type. The extractor runs the backward maps
+   directly on that witness, and the game checks the same output relation. With stage programs
+   (`MeasuredKnowledgeStateFunction`),
    `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing`
    (`Security/Implications/MeasuredKnowledgeSoundness.lean`) also bounds the operation counts of
    that extractor. The client should name such stage programs.
@@ -241,13 +241,23 @@ gives FRI's end-to-end measured knowledge soundness
 (`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources`). One piece remains open: measured
 state-restoration and Fiat–Shamir knowledge for FRI. FRI's round-by-round knowledge soundness
 (`Fri.fri_rbrKnowledgeSoundness`) and its stage programs exist. A measured form of
-`Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` needs a named plain image of the supplied
-oracle state function, with its local bound, and a lemma that transports `extractAlong` from the
-plain image to the oracle function at `p.ofPlainTranscript tr`. Today
-`OracleProtocolSpec.rbrKnowledgeSoundnessPrefixDraw_toPlain_iff` builds that image inside an existential proof,
-from the private helpers `stepOfPlain` and `leafOfPlain`. The cost proof can then run the original
-oracle stage programs at `p.ofPlainTranscript tr`, with no transport of measured stages. The world
-and sampler facts are already public (`OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript`,
+`Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` can use the plain image of the supplied
+oracle state function. `OracleProtocolSpec.rbrKnowledgeSoundnessUsing_toPlain_iff` transfers the
+existence of a bounded state function. For a particular extractor, `Choreo/KnowledgeToPlain.lean`
+supplies `KnowledgeStateFunction.toPlain`, `locallyBounded_toPlain` and `extractAlong_toPlain`.
+`toPlain` needs a leaf map `leaf` with `K.extractAlong x tr w = some (leaf x tr w)` for every
+input, transcript and output witness (`hleaf`), rejected transcripts included. Local boundedness
+does not give this equation, since the root map may return `none`, so a FRI proof has to show
+that its oracle state function extracts on every transcript. With that equation,
+`Choreo.toPlain_srKnowledgeSoundnessWithResources` (`Choreo/MeasuredFiatShamir.lean`) gives the
+measured transfer. Its other premises are the agreement of the measured and unmeasured oracle state
+functions on completed extraction (`agree : M.extractAlong = K.extractAlong`), local boundedness,
+the stage budget, the move bound and the keyed-query counting proof. It takes no output-validity
+premise: the state functions and the game share one output
+relation. The cost proof can then run the
+original oracle stage programs at `p.ofPlainTranscript tr`, with no transport of measured stages.
+The world and sampler facts are already public
+(`OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript`,
 `Choreo.prEvent_challengeQueryImpl_toPlain`). Legacy tree/escape resource scoping is another
 priority; obtaining a tree and producing an escape remain separate from processing it.
 

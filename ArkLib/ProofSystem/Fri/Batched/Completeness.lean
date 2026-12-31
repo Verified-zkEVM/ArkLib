@@ -93,7 +93,7 @@ theorem batchRound_perfectlyComplete :
 implementation (`batchRound_perfectlyComplete`). -/
 theorem batchRound_completeness
     (challenges : QueryImpl (challengeSpec oracleRoles (batchProtocolSpec S)) ProbComp) :
-    (Choreo.oracleReduction (batchRound G)).completeness (.ofStateless challenges)
+    (Choreo.oracleReduction (batchRound G)).completenessUsing challenges
       (batchRel ω s d) (foldRel ω s d 0) 0 :=
   (batchRound_perfectlyComplete ω s d G).completeness _
 
@@ -113,7 +113,8 @@ generator `G`. -/
 theorem batchedFri_completeness
     (oracle : StatefulOracle unifSpec
       (challengeSpec oracleRoles (batchedFriProtocolSpec F S n k l))) :
-    (Choreo.oracleReduction (batchedFri ω s hs d l G)).completeness oracle (batchRel ω s d)
+    (Choreo.oracleReduction (batchedFri ω s hs d l G)).completenessWithOracle
+      oracle (batchRel ω s d)
       (finalRel ω s d) 0 :=
   (batchedFri_perfectlyComplete ω s hs d l G).completeness oracle
 

@@ -30,9 +30,9 @@ The event comparison allows `Q` adversary sponge queries and
 ## Main results
 
 * `prEvent_extractionProgram_duplexSpongeFiatShamir_le`: the event bound for one adversary.
-* `Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith`: DSFS knowledge soundness from
+* `Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWithExtractor`: DSFS knowledge soundness from
   knowledge soundness of the salted Fiat–Shamir verifier.
-* `Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith_of_sr`: the same from
+* `Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWithExtractor_of_sr`: the same from
   state-restoration knowledge soundness of the salted verifier.
 
 ## Differences from [CO25, Theorem 6.2]
@@ -54,7 +54,7 @@ and decoder-bias terms.
 * **Cost.** `d2sExtractor` makes no sponge queries. The entire extraction program makes at
   most `Q + sc.verifierQueryCount δ` sponge queries
   (`isQueryBoundP_liftPublic_d2sExtractionProgram`). The keyed implementation forwards only
-  ambient queries of `E`. The conclusion uses `NARG.Verifier.knowledgeSoundnessWith`, which
+  ambient queries of `E`. The conclusion uses `NARG.Verifier.knowledgeSoundnessWithExtractor`, which
   leaves running time, ambient queries and private coins unbounded.
 * **Concrete recovery and computability.** The headline extractor `d2sExtractor` (together with
   `TraceTransform.d2sTrace` and `parseSqueezeKey`) is computable in Lean: key recovery runs
@@ -87,7 +87,7 @@ variable {schedule : StaticProtocol} {δ : Nat}
   [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ schedule.toProtocol))]
   [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ schedule.toProtocol) q)]
   [∀ node, SampleableType (challengeSpec plainRoles schedule.toProtocol node)]
-  {ProverOut WitOut :
+  {ProverOut :
     Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
   {WitIn DecodedWit : Type}
 
@@ -104,11 +104,11 @@ theorem prEvent_extractionProgram_duplexSpongeFiatShamir_le
     (world : StatefulOracle unifSpec ambient)
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles)
       (protocol := ProtocolSpec.narg (Proof U δ schedule.toProtocol)) (ProverOut := ProverOut)
-      (WitOut := WitOut) StmtOut DecodedWit)
+      StmtOut DecodedWit)
     (E : Extractor.StraightLine
       (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ schedule.toProtocol))
       (ProtocolSpec.narg (Path (saltedProtocol U δ schedule.toProtocol))) StmtIn WitIn
-      (saltedFamily WitOut))
+      DecodedWit)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
       (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) (Q : ℕ)
     (hQ : adv.nargProgram.IsQueryBoundP (publicQueryCounts (ι := ι) (StmtIn := StmtIn)
@@ -117,11 +117,11 @@ theorem prEvent_extractionProgram_duplexSpongeFiatShamir_le
     Pr{let z ← (idealWorldWith (StmtIn := StmtIn) (U := U) world).toStatefulOracle.experiment
         (NARG.extractionProgram
           (Verifier.duplexSpongeFiatShamir V (StaticCodec.toCodec schedule sc) δ)
-          (fun stmt => (D stmt).reader) (d2sExtractor (StaticCodec.toCodec schedule sc) E)
+          (fun stmt => (D stmt).witness) (d2sExtractor (StaticCodec.toCodec schedule sc) E)
           adv)}[event z] ≤
       Pr{let z ← (world.prod (.cached _)).experiment
           (NARG.extractionProgram (prependSaltVerifier (U := U) V δ).fiatShamir
-            (fun stmt => (saltedDecoder (D stmt)).reader) E
+            (fun stmt => (saltedDecoder (D stmt)).witness) E
             (d2sProver (StaticCodec.toCodec schedule sc) adv))}[
           event ⟨z.1, proofOutcome z.2.1, z.2.2⟩] +
         ((Q + sc.verifierQueryCount δ : ℕ) : ℝ≥0∞) ^ 2 /
@@ -165,7 +165,7 @@ The extractor runs D2STrace on the tagged prover and verifier logs. BackTrack re
 verifier-message keys, and LookAhead completes the corresponding words with private coins.
 It runs `E` on the translated Fiat–Shamir logs without querying the sponge. See the module
 docstring for the differences from the source theorem. -/
-theorem Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith
+theorem Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWithExtractor
     (schedule : StaticProtocol)
     [∀ node, SampleableType (challengeSpec plainRoles schedule.toProtocol node)]
     (sc : StaticCodec U schedule)
@@ -180,20 +180,21 @@ theorem Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith
     (ambientCounts : ι → Prop) [DecidablePred ambientCounts]
     {WitIn DecodedWit : Type}
     (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × DecodedWit))
-    {ProverOut WitOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) →
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) →
       Type}
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles)
       (protocol := ProtocolSpec.narg (Proof U δ schedule.toProtocol)) (ProverOut := ProverOut)
-      (WitOut := WitOut) StmtOut DecodedWit)
+      StmtOut DecodedWit)
     (E : Extractor.StraightLine
       (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ schedule.toProtocol))
       (ProtocolSpec.narg (Path (saltedProtocol U δ schedule.toProtocol))) StmtIn WitIn
-      (saltedFamily WitOut))
+      DecodedWit)
     (Q : ℕ) (ε : ℝ≥0∞)
-    (hKS : NARG.Verifier.knowledgeSoundnessWith (prependSaltVerifier (U := U) V δ).fiatShamir
+    (hKS : NARG.Verifier.knowledgeSoundnessWithExtractor
+      (prependSaltVerifier (U := U) V δ).fiatShamir
       (world.prod (.cached _)) (fsKeyedCountsWith ambientCounts) inputRelation outputRelation Q
       (fun stmt => saltedDecoder (D stmt)) E ε) :
-    NARG.Verifier.knowledgeSoundnessWith
+    NARG.Verifier.knowledgeSoundnessWithExtractor
       (Verifier.duplexSpongeFiatShamir V (StaticCodec.toCodec schedule sc) δ)
       (idealWorldWith (StmtIn := StmtIn) (U := U) world).toStatefulOracle
       (publicQueryCountsWith (ι := ι) (StmtIn := StmtIn) (U := U) ambientCounts)
@@ -224,8 +225,8 @@ is state-restoration knowledge sound with respect to `fsKeyedCountsWith ambientC
 state-restoration extractor `E`, and the Fiat–Shamir translations of the salted decoders, then the
 DSFS verifier is knowledge sound with respect to `publicQueryCountsWith ambientCounts`, the
 extractor `d2sExtractor codec E.toNARG`, and the error of
-`Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith`. -/
-theorem Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith_of_sr
+`Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWithExtractor`. -/
+theorem Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWithExtractor_of_sr
     (schedule : StaticProtocol)
     [∀ node, SampleableType (challengeSpec plainRoles schedule.toProtocol node)]
     (sc : StaticCodec U schedule)
@@ -240,20 +241,20 @@ theorem Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith_of_sr
     (ambientCounts : ι → Prop) [DecidablePred ambientCounts]
     {WitIn DecodedWit : Type}
     (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × DecodedWit))
-    {ProverOut WitOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) →
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) →
       Type}
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles)
       (protocol := ProtocolSpec.narg (Proof U δ schedule.toProtocol)) (ProverOut := ProverOut)
-      (WitOut := WitOut) StmtOut DecodedWit)
+      StmtOut DecodedWit)
     (E : SRExtractor ambient StmtIn (saltedProtocol U δ schedule.toProtocol)
-      WitIn (fun _ path => saltedFamily WitOut ⟨path, ()⟩))
+      WitIn DecodedWit)
     (Q : ℕ) (ε : ℝ≥0∞)
-    (hSR : (prependSaltVerifier (U := U) V δ).srKnowledgeSoundnessWith world
+    (hSR : (prependSaltVerifier (U := U) V δ).srKnowledgeSoundnessWithExtractor world
       (fsKeyedCountsWith ambientCounts) inputRelation outputRelation
       (FiatShamir.srClaim fun stmt => saltedDecoder (D stmt))
       (FiatShamir.srWitness fun stmt => saltedDecoder (D stmt))
-      (FiatShamir.srReadOut fun stmt => saltedDecoder (D stmt)) E Q ε) :
-    NARG.Verifier.knowledgeSoundnessWith
+      E Q ε) :
+    NARG.Verifier.knowledgeSoundnessWithExtractor
       (Verifier.duplexSpongeFiatShamir V (StaticCodec.toCodec schedule sc) δ)
       (idealWorldWith (StmtIn := StmtIn) (U := U) world).toStatefulOracle
       (publicQueryCountsWith (ι := ι) (StmtIn := StmtIn) (U := U) ambientCounts)
@@ -261,9 +262,9 @@ theorem Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith_of_sr
       (d2sExtractor (StaticCodec.toCodec schedule sc) E.toNARG)
       (ε + ((Q + sc.verifierQueryCount δ : ℕ) : ℝ≥0∞) ^ 2 /
           (Fintype.card U : ℝ≥0∞) ^ SpongeSize.C U + Q * bias.max + bias.total) := by
-  refine Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith schedule sc haligned hpos bias δ V
-    world ambientCounts inputRelation outputRelation D E.toNARG Q ε
-    (((prependSaltVerifier (U := U) V δ).fiatShamir_knowledgeSoundness_iff_sr world
+  refine Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWithExtractor schedule sc haligned hpos
+    bias δ V world ambientCounts inputRelation outputRelation D E.toNARG Q ε
+    (((prependSaltVerifier (U := U) V δ).fiatShamir_knowledgeSoundnessWithExtractor_iff_sr world
       (fsKeyedCountsWith ambientCounts)
       Q inputRelation (fun stmt => saltedDecoder (D stmt)) E.toNARG ε).mpr ?_)
   rw [SRExtractor.toSR_toNARG]

@@ -184,10 +184,11 @@ def whirLevelsKnowledgeStateFunction
     (Ls : Levels F D k C Df kf Cf) → (Ain : ℕ) → (Ps : Ls.Bounds Ain) →
       Marks → Ls.Terminal Ain Ps →
       (oracleVerifier (whirLevels Ls)).KnowledgeStateFunction
-        (W := fun _ _ => Fin (2 ^ (kf + nf)) → F) (wordRel C k Ain)
-        (fun _ _ => wordRel Cf kf (Ls.outThr Ain Ps))
+        (wordRel C k Ain)
+        (wordRel Cf kf (Ls.outThr Ain Ps))
   | .nil C, Ain, _, _, _ =>
-    badEventsKnowledgeStateFunction (whirLevels (.nil C)) (wordRel C k Ain) (wordRel C k Ain)
+    badEventsKnowledgeStateFunction (whirLevels (.nil C)) (wordRel C k Ain)
+      (wordRel C k Ain)
       (fun _ => .done) (fun _ _ w => w) fun _ _ _ _ hout => Or.inl hout
   | .cons L rest, _, Ps, mark, hs =>
     bindKnowledgeStateFunction (levelStep L) (whirLevels rest)
@@ -362,8 +363,8 @@ def whirExtract (W : WhirSpec F D k C) (P : WhirBounds W A)
 stage. -/
 def whirKnowledgeStateFunction (W : WhirSpec F D k C) (P : WhirBounds W A)
     (mark : Marks) (hsec : WhirTerminal W P) :
-    (oracleVerifier (whir W)).KnowledgeStateFunction (W := fun _ _ => Unit)
-      (whirInRel C k A) (fun _ _ => whirOutRel W.close.terminalMode) :=
+    (oracleVerifier (whir W)).KnowledgeStateFunction (whirInRel C k A)
+      (whirOutRel W.close.terminalMode) :=
   bindKnowledgeStateFunction (whirLevels W.levels) (closeStage W.close)
     (whirLevelsKnowledgeStateFunction W.levels A P.levels
       (mark ∘ Nat.succ) hsec.levels)
@@ -430,7 +431,7 @@ path the errors sum to at most `whirErrorSum` (`whirRbrError_sum_le`). -/
 theorem whir_rbrKnowledgeSoundness (W : WhirSpec F D k C) [HasUniformChallenges (whirSpec W)]
     (P : WhirBounds W A) (es : WhirErrors) (hsec : WhirSecurity W P es) :
     (oracleVerifier (whir W)).rbrKnowledgeSoundness (whirInRel C k A)
-      (fun _ _ => whirOutRel W.close.terminalMode)
+      (whirOutRel W.close.terminalMode)
       (whirRbrError W P es) := by
   exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨whirKnowledgeStateFunction W P es.mark hsec.terminal,

@@ -153,7 +153,7 @@ theorem supportedRound_knowledgeTerminal {B : OracleBundle}
     (hpass : (R.updateClaim tr.1 tr.2.2.1 tr.2.1
       (x.1.claim.cast (Nat.add_right_comm j 1 c))).Holds w) :
     let m := supportedRoundExtract R E j A D (word x) tr w
-    (foldRel R E (j + 1) (A - R.loss) word x m ∧ RowsSupportLT (j + 1) D m) ∨
+    ((x, m) ∈ foldRel R E (j + 1) (A - R.loss) word ∧ RowsSupportLT (j + 1) D m) ∨
       (foldRoundBadEvents R E j d A word x).Occurs tr := by
   obtain ⟨pre, msg, ch, ⟨⟩⟩ := tr
   by_cases hb : foldChalBad R E j d A word x pre msg ch
@@ -194,8 +194,8 @@ theorem supportedLoop_lift {n A d : ℕ} (R : FoldingRound F ι n) (E : ProductE
     (hsupp : RowsSupportLT 0 (width 0) (castMsg (Nat.zero_add n).symm w))
     {mark : ℕ → ℝ≥0∞ → Prop}
     (hb : ¬ (foldLoopBadEvents R E d thr dom mark j (s, o)).Occurs tr) :
-    foldRel R E j (thr j) (foldWord R dom j) (s, o)
-      (supportedLoopExtract R E thr dom width j (s, o) tr w) ∧
+    ((s, o), supportedLoopExtract R E thr dom width j (s, o) tr w) ∈
+      foldRel R E j (thr j) (foldWord R dom j) ∧
     RowsSupportLT j (width j) (supportedLoopExtract R E thr dom width j (s, o) tr w) := by
   induction j with
   | zero =>
@@ -203,7 +203,8 @@ theorem supportedLoop_lift {n A d : ℕ} (R : FoldingRound F ι n) (E : ProductE
     apply (foldLoopTail_knowledgeTerminal R E (thr 0) (foldWord R dom 0) (s, o) tr w
       ?_).resolve_right hb
     refine ⟨?_, ?_⟩
-    · change castMsg _ w ∈ candidates _ _ _ (fun y => R.foldTo (dom y) 0 s.history (o y))
+    · change castMsg (Nat.zero_add n).symm w ∈
+        candidates E.toEvaluableCode 0 (thr 0) (fun y => R.foldTo (dom y) 0 s.history (o y))
       simp_rw [show ∀ y, R.foldTo (dom y) 0 s.history (o y) =
           fun _ => R.foldList (dom y) s.history (o y) from
         fun y => funext (foldTo_zero R _ _ _ (by omega))]
@@ -254,7 +255,7 @@ theorem supportedLoop_word {n A d : ℕ} {C : EvaluableCode F n ι}
     (hsupp : RowsSupportLT 0 (width 0) (castMsg (Nat.zero_add n).symm w))
     {mark : ℕ → ℝ≥0∞ → Prop}
     (hb : ¬ (foldLoopBadEvents R E d thr dom mark k (⟨x.1, []⟩, x.2)).Occurs tr) :
-    wordRel C k A x (supportedLoopExtract R E thr dom width k (⟨x.1, []⟩, x.2) tr w) ∧
+    (x, supportedLoopExtract R E thr dom width k (⟨x.1, []⟩, x.2) tr w) ∈ wordRel C k A ∧
       RowsSupportLT k (width k)
         (supportedLoopExtract R E thr dom width k (⟨x.1, []⟩, x.2) tr w) := by
   subst C
@@ -263,7 +264,7 @@ theorem supportedLoop_word {n A d : ℕ} {C : EvaluableCode F n ι}
   have heq : foldWord R dom k (⟨x.1, []⟩, x.2) = x.2 := by
     funext y i
     simp [foldWord, FoldingRound.foldTo, FoldingRound.foldToRev]
-  unfold foldRel CandidateRel at h
+  rw [mem_foldRel_iff] at h
   rw [heq, show thr k = A by simp [ht, foldThr]] at h
   exact h
 

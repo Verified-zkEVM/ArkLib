@@ -191,7 +191,7 @@ theorem round_perfectlyComplete (k : ℕ) {W : Type}
 theorem round_completeness (k : ℕ) {W : Type}
     (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariant inv)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (roundProtocolSpec R deg))) :
-    (Choreo.oracleReduction (S.round D k W)).completeness oracle
+    (Choreo.oracleReduction (S.round D k W)).completenessWithOracle oracle
       (S.relation D inv (k + 1)) (S.relation D inv k) 0 :=
   (S.round_perfectlyComplete D k inv hinv).completeness oracle
 
@@ -209,8 +209,8 @@ messages differ. By `S.poly_fix` the output claim is true only if `g` agrees wit
 at `r`, which has probability at most `deg / |R|` (`Probability.prob_agreement_of_sum_ne`). The
 bound holds for every summand. -/
 theorem round_rbrSoundnessUsing (k : ℕ) :
-    (Choreo.oracleVerifier (S.round D k)).rbrSoundnessUsing (S.language D (k + 1))
-      (S.language D k) ⟨draw R deg⟩
+    (Choreo.oracleVerifier (S.round D k)).rbrSoundnessUsing ⟨draw R deg⟩ (S.language D (k + 1))
+      (S.language D k)
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   refine RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing _ _ _ _ _ fun ⟨⟨t, x⟩, o⟩ hfalse => ?_
   refine .messageKeep fun g => ?_

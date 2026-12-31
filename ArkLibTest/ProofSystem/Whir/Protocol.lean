@@ -367,7 +367,7 @@ info: 'WhirProtocolTest.terminal17' depends on axioms:
 #guard_msgs in
 #eval
   let p := whirStraightLineProgram whir17 whirBounds17 (fun _ _ _ => False) terminal17
-    (WitOut := fun _ => Unit)
+    (DecodedWit := Unit)
   decide ((p (cl8, word8) (run17 cl8).1).run () = some m8)
 
 -- Each round solves one system. The level has width four and the closing stage has width two.
@@ -387,7 +387,7 @@ info: 'WhirProtocolTest.terminal17' depends on axioms:
   let tr := (simulateQ (coins17 + chal17)
     ((Choreo.oracleReduction (whir whir17)).runOutcome cl f m)).1
   let p := whirStraightLineProgram whir17 whirBounds17 (fun _ _ _ => False) terminal17
-    (WitOut := fun _ => Unit)
+    (DecodedWit := Unit)
   (decide (whirExtract whir17 whirBounds17 (cl, f) tr () = m),
     decide ((p (cl, f) tr).run () = some m))
 
@@ -596,9 +596,9 @@ def transcript : OracleTranscript (whirSpec config) :=
   let x := (claim, word)
   let state := whirKnowledgeStateFunction config bounds zeroErrors.mark secure.terminal
   let extract := whirStraightLineExtractor config bounds zeroErrors.mark secure.terminal
-    (WitOut := fun _ => Unit)
+    (DecodedWit := Unit)
   let prog := whirStraightLineProgram config bounds zeroErrors.mark secure.terminal
-    (WitOut := fun _ => Unit)
+    (DecodedWit := Unit)
   (decide (state.extractAlong x transcript () = some message),
     decide (Id.run (simulateQ coins17 (extract x transcript ()).run) = some message),
     decide ((prog x transcript).run () = some message))
@@ -634,9 +634,9 @@ theorem fractional_secure : WhirSecurity config bounds fractional := by
   let state := whirKnowledgeStateFunction config bounds fractional.mark
     fractional_secure.terminal
   let extract := whirStraightLineExtractor config bounds fractional.mark
-    fractional_secure.terminal (WitOut := fun _ => Unit)
+    fractional_secure.terminal (DecodedWit := Unit)
   let prog := whirStraightLineProgram config bounds fractional.mark
-    fractional_secure.terminal (WitOut := fun _ => Unit)
+    fractional_secure.terminal (DecodedWit := Unit)
   (decide (whirExtract config bounds x transcript () = message),
     decide (state.extractAlong x transcript () = some message),
     decide (Id.run (simulateQ coins17 (extract x transcript ()).run) = some message),
@@ -669,7 +669,7 @@ example (x : LinearClaim F17 (1 + 0) × (wordSlot F17 D.carrier 1).bundle.Data)
 example (x : LinearClaim F17 (1 + 0) × (wordSlot F17 D.carrier 1).bundle.Data)
     (tr : OracleTranscript (whirSpec config)) :
     (whirStraightLineProgram config bounds zeroErrors.mark secure.terminal
-      (WitOut := fun _ => Unit) x tr).run () =
+      (DecodedWit := Unit) x tr).run () =
       some (whirExtract config bounds x tr ()) :=
   run_whirStraightLineProgram config bounds zeroErrors.mark secure.terminal
     x tr ()
@@ -846,7 +846,8 @@ example : PerfectlyComplete (whir config) (honestRel E.toEvaluableCode 0 2) clos
 /-- The composed round-by-round guarantee applies with the two-point input relation. -/
 example :
     (oracleVerifier (whir config)).rbrKnowledgeSoundness
-      (whirInRel E.toEvaluableCode 0 2) (fun _ _ => whirOutRel config.close.terminalMode)
+      (whirInRel E.toEvaluableCode 0 2)
+      (whirOutRel config.close.terminalMode)
       (whirRbrError config bounds zeroErrors) :=
   whir_rbrKnowledgeSoundness config bounds zeroErrors secure
 
@@ -856,7 +857,7 @@ example :
 #eval
   let x := (OnePoint.claim, word)
   let prog := whirStraightLineProgram config bounds zeroErrors.mark secure.terminal
-    (WitOut := fun _ => Unit)
+    (DecodedWit := Unit)
   (decide (whirExtract config bounds x transcript () = OnePoint.message),
     decide ((prog x transcript).run () = some OnePoint.message))
 
@@ -1269,18 +1270,18 @@ info: 'Whir.whirFiatShamirExtractor_missing' depends on axioms:
 #print axioms Whir.whirFiatShamirExtractor_missing
 
 /--
-info: 'Whir.whir_srKnowledgeSoundnessWith' depends on axioms:
+info: 'Whir.whir_srKnowledgeSoundnessWithExtractor' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.whir_srKnowledgeSoundnessWith
+#print axioms Whir.whir_srKnowledgeSoundnessWithExtractor
 
 /--
-info: 'Whir.whir_fiatShamir_knowledgeSoundnessWith' depends on axioms:
+info: 'Whir.whir_fiatShamir_knowledgeSoundnessWithExtractor' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.whir_fiatShamir_knowledgeSoundnessWith
+#print axioms Whir.whir_fiatShamir_knowledgeSoundnessWithExtractor
 
 /--
 info: 'Whir.length_completeSpine_le_whirMoves' depends on axioms:
