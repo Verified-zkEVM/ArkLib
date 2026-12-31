@@ -62,9 +62,10 @@ class LegacyImportsTests(unittest.TestCase):
         }
         for path, source in files.items():
             self.track(path, source)
-        output = self.check(1)
+        lines = self.check(1).splitlines()
         for path in files:
-            self.assertIn(path, output)
+            self.assertIn(f"{path}: new legacy importer", lines)
+        output = "\n".join(lines)
         self.assertEqual(output.count("ArkLib/Interactive/"), 1)
         self.assertIn("ROADMAP.md", output)
 
@@ -77,9 +78,9 @@ class LegacyImportsTests(unittest.TestCase):
         }
         for path, comment in comments.items():
             self.track(path, comment + "module\npublic " + LEGACY)
-        output = self.check(1)
+        lines = self.check(1).splitlines()
         for path in comments:
-            self.assertIn(path, output)
+            self.assertIn(f"{path}: new legacy importer", lines)
 
     def test_doc_comments_end_the_header(self) -> None:
         tokens = runpy.run_path(str(SCRIPT))["header_tokens"]
@@ -139,9 +140,9 @@ import Init /- ArkLib.OracleReduction.Basic -/
         kept = "# Existing importers\nKept.lean # still in use\n"
         initial = kept + "Deleted.lean\n"
         self.allowlist.write_text(initial, encoding="utf-8")
-        output = self.check(1)
-        for path in ["Deleted.lean", "New.lean"]:
-            self.assertIn(path, output)
+        lines = self.check(1).splitlines()
+        self.assertIn("Deleted.lean: stale entry in legacy_import_allowlist.txt", lines)
+        self.assertIn("New.lean: new legacy importer", lines)
         self.assertEqual(self.allowlist.read_text(encoding="utf-8"), initial)
         self.assertIn("New.lean", self.check(1, "--prune"))
         self.assertEqual(self.allowlist.read_text(encoding="utf-8"), kept)

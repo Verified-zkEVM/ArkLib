@@ -56,8 +56,8 @@ The round-by-round theorems imply non-adaptive knowledge soundness. A test appli
 Like FRI, WHIR has measured straight-line knowledge soundness. WHIR also instantiates the
 [measured state-restoration and Fiat–Shamir knowledge theorems](#interaction-layer-security).
 The interaction layer has no rewinding extractor yet. Its state-restoration game adds no salt
-of its own. The former game with a separate prover-chosen salt field per round has no dedicated
-theorem now.
+of its own. A protocol can include salts in prover messages. No dedicated theorem covers a game
+with a separate prover-chosen salt field per round.
 
 A rework of the interaction layer's interfaces is proposed and not yet merged. Records
 [D10](interaction-rebuild/D10-relations-on-data.md),
@@ -224,8 +224,10 @@ programs compute its extraction, and along every transcript they cost at most
 knowledge sound with this extractor and budget, and with the path sums of `Fri.friRbrError` as
 its error (`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources`). The error is at most the error of
 `Fri.fri_nonAdaptiveSoundness` (`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources_le`). A state-restoration
-knowledge theorem for `fri` with this extractor and budget is intended, not existing. The Choreo
-state-restoration theorem (#1765) has no measured form yet.
+knowledge theorem for `fri` with this extractor and budget is intended, not existing. Choreo
+provides a measured state-restoration theorem for a named extractor
+(`Choreo.toPlain_srKnowledgeSoundnessWithResources`). WHIR applies it. FRI still needs to
+establish its hypotheses for `Fri.friMeasuredKnowledgeStateFunction`.
 
 Batched FRI on the interaction layer is in `ArkLib/ProofSystem/Fri/Batched/`
 ([D17, section 9](interaction-rebuild/D17-fri.md#9-batched-fri), #1737). The block `batchedFri`
