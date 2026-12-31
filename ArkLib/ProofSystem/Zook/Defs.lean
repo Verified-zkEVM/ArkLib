@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: František Silváši
+-/
 module
 
 public import ArkLib.Data.CodingTheory.Basic.LinearCode
@@ -109,7 +114,8 @@ We pretend `MessageWithRandomness` is just a product to get free goodies:
 -/
 
 def equivProd (R : Type) (ℓ a p r : ℕ) :
-  MessageWithRandomness R ℓ a p r ≃ ((Fin ℓ → R) × (Fin a → R)) × ((Fin p → R) × (Fin r → R)) where
+    MessageWithRandomness R ℓ a p r ≃
+      ((Fin ℓ → R) × (Fin a → R)) × ((Fin p → R) × (Fin r → R)) where
   toFun w     := ((w.main, w.aux), (w.mask, w.seed))
   invFun x    := ⟨x.1.1, x.1.2, x.2.1, x.2.2⟩
   left_inv _  := rfl
@@ -129,7 +135,7 @@ The paper hates us and shuffles interpretations back and forth.
 -/
 
 def equivAppend (R : Type) (ℓ a p r : ℕ) :
-  MessageWithRandomness R ℓ a p r ≃ (Fin (ℓ + a) → R) × (Fin (p + r) → R) :=
+    MessageWithRandomness R ℓ a p r ≃ (Fin (ℓ + a) → R) × (Fin (p + r) → R) :=
   (equivProd R ℓ a p r).trans ((Fin.appendEquiv ℓ a).prodCongr (Fin.appendEquiv p r))
 
 end
@@ -203,7 +209,7 @@ scoped infixl:73 " ⋆ᵥ " => lcMatVec
 /-- A zero-evader over `R` with error `ε`: for every nonzero vector `v` over `R`, the matrix of a
 uniform sample `ρ` maps `v` to `0` with probability at most `ε`. -/
 def IsZeroEvaderR (R : Type) [Semiring R] [Module Rᵐᵒᵖ M] [SampleableType D]
-                  (ze : D → Matrix (Fin t) (Fin ℓ) M) (ε : ℝ≥0∞) : Prop :=
+    (ze : D → Matrix (Fin t) (Fin ℓ) M) (ε : ℝ≥0∞) : Prop :=
   ∀ v : Fin ℓ → R, v ≠ 0 → Pr{let ρ ←$ᵗ D}[ze ρ ⋆ᵥ v = 0] ≤ ε
 
 def lcVecMat [Fintype Row] (vec : Row → M) (Z : Matrix Row Col R) : Col → M :=
@@ -215,7 +221,7 @@ scoped infixl:73 " ᵥ⋆ " => lcVecMat
 `v ᵥ⋆ ze ρ` of the row vector `v` with the matrix of a uniform sample `ρ` is `0` with probability at
 most `ε`. -/
 def IsZeroEvaderM (M : Type) [AddCommMonoid M] [Module Rᵐᵒᵖ M] [SampleableType D]
-                  (ze : D → Matrix (Fin ℓ) (Fin t) R) (ε : ℝ≥0∞) : Prop :=
+    (ze : D → Matrix (Fin ℓ) (Fin t) R) (ε : ℝ≥0∞) : Prop :=
   ∀ v : Fin ℓ → M, v ≠ 0 → Pr{let ρ ←$ᵗ D}[v ᵥ⋆ ze ρ = 0] ≤ ε
 
 end
@@ -242,9 +248,9 @@ abbrev Rows (R : Type) (k n : ℕ) : Type := BHypercube k → Fin n → R
 with row `b` of the randomness. The rows are indexed by `{0,1}^k`, so no order of the rows is
 chosen. -/
 def interleavedEncoding (Enc_C : Encoding R ℓ r ι «Σ»)
-                        (rows : Rows R k ℓ)
-                        (rand : Rows R k r) :
-                        InterleavedWord ι «Σ» k :=
+    (rows : Rows R k ℓ)
+    (rand : Rows R k r) :
+    InterleavedWord ι «Σ» k :=
   fun i b ↦ Enc_C (rows b, rand b) i
 
 /--
@@ -260,12 +266,12 @@ def binaryOrder (k : ℕ) : BHypercube k ≃ Fin (2 ^ k) :=
 section
 
 lemma dontWantThis :
-  (List.finRange 8).map (fun i : Fin (2 ^ 3) ↦ List.ofFn (finFunctionFinEquiv.symm i)) =
-  [[0,0,0], [1,0,0], [0,1,0], [1,1,0], [0,0,1], [1,0,1], [0,1,1], [1,1,1]] := by decide
+    (List.finRange 8).map (fun i : Fin (2 ^ 3) ↦ List.ofFn (finFunctionFinEquiv.symm i)) =
+    [[0,0,0], [1,0,0], [0,1,0], [1,1,0], [0,0,1], [1,0,1], [0,1,1], [1,1,1]] := by decide
 
 lemma wantThis :
-  (List.finRange 8).map (fun i ↦ List.ofFn ((binaryOrder 3).symm i)) =
-  [[0,0,0], [0,0,1], [0,1,0], [0,1,1], [1,0,0], [1,0,1], [1,1,0], [1,1,1]] := by decide
+    (List.finRange 8).map (fun i ↦ List.ofFn ((binaryOrder 3).symm i)) =
+    [[0,0,0], [0,0,1], [0,1,0], [0,1,1], [1,0,0], [1,0,1], [1,1,0], [1,1,1]] := by decide
 
 end
 
@@ -290,13 +296,13 @@ def eq {n : ℕ} (X Y : Fin n → R) : R :=
 /-- The interleaved fold of `f` at `γ`, which fixes the first `i` interleaving variables:
 `Fold(f, γ)(z)(c) = ∑_{b ∈ {0,1}^i} f(z)(b, c) · eq(b, γ)`. -/
 def fold [AddCommMonoid «Σ»] [Module Rᵐᵒᵖ «Σ»]
-  (i : ℕ) (f : InterleavedWord ι «Σ» (i + k)) (γ : Fin i → R) : InterleavedWord ι «Σ» k :=
+    (i : ℕ) (f : InterleavedWord ι «Σ» (i + k)) (γ : Fin i → R) : InterleavedWord ι «Σ» k :=
   fun z c ↦ ∑ b : BHypercube i, f z (Fin.append b c) <• eq (b : Fin i → R) γ
 
 /-- The `i`-fixing linear form `⊙[i] sl`: at `(st, γ)`, every row of `sl st`, read as `2^i` blocks
 of length `ℓ` in binary order, is folded at `γ`. -/
 def fixing [AddCommMonoid M] [Module Rᵐᵒᵖ M]
-  (i : ℕ) (sl : ⟨M{t × 2 ^ i * ℓ}|(St)) : ⟨M{t × ℓ}|(St × (Fin i → R)) :=
+    (i : ℕ) (sl : ⟨M{t × 2 ^ i * ℓ}|(St)) : ⟨M{t × ℓ}|(St × (Fin i → R)) :=
   fun (st, γ) ↦
     letI V := sl st
     Matrix.of fun j c ↦
@@ -356,12 +362,12 @@ def s_b (σ : Mask R k dₘ dₛ) (b : BHypercube k) : Fin (p dₘ dₛ) → R :
 whose randomness has a mask and a seed: row `b` is the encoding of
 `(main b, aux b, s b, seed b)`. -/
 def interleavedEncoding' {a : ℕ}
-                         (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
-                         (main : Rows R k ℓ)
-                         (aux : Rows R k a)
-                         (s : Rows R k (p dₘ dₛ))
-                         (seed : Rows R k r) :
-                         InterleavedWord ι «Σ» k :=
+    (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
+    (main : Rows R k ℓ)
+    (aux : Rows R k a)
+    (s : Rows R k (p dₘ dₛ))
+    (seed : Rows R k r) :
+    InterleavedWord ι «Σ» k :=
   interleavedEncoding
     (Enc_C ∘ (equivAppend R ℓ a (p dₘ dₛ) r).symm)
     (fun b ↦ Fin.append (main b) (aux b))
@@ -374,12 +380,12 @@ Definition(s) 5.7.
 -/
 
 def R_C_sl (Enc_C : Encoding R ℓ r ι «Σ»)
-           (sl : ⟨M{ℓ}|(St))
-           (μ : M)
-           (st : St)
-           (y : ι → «Σ»)
-           (f : Fin ℓ → R)
-           (rand : Fin r → R) : Prop :=
+    (sl : ⟨M{ℓ}|(St))
+    (μ : M)
+    (st : St)
+    (y : ι → «Σ»)
+    (f : Fin ℓ → R)
+    (rand : Fin r → R) : Prop :=
   y = Enc_C (f, rand) ∧ ⟪sl st 0, f⟫ = μ
 
 /--
@@ -388,15 +394,15 @@ def R_C_sl (Enc_C : Encoding R ℓ r ι «Σ»)
 3. witness ((Fin ℓ → R) × (Fin r → R)) × (ι → «Σ»)
 -/
 def R_tilde_C_sl [Fintype ι] [Nonempty ι] [DecidableEq «Σ»]
-                 (Enc_C : Encoding R ℓ r ι «Σ»)
-                 (sl : ⟨M{ℓ}|(St))
-                 (δ : ℝ)
-                 (μ : M)
-                 (st : St)
-                 (y : ι → «Σ»)
-                 (f : Fin ℓ → R)
-                 (rand : Fin r → R)
-                 (ybar : ι → «Σ») : Prop :=
+    (Enc_C : Encoding R ℓ r ι «Σ»)
+    (sl : ⟨M{ℓ}|(St))
+    (δ : ℝ)
+    (μ : M)
+    (st : St)
+    (y : ι → «Σ»)
+    (f : Fin ℓ → R)
+    (rand : Fin r → R)
+    (ybar : ι → «Σ») : Prop :=
   δᵣ(y, ybar) ≤ δ ∧ R_C_sl Enc_C sl μ st ybar f rand
 
 /-- The sum `Ψ_j(γ, v) = ∑_{b ∈ {0,1}^k} ⟨slᵤ((γ, b), m), v_b⟩` of the mask form over the rows `v_b`

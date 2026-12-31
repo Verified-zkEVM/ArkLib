@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: František Silváši
+-/
 module
 
 public import ArkLib.ProofSystem.Zook.Defs
@@ -72,10 +77,10 @@ def rowMasks (randomness : Fin (2 ^ k * (p dₘ dₛ + r)) → R) : Rows R k (p 
   fun b i ↦ rowBlocks R k (p dₘ dₛ + r) randomness b (Fin.castAdd r i)
 
 def Enc_C_flat
-  (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
-  (message : Fin (2 ^ k * ℓ + 2 ^ k * a) → R)
-  (randomness : Fin (2 ^ k * (p dₘ dₛ + r)) → R) :
-  InterleavedWord ι «Σ» k :=
+    (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
+    (message : Fin (2 ^ k * ℓ + 2 ^ k * a) → R)
+    (randomness : Fin (2 ^ k * (p dₘ dₛ + r)) → R) :
+    InterleavedWord ι «Σ» k :=
   let main := rowBlocks R k ℓ fun i ↦ message (Fin.castAdd _ i)
   let aux := rowBlocks R k a fun i ↦ message (Fin.natAdd _ i)
   let rand := rowBlocks R k (p dₘ dₛ + r) randomness
@@ -84,16 +89,16 @@ def Enc_C_flat
   interleavedEncoding' Enc_C main aux s seed
 
 def interpretRandomness
-  (randomness : Fin ((k + 1) * p dₘ dₛ + 2 ^ k * r) → R) : Fin (2 ^ k * (p dₘ dₛ + r)) → R :=
+    (randomness : Fin ((k + 1) * p dₘ dₛ + 2 ^ k * r) → R) : Fin (2 ^ k * (p dₘ dₛ + r)) → R :=
   let mask := blocks R (k + 1) (p dₘ dₛ) fun i ↦ randomness (Fin.castAdd _ i)
   let seed := rowBlocks R k r fun i ↦ randomness (Fin.natAdd _ i)
   (rowBlocks R k (p dₘ dₛ + r)).symm fun b ↦ Fin.append (s_b mask b) (seed b)
 
 def Enc_C_flat'
-  (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
-  (message : Fin (2 ^ k * ℓ + 2 ^ k * a) → R)
-  (randomness : Fin ((k + 1) * p dₘ dₛ + 2 ^ k * r) → R) :
-  InterleavedWord ι «Σ» k :=
+    (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
+    (message : Fin (2 ^ k * ℓ + 2 ^ k * a) → R)
+    (randomness : Fin ((k + 1) * p dₘ dₛ + 2 ^ k * r) → R) :
+    InterleavedWord ι «Σ» k :=
   Enc_C_flat Enc_C message (interpretRandomness randomness)
 
 end
@@ -137,22 +142,22 @@ variable [Semiring R] [AddCommMonoid M] [Module Rᵐᵒᵖ M]
          {i : ι} {b : BHypercube k}
 
 theorem slsla_apply :
-  ⟪slsla sl slₐ st 0, Fin.append f v⟫ = ⟪sl st 0, f⟫ + ⟪slₐ st 0, v⟫ := by
+    ⟪slsla sl slₐ st 0, Fin.append f v⟫ = ⟪sl st 0, f⟫ + ⟪slₐ st 0, v⟫ := by
   simp [slsla, innerProd, Fin.sum_univ_add]
 
 omit [Semiring R] in
 theorem Enc_C_flat_apply :
-  Enc_C_flat Enc_C
-    (Fin.append ((rowBlocks R k ℓ).symm main) ((rowBlocks R k a).symm aux))
-    ((rowBlocks R k (p dₘ dₛ + r)).symm fun b ↦ Fin.append (s b) (seed b)) i b =
-  Enc_C ⟨main b, aux b, s b, seed b⟩ i := by
+    Enc_C_flat Enc_C
+      (Fin.append ((rowBlocks R k ℓ).symm main) ((rowBlocks R k a).symm aux))
+      ((rowBlocks R k (p dₘ dₛ + r)).symm fun b ↦ Fin.append (s b) (seed b)) i b =
+    Enc_C ⟨main b, aux b, s b, seed b⟩ i := by
   simp [Enc_C_flat, rowMasks, interleavedEncoding', interleavedEncoding, equivAppend, equivProd]
 
 theorem Enc_C_flat'_apply :
-  Enc_C_flat' Enc_C
-    (Fin.append ((rowBlocks R k ℓ).symm main) ((rowBlocks R k a).symm aux))
-    (Fin.append ((blocks R (k + 1) (p dₘ dₛ)).symm mask) ((rowBlocks R k r).symm seed)) i b =
-  Enc_C ⟨main b, aux b, s_b mask b, seed b⟩ i := by
+    Enc_C_flat' Enc_C
+      (Fin.append ((rowBlocks R k ℓ).symm main) ((rowBlocks R k a).symm aux))
+      (Fin.append ((blocks R (k + 1) (p dₘ dₛ)).symm mask) ((rowBlocks R k r).symm seed)) i b =
+    Enc_C ⟨main b, aux b, s_b mask b, seed b⟩ i := by
   simp [Enc_C_flat', interpretRandomness, Enc_C_flat_apply]
 
 end
@@ -167,19 +172,19 @@ variable [Semiring R] [AddCommMonoid M] [Module Rᵐᵒᵖ M] {ι «Σ» : Type}
 forms `sl` on the main blocks and `slₐ` on the auxiliary blocks: `R_tilde_C_sl` for the flat
 interleaved encoding `Enc_C_flat` and the form `slsla sl slₐ`. -/
 def relationPre [Fintype ι] [Nonempty ι] [DecidableEq «Σ»]
-  (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ») -- row encoding `Enc_{Cᵢ}`
-  (sl : ⟨M{2 ^ k * ℓ}|(St)) -- linear form for main
-  (slₐ : ⟨M{2 ^ k * a}|(St)) -- linear form for auxiliary
-  (δ : ℝ) :=
+    (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ») -- row encoding `Enc_{Cᵢ}`
+    (sl : ⟨M{2 ^ k * ℓ}|(St)) -- linear form for main
+    (slₐ : ⟨M{2 ^ k * a}|(St)) -- linear form for auxiliary
+    (δ : ℝ) :=
   R_tilde_C_sl (Function.uncurry (Enc_C_flat Enc_C)) (slsla sl slₐ) δ
 
 /--
 ZK variant (+ completness it seems)
 -/
 def relationPreZK
-  (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
-  (sl : ⟨M{2 ^ k * ℓ}|(St))
-  (slₐ : ⟨M{2 ^ k * a}|(St)) :=
+    (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
+    (sl : ⟨M{2 ^ k * ℓ}|(St))
+    (slₐ : ⟨M{2 ^ k * a}|(St)) :=
   R_C_sl (Function.uncurry (Enc_C_flat' Enc_C)) (slsla sl slₐ)
 
 end Relations
@@ -225,21 +230,20 @@ variable [Ring R] [AddCommMonoid M] [Module Rᵐᵒᵖ M]
          {k dₘ dₛ r : ℕ}
 
 def relationMid
-  (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ») -- row encoding `Enc_{Cᵢ}`
-  (j : ℕ) -- sumcheck round; `k` variables are left
-  (sl : ⟨M{2 ^ j * (2 ^ k * ℓ)}|(St)) -- linear form for main
-  (slₐ : ⟨M{2 ^ j * (2 ^ k * a)}|(St)) -- linear form for auxiliary
-  (m : Fin dₘ → M)
-  (δ : ℝ)
-  (μ : M) -- current claim
-  (st : St) -- state of the linear form
-  (ε : R)
-  (γ : Fin j → R) -- sumcheck challenges up to `j`
-  (y : InterleavedWord ι «Σ» (j + k)) -- input oracle
-  (f : Fin (2 ^ k * ℓ + 2 ^ k * a) → R) -- current witness message
-  (rand : Fin (2 ^ k * (p dₘ dₛ + r)) → R)
-  (fbar : InterleavedWord ι «Σ» k) -- witness codeword at `j`
-  : Prop :=
+    (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ») -- row encoding `Enc_{Cᵢ}`
+    (j : ℕ) -- sumcheck round; `k` variables are left
+    (sl : ⟨M{2 ^ j * (2 ^ k * ℓ)}|(St)) -- linear form for main
+    (slₐ : ⟨M{2 ^ j * (2 ^ k * a)}|(St)) -- linear form for auxiliary
+    (m : Fin dₘ → M)
+    (δ : ℝ)
+    (μ : M) -- current claim
+    (st : St) -- state of the linear form
+    (ε : R)
+    (γ : Fin j → R) -- sumcheck challenges up to `j`
+    (y : InterleavedWord ι «Σ» (j + k)) -- input oracle
+    (f : Fin (2 ^ k * ℓ + 2 ^ k * a) → R) -- current witness message
+    (rand : Fin (2 ^ k * (p dₘ dₛ + r)) → R)
+    (fbar : InterleavedWord ι «Σ» k) : Prop := -- `fbar` is the witness codeword at `j`
   fbar = Enc_C_flat Enc_C f rand ∧ -- f = encode domain fbar (from Transition.lean I see)
   δᵣ(fold j y γ, fbar) ≤ δ ∧
   Ψ j m γ (rowMasks rand) + ⟪slsla (⊙[j] sl) (⊙[j] slₐ) (st, γ) 0, f⟫ <• ε = μ
