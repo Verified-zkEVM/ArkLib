@@ -154,7 +154,7 @@ variable {ι : Type} {oSpec : OracleSpec ι}
   specification `pSpec.addSalt Salt`. Require additional computation of the salt for each prover's
   round. -/
 def Prover.addSalt (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
-    (saltComp : (i : pSpec.MessageIdx) → P.PrvState i.1.castSucc → OracleComp oSpec (Salt i)) :
+    (saltComp : (i : pSpec.MessageIdx) → P.PrvState i.val.castSucc → OracleComp oSpec (Salt i)) :
   Prover oSpec StmtIn WitIn StmtOut WitOut (pSpec.addSalt Salt) where
   PrvState := P.PrvState
   input := P.input
@@ -175,7 +175,7 @@ def Prover.addSalt (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
   salted protocol specification `pSpec.addSalt Salt`. Require additional computation of the salt
   for each prover's round. -/
 def OracleProver.addSalt (P : OracleProver oSpec StmtIn OStmtIn WitIn StmtOut OStmtOut WitOut pSpec)
-    (saltComp : (i : pSpec.MessageIdx) → P.PrvState i.1.castSucc → OracleComp oSpec (Salt i)) :
+    (saltComp : (i : pSpec.MessageIdx) → P.PrvState i.val.castSucc → OracleComp oSpec (Salt i)) :
   OracleProver oSpec StmtIn OStmtIn WitIn StmtOut OStmtOut WitOut (pSpec.addSalt Salt) :=
   Prover.addSalt Salt P saltComp
 
@@ -266,7 +266,7 @@ def OracleVerifier.addSalt (V : OracleVerifier oSpec StmtIn OStmtIn StmtOut OStm
   protocol specification `pSpec.addSalt Salt`. Require additional computation of the salt for each
   prover's round. -/
 def Reduction.addSalt (R : Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
-    (saltComp : (i : pSpec.MessageIdx) → R.prover.PrvState i.1.castSucc →
+    (saltComp : (i : pSpec.MessageIdx) → R.prover.PrvState i.val.castSucc →
       OracleComp oSpec (Salt i)) :
     Reduction oSpec StmtIn WitIn StmtOut WitOut (pSpec.addSalt Salt) where
   prover := R.prover.addSalt Salt saltComp
@@ -277,7 +277,7 @@ def Reduction.addSalt (R : Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
   the salt for each prover's round. -/
 def OracleReduction.addSalt
     (R : OracleReduction oSpec StmtIn OStmtIn WitIn StmtOut OStmtOut WitOut pSpec)
-    (saltComp : (i : pSpec.MessageIdx) → R.prover.PrvState i.1.castSucc →
+    (saltComp : (i : pSpec.MessageIdx) → R.prover.PrvState i.val.castSucc →
       OracleComp oSpec (Salt i)) :
     OracleReduction oSpec StmtIn OStmtIn WitIn StmtOut OStmtOut WitOut (pSpec.addSalt Salt) where
   prover := R.prover.addSalt Salt saltComp

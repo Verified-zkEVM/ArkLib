@@ -46,16 +46,16 @@ private theorem srExtraction_verdict_marginal {protocol : ProtocolSpec}
     [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
     [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
     (V : Interactive.Verifier []ₒ protocol StmtIn Bool)
-    (E : SRExtractor []ₒ StmtIn protocol W (fun _ _ => Unit))
+    (E : SRExtractor []ₒ StmtIn protocol W Unit)
     (adv : SRProver []ₒ StmtIn protocol (fun _ _ => Unit)) :
     let world := srEmptyWorld.prod (StatefulOracle.cached (keyedChallengeSpec StmtIn protocol))
     (fun z => (z.1, z.2.1.verdict)) <$> world.experiment
         (srExtractionGame V
           (fun _ _ _ _ _ => some ())
-          (fun _ _ _ => id) E adv) =ᵈ
+          E adv) =ᵈ
       (fun obs => (obs.stmt, obs.verdict)) <$> world.experiment (srGame V adv) := by
   exact srExtractionGame_marginal V _
-    (fun _ _ _ _ _ => some ()) (fun _ _ _ => id) E adv (fun stmt obs => (stmt, obs.verdict))
+    (fun _ _ _ _ _ => some ()) E adv (fun stmt obs => (stmt, obs.verdict))
 
 section Uniform
 
@@ -87,26 +87,25 @@ theorem srSoundness_to_legacy
 
 /-- The keyed bound for a translated extractor gives the legacy bound for the original extractor.
 Both games have the same budget and error. -/
-theorem srKnowledgeSoundnessWith_to_legacy
+theorem srKnowledgeSoundnessWithExtractor_to_legacy
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
     (hInit : SamplesRandomFunction init)
     (V : IP.Verifier StmtIn pSpec)
     (relation : Set (StmtIn × W)) (E : IP.SRExtractor StmtIn W pSpec (Salt := Salt)) (Q : ℕ)
       (ε : ENNReal)
-    (h : (embedSaltedVerifier Salt V).srKnowledgeSoundnessWith (Out := fun _ _ => Unit)
+    (h : (embedSaltedVerifier Salt V).srKnowledgeSoundnessWithExtractor (Out := fun _ _ => Unit)
       srEmptyWorld (srCounts StmtIn Salt pSpec) relation AcceptRelation
-      SROutcome.verdict (fun _ _ _ _ _ => some ()) (fun _ _ _ => id) (embedSRExtractor E) Q ε) :
+      SROutcome.verdict (fun _ _ _ _ _ => some ()) (embedSRExtractor E) Q ε) :
     ∀ P : IP.SRProver StmtIn pSpec (Salt := Salt),
       P.IsQueryBoundP (publicQuerySelector legacyCounts) Q →
         IP.srKnowledgeSoundnessFailureProb init relation V E P ≤ ε := by
   intro P hP
-  have hbound := (srKnowledgeSoundnessWith_iff_program _ _ _ _ relation (embedSRExtractor E)).mp h
-    (raiseSRProver P) (raiseSRProver_bound P hP)
+  have hbound := (srKnowledgeSoundnessWithExtractor_iff_program _ _ _ _ relation
+    (embedSRExtractor E)).mp h (raiseSRProver P) (raiseSRProver_bound P hP)
   rwa [srKnowledgeFailure_eq_legacy init hInit, lowerSRProver_raiseSRProver] at hbound
 
 local notation "Payload" => fun (_ : StmtIn) (_ : Path Tree) => Unit
 local notation "witness" => fun _ _ _ _ _ => some ()
-local notation "readWitness" => fun _ _ _ => id
 
 private noncomputable def srChooseExtractor (relation : Set (StmtIn × W)) :
     IP.SRExtractor StmtIn W pSpec (Salt := Salt) :=
@@ -152,7 +151,7 @@ theorem srKnowledgeSoundness_to_legacy
     (relation : Set (StmtIn × W)) (Q : ℕ) (ε : ENNReal)
     (h : (embedSaltedVerifier Salt V).srKnowledgeSoundness (Out := Payload)
       srEmptyWorld (srCounts StmtIn Salt pSpec) relation AcceptRelation
-      SROutcome.verdict witness readWitness Q ε) :
+      SROutcome.verdict witness Q ε) :
     ∃ E : IP.SRExtractor StmtIn W pSpec (Salt := Salt), ∀ P : IP.SRProver StmtIn pSpec
       (Salt := Salt),
       P.IsQueryBoundP (publicQuerySelector legacyCounts) Q →
@@ -160,7 +159,7 @@ theorem srKnowledgeSoundness_to_legacy
   obtain ⟨E, hE⟩ := h
   refine ⟨srChooseExtractor relation, fun P hP => ?_⟩
   let adv := raiseSRProver P
-  have hbound := (srKnowledgeSoundnessWith_iff_program _ _ _ _ relation E).mp hE
+  have hbound := (srKnowledgeSoundnessWithExtractor_iff_program _ _ _ _ relation E).mp hE
     adv (raiseSRProver_bound P hP)
   let event := _root_.Verifier.StateRestoration.soundnessFailureEvent relation.language {true}
   have marginal := srExtraction_verdict_marginal (embedSaltedVerifier Salt V) E adv

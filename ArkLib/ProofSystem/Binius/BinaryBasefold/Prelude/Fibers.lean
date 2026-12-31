@@ -541,7 +541,7 @@ lemma quotientFiber_one_level_eq (i : Fin r) {destIdx : Fin r}
   ext j
   have h_repr_x := quotientFiber_repr_coeff 𝔽q β i (steps := 1) (by omega)
     (y := y) (k := k) (j := j)
-  simp only [h_repr_x, Finsupp.coe_add, Pi.add_apply]
+  simp only [h_repr_x, FunLike.coe_add, Pi.add_apply]
   simp only [fiberCoeff, lt_one_iff, reducePow, finTwoCast, Fin.isValue]
   have h_i_lt_destIdx : i < destIdx := by omega
   by_cases hj : j = ⟨0, by omega⟩

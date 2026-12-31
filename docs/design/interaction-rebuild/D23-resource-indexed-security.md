@@ -22,8 +22,9 @@ Every knowledge notion of the interaction layer gets a cost-indexed form with th
    and `#eval` runs them.
 3. **A cost bound.** Every completed path of the program costs at most `budget n stmt` on an
    input whose prover log has `n` counted queries, where `stmt` is the input statement. The bound
-   may therefore depend on the query budget and on the statement. The cost counts the
-   program's declared operations only. Selecting the program, its view of the input, the answers
+   may therefore depend on the query budget and on the statement. The cost is the sum of declared
+   prices on the path. Section 5 explains when the budget also bounds the number of operations.
+   Selecting the program, its view of the input, the answers
    to its operations and the code between them are free. A program built with
    `MeasuredProgram.ofFun` has no operations and costs nothing. A cost bound is therefore
    evidence only for a named program with a reviewed instruction set, and it is not a
@@ -42,7 +43,7 @@ measured form implies its probability-only form by projection.
 | Composition of state functions | `Security/Composition/MeasuredStages`, `Choreo/MeasuredKnowledge` | Yes: append, change of input statement, `bindPath`, `bind`, `repeatUp`, bad events |
 | State-restoration knowledge | `Security/StateRestoration/Notions` | No before this PR. Now `srKnowledgeSoundnessWithResources` (section 4) |
 | Fiat–Shamir knowledge (NARG) | `NonInteractive/Security`, `FiatShamir/KnowledgeSoundness` | No before this PR. Now `NARG.Verifier.knowledgeSoundnessWithResources` and the Fiat–Shamir corollary (section 4) |
-| Choreo state-restoration knowledge | `Choreo/FiatShamir` | No. Follow-up 4 |
+| Choreo state-restoration and Fiat–Shamir knowledge | `Choreo/MeasuredFiatShamir` | Yes for an empty ambient oracle. Shared ambient queries remain open (follow-up 4) |
 | Insertion, salting and grinding (#1807) | `Security/{RoundByRound,StateRestoration}/{Insert,Salt,Grind}`, `FiatShamir/{Salt,Grind}` | No. They name their extractor, but carry no program. Section 7 |
 | Zero-knowledge simulators | `Security/ZeroKnowledge` | No: the simulator type places no running-time bound |
 | Adversary classes | `Security/Model` (`AdversaryModel`), `Security/StateRestoration` (`srModel`) | Query budgets only. No time or space bound on any adversary |
@@ -67,8 +68,8 @@ def KnowledgeWithResources (E : Ext) (error : ℕ → ℝ≥0∞)
 `Key` is what selects the program: the statement, path and completed view for state
 restoration, the statement and proof for a NARG. Selecting the program is free, as in every
 measured contract of [the extractor-efficiency chapter](../03a-extractor-efficiency.md). The
-target API gives each form three lemmas. Section 4 proves all three for state restoration and
-the first two for the NARG form, whose charge bound is follow-up 1:
+target API gives each form three lemmas. Section 4 proves all three for state restoration and for
+the NARG form:
 
 - **forget**: the probability statement at each `Q`, and the existential notion;
 - **mono**: a larger error and a larger budget;
@@ -104,8 +105,8 @@ size of an input is the number of counted queries in the prover's log.
 `srGame_countedQueries_le` shows that this number is at most `Q` on every supported outcome of a
 `Q`-bounded prover. For a budget monotone in the number of counted queries, `charge_le` turns
 the size bound into the bound `budget Q stmt` on those outcomes. The forget lemmas are
-`knowledgeSoundnessWith`, `knowledgeSoundness` and `exists_forall_knowledgeSoundnessWith`;
-`mono` weakens the error and the budget.
+`knowledgeSoundnessWith`, `knowledgeSoundness` and `exists_forall_knowledgeSoundnessWith`.
+`mono` weakens the error and the budget, and `mapCost` changes the cost model (section 5).
 
 **Transfer from round-by-round knowledge.** `StateRestoration/MeasuredOfRoundByRound.lean`
 starts from a measured knowledge state function `M`, a terminal decoder `decode` and a budgeted
@@ -127,6 +128,8 @@ does not grow with `Q`, because the program reads no log. The `_uniform` form ha
 **Fiat–Shamir.** `NonInteractive/MeasuredSecurity.lean` defines the NARG form
 `NARG.Verifier.knowledgeSoundnessWithResources` for a straight-line extractor and an
 `Extractor.StraightLine.LogProgram`, with the same three parts.
+`NARG.nargProgram_countedQueries_le` and `NARG.Verifier.knowledgeSoundnessWithResources.charge_le`
+are the NARG counterparts of `srGame_countedQueries_le` and the state-restoration `charge_le`.
 `FiatShamir/MeasuredKnowledgeSoundness.lean` then proves:
 
 - `FiatShamir.viewProgram readCost stmt path` reads the completed view from the verifier's log
@@ -164,7 +167,8 @@ program with coin operations (follow-up 5).
 
 ## 5. The cost parameter
 
-The cost type `ω` of every measured form in section 4 is a parameter. The definitions need
+The cost type `ω` of the straight-line form and of every measured form in section 4 is a parameter.
+The definitions need
 `[Add ω] [Zero ω] [LE ω]`; the transfers need an ordered additive monoid
 (`[AddCommMonoid ω] [PartialOrder ω] [IsOrderedAddMonoid ω]`), because they add budgets along a
 composition and compare them.
@@ -175,9 +179,21 @@ composition and compare them.
 - **Change of cost model.** PolyFun's `MeasuredProgram.mapCost φ` maps every price by `φ`.
   `CostWithin.mapCost` pushes a size contract forward along a monotone additive map
   `φ : ω →+ ω'`, and `costWithin_pi_iff` and `costWithin_finsetSum` move between per-kind and
-  total counts. A measured form at `Kind → ℕ` therefore gives one at `ℕ` (total instructions) or
-  at any weighting of the kinds, with the budget mapped by `φ`. A lemma that maps a whole
-  `srKnowledgeSoundnessWithResources` along `φ` is follow-up 7.
+  total counts. For finitely many kinds, a measured form at `Kind → ℕ` therefore gives one at `ℕ`,
+  for the total or for any natural weighting of the kinds, with the budget mapped by `φ`. If each
+  instruction adds one to exactly its own kind, the total is the number of declared instructions.
+  For infinitely many kinds, no monotone additive map from `Kind → ℕ` to `ℕ` gives every kind
+  weight one. A sum over finitely many selected kinds does not count the others. Finitely supported
+  counts, `Kind →₀ ℕ`, have a total for every type of kinds.
+  `Verifier.srKnowledgeSoundnessWithResources.mapCost` and
+  `NARG.Verifier.knowledgeSoundnessWithResources.mapCost` map a whole measured form along `φ`.
+  `Verifier.nonAdaptiveKnowledgeSoundnessWithResources.mapCost` and its oracle form do the same for
+  the straight-line form.
+- **Prices and counts.** A budget bounds the sum of the declared prices on every completed path. It
+  bounds the number of instructions if `ω` is a counting cost type (PolyFun's `PFunctor.CountCost`)
+  and no price is `0`, by `PFunctor.FreeM.Path.length_le_total`. Examples are `ℕ`, `Kind →₀ ℕ`, and
+  `Kind → ℕ` with finitely many kinds. A price of `0` hides an instruction, and prices of opposite
+  sign cancel.
 - **PolyFun's cost language.** PolyFun's worst-case cost (`PFunctor.FreeM.cost`, in
   `Cost/Value.lean`) and its polynomial envelopes (`PolyCost`, `FamilyPolyCost`, in
   `Cost/Sized/Growth.lean`) use the same `MeasuredProgram` and `CostWithin`. A
@@ -252,43 +268,51 @@ form of 13.2.3.
 |---|---|---|
 | Extractor | one for all `s`, `n`, `t` | one for all `Q` |
 | Error | `κ(s, n, t)` | `error Q` |
-| Cost | running time `et(s, n, t)` | `budget n stmt` in a cost model `ω`, an operation count |
+| Cost | running time `et(s, n, t)` | `budget n stmt` bounds the sum of declared prices in `ω` (section 5) |
 | Size of the input | the bound `n` on the instance | the statement itself; a bound in the instance size is a special case |
 | Budget index | move budget `t` | counted prover queries in the log; at most `Q` on the game's outcomes |
 | Salt | a separate argument `s` | none in the game; #1807 adds salt as prover messages |
 | Provers | deterministic, `t`-move | every prover within the query budget, including randomized ones |
 | Extractor input | instance, messages, salts, challenges, move-response trace | statement, path, completed view, output witness, both public logs |
 | Extractor kind | probabilistic | deterministic and query-free, when realized (section 4) |
-| Oracles (23.2.1) | IOP strings in the game | oracle verifiers through `OracleVerifier.toPlain`; no measured form yet (follow-up 4) |
+| Oracles (23.2.1) | IOP strings in the game | Choreo covers `OracleVerifier.toPlain` with an empty ambient oracle (follow-up 4) |
 
 The two notions have different interfaces, and neither implies the other in general. ArkLib
 quantifies over every prover within the query budget and gives the extractor the converted
 output witness of a reduction. Its failure event also asks for a valid decoded witness. A
 decoder that rejects every output therefore makes the event empty. Chiesa–Yogev ask for
-extraction on every accepting proof within the instance bound. On the extractor side, realized
-extractors are deterministic, and the cost is a declared operation count, not running time. A
-running-time claim needs the [execution contract](../03b-extractor-execution.md).
+extraction on every accepting proof within the instance bound. Realized extractors are deterministic.
+The cost is the sum of declared prices. Under the conditions in section 5, the budget also
+bounds the number of operations. A running-time claim needs the
+[execution contract](../03b-extractor-execution.md).
 
 ## 9. Follow-ups
 
 These go on issue #1769.
 
-1. **Game-side query count for NARG.** Prove for the adaptive NARG game what
-   `srGame_countedQueries_le` proves for `srGame`: the prover log of every supported outcome of a
-   `Q`-bounded prover has at most `Q` counted queries. Then add the `charge_le` lemma for
-   `NARG.Verifier.knowledgeSoundnessWithResources`.
+1. **Game-side query count for NARG** (done). `NARG.nargProgram_countedQueries_le` bounds by `Q`
+   the counted entries of the public log of every outcome of a `Q`-bounded prover's program, as
+   `srGame_countedQueries_le` does for `srGame`.
+   `NARG.Verifier.knowledgeSoundnessWithResources.charge_le` bounds the program's cost by
+   `budget Q stmt` on those logs.
 2. **Measured transfers for #1807.** Once #1807 merges, add the measured forms of section 7.
 3. **Measured FRI.** Apply the theorems of section 4 to `Fri.friMeasuredKnowledgeStateFunction`
    for state-restoration and Fiat–Shamir knowledge of FRI.
-4. **Oracle and Choreo state restoration.** A measured form of
-   `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness`, which needs a named plain image of the
-   oracle state function (see the [roadmap](../05-roadmap.md#native-resource-composition)).
+4. **Oracle and Choreo state restoration.** For an empty ambient oracle,
+   [`Choreo/MeasuredFiatShamir.lean`](../../../ArkLib/Interactive/Choreo/MeasuredFiatShamir.lean)
+   proves `Choreo.toPlain_srKnowledgeSoundnessWithResources` and
+   `Choreo.toPlain_fiatShamir_knowledgeSoundnessWithResources`. Extending these results to shared
+   ambient queries remains open (see the [roadmap](../05-roadmap.md#native-resource-composition)).
 5. **Probabilistic extractors.** A realization notion for extractors that draw coins or query
    oracles, with programs whose operations include those draws.
 6. **Log-length charges.** A variant whose size measure also counts the verifier's log, so that a
    per-entry scan of the log can be charged.
-7. **Change of cost model.** Map `srKnowledgeSoundnessWithResources` and the NARG form along a
-   monotone additive map, from `CostWithin.mapCost`.
+7. **Change of cost model** (done). `Verifier.srKnowledgeSoundnessWithResources.mapCost` and
+   `NARG.Verifier.knowledgeSoundnessWithResources.mapCost` map each measured form along a
+   monotone additive map `φ`, from `CostWithin.mapCost`.
+   `Verifier.nonAdaptiveKnowledgeSoundnessWithResources.mapCost` and its oracle form do so for the
+   straight-line form. They keep the extractor and the error,
+   map every price of the program with `MeasuredProgram.mapCost φ` and map the budget by `φ`.
 8. **Adversary cost classes.** Implement section 6 and restate functional-commitment binding over
    a cost class, after D12's rework 7.
 9. **Per-kind move counts and path-dependent budgets.** Let the budget depend on the path, or on

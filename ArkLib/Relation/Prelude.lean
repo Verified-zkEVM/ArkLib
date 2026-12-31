@@ -82,6 +82,23 @@ theorem Set.not_mem_language_iff {α β} (rel : Set (α × β)) (stmt : α) :
     stmt ∉ rel.language ↔ ∀ wit, (stmt, wit) ∉ rel := by
   simp [language]
 
+/-- The relation of the language `L` with the witness `()`: it holds at `(stmt, ())` exactly when
+`stmt ∈ L`. Knowledge soundness for a language, with no witness to extract, is knowledge soundness
+for this relation. -/
+@[reducible]
+def Set.unitRelation {α} (L : Set α) : Set (α × Unit) :=
+  Prod.fst ⁻¹' L
+
+@[simp]
+theorem Set.mem_unitRelation_iff {α} (L : Set α) (q : α × Unit) :
+    q ∈ L.unitRelation ↔ q.1 ∈ L :=
+  Iff.rfl
+
+@[simp]
+theorem Set.language_unitRelation {α} (L : Set α) : L.unitRelation.language = L := by
+  ext stmt
+  simp
+
 /-- The classical witness selector for a relation: some witness of `stmt` when one exists, and
 `none` otherwise. -/
 noncomputable def Set.chooseWitness {α β} (rel : Set (α × β)) (stmt : α) : Option β :=

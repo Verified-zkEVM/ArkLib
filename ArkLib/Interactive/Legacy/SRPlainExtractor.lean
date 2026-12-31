@@ -81,7 +81,7 @@ variable {Out : StmtIn → Path (saltedProtocol Salt pSpec) → Type}
 
 /-- A fixed legacy reduction extractor for a Boolean verifier with unit output witness gives
 a keyed extractor with the same query budget and error under uniform challenge sampling. -/
-theorem srKnowledgeSoundnessWith_of_legacyPlain
+theorem srKnowledgeSoundnessWithExtractor_of_legacyPlain
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
     (hInit : SamplesRandomFunction init)
     (V : IP.Verifier StmtIn pSpec)
@@ -92,11 +92,12 @@ theorem srKnowledgeSoundnessWith_of_legacyPlain
       init IP.emptyImpl
       relation IP.acceptRelation V E (_root_.Verifier.StateRestoration.isSrChallengeMove
         (Salt := Salt)) Q ε) :
-    (embedSaltedVerifier Salt V).srKnowledgeSoundnessWith (Out := Out)
+    (embedSaltedVerifier Salt V).srKnowledgeSoundnessWithExtractor (Out := Out)
       srEmptyWorld (srCounts StmtIn Salt pSpec) relation
       IP.acceptRelation SROutcome.verdict (fun _ _ _ _ _ => some ())
-      (fun _ _ _ => id) (embedSRExtractor (plainSRExtractor E)) Q ε := by
-  apply srKnowledgeSoundnessWith_of_legacyReduction init hInit V relation (plainSRExtractor E) Q ε
+      (embedSRExtractor (plainSRExtractor E)) Q ε := by
+  apply srKnowledgeSoundnessWithExtractor_of_legacyReduction init hInit V relation
+    (plainSRExtractor E) Q ε
   rw [plainSRExtractor_toReduction]
   exact h
 
@@ -110,14 +111,14 @@ theorem srKnowledgeSoundness_uniform_of_legacyPlain
       init IP.emptyImpl
       relation IP.acceptRelation V (_root_.Verifier.StateRestoration.isSrChallengeMove
         (Salt := Salt)) error) :
-    ∃ E : SRExtractor []ₒ StmtIn (saltedProtocol Salt pSpec) W (fun _ _ => Unit), ∀ Q,
-      (embedSaltedVerifier Salt V).srKnowledgeSoundnessWith (Out := Out)
+    ∃ E : SRExtractor []ₒ StmtIn (saltedProtocol Salt pSpec) W Unit, ∀ Q,
+      (embedSaltedVerifier Salt V).srKnowledgeSoundnessWithExtractor (Out := Out)
         srEmptyWorld (srCounts StmtIn Salt pSpec) relation
         IP.acceptRelation SROutcome.verdict (fun _ _ _ _ _ => some ())
-        (fun _ _ _ => id) E Q (error Q) := by
+        E Q (error Q) := by
   obtain ⟨E, hE⟩ := h
   exact ⟨embedSRExtractor (plainSRExtractor E), fun Q =>
-    srKnowledgeSoundnessWith_of_legacyPlain init hInit V relation E Q _ (hE Q)⟩
+    srKnowledgeSoundnessWithExtractor_of_legacyPlain init hInit V relation E Q _ (hE Q)⟩
 
 end Uniform
 

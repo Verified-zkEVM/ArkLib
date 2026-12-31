@@ -57,7 +57,7 @@ variable {k K σ : Type*} [Field k] [Field K] [Algebra k K]
 /-- A point `x` is a zero of the ideal `I` exactly when `I` lies in the kernel of evaluation at
 `x`. -/
 theorem mem_zeroLocus_iff_le_ker_aeval {I : Ideal (MvPolynomial σ k)} {x : σ → K} :
-    x ∈ zeroLocus K I ↔ I ≤ RingHom.ker (aeval x) :=
+    x ∈ zeroLocus K I ↔ I ≤ RingHom.ker (RingHomClass.toRingHom (aeval (R := k) x)) :=
   Iff.rfl
 
 /-- The zero locus of a sum of ideals is the intersection of their zero loci. -/
@@ -86,9 +86,10 @@ theorem exists_retainedMinimalPrime_of_mem_zeroLocus
     (I : Ideal (MvPolynomial σ k)) (s : MvPolynomial σ k) (x : σ → K)
     (hx : x ∈ zeroLocus K I) (hs : aeval x s ≠ 0) :
     ∃ P ∈ I.retainedMinimalPrimes s, x ∈ zeroLocus K P := by
-  have : (RingHom.ker (aeval (R := k) x)).IsPrime := RingHom.ker_isPrime _
+  have : (RingHom.ker (RingHomClass.toRingHom (aeval (R := k) x))).IsPrime := RingHom.ker_isPrime _
   obtain ⟨P, hP, hPx⟩ :=
-    Ideal.exists_mem_retainedMinimalPrimes_le (Q := RingHom.ker (aeval (R := k) x))
+    Ideal.exists_mem_retainedMinimalPrimes_le
+      (Q := RingHom.ker (RingHomClass.toRingHom (aeval (R := k) x)))
       (mem_zeroLocus_iff_le_ker_aeval.mp hx) hs
   exact ⟨P, hP, mem_zeroLocus_iff_le_ker_aeval.mpr hPx⟩
 

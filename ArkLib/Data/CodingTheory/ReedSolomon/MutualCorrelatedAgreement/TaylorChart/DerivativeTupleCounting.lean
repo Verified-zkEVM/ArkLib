@@ -63,7 +63,7 @@ theorem admissibleChartTuples_card_le_derivativeCapped_of_exponent
   · subst tuples
     simp only [Finset.card_empty, Nat.cast_zero]
     positivity
-  obtain ⟨P, hP⟩ := Finset.nonempty_iff_ne_empty.mpr hempty
+  obtain ⟨P, hP⟩ := Finset.ne_empty_iff_nonempty.mp hempty
   have hLn : L ≤ n := (htuples P hP).common.trans (by
     simpa using Finset.card_le_univ (commonCurveAgreementSet domain w P))
   obtain ⟨z, jets, _, _, _, hcard, hS, hA⟩ :=

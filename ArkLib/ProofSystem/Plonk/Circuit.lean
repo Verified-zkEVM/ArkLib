@@ -38,10 +38,11 @@ verifier projection drops prover updates.
 * **Knowledge.** `Plonk.plonk_circuit_extractAlong` maps the knowledge state function of
   `Plonk.plonk_extractAlong`. `KnowledgeStateFunction.comap` decodes the extracted wire table with
   `circuitWitness`, and `KnowledgeStateFunction.weakenInput` replaces the image relation with the
-  circuit relation. Both keep the local bounds (`BoundedAtPrefixDraw.comap`,
-  `BoundedAtPrefixDraw.weakenInput`), and the extraction equation follows from
+  circuit relation. Both keep the local bounds (`BoundedAt.comap`,
+  `BoundedAt.weakenInput`), and the extraction equation follows from
   `KnowledgeStateFunction.extractAlong_comap` and `KnowledgeStateFunction.extractAlong_weakenInput`.
-  The straight-line theorems follow from `Plonk.nonAdaptiveKnowledgeSoundnessWith_of_extractAlong`.
+  The straight-line theorems follow from
+  `Plonk.nonAdaptiveKnowledgeSoundnessWithExtractor_of_extractAlong`.
 
 ## Main definitions
 
@@ -62,7 +63,7 @@ verifier projection drops prover updates.
 * `Plonk.plonk_circuit_extractAlong`: a locally bounded knowledge state function from the circuit
   relation whose extractor returns `circuitWitness ix x tr.1`.
 * `Plonk.plonk_circuit_rbrKnowledgeSoundness`: round-by-round knowledge soundness.
-* `Plonk.plonk_circuit_nonAdaptiveKnowledgeSoundnessWith`,
+* `Plonk.plonk_circuit_nonAdaptiveKnowledgeSoundnessWithExtractor`,
   `Plonk.plonk_circuit_nonAdaptiveKnowledgeSoundness`: knowledge soundness with error
   `(7N - 3) / |F|`, with the extractor `plonkCircuitExtractor ix`.
 
@@ -86,11 +87,18 @@ variable {F : Type} [Field F] [DecidableEq F] (ix : Index F)
 
 section Adapters
 
-/-- **The circuit relation** on the input claim `q = (x, ())` of the block: the public input `x`
+/-- **The circuit relation** is the set of pairs `((x, ()), z)` where the public input `x`
 and the private assignment `z` satisfy the circuit `ix.cs`. -/
-def circuitRelation (q : (Fin ix.ℓ → F) × OracleBundle.empty.Data)
-    (z : Fin (ix.m - ix.ℓ) → F) : Prop :=
-  Plonk.relation ix.cs ix.ℓ ix.hℓ q.1 z
+def circuitRelation :
+    Set (((Fin ix.ℓ → F) × OracleBundle.empty.Data) × (Fin (ix.m - ix.ℓ) → F)) :=
+  {q | Plonk.relation ix.cs ix.ℓ ix.hℓ q.1.1 q.2}
+
+omit [DecidableEq F] in
+/-- Membership in the circuit relation tests the assignment against the original circuit. -/
+@[simp] theorem mem_circuitRelation_iff (q : (Fin ix.ℓ → F) × OracleBundle.empty.Data)
+    (z : Fin (ix.m - ix.ℓ) → F) :
+    (q, z) ∈ circuitRelation ix ↔ Plonk.relation ix.cs ix.ℓ ix.hℓ q.1 z :=
+  Iff.rfl
 
 /-- **The honest prover's wire table**: the interpolated wire columns of the full assignment
 `(x, z)` of the circuit prepared with public input `x`. -/
@@ -109,7 +117,7 @@ variable {ix}
 prepared circuit `ix.prepared` and the public-input polynomial of `q.1`. -/
 theorem wireRelation_iff_inputRelation (q : (Fin ix.ℓ → F) × OracleBundle.empty.Data)
     (a : Wires ix) :
-    wireRelation ix q a ↔ Plonk.GrandProduct.InputRelation ix.ω ix.hω ix.prepared
+    (q, a) ∈ wireRelation ix ↔ Plonk.GrandProduct.InputRelation ix.ω ix.hω ix.prepared
       (Plonk.Assembly.publicInputPolynomial ix.domain q.1) a := by
   rw [Plonk.Assembly.inputRelation_iff_polynomialRelation, GrandProduct.wires_eq_toPoly]
   rfl
@@ -118,8 +126,8 @@ theorem wireRelation_iff_inputRelation (q : (Fin ix.ℓ → F) × OracleBundle.e
 `q.1`, the interpolated wire table `honestWireTable ix q.1 z` satisfies `wireRelation ix`
 (`Plonk.Assembly.inputRelation_honestWires`). -/
 theorem wireRelation_honestWireTable {q : (Fin ix.ℓ → F) × OracleBundle.empty.Data}
-    {z : Fin (ix.m - ix.ℓ) → F} (h : circuitRelation ix q z) :
-    wireRelation ix q (honestWireTable ix q.1 z) :=
+    {z : Fin (ix.m - ix.ℓ) → F} (h : (q, z) ∈ circuitRelation ix) :
+    (q, honestWireTable ix q.1 z) ∈ wireRelation ix :=
   (wireRelation_iff_inputRelation q _).2
     (Plonk.Assembly.inputRelation_honestWires ix.ω ix.hω ix.cs ix.hℓ q.1 z h)
 
@@ -127,8 +135,8 @@ theorem wireRelation_honestWireTable {q : (Fin ix.ℓ → F) × OracleBundle.emp
 decoded assignment `circuitWitness ix q.1 a` satisfies the circuit relation
 (`Plonk.Assembly.relation_circuitExtractor`). -/
 theorem circuitRelation_circuitWitness {q : (Fin ix.ℓ → F) × OracleBundle.empty.Data}
-    {a : Wires ix} (h : wireRelation ix q a) :
-    circuitRelation ix q (circuitWitness ix q.1 a) :=
+    {a : Wires ix} (h : (q, a) ∈ wireRelation ix) :
+    (q, circuitWitness ix q.1 a) ∈ circuitRelation ix :=
   Plonk.Assembly.relation_circuitExtractor ix.ω ix.hω ix.cs ix.hℓ q.1 a
     ((wireRelation_iff_inputRelation q a).1 h)
 
@@ -138,7 +146,7 @@ variable (ix)
 `wireRelation ix` exactly when it has a private assignment that satisfies the circuit
 (`circuitRelation_circuitWitness`, `wireRelation_honestWireTable`). -/
 theorem exists_wireRelation_iff (q : (Fin ix.ℓ → F) × OracleBundle.empty.Data) :
-    (∃ a, wireRelation ix q a) ↔ ∃ z, circuitRelation ix q z :=
+    (∃ a, (q, a) ∈ wireRelation ix) ↔ ∃ z, (q, z) ∈ circuitRelation ix :=
   ⟨fun ⟨_, h⟩ => ⟨_, circuitRelation_circuitWitness h⟩,
     fun ⟨_, h⟩ => ⟨_, wireRelation_honestWireTable h⟩⟩
 
@@ -161,7 +169,7 @@ circuit witness `circuitWitness ix x tr.1` from the wire table of round 1. It ig
 prover's output and draws no coins. -/
 def plonkCircuitExtractor :
     Extractor.OracleStraightLine (plonkProtocolSpec ix) ((Fin ix.ℓ → F) × OracleBundle.empty.Data)
-      (Fin (ix.m - ix.ℓ) → F) (fun _ => Unit) :=
+      (Fin (ix.m - ix.ℓ) → F) Unit :=
   fun stmt tr _ => OptionT.mk (pure (some (circuitWitness ix stmt.1 tr.1)))
 
 /-- **The verifier of the circuit reduction is the verifier of PLONK.** The verifier projection
@@ -187,8 +195,7 @@ The proof maps the circuit relation into `wireRelation ix` with `honestWireTable
 errors are those of `plonk_completeness`. -/
 theorem plonk_completeness_circuit :
     (oracleReduction (plonkCircuit ix)).completeness
-      (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
-      {q | circuitRelation ix q.1 q.2} Set.univ
+      (circuitRelation ix) Set.univ
       ((((3 * ix.N : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=
   OracleReduction.completeness_mono
     ((((plonk_completeOutside ix).precompose (fun stmt z => honestWireTable ix stmt.1 z))
@@ -200,15 +207,16 @@ omit [Fintype F] [SampleableType F] in
 /-- The input language of the circuit relation is the input language of `wireRelation ix`
 (`exists_wireRelation_iff`). -/
 private theorem circuitLanguage_eq :
-    {q | ∃ z, circuitRelation ix q z} = {q | ∃ a, wireRelation ix q a} :=
-  Set.ext fun q => (exists_wireRelation_iff ix q).symm
+    (circuitRelation ix).language = (wireRelation ix).language :=
+  Set.ext fun q => by
+    rw [Set.mem_language_iff, Set.mem_language_iff, exists_wireRelation_iff]
 
 /-- **Round-by-round soundness of PLONK for the circuit relation**, with the error
 `plonkError ix`, when `F` is finite and the challenges are uniform. From a public input with no
 satisfying private assignment, the verifier accepts only after a bad challenge. The theorem is
 `plonk_rbrSoundness` for the same verifier and the same input language. -/
 theorem plonk_circuit_rbrSoundness :
-    (oracleVerifier (plonkCircuit ix)).rbrSoundness {q | ∃ z, circuitRelation ix q z} Set.univ
+    (oracleVerifier (plonkCircuit ix)).rbrSoundness (circuitRelation ix).language Set.univ
       (plonkError ix) := by
   rw [oracleVerifier_plonkCircuit, circuitLanguage_eq]
   exact plonk_rbrSoundness ix
@@ -219,8 +227,7 @@ every prover makes the verifier accept with probability at most `(7N - 3) / |F|`
 `plonk_nonAdaptiveSoundness` for the same verifier and the same input language. -/
 theorem plonk_circuit_nonAdaptiveSoundness :
     (oracleVerifier (plonkCircuit ix)).nonAdaptiveSoundness
-      (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
-      {q | ∃ z, circuitRelation ix q z} Set.univ
+      (circuitRelation ix).language Set.univ
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) := by
   rw [oracleVerifier_plonkCircuit, circuitLanguage_eq]
   exact plonk_nonAdaptiveSoundness ix
@@ -236,23 +243,20 @@ extracted wire table with `circuitWitness`, and `weakenInput` replaces the image
 `wireRelation ix` under the decoding with the circuit relation (`circuitRelation_circuitWitness`).
 Both keep the states, the step maps and the local bounds. -/
 theorem plonk_circuit_extractAlong :
-    ∃ K : KnowledgeStateFunction oracleRoles (plonkProtocolSpec ix)
-        ((Fin ix.ℓ → F) × OracleBundle.empty.Data) (fun _ _ => Unit)
-        (fun _ => Fin (ix.m - ix.ℓ) → F) (circuitRelation ix)
-        (fun stmt tr _ => (oracleVerifier (plonkCircuit ix)).validAcceptance stmt tr
-          {out | out ∈ Set.univ}),
+    ∃ K : (oracleVerifier (plonkCircuit ix)).KnowledgeStateFunction
+        (WitOut := Unit) (circuitRelation ix) Set.univ,
       K.LocallyBounded ⟨uniformDraw (plonkProtocolSpec ix)⟩ (plonkError ix) ∧
       ∀ stmt tr, K.extractAlong stmt tr () = some (circuitWitness ix stmt.1 tr.1) := by
   obtain ⟨K, hK, hext⟩ := plonk_extractAlong ix
-  have hin : ∀ stmt z, (∃ a, wireRelation ix (id stmt) a ∧ circuitWitness ix stmt.1 a = z) →
-      circuitRelation ix stmt z := by
+  have hin : ∀ stmt z, (∃ a, (id stmt, a) ∈ wireRelation ix ∧ circuitWitness ix stmt.1 a = z) →
+      (stmt, z) ∈ circuitRelation ix := by
     rintro stmt _ ⟨a, ha, rfl⟩
     exact circuitRelation_circuitWitness ha
   refine ⟨(K.comap id (fun stmt a => circuitWitness ix stmt.1 a) (fun _ _ w => w)
     (validOutput' := fun stmt tr _ => (oracleVerifier (plonkCircuit ix)).validAcceptance stmt tr
-      {out | out ∈ Set.univ}) (fun _ _ _ h => h)).weakenInput hin,
+      Set.univ) (fun _ _ _ h => h)).weakenInput hin,
     fun stmt => (hK stmt).comap.weakenInput, fun stmt tr => ?_⟩
-  rw [KnowledgeStateFunction.extractAlong_weakenInput]
+  erw [KnowledgeStateFunction.extractAlong_weakenInput]
   refine (KnowledgeStateFunction.extractAlong_comap K _ stmt tr _).trans ?_
   exact congrArg (Option.map _) (hext stmt tr)
 
@@ -261,8 +265,7 @@ theorem plonk_circuit_extractAlong :
 extractor equation of `plonk_circuit_extractAlong`. -/
 theorem plonk_circuit_rbrKnowledgeSoundness :
     (oracleVerifier (plonkCircuit ix)).rbrKnowledgeSoundness (circuitRelation ix)
-      (fun _ _ out (_ : Unit) => out ∈ Set.univ)
-      (plonkError ix) := by
+      Set.univ.unitRelation (plonkError ix) := by
   obtain ⟨K, hK, -⟩ := plonk_circuit_extractAlong ix
   exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff _ _ _ _ _).mpr ⟨K, hK⟩
 
@@ -270,29 +273,29 @@ theorem plonk_circuit_rbrKnowledgeSoundness :
 `(7N - 3) / |F|`, when `F` is finite and the challenges are uniform (D20, section 6.5). For every
 prover and every public input, the probability that the verifier accepts but
 `plonkCircuitExtractor ix` does not return a satisfying private assignment is at most
-`(7N - 3) / |F|`. The proof applies `nonAdaptiveKnowledgeSoundnessWith_of_extractAlong` to the
-knowledge state function of `plonk_circuit_extractAlong`. -/
-theorem plonk_circuit_nonAdaptiveKnowledgeSoundnessWith :
-    (oracleVerifier (plonkCircuit ix)).nonAdaptiveKnowledgeSoundnessWith
-      (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
-      {q | circuitRelation ix q.1 q.2} plonkOutputRelation (plonkDecoder ix)
+`(7N - 3) / |F|`. The proof applies `nonAdaptiveKnowledgeSoundnessWithExtractor_of_extractAlong` to
+the knowledge state function of `plonk_circuit_extractAlong`. -/
+theorem plonk_circuit_nonAdaptiveKnowledgeSoundnessWithExtractor :
+    (oracleVerifier (plonkCircuit ix)).nonAdaptiveKnowledgeSoundnessWithExtractor
+      (circuitRelation ix) plonkOutputRelation
+      (Extractor.OutputDecoder.unit (ProverOut := fun _ => Unit))
       (plonkCircuitExtractor ix)
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) := by
   obtain ⟨K, hK, hext⟩ := plonk_circuit_extractAlong ix
-  exact nonAdaptiveKnowledgeSoundnessWith_of_extractAlong ix K hK
+  exact nonAdaptiveKnowledgeSoundnessWithExtractor_of_extractAlong ix K hK
     (fun stmt tr => circuitWitness ix stmt.1 tr.1) hext
 
 /-- **Knowledge soundness of PLONK for the circuit relation**, with error `(7N - 3) / |F|`, when
 `F` is finite and the challenges are uniform (D20, section 6.5). It forgets the extractor of
-`plonk_circuit_nonAdaptiveKnowledgeSoundnessWith`. -/
+`plonk_circuit_nonAdaptiveKnowledgeSoundnessWithExtractor`. -/
 theorem plonk_circuit_nonAdaptiveKnowledgeSoundness :
     (oracleVerifier (plonkCircuit ix)).nonAdaptiveKnowledgeSoundness
-      (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
-      {q | circuitRelation ix q.1 q.2} plonkOutputRelation (plonkDecoder ix)
+      (circuitRelation ix) plonkOutputRelation
+      (Extractor.OutputDecoder.unit (ProverOut := fun _ => Unit))
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=
   (OracleVerifier.nonAdaptiveKnowledgeSoundness_iff _ _ _ _ _ _).mpr
-    ⟨_, (OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_iff _ _ _ _ _ _ _).mp
-      (plonk_circuit_nonAdaptiveKnowledgeSoundnessWith ix)⟩
+    ⟨_, (OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff _ _ _ _ _ _ _).mp
+      (plonk_circuit_nonAdaptiveKnowledgeSoundnessWithExtractor ix)⟩
 
 end Security
 

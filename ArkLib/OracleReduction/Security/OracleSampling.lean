@@ -61,7 +61,7 @@ instance fintypeSRChallengeKeys {n : ℕ} {pSpec : ProtocolSpec n} {Statement : 
   letI : ∀ k : Fin (n + 1), Fintype (pSpec.MessagesUpTo k) := fun k => by
     letI : ∀ i : pSpec.MessageIdxUpTo k, Fintype (pSpec.MessageUpTo k i) :=
       fun i => (inferInstance :
-        Fintype (pSpec.Message ⟨i.1.castLE (by omega), i.property⟩))
+        Fintype (pSpec.Message ⟨i.val.castLE (by omega), i.property⟩))
     infer_instance
   dsimp only [ProtocolSpec.srVerifierMessageOracle, OracleInterface.toOracleSpec,
     ProtocolSpec.challengeOracleInterfaceSR, OracleSpec.toPFunctor, OracleInterface.Query]

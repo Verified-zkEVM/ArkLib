@@ -151,7 +151,7 @@ def outcome (coins : List ℕ) :=
 /-- info: ([#[1], #[1], #[10, 8]], #[0, 1], #[0, 10]) -/
 #guard_msgs in
 #eval let tr := (outcome [1, 4, 3, 5]).1
-  ((List.finRange 3).map fun c => (tr.1 c).1.val, tr.2.2.1.1.val, tr.2.2.2.2.1.1.val)
+  ((List.finRange 3).map fun c => (tr.1 c).val.val, tr.2.2.1.val.val, tr.2.2.2.2.1.val.val)
 
 /-! ### The decision program and its queries -/
 
@@ -208,7 +208,7 @@ result of the extractor. The extractors of PLONK draw no coins, and the empty li
 coin they might draw. -/
 def extractOnVerdict {W α : Type}
     (E : Extractor.OracleStraightLine (plonkProtocolSpec ix) ((Fin 1 → F) × OracleBundle.empty.Data)
-      W (fun _ => Unit))
+      W Unit)
     (tr : OracleTranscript (plonkProtocolSpec ix)) (verdict : Option α) : Option W :=
   match verdict with
   | none => none
@@ -216,7 +216,7 @@ def extractOnVerdict {W α : Type}
 
 /-- The coefficient arrays of the three wire polynomials of a wire table. -/
 def wireCoeffs (a : Wires ix) : List (Array F) :=
-  (List.finRange 3).map fun c => (a c).1.val
+  (List.finRange 3).map fun c => (a c).val.val
 
 -- On the accepted honest run, `plonkExtractor` returns the sent wire table `1`, `1`, `10 + 8X`,
 -- and `plonkCircuitExtractor` decodes the private assignment `x₁ = 2` from it: the output wire
@@ -325,24 +325,24 @@ def signZ : CPolynomial.DegreeLT K signIndex.N := signTranscript.2.2.1
 /-- info: ((1, 4), 1, 2, #[3, 11], 5, true, true) -/
 #guard_msgs in
 #eval let tr := signTranscript
-  (tr.2.1, tr.2.2.2.1, tr.2.2.2.2.2.1, signZ.1.val, signZ.1.eval (-1),
-    tr.2.2.2.2.1.1.val == #[12, 7, 2], (signOutcome [1, 4, 1, 2]).2.2.isSome)
+  (tr.2.1, tr.2.2.2.1, tr.2.2.2.2.2.1, signZ.val.val, signZ.val.eval (-1),
+    tr.2.2.2.2.1.val.val == #[12, 7, 2], (signOutcome [1, 4, 1, 2]).2.2.isSome)
 
 -- `plonkBatch` evaluates to `11` at `2`, and so does `t(2) · (2² - 1) = 8 · 3`.
 /-- info: (11, 8, 11) -/
 #guard_msgs in
 #eval let t := signTranscript.2.2.2.2.1
-  (((plonkBatch signIndex).poly ((Fin.elim0, (1, 4)), 1) (((), zeroWires), signZ)).1.eval 2,
-    t.1.eval 2, t.1.eval 2 * (2 ^ 2 - 1))
+  (((plonkBatch signIndex).poly ((Fin.elim0, (1, 4)), 1) (((), zeroWires), signZ)).val.eval 2,
+    t.val.eval 2, t.val.eval 2 * (2 ^ 2 - 1))
 
 -- The paper's permutation residual is `1` at `2` and the boundary term is `10`. A verifier with
 -- the legacy sign computes the batch `0 - 1 + 10 = 9`, which differs from `11`.
 /-- info: (1, 10, 9) -/
 #guard_msgs in
 #eval let a : Fin 3 → K := fun _ => 0
-  let perm := permValue signIndex 1 4 2 a (signZ.1.eval 2) (signZ.1.eval (12 * 2))
-  (perm, boundaryValue signIndex 2 (signZ.1.eval 2),
-    gateValue signIndex Fin.elim0 2 a - perm + boundaryValue signIndex 2 (signZ.1.eval 2))
+  let perm := permValue signIndex 1 4 2 a (signZ.val.eval 2) (signZ.val.eval (12 * 2))
+  (perm, boundaryValue signIndex 2 (signZ.val.eval 2),
+    gateValue signIndex Fin.elim0 2 a - perm + boundaryValue signIndex 2 (signZ.val.eval 2))
 
 -- The verifier rejects the honest quotient when the transcript carries `α = 2`: the batch is then
 -- `0 + 2 · 1 + 4 · 10 = 42 = 3`, not `11`.
@@ -394,14 +394,15 @@ run_cmd do
       ``Plonk.fingerprintBadEvents_bounded, ``Plonk.plonkAfterWitness_completeOutside,
       ``Plonk.plonk_completeOutside, ``Plonk.plonkBadEvents_bounded,
       ``Plonk.sum_plonkCompletenessError_le, ``Plonk.plonk_completeness,
-      ``Plonk.nonAdaptiveKnowledgeSoundnessWith_of_extractAlong,
-      ``Plonk.plonkDecoder_judgement_valid_iff,
-      ``Plonk.plonk_nonAdaptiveKnowledgeSoundnessWith, ``Plonk.plonk_nonAdaptiveKnowledgeSoundness,
+      ``Plonk.nonAdaptiveKnowledgeSoundnessWithExtractor_of_extractAlong,
+      ``Interactive.Extractor.OutputDecoder.unit_judgement_valid_univ_iff,
+      ``Plonk.plonk_nonAdaptiveKnowledgeSoundnessWithExtractor,
+      ``Plonk.plonk_nonAdaptiveKnowledgeSoundness,
       ``Plonk.exists_wireRelation_iff, ``Plonk.oracleVerifier_plonkCircuit,
       ``Plonk.plonk_completeness_circuit, ``Plonk.plonk_circuit_rbrSoundness,
       ``Plonk.plonk_circuit_nonAdaptiveSoundness, ``Plonk.plonk_circuit_extractAlong,
       ``Plonk.plonk_circuit_rbrKnowledgeSoundness,
-      ``Plonk.plonk_circuit_nonAdaptiveKnowledgeSoundnessWith,
+      ``Plonk.plonk_circuit_nonAdaptiveKnowledgeSoundnessWithExtractor,
       ``Plonk.plonk_circuit_nonAdaptiveKnowledgeSoundness] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

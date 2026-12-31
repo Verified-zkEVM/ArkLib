@@ -87,7 +87,7 @@ example {out : F × S.Stmt 0}
 `oracleVerifier_sumcheck`. -/
 example :
     (Choreo.oracleVerifier (S.sumcheck D 2 Bool)).nonAdaptiveSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (sumcheckProtocolSpec F 1 2)⟩) (S.language D 2)
+      (S.language D 2)
       (S.language D 0) ((2 : ℝ≥0∞) * (((1 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
   rw [S.oracleVerifier_sumcheck D 2 Bool]
   exact_mod_cast S.sumcheck_nonAdaptiveSoundness D 2
@@ -186,28 +186,28 @@ def runZeroCheckBlock (p : Input F 2 2) (τ : Fin 2 → F) : Bool :=
 /-- Perfect completeness of the loop with two rounds over plain Sum-check. -/
 example (oracle : StatefulOracle unifSpec
     (challengeSpec oracleRoles (sumcheckProtocolSpec F 1 2))) :
-    (Choreo.oracleReduction (S.sumcheck D 2)).completeness oracle
+    (Choreo.oracleReduction (S.sumcheck D 2)).completenessWithOracle oracle
       {q | q.1 ∈ S.language D 2} {q | q.1 ∈ S.language D 0} 0 :=
   S.sumcheck_completeness_top D 2 oracle
 
 /-- Soundness of the loop with two rounds over plain Sum-check, with error `2 * (1 / 17)`. -/
 example :
     (Choreo.oracleVerifier (S.sumcheck D 2)).nonAdaptiveSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (sumcheckProtocolSpec F 1 2)⟩) (S.language D 2)
+      (S.language D 2)
       (S.language D 0) ((2 : ℝ≥0∞) * (((1 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
   exact_mod_cast S.sumcheck_nonAdaptiveSoundness D 2
 
 /-- Round-by-round knowledge soundness of the loop with two rounds, with `Unit` witnesses. -/
 example :
     (Choreo.oracleVerifier (S.sumcheck D 2)).rbrKnowledgeSoundness
-      (fun c (_ : Unit) => c ∈ S.language D 2) (fun _ _ out (_ : Unit) => out ∈ S.language D 0)
+      (S.language D 2).unitRelation (S.language D 0).unitRelation
       (sumcheckRbrError F 1 2) :=
   S.sumcheck_rbrKnowledgeSoundness D 2
 
 /-- Perfect completeness of checked Sum-check with two rounds over plain Sum-check. -/
 example (oracle :
     StatefulOracle unifSpec (challengeSpec oracleRoles (checkedSumcheckProtocolSpec F 1 2))) :
-    (Choreo.oracleReduction (S.checkedSumcheck D E 2)).completeness oracle
+    (Choreo.oracleReduction (S.checkedSumcheck D E 2)).completenessWithOracle oracle
       {q | q.1 ∈ S.language D 2} Set.univ 0 :=
   S.checkedSumcheck_completeness D E 2 oracle
 
@@ -215,28 +215,31 @@ example (oracle :
 `2 * (1 / 17)`. -/
 example :
     (Choreo.oracleVerifier (S.checkedSumcheck D E 2)).nonAdaptiveSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (checkedSumcheckProtocolSpec F 1 2)⟩) (S.language D 2)
+      (S.language D 2)
       Set.univ ((2 : ℝ≥0∞) * (((1 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
   exact_mod_cast S.checkedSumcheck_nonAdaptiveSoundness D E 2
 
 /-- Round-by-round knowledge soundness of checked Sum-check with two rounds. -/
 example :
     (Choreo.oracleVerifier (S.checkedSumcheck D E 2)).rbrKnowledgeSoundness
-      (fun c (_ : Unit) => c ∈ S.language D 2) (fun _ _ out (_ : Unit) => out ∈ Set.univ)
+      (S.language D 2).unitRelation Set.univ.unitRelation
       (checkedSumcheckRbrError F 1 2) :=
   S.checkedSumcheck_rbrKnowledgeSoundness D E 2
 
 /-- Perfect completeness of the zero-check with two variables. -/
 example (oracle :
     StatefulOracle unifSpec (challengeSpec oracleRoles (zeroCheckProtocolSpec F 2 2))) :
-    (Choreo.oracleReduction (G.zeroCheck EG 2)).completeness oracle
+    (Choreo.oracleReduction (G.zeroCheck EG 2)).completenessWithOracle oracle
       {q | q.1 ∈ G.zeroCheckLanguage 2} Set.univ 0 :=
   G.zeroCheck_completeness EG 2 oracle
+
+/-- Naming the uniform sampler keeps the instance term small for both zero-check tests. -/
+instance : Choreo.HasUniformChallenges (zeroCheckProtocolSpec F 2 2) :=
+  inferInstance
 
 /-- Soundness of the zero-check with two variables, with error `2 / 17 + 2 * (3 / 17)`. -/
 example :
     (Choreo.oracleVerifier (G.zeroCheck EG 2)).nonAdaptiveSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (zeroCheckProtocolSpec F 2 2)⟩)
       (G.zeroCheckLanguage 2) Set.univ
       ((((2 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) +
         (2 : ℝ≥0∞) * (((3 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
@@ -271,16 +274,10 @@ example (g₀ g₁ : Sumcheck.Impl.Representation.Message F 3) :
       ((((3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) from rfl, ZMod.card]
   norm_num
 
-/-- The challenges of the zero-check with two variables are uniform. The instance term that
-instance search builds from the parts exceeds its size limit inside the `SampleableType` instances
-of the round-by-round security notions, and naming the instance keeps that term small. -/
-instance : Choreo.HasUniformChallenges (zeroCheckProtocolSpec F 2 2) :=
-  inferInstance
-
 /-- Round-by-round knowledge soundness of the zero-check with two variables. -/
 example :
     (Choreo.oracleVerifier (G.zeroCheck EG 2)).rbrKnowledgeSoundness
-      (fun c (_ : Unit) => c ∈ G.zeroCheckLanguage 2) (fun _ _ out (_ : Unit) => out ∈ Set.univ)
+      (G.zeroCheckLanguage 2).unitRelation Set.univ.unitRelation
       (zeroCheckRbrError F 2 2) :=
   G.zeroCheck_rbrKnowledgeSoundness EG 2
 

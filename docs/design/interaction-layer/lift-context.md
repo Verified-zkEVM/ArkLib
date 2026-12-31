@@ -155,10 +155,17 @@ parameter, so the plain and oracle transfers share them.
 | `ContextLens.IsComplete` | `proj_complete`: a valid outer input pair projects to a valid inner input pair. `lift_complete`: a compatible honest inner outcome lifts to an honest outer outcome. | completeness at the same error, so perfect completeness |
 | `ExtractorLens.IsKnowledgeSound` | `lift_knowledgeSound`: a valid inner input witness lifts to a valid outer one. `proj_knowledgeSound`: a compatible accepted outer output witness projects to a valid inner one, or every inner input witness lifts to a valid outer one. | round-by-round knowledge soundness |
 
-The round-by-round transfers are first proved for the generic predicates
-`Interactive.rbrSoundnessUsing` and `Interactive.rbrKnowledgeSoundnessPrefixDraw`, given a statement map and an
-implication between the leaf acceptance predicates. The plain and oracle forms then supply that
-implication from `validAcceptance_iff_support` and the lens condition.
+The plain transfers `Reduction.liftContext_completeness` and
+`Verifier.liftContext_nonAdaptiveSoundness` use the `WithOracle` forms with the same joint
+oracle on both sides. The plain round-by-round transfers keep `world` and `draw` fixed and
+require `[Nonempty world.State]`. Their leaf proofs use `Verifier.validAcceptance_liftContext`
+at `world.impl`. This lemma relates the `validAcceptanceWithImpl` predicates for any handler.
+
+The generic transfers for `Interactive.rbrSoundnessUsing` and
+`Interactive.rbrKnowledgeSoundnessUsing` preserve the draw and error at each challenge node.
+They require a statement map and an implication between the leaf acceptance predicates.
+The plain and oracle forms derive that implication from the lens condition and their
+acceptance lemmas.
 
 - The lifted state function is true on inputs in the outer language. On other inputs, its value
   is the inner state at the projected statement.

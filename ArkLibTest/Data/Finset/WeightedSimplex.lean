@@ -28,7 +28,7 @@ import, including at an index type other than `Fin`. The unused unit of budget b
 coordinate. -/
 example :
     ((natWeightedSimplexOneEquivExact (σ := Bool) 2)
-      ⟨fun b ↦ if b then 1 else 0, by decide⟩).1 none = 1 := by
+      ⟨fun b ↦ if b then 1 else 0, by decide⟩).val none = 1 := by
   decide
 
 /-- The bounded canonical `Finsupp` representation has the same count as the executable tuple

@@ -66,7 +66,7 @@ lemma sum_K_eq_card : ∑ α : F, K B i α = B.card := by
 /-- `K B i α` expressed as a sum of indicators over `B`. -/
 @[simp]
 lemma K_eq_sum {α : F} :
-    K B i α = ∑ x : B, if x.1 i = α then 1 else 0 := by
+    K B i α = ∑ x : B, if x.val i = α then 1 else 0 := by
   rw [sum_coe_sort B (fun x ↦ if x i = α then 1 else 0), sum_boole, Nat.cast_id, K, Fi]
   congr 1
   ext x
@@ -320,7 +320,8 @@ lemma hamming_dist_eq_sum {x y : Fin n → F} :
 omit [Fintype F] [DecidableEq F] in
 /-- `choose_2` of a code of size `≥ 2` is nonzero. -/
 lemma choose_2_card_ne_zero (h : 2 ≤ B.card) : choose_2 ↑B.card ≠ 0 := by
-  simp [choose_2, sub_eq_zero]; grind only [= Finset.card_empty]
+  have hcard : (2 : ℚ) ≤ B.card := by exact_mod_cast h
+  exact (div_pos (mul_pos (by linarith) (by linarith)) two_pos).ne'
 
 omit [Fintype F] in
 /-- The average distance `d` expressed as a double sum of coordinate disagreements. -/

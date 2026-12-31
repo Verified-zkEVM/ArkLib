@@ -46,13 +46,13 @@ their composition, state-restoration knowledge soundness, and measured extractio
 [execution design](../../design/03-adversarial-oracle-execution.md).
 
 The relative Sum-check (`Sumcheck.Relative.Summand.sumcheck`) has a soundness theorem for every
-prover, with error `k * deg / |R|`. It starts from a false claim with `k` variables left about a
-summand that the verifier sees through public statements and oracles, and it bounds the
-probability that the verifier outputs a true final claim (`sumcheck_nonAdaptiveSoundness`). The final claim
-is an output claim about virtual oracles, not an extra verifier query performed at the end;
-`checkedSumcheck` adds that query. `sumcheck_rbrSoundness` gives round-by-round error `deg / |R|`
-at every challenge, and `sumcheck_completeness` gives perfect completeness for every challenge
-oracle, stateful or stateless (`StatefulOracle`). `scripts/SumcheckRuntime.lean` runs the loop
+prover under fresh uniform challenges. From a false claim with `k` variables left,
+`sumcheck_nonAdaptiveSoundness` bounds the probability of a true final claim by
+`k * deg / |R|`. The verifier sees the summand through public statements and oracles.
+The final claim concerns virtual oracles. `checkedSumcheck` adds the final verifier query.
+`sumcheck_rbrSoundness` gives error `deg / |R|` at every challenge. `sumcheck_completeness`
+proves `OracleReduction.completenessWithOracle` with zero error for every challenge oracle,
+including stateful ones. `scripts/SumcheckRuntime.lean` runs the loop
 over `ZMod 17`; running it is not an efficiency claim. The claims carry no witness. These theorems
 therefore do not extract a hidden polynomial.
 
@@ -209,14 +209,17 @@ discrepancy with CY. It does not resolve the all-input knowledge definition. Als
 terminal law still executes a verifier from fresh initialization; a native effectful theorem
 must refer to the actual retained runtime state. The runtime results of
 [`CompositionSoundness`][runtime-soundness] (`Verifier.append_soundness_runtime`,
-`OracleVerifier.append_soundness_runtime`) follow the latter discipline. The native
-`validAcceptance` asks for positive acceptance probability from some ambient state, so the leaf
-obligations cover every state the run may retain.
+`OracleVerifier.append_soundness_runtime`) follow the latter discipline. For a plain verifier,
+`V.validAcceptance world stmt tr M` holds if the verifier can accept an output in `M` with
+positive probability from some state in `world.State`. The verifier uses `world.impl`, and the
+state need not lie in the support of `world.init`. The leaf obligations therefore cover every
+state that the run may retain.
 
 The pinned VCVio already provides [`RoundByRound.GameFamily`][vc-rbr] with context-dependent
 sampling, `IsBounded` and an event-probability characterization. The interaction layer's
-[round-by-round module][native-rbr] does not use it. It defines its own prefix draws
-(`PrefixDraw`, `sampleAt`) and bounds the local event at every fixed prefix.
+[round-by-round module][native-rbr] does not use it. It draws each challenge from a draw indexed
+by challenge nodes: `sampleAt` queries the draw at the node `spineChallenge` of the prefix. It
+bounds the local event at every fixed prefix.
 
 One state-law subtlety remains. The native `StateFunction.emptyTranscript` law requires only that a true
 root state implies the language, so the state may be true at the root

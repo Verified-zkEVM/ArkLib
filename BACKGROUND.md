@@ -1472,10 +1472,9 @@ $\varepsilon$ and every path has at most $k$ challenges. The knowledge theorem h
 premise, on the decoder that turns the extractor's witness into a terminal witness of the knowledge
 state function. Take any statement and transcript, any output that the verifier accepts from some
 world state, and any external witness that the output relation relates to that output. The
-decoder must succeed on that witness after `readWitness` converts it to the extractor's witness
-type, and must return a terminal witness that satisfies the terminal relation with that same
-output. The premise covers every such external witness, not only the witnesses that the prover's
-payload yields.
+decoder must succeed on that witness and return a terminal witness that satisfies the terminal
+relation with that same output. The premise covers every such external witness, including those
+that the prover's payload never yields.
 
 **Extractor efficiency is a separate obligation.** The core certificate names backward witness
 maps but imposes neither computability nor a cost bound. Cryptographic knowledge claims must attach

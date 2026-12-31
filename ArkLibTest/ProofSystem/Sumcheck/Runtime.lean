@@ -48,7 +48,6 @@ theorem false_not_mem : ((14, ()), quadratic) ∉ S.language D 2 := by
 runtime's instance, with error `2 · 2 / 17` for two rounds of degree `2` over `ZMod 17`. -/
 theorem nonAdaptiveSoundness :
     (Choreo.oracleVerifier (S.sumcheck D 2)).nonAdaptiveSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (sumcheckProtocolSpec F 2 2)⟩)
       (S.language D 2) (S.language D 0)
       ((2 : ℝ≥0∞) * (((2 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
   exact_mod_cast S.sumcheck_nonAdaptiveSoundness D 2

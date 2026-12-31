@@ -264,7 +264,8 @@ oracle: the reduction of the final check is complete with error `0`
 theorem finalCheck_completeness {W : Type}
     (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles OracleProtocolSpec.done)) :
-    (oracleReduction (E.finalCheck W)).completeness oracle (S.relation D inv 0) Set.univ 0 :=
+    (oracleReduction (E.finalCheck W)).completenessWithOracle
+      oracle (S.relation D inv 0) Set.univ 0 :=
   (E.finalCheck_perfectlyComplete D inv).completeness oracle
 
 /-- The challenge sampler of a stage with no moves, `OracleProtocolSpec.done`, which has no
@@ -277,7 +278,7 @@ def finalCheckDraw :
 /-- **Round-by-round soundness of the final check** with error `0`. The stage has no challenges,
 and its check `"final"` fails on every final claim outside `S.language D 0`. -/
 theorem finalCheck_rbrSoundnessUsing :
-    (oracleVerifier E.finalCheck).rbrSoundnessUsing (S.language D 0) Set.univ ⟨finalCheckDraw⟩
+    (oracleVerifier E.finalCheck).rbrSoundnessUsing ⟨finalCheckDraw⟩ (S.language D 0) Set.univ
       (fun _ => 0) := by
   refine RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing _ _ _ _ _ fun ⟨⟨t, x⟩, o⟩ hfalse => ?_
   refine .done fun _ hacc => hfalse ?_
@@ -287,7 +288,7 @@ theorem finalCheck_rbrSoundnessUsing :
 /-- **Soundness of the final check** with error `0`: on every final claim outside
 `S.language D 0`, every prover makes the verifier accept with probability `0`. -/
 theorem finalCheck_nonAdaptiveSoundness :
-    (oracleVerifier E.finalCheck).nonAdaptiveSoundness (.ofStateless ⟨finalCheckDraw⟩)
+    (oracleVerifier E.finalCheck).nonAdaptiveSoundnessUsing ⟨finalCheckDraw⟩
       (S.language D 0) Set.univ 0 := by
   simpa using OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform (k := 0) (e := 0)
     (E.finalCheck_rbrSoundnessUsing D) (fun _ => le_rfl) fun path => by
