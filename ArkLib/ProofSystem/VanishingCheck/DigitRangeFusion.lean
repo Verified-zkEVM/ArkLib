@@ -27,13 +27,16 @@ The verifier computes the public weights by multilinear extension (MLE).
   just the incoming point. `input_of_sums` separates the two coefficients from
   certified sums at this point.
 * `combined` runs the range tree and `fused` on the same table. For any fixed
-  table outside `combinedInput`, `pr_combined_valid_le` bounds the probability
+  table outside `combinedInput`, `combined_nonAdaptiveSoundness` bounds the probability
   of passing the checks and leaving a true evaluation claim. If a binary digit
   fails, the last range stage already supplies the random point needed to test
   the masked residual. Its cost of one per coordinate fits in the range budget.
   Otherwise we use the range and row bound.
 * `binary_of_vanishes` proves interpolation for a supplied nested challenge tree.
-  The probability bounds concern ordinary soundness. Constructing the tree,
+* `perfectlyComplete`, `exists_rbrSoundness` and `nonAdaptiveSoundness` state completeness
+  and soundness of `fused` in ArkLib's standard notions, and `combined_perfectlyComplete`
+  and `combined_nonAdaptiveSoundness` do so for `combined`. These are ordinary soundness
+  statements: no theorem in this file extracts a witness. Constructing the tree,
   extracting a witness, deriving the public row, fusing norm checks and opening
   the final claim against a commitment are outside this file.
 
@@ -517,41 +520,32 @@ private theorem fused_bound [Fintype F] [SampleableType F]
     by unfold numerator; omega] at h
   exact h
 
-/-- Each challenge costs at most three over the field size. The sum along any path is at most
-`numerator I` divided by the field size. -/
+/-- Round-by-round soundness for `fused`. Each challenge costs at most three over the field
+size, and the sum along any path is at most `numerator I` over the field size. -/
 theorem exists_rbrSoundness [Fintype F] [SampleableType F] :
-    Bound F (fused m I V) (input m I V) (output F k) (numerator I) 3 :=
+    ∃ e, (Choreo.oracleVerifier (fused m I V)).rbrSoundness (input m I V) (output F k) e ∧
+      (∀ c, e c ≤ ((3 : ℕ) : ℝ≥0∞) / Fintype.card F) ∧
+      ∀ path, ∑ c ∈ challengeNodesOn oracleRoles (fusedProtocolSpec F I) path, e c ≤
+        (numerator I : ℝ≥0∞) / Fintype.card F :=
   fused_bound m I V (Set.Subset.refl _)
 
 omit [Field F] [DecidableEq F] in
-private theorem pr_of_bound {X Y : Type} {B : OracleBundle} {p : OracleProtocolSpec}
-    [Choreo.HasUniformChallenges p] [Fintype F] {s : Choreo.OracleScript X B Y B p}
-    {L : Set (X × B.Data)} {M : Set (Y × B.Data)} {a j : ℕ}
-    (hs : Bound F s L M a j) {c : X} {w : B.Data} (h : (c, w) ∉ L)
-    {P : OracleTranscript p → Type} (prover : OracleProverStrategy unifSpec _ P) :
-    let verifier := Choreo.oracleVerifier s
-    let oracle := StatefulOracle.fresh (challengeSpec oracleRoles p)
-    Pr{let ⟨_, _, decision⟩ ← oracle.experiment (verifier.run c w prover)}[
-      ∃ out, decision = some out ∧ out ∈ M] ≤ (a : ℝ≥0∞) / Fintype.card F := by
-  intro verifier oracle
+/-- A `Bound` gives ordinary soundness with the path numerator over the field size. -/
+private theorem nonAdaptiveSoundness_of_bound {X Y : Type} {B : OracleBundle}
+    {p : OracleProtocolSpec} [Choreo.HasUniformChallenges p] [Fintype F]
+    {s : Choreo.OracleScript X B Y B p} {L : Set (X × B.Data)} {M : Set (Y × B.Data)}
+    {a j : ℕ} (hs : Bound F s L M a j) :
+    (Choreo.oracleVerifier s).nonAdaptiveSoundness L M ((a : ℝ≥0∞) / Fintype.card F) := by
   obtain ⟨e, he, _, hp⟩ := hs
-  let : MeasurableSpace (Outcome oracleRoles p P (OracleVerifier.Output Y B)) := ⊤
-  rw [prEvent_eq_evalDist_of_discrete]
-  exact (verifier.nonAdaptiveSoundness_iff oracle _ _ _).mp
-    (Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le he hp) P (c, w) h prover
+  exact Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le he hp
 
-/-- For a false input and any prover, bound the probability of passing every check and leaving
-a true witness evaluation. -/
-theorem pr_valid_le [Fintype F] [SampleableType F] (c : Claim F k) (w : Cube k → F)
-    (h : (c, w) ∉ input m I V)
-    {P : OracleTranscript (fusedProtocolSpec F I) → Type}
-    (prover : OracleProverStrategy unifSpec _ P) :
-    let verifier := Choreo.oracleVerifier (fused m I V)
-    let oracle := StatefulOracle.fresh (challengeSpec oracleRoles (fusedProtocolSpec F I))
-    Pr{let ⟨_, _, decision⟩ ← oracle.experiment (verifier.run c w prover)}[
-      ∃ out, decision = some out ∧ out ∈ output F k] ≤
-        (numerator I : ℝ≥0∞) / Fintype.card F := by
-  exact pr_of_bound (exists_rbrSoundness m I V) h prover
+/-- Ordinary soundness for a claim and table fixed before the first challenge. For a false input
+and any prover, the verifier passes every check with a true witness evaluation with probability
+at most `numerator I / |F|`. -/
+theorem nonAdaptiveSoundness [Fintype F] [SampleableType F] :
+    (Choreo.oracleVerifier (fused m I V)).nonAdaptiveSoundness (input m I V) (output F k)
+      ((numerator I : ℝ≥0∞) / Fintype.card F) :=
+  nonAdaptiveSoundness_of_bound (fused_bound m I V (Set.Subset.refl _))
 
 private theorem rounds_keeps : Keeps (rounds m I) := by
   intro x w tr
@@ -840,25 +834,26 @@ private theorem support_bound (b : Base) [Fintype F] [SampleableType F] :
     Bound F (combined m I V b) (supported I F) (output F k) (k + numerator I) 3 := by
   exact (binary_from_range I b).bind (fused_bound m I V fun _ hp ↦ hp.2.1)
 
-/-- Fix a table that violates a digit, row or binary constraint. The sum of the range and
-fusion numerators divided by the field size bounds the probability of passing both protocols
-with a true output. -/
-theorem pr_combined_valid_le (b : Base) [Fintype F] [SampleableType F] (w : Cube k → F)
-    (h : ((), w) ∉ combinedInput m I V b)
-    {P : OracleTranscript (combinedProtocolSpec F I b) → Type}
-    (prover : OracleProverStrategy unifSpec _ P) :
-    let verifier := Choreo.oracleVerifier (combined m I V b)
-    let oracle := StatefulOracle.fresh (challengeSpec oracleRoles (combinedProtocolSpec F I b))
-    Pr{let ⟨_, _, decision⟩ ← oracle.experiment (verifier.run () w prover)}[
-      ∃ out, decision = some out ∧ out ∈ output F k] ≤
-        ((Reduction.numerator k b + numerator I : ℕ) : ℝ≥0∞) / Fintype.card F := by
+/-- Ordinary soundness for a table fixed before the first challenge. For a table that violates
+a digit, row or binary constraint and any prover, the verifier passes both protocols with a true
+witness evaluation with probability at most the sum of the range and fusion numerators over the
+field size. The binary test reuses the last range point, so the proof splits on whether the
+binary constraint holds. This file states no round-by-round bound for `combined`. -/
+theorem combined_nonAdaptiveSoundness (b : Base) [Fintype F] [SampleableType F] :
+    (Choreo.oracleVerifier (combined m I V b)).nonAdaptiveSoundness (combinedInput m I V b)
+      (output F k) (((Reduction.numerator k b + numerator I : ℕ) : ℝ≥0∞) / Fintype.card F) := by
+  refine (OracleVerifier.nonAdaptiveSoundness_iff _ _ _ _ _).mpr ?_
+  intro P x hx prover
+  obtain ⟨⟨⟩, w⟩ := x
   by_cases hb : ((), w) ∈ supported I F
-  · exact pr_of_bound (range_row_bound m I V b) (c := ()) (w := w)
-      (fun hw ↦ h ⟨hw.1, hw.2, hb⟩) prover
+  · exact (OracleVerifier.nonAdaptiveSoundness_iff _ _ _ _ _).mp
+      (nonAdaptiveSoundness_of_bound (range_row_bound m I V b)) P ((), w)
+      (fun hw ↦ hx ⟨hw.1, hw.2, hb⟩) prover
   have hk : k + numerator I ≤ Reduction.numerator k b + numerator I := by
     unfold Reduction.numerator
     omega
-  exact (pr_of_bound (support_bound m I V b) hb prover).trans
+  exact ((OracleVerifier.nonAdaptiveSoundness_iff _ _ _ _ _).mp
+    (nonAdaptiveSoundness_of_bound (support_bound m I V b)) P ((), w) hb prover).trans
     (ENNReal.div_le_div_right (Nat.cast_le.mpr hk) _)
 
 end VanishingCheck.DigitRange.Fusion

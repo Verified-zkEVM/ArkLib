@@ -227,11 +227,11 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   supplied tree with at least two distinct siblings per coordinate.
   The verifier skips the binary challenge for empty support. Each cubic round
   omits the linear coefficient. The last scalar claims an evaluation of the
-  original witness. For the fused step alone, `pr_valid_le` tests the binary
-  residual only at the incoming point. Its numerator is `3k + 1` for empty
+  original witness. For the fused step alone, `nonAdaptiveSoundness` tests the
+  binary residual only at the incoming point. Its numerator is `3k + 1` for empty
   support and `3k + 2` otherwise.
-  `combined_perfectlyComplete` and `pr_combined_valid_le` cover the range tree
-  followed by fusion. Fix a table that violates a range, row or binary constraint.
+  `combined_perfectlyComplete` and `combined_nonAdaptiveSoundness` cover the range
+  tree followed by fusion, in ArkLib's standard notions. Fix a table that violates a range, row or binary constraint.
   The sum of the two numerators divided by the field size bounds the probability
   of acceptance with a true output. As in the proof of Lemma 10.42 (p. 98),
   the binary check reuses the last range point. If a selected digit is nonbinary,

@@ -43,11 +43,11 @@ info: 'VanishingCheck.DigitRange.Fusion.exists_rbrSoundness' depends on axioms:
 #print axioms VanishingCheck.DigitRange.Fusion.exists_rbrSoundness
 
 /--
-info: 'VanishingCheck.DigitRange.Fusion.pr_combined_valid_le' depends on axioms:
+info: 'VanishingCheck.DigitRange.Fusion.combined_nonAdaptiveSoundness' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms VanishingCheck.DigitRange.Fusion.pr_combined_valid_le
+#print axioms VanishingCheck.DigitRange.Fusion.combined_nonAdaptiveSoundness
 
 /--
 info: 'VanishingCheck.DigitRange.Fusion.combined_perfectlyComplete' depends on axioms:
@@ -170,11 +170,16 @@ example {P : OracleTranscript (combinedProtocolSpec E mask .b16) → Type}
       (challengeSpec oracleRoles (combinedProtocolSpec E mask .b16))
     Pr{let ⟨_, _, decision⟩ ← oracle.experiment (verifier.run () (fun _ ↦ 1) prover)}[
       ∃ out, decision = some out ∧ out ∈ output E 1] ≤ (13 : ℝ≥0∞) / 97 := by
+  intro verifier oracle
   have bad : ((), (fun _ ↦ 1)) ∉ combinedInput m mask 7 .b16 := by
     intro h
     have hx := h.2.2 (fun _ ↦ 0) (Finset.mem_singleton_self _)
     exact absurd hx (by decide)
-  refine (pr_combined_valid_le m mask 7 .b16 (fun _ ↦ 1) bad prover).trans_eq ?_
+  let : MeasurableSpace (Outcome oracleRoles (combinedProtocolSpec E mask .b16) P
+      (OracleVerifier.Output (Claim E 1) (Reduction.table E 1))) := ⊤
+  rw [prEvent_eq_evalDist_of_discrete]
+  refine ((verifier.nonAdaptiveSoundness_iff oracle _ _ _).mp
+    (combined_nonAdaptiveSoundness m mask 7 .b16) P ((), fun _ ↦ 1) bad prover).trans_eq ?_
   change ((13 : ℕ) : ℝ≥0∞) / Fintype.card E = 13 / 97
   rw [ZMod.card]
   norm_num
