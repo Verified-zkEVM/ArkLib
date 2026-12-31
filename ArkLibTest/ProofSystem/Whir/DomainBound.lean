@@ -5,7 +5,6 @@ Authors: Julian Sutherland
 -/
 
 import ArkLib.ProofSystem.Whir.Spec.Interaction.Protocol
-import ArkLib.ProofSystem.Whir.Spec.Legacy.Reduction
 
 /-!
 # WHIR: the evaluation domains
@@ -42,9 +41,3 @@ example {num_vars log_order degZ degX : ℕ} [NeZero degZ] [NeZero degX]
     (params : FoldingParams num_vars) (domain : Domain.SmoothCosetFftDomain log_order F)
     (h : num_vars ≤ log_order) :=
   whir (degZ := degZ) (degX := degX) params (Domains.ofSubdomains params domain h)
-
-noncomputable example {ι : Type} (oSpec : OracleSpec ι) [SampleableType F] [Inhabited F]
-    {degZ degX : ℕ} [NeZero degZ] [NeZero degX]
-    (domain : Domain.SmoothCosetFftDomain 4 F) (domain' : Domain.SmoothCosetFftDomain 3 F)
-    (t : ℕ) :=
-  foldReduction (degZ := degZ) (degX := degX) oSpec domain domain' 3 2 t (by decide)
