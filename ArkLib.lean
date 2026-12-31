@@ -705,6 +705,7 @@ public import ArkLib.Data.Lattices.CyclotomicRing.NormBounds.Basic
 public import ArkLib.Data.Lattices.CyclotomicRing.NormBounds.LsCore
 public import ArkLib.Data.Lattices.CyclotomicRing.NormBounds.LyubashevskySeiler
 public import ArkLib.Data.Lattices.CyclotomicRing.NormBounds.MicciancioYoung
+public import ArkLib.Data.Lattices.CyclotomicRing.NormBounds.MultiplicationNorm
 public import ArkLib.Data.Lattices.CyclotomicRing.Norms
 public import ArkLib.Data.Lattices.CyclotomicRing.PowTwo
 public import ArkLib.Data.Lattices.CyclotomicRing.QuotientLift
@@ -724,6 +725,7 @@ public import ArkLib.Data.Lattices.CyclotomicRing.Subfield.NormBound
 public import ArkLib.Data.Lattices.CyclotomicRing.Subfield.Packing
 public import ArkLib.Data.Lattices.CyclotomicRing.Subfield.TraceInnerProduct
 public import ArkLib.Data.Lattices.CyclotomicRing.Subfield.TraceVanishing
+public import ArkLib.Data.Lattices.CyclotomicRing.SubringEmbedding
 public import ArkLib.Data.Lattices.ModuleSIS
 public import ArkLib.Data.Lattices.Vectors
 public import ArkLib.Data.List.NetMult
@@ -1761,7 +1763,6 @@ public import ArkLib.ToMathlib.RingTheory.Polynomial.GenericZeroPattern
 public import ArkLib.ToMathlib.RingTheory.PowerSeries.SimpleRoot
 public import ArkLib.ToMathlib.RingTheory.Radical.Representative
 public import ArkLib.ToMathlib.Set.Finite
-public import ArkLib.ToVCVio.AcceptedScan
 public import ArkLib.ToVCVio.PairingDLog
 public import ArkLib.ToVCVio.QueryBound
 

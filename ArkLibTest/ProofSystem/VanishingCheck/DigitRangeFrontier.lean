@@ -48,11 +48,11 @@ info: 'VanishingCheck.DigitRange.Frontier.transition_rbrKnowledgeSoundness' depe
 #print axioms VanishingCheck.DigitRange.Frontier.transition_rbrKnowledgeSoundness
 
 /--
-info: 'VanishingCheck.DigitRange.Frontier.pr_transition_valid_le' depends on axioms:
+info: 'VanishingCheck.DigitRange.Frontier.transition_nonAdaptiveSoundness' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms VanishingCheck.DigitRange.Frontier.pr_transition_valid_le
+#print axioms VanishingCheck.DigitRange.Frontier.transition_nonAdaptiveSoundness
 
 namespace DigitRangeFrontierTest
 
@@ -264,11 +264,16 @@ example {P : OracleTranscript (transitionProtocolSpec F 2 1) → Type}
     Pr{let ⟨_, _, decision⟩ ← oracle.experiment (V.run (1, ![3]) zeros prover)}[
       ∃ out, decision = some out ∧ out ∈ (products F 2).eqFactored.language 0] ≤
       (5 : ℝ≥0∞) / 17 := by
+  intro V oracle
   have h : (((1 : F), ![3]), zeros) ∉ language 2 ![1] 1 := by
     change combine 2 ![(1 : F)] (values ![3] zeros) ≠ 1
     simp [combine, values, zeros]
-  have bound := pr_transition_valid_le 2 ![(1 : F)] 1 ![3] zeros h prover
-  refine bound.trans_eq ?_
+  let S := (products F 2).eqFactored
+  let : MeasurableSpace (Outcome oracleRoles (transitionProtocolSpec F 2 1) P
+      (OracleVerifier.Output (F × S.Stmt 0) (S.Oracle 0))) := ⊤
+  rw [prEvent_eq_evalDist_of_discrete]
+  refine ((V.nonAdaptiveSoundness_iff oracle _ _ _).mp
+    (transition_nonAdaptiveSoundness 2 ![(1 : F)] 1) P ((1, ![3]), zeros) h prover).trans_eq ?_
   change ((5 : ℕ) : ℝ≥0∞) / Fintype.card F = 5 / 17
   norm_num [F, ZMod.card]
 
