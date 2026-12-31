@@ -406,7 +406,8 @@ home_page/            site assets and assembled website root
   and the probability bounds of the rounds (`SumcheckRound`, `Soundness`). `Spec/Interaction/` has
   the computable scripts on CompPoly carriers (`Carrier`, `Rounds`, `Protocol`), their languages
   and relations (`Languages`, `Honest` and the `Carrier*` files), round-by-round soundness
-  (`Soundness.lean`) and perfect completeness (`Completeness.lean`).
+  (`Soundness.lean`) and perfect completeness (`Completeness.lean`). `SmallDistance.lean`
+  discharges the hypotheses of soundness below the distance `1 / |L|`.
 
 - `ArkLib.lean` is a generated umbrella import file, not a hand-maintained module index.
 - `DuplexSponge/Defs.lean` defines the legacy proof payload and imports the shared sponge

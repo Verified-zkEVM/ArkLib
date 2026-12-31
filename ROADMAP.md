@@ -170,7 +170,8 @@ entry says so, the specification is not claimed to be executable.
   domains. The script `Whir.Spec.whir` is computable on CompPoly carriers. Round-by-round
   soundness (`Whir.Spec.whir_rbrSoundness`, Theorem 5.2) and perfect completeness
   (`Whir.Spec.whir_perfectlyComplete`) are proved. The list sizes and the mutual correlated
-  agreement errors are hypotheses.
+  agreement errors are hypotheses. They are discharged only below the distance `1 / |L|`
+  (`Whir.Spec.whir_rbrSoundness_of_mul_card_lt_one`).
 
 ### Framework
 

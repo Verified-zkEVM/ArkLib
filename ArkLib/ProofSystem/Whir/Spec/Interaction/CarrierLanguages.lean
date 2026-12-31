@@ -54,6 +54,19 @@ def cLanguage (domain : Domain.SmoothCosetFftDomain logOrder F) (δ : ℝ≥0) :
     Set (CStatement F numVars degZ degX × (wordSlot F logOrder).bundle.Data) :=
   {x | (x.1.toSpec, x.2) ∈ language domain δ}
 
+/-- Before the first sumcheck round the round language is the language: no challenge has been
+sent, so the word and the weight are unfolded. -/
+theorem mem_cRoundLanguage_zero_iff (domain : Domain.SmoothCosetFftDomain logOrder F) (δ : ℝ≥0)
+    (statement : CStatement F numVars degZ degX) (α : Fin 0 → F)
+    (f : (wordSlot F logOrder).bundle.Data) :
+    ((statement, α), f) ∈ cRoundLanguage domain δ 0 ↔ (statement, f) ∈ cLanguage domain δ := by
+  obtain rfl : α = Fin.elim0 := Subsingleton.elim _ _
+  simp only [cRoundLanguage, cLanguage, roundLanguage, language, Set.mem_ofPred_eq, roundWord,
+    roundChallenges, roundStatement, claimWord, claimStatement,
+    ProximityGap.iteratedFoldWord_zero, Utils.foldWeight_elim0,
+    Domain.CosetFftDomain.subdomain_zero_eq_self]
+  exact Iff.rfl
+
 section Challenges
 
 variable [Fintype F] [SampleableType F]

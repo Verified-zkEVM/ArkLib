@@ -1573,6 +1573,7 @@ public import ArkLib.ProofSystem.Whir.Spec.Interaction.Honest
 public import ArkLib.ProofSystem.Whir.Spec.Interaction.Languages
 public import ArkLib.ProofSystem.Whir.Spec.Interaction.Protocol
 public import ArkLib.ProofSystem.Whir.Spec.Interaction.Rounds
+public import ArkLib.ProofSystem.Whir.Spec.Interaction.SmallDistance
 public import ArkLib.ProofSystem.Whir.Spec.Interaction.Soundness
 public import ArkLib.ProofSystem.Whir.Spec.RoundTypes
 public import ArkLib.ProofSystem.Whir.Spec.Soundness

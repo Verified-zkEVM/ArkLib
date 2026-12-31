@@ -89,6 +89,31 @@ Differences from Theorem 5.2:
   preimages, under the map `toSpec` to Mathlib polynomials, of those of the specification, and
   `toSpec` is surjective.
 - Round-by-round knowledge soundness is not stated.
+- The input language of `whir_rbrSoundness` is the round language before the first sumcheck round,
+  on claims with an empty vector of challenges. `mem_cRoundLanguage_zero_iff` shows that it is the
+  language of the constrained code.
+
+### Statement checks
+
+- **Hypotheses.** `whir_rbrSoundness` asks for list decodability, the mutual correlated agreement
+  error and the rate bound at the iterations `i ≤ M` and the fold levels `j < kᵢ`, the levels that
+  the protocol uses. `Whir.Spec.whir_rbrSoundness_of_mul_card_lt_one` discharges all of them when
+  each distance is positive and below `1 / |Lᵢ|` and each code has rate at most `1 / 2`, with list
+  size `1` and the error `2 ^ (log |Lᵢ| - 1) / |F|` from the unique-decoding bound of [BCIKS20].
+  `ArkLibTest/ProofSystem/Whir/SmallDistance.lean` instantiates it over `ZMod 97`.
+- **Output relation.** It is `Set.univ`. WHIR ends with the final queries, which accept or reject
+  and output no claim.
+- **Rejection.** In `ArkLibTest/ProofSystem/Whir/Computable.lean` the verifier rejects a false
+  target, and the final check fails on a word changed at a queried position.
+- **Degenerate cases.** The distance to an empty constrained code is `⊤`, so a claim whose
+  constraint no codeword satisfies is outside the language.
+- **Error bound.** On the instance over `ZMod 97` every round-by-round error is below one
+  (`whirError_lt_one`): `11 / 97` at a sumcheck round, `1 / 97` at the out-of-domain sample,
+  `(31 / 32)² + 3 / 97` at the shift queries and `(31 / 32)²` at the final queries. Below
+  `1 / |L|` a word is close to a codeword only when it is one, so this regime tests no proximity
+  gap. No instance is formalized at larger distances.
+- **Trivial proofs.** `trivial`, `simp`, `decide` and `aesop` do not prove `whir_rbrSoundness` or
+  `whir_perfectlyComplete`, and `exact?` finds only the theorems themselves.
 
 ## Version Notes
 
