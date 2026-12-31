@@ -192,8 +192,10 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   `validAcceptance_transition_iff` gives the equations for the new transcript.
   If another product level follows, `validAcceptance_transition_iff_mem` identifies
   its input using the weights determined by the previous seed.
-  For a fixed false input, `pr_transition_valid_le` bounds the probability of
-  acceptance with a true output by `(n - 1 + 4k) / |F|`. For nonempty batches the
+  `transition_perfectlyComplete`, `transition_rbrSoundness` and
+  `transition_nonAdaptiveSoundness` state completeness and soundness in ArkLib's
+  standard notions. For a fixed false input, the verifier accepts with a true output
+  with probability at most `(n - 1 + 4k) / |F|`. For nonempty batches the
   seed costs `(n - 1) / |F|`, the frontier term in (187). The next `k` unfused
   rounds cost at most `4k / |F|` for ordinary soundness. The knowledge theorem
   uses a `Unit` witness for the oracle claims. It supplies no extractor for the
