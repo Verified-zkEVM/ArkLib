@@ -279,7 +279,9 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 - The digit range reduction leaves one evaluation claim to check against the
   committed witness. Norm fusion and the interactive knowledge bound of
   Lemma 10.37 remain open. Equation (187) adds one per coordinate of each
-  Sum-check to the ordinary soundness numerator.
+  Sum-check to that stage’s ordinary soundness numerator. It excludes the
+  initial range point `τ₀`. Equation (189) charges `k / |F|` for `τ₀` separately.
+  `Reduction.numerator` already includes the `k` for this draw.
 - The knowledge error and expected tree size of Corollary 10.11 and Lemma 10.14 (i) as statements
   about an extractor. The tree finder of a layout exists (`Layout.isTreeFinder_treeFinder`, with
   error `Layout.error` and cost `Layout.arity`). Three pieces remain: a finder over every block of
