@@ -20,6 +20,10 @@ to the challenge oracle.
 the fixed-input bounds gives `soundness_of_randomInput` and `knowledgeSoundness_of_randomInput`
 with the original error. The latter uses the same decoder and extractor on every branch.
 
+## References
+
+* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024]
+
 Parts of this file were produced with Claude (Anthropic) and Codex (OpenAI).
 -/
 

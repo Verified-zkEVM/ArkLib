@@ -22,6 +22,10 @@ Only the queries on the resulting path have to be present.
 * `checkedReplay_eq_some_iff` exposes the log that passed a caller-supplied check. This lets
   a verifier compare the submitted domain with the observed queries [ChiesaYogev2024, §24].
 
+## References
+
+* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024]
+
 Parts of this file were produced with Claude (Anthropic) and Codex (OpenAI).
 -/
 

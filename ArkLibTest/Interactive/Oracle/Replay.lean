@@ -18,7 +18,12 @@ repeats the first read. The examples distinguish an incomplete replay from a rej
 the check on surplus answers from [ChiesaYogev2024, §24]. Runtime checks use the counter
 and function oracles from the security tests to track the prover state across a challenge
 and across input selection. We also specialize bounded adaptive soundness to the even-number
-verifier.
+verifier. A two-message run checks the cuts in the prover log, and a zero-query prover
+shows how a valid decoded output can still lead to failed extraction at budget zero.
+
+## References
+
+* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024]
 
 Parts of this file were produced with Claude (Anthropic) and Codex (OpenAI).
 -/
@@ -96,6 +101,16 @@ example : checked false (some true) (some true) = none := by decide
 example : verifier.replay () view () (answers true none (some true)) =
     some (verifier.verifyWith () view ((), (fun _ => true), (fun bit => bit), ())) := rfl
 
+private abbrev inputWord := OracleBundle.of (Bool → Bool) OracleInterface.instFunction
+
+private def mixedLog : QueryLog (pathBundle inputWord protocol view.path).spec :=
+  [⟨.inr (.inl false), true⟩, ⟨.inl true, false⟩, ⟨.inr (.inr (.inl true)), true⟩,
+    ⟨.inr (.inl false), true⟩, ⟨.inr (.inr (.inl true)), true⟩]
+
+/-- Dropping the input read must preserve the order of the two repeated message reads. -/
+example : OracleVerifier.messageReads mixedLog =
+    [.inl false, .inr (.inl true), .inl false, .inr (.inl true)] := rfl
+
 run_cmd do
   unless checked true none (some true) == some true do
     throwError "checked replay lost the redirected read"
@@ -103,7 +118,17 @@ run_cmd do
   unless logged.1 == some true && check none (some true) (OracleVerifier.messageReads logged.2) do
     throwError "the full decision lost a repeated read or changed its order"
 
-open SecurityTests in
+section Counter
+
+open SecurityTests
+
+private def counterProver : AdaptiveProver counter Nat coin (fun _ => Nat) where
+  State := Unit
+  choose := do
+    let first ← liftM (counter.query ())
+    pure (first, ())
+  prover := fun _ _ => countingProver.withCoins
+
 run_cmd do
   let interaction := Interaction.TwoParty.Lens.run coin
     (countingProver.withCoins.simulateWithState proverLogImpl [])
@@ -112,15 +137,92 @@ run_cmd do
   let answers := result.2.1.2.map fun entry => (entry.2 : Nat)
   unless trace == ["ambient", "challenge", "ambient"] && answers == [0, 1] do
     throwError "the prover log must span the challenge and omit the challenge draw"
-  let adv : AdaptiveProver counter Nat coin (fun _ => Nat) :=
-    { State := Unit
-      choose := do
-        let first ← liftM (counter.query ())
-        pure (first, ())
-      prover := fun _ _ => countingProver.withCoins }
-  let ((stmt, play), calls, _) := (simulateQ (traceHandler true) adv.program).run ([], 7)
+  let ((stmt, play), calls, _) := (simulateQ (traceHandler true) counterProver.program).run ([], 7)
   unless stmt == 7 && play.2 == 9 && calls == ["ambient", "ambient", "challenge", "ambient"] do
     throwError "the adaptive program lost the chooser query or reset the counter"
+
+private abbrev counterSpec := unifSpec + (counter + challengeSpec plainRoles coin)
+
+private theorem counterProgram_eq :
+    counterProver.program = (do
+      let first ← liftM (counterSpec.query (.inr (.inl ())))
+      let _ ← liftM (counterSpec.query (.inr (.inl ())))
+      let bit ← liftM (counterSpec.query (.inr (.inr ⟨.inl ⟨⟩, rfl⟩)))
+      let last ← liftM (counterSpec.query (.inr (.inl ())))
+      pure (first, ⟨⟨bit, ⟨⟩⟩, last⟩)) := rfl
+
+private theorem counter_bound : IsQueryBoundP counterProver.program
+    (AdaptiveProver.worldSelector (fun _ => True)) 3 := by
+  rw [counterProgram_eq]
+  simp only [isQueryBoundP_query_bind_iff, AdaptiveProver.worldSelector, isQueryBoundP_pure]
+  simp
+
+/-- Choosing the statement, preparing for the challenge and finishing each cost one call. -/
+example : BoundedAdaptiveProver counter Nat coin (fun _ => Nat) (fun _ => True) 3 :=
+  ⟨counterProver, counter_bound⟩
+
+/-- Budget two runs out before the final counter read, even on the all-zero branch. -/
+example : ¬ IsQueryBoundP counterProver.program
+    (AdaptiveProver.worldSelector (fun _ => True)) 2 := by
+  rw [counterProgram_eq]
+  simp only [isQueryBoundP_query_bind_iff, AdaptiveProver.worldSelector]
+  intro h
+  exact (h.2 (0 : Nat) |>.2 (0 : Nat) |>.2 false).1.elim (fun hn => hn trivial)
+    (fun hn => Nat.lt_irrefl 0 hn)
+
+private def drawFirst : AdaptiveProver counter Nat coin (fun _ => Nat) :=
+  { counterProver with
+    choose := do
+      let _ ← liftM (unifSpec.query 1)
+      counterProver.choose }
+
+/-- An extra private draw does not consume a unit of the world budget. -/
+example : BoundedAdaptiveProver counter Nat coin (fun _ => Nat) (fun _ => True) 3 := by
+  refine ⟨drawFirst, ?_⟩
+  change IsQueryBoundP drawFirst.program (AdaptiveProver.worldSelector (fun _ => True)) 3
+  have draw_eq : drawFirst.program =
+      (liftM (counterSpec.query (.inl 1)) >>= fun _ => counterProver.program) := rfl
+  rw [draw_eq, isQueryBoundP_query_bind_iff]
+  exact ⟨Or.inr (by decide), fun _ => counter_bound⟩
+
+/-- With the empty selector, even the three world calls are free. -/
+example : BoundedAdaptiveProver counter Nat coin (fun _ => Nat) (fun _ => False) 0 := by
+  refine ⟨counterProver, ?_⟩
+  change IsQueryBoundP counterProver.program (AdaptiveProver.worldSelector (fun _ => False)) 0
+  rw [counterProgram_eq]
+  simp only [isQueryBoundP_query_bind_iff, AdaptiveProver.worldSelector, isQueryBoundP_pure]
+  simp
+
+private abbrev twoSends : ProtocolSpec :=
+  .message Unit fun _ => .challenge Bool (.message Unit fun _ => .done)
+
+private def sendTwice : ProverStrategy (unifSpec + service) twoSends (fun _ => Unit) := do
+  let _ ← liftM (service.query 1)
+  pure ⟨(), pure fun _ => do
+    let _ ← liftM (service.query 2)
+    pure ⟨(), do
+      let _ ← liftM (service.query 3)
+      pure ()⟩⟩
+
+private def accept : Verifier service twoSends Unit Unit where
+  verify _ _ := pure ()
+
+private def sendHandler : QueryImpl (unifSpec + (service + challengeSpec plainRoles twoSends))
+    Id where
+  toFun
+  | .inl n => pure (0 : Fin (n + 1))
+  | .inr (.inl n) => n
+  | .inr (.inr ⟨.inl _, h⟩) => nomatch h
+  | .inr (.inr ⟨.inr ⟨_, .inl _⟩, _⟩) => true
+  | .inr (.inr ⟨.inr ⟨_, .inr ⟨_, .inl _⟩⟩, h⟩) => nomatch h
+  | .inr (.inr ⟨.inr ⟨_, .inr ⟨_, .inr ⟨_, node⟩⟩⟩, _⟩) => node.elim
+
+/-- The second cut follows the challenge. The leaf query belongs to neither message. -/
+example : (simulateQ sendHandler (accept.runWithProverLogSegments () sendTwice)).2.1 =
+    (⟨[(.empty, [⟨1, 1⟩]), (.cons () (.cons true .empty), [⟨2, 2⟩])],
+      [⟨3, 3⟩]⟩ : ProverLogSegments service twoSends) := rfl
+
+end Counter
 
 open OracleTests SecurityTests in
 run_cmd do
@@ -132,6 +234,54 @@ run_cmd do
   let (_, obs) := simulateQ oracleHandler game
   unless obs.2.1 == 8 && obs.2.2.map Prod.fst == some 11 do
     throwError "the chosen state must reach the prover and the verifier's read at index 3"
+
+namespace FailedExtraction
+
+open MeasureTheory
+
+local notation "empty" => ([]ₒ : OracleSpec PEmpty)
+local notation "zero" => ProtocolSpec.done
+local notation "RunOutcome" => Outcome plainRoles zero (fun _ => Bool) Unit
+
+local instance (query : ChallengeNode plainRoles zero) :
+    SampleableType (challengeSpec plainRoles zero query) := query.val.elim
+
+private def world : StatefulOracle unifSpec empty :=
+  .ofStateless ⟨fun query => query.elim⟩
+
+private def accept : Verifier empty zero Unit Unit where
+  verify _ _ := pure ()
+
+private def decoder : Extractor.OutputDecoder (roles := plainRoles) (protocol := zero)
+    (ProverOut := fun _ => Bool) Unit Bool where
+  claim _ _ := some ()
+  witness obs _ _ := some obs.2.1
+
+private def extractor : Extractor.StraightLine empty zero Unit Unit Bool :=
+  fun _ _ bit _ _ => OptionT.mk (pure (if bit then some () else none))
+
+private def output : Set (Unit × Bool) := {pair | pair.2 = false}
+
+private def observed : RunOutcome := ⟨⟨⟩, false, some ()⟩
+
+/-- The zero-query prover from the adaptive witness test returns a valid `false` payload.
+The extractor succeeds only on `true`, so its error is one even at budget zero. -/
+example : ¬ accept.boundedKnowledgeSoundnessWithExtractor world (fun _ => True)
+    Set.univ output 0 (fun _ => decoder) extractor 0 := by
+  intro h
+  let adv : BoundedAdaptiveProver empty Unit zero (fun _ => Bool) (fun _ => True) 0 :=
+    ⟨AdaptiveProver.ofProverStrategy ⟨(), pure false⟩, isQueryBoundP_pure ..⟩
+  have bound := (h adv).2.2
+  let : MeasurableSpace (Unit × RunOutcome × Option Unit) := ⊤
+  let bad : Set (Unit × RunOutcome × Option Unit) :=
+    {z | decoder.judgement.valid output z.2.1 ∧ ∀ w ∈ z.2.2, (z.1, w) ∉ Set.univ}
+  change 𝒟[(pure ((), observed, none) : ProbComp (Unit × RunOutcome × Option Unit))] bad ≤ 0
+    at bound
+  have mem : ((), observed, none) ∈ bad := ⟨⟨(), rfl, false, rfl, rfl⟩, by simp⟩
+  rw [evalDist_pure, Measure.dirac_apply_of_mem mem] at bound
+  exact one_ne_zero (nonpos_iff_eq_zero.mp bound)
+
+end FailedExtraction
 
 open LiftContextTests
 
@@ -153,6 +303,9 @@ run_cmd do
       ``Interactive.OracleVerifier.verifyWith_eq_of_checkedReplay_eq_some,
       ``Interactive.Generic.ProverStrategy.mapOutput_simulateWithState_liftTarget,
       ``Interactive.Verifier.runWithLog_proverLog_eq, ``Interactive.Verifier.adaptiveRun_eq_program,
+      ``Interactive.Verifier.runWithProverLogSegments_concat,
+      ``Interactive.Verifier.runWithProverLogSegments_prefix,
+      ``Interactive.Verifier.adaptiveExtractionGame_eq_segments,
       ``Interactive.Verifier.boundedSoundness.mono,
       ``Interactive.Verifier.boundedKnowledgeSoundness.mono,
       ``Interactive.OracleVerifier.soundness_of_randomInput,

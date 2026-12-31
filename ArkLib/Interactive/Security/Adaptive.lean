@@ -31,6 +31,8 @@ time, and its extractor also receives the prover's output witness and the query 
 For query-bounded security, `AdaptiveProver.program` combines the chooser and the interaction.
 `BoundedAdaptiveProver` charges only selected world queries. `Verifier.boundedSoundness` fixes
 a budget, while `Verifier.boundedKnowledgeSoundness` requires one extractor across budgets.
+[ChiesaYogev2024, §24.3] proves adaptive soundness by reduction to the oracle protocol.
+The extension to knowledge soundness is part of ArkLib #1876.
 
 Each adaptive notion implies its non-adaptive counterpart with the same world, fresh uniform
 challenges and error `ε`. The knowledge implication assumes security against every adaptive prover
@@ -176,6 +178,30 @@ def adaptiveExtractionGame
   let ext : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit :=
     fun x tr out proveLog verifyLog => E x tr out (chooseLog ++ proveLog) verifyLog
   Prod.mk stmt <$> extractionGame V (readOut stmt) ext stmt (adv.prover stmt state) embedding
+
+/-- The adaptive extractor sees the chooser log once, followed by the successive message
+segments and the final remainder. The verifier log stays unchanged. -/
+theorem adaptiveExtractionGame_eq_segments
+    (readOut : StmtIn → Extractor.OutputReader (roles := plainRoles) (ProverOut := ProverOut)
+      (DecodedWit := DecodedWit) (StmtOut := StmtOut))
+    (E : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit)
+    (adv : AdaptiveProver ambient StmtIn protocol ProverOut)
+    (embedding : verifierSpec ⊂ₒ ambient := by
+      first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
+    V.adaptiveExtractionGame readOut E adv embedding = (do
+      let ((stmt, state), chooseLog) ←
+        (simulateQ QueryImpl.proverWithCoins adv.choose).withWorldQueryLog
+      Prod.mk stmt <$> (do
+        let (obs, segments, verifyLog) ←
+          (V.liftWorld embedding).runWithProverLogSegments stmt (adv.prover stmt state)
+        Prod.mk obs <$> (match h : obs.2.2 with
+          | none => pure none
+          | some t => (readOut stmt obs t h).elim (pure none) (fun out =>
+              OracleComp.liftComp (E stmt obs.1 out (chooseLog ++ segments.concat) verifyLog).run
+                (unifSpec + (ambient + challengeSpec plainRoles protocol)))))) := by
+  simp only [adaptiveExtractionGame, extractionGame, ← runWithProverLogSegments_concat,
+    bind_map_left]
+  rfl
 
 /-- Lifting the verifier preserves the adaptive extraction game, including the chooser's log
 and the verifier's log. -/
@@ -481,7 +507,7 @@ def boundedKnowledgeSoundnessWithExtractor (inputRelation : Set (StmtIn × WitIn
     decoder E ε
 
 /-- A single extractor achieves `error queryBound` at every prover budget. The query restriction
-applies to the prover alone [ChiesaYogev2024, §24.3]. -/
+applies to the prover alone. -/
 def boundedKnowledgeSoundness (inputRelation : Set (StmtIn × WitIn))
     (outputRelation : Set (StmtOut × DecodedWit))
     (decoder : StmtIn → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)

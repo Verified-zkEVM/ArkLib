@@ -20,6 +20,10 @@ For completeness, `replayWithLog_eq_verifyWithLog` needs coverage only on the ac
 the full decision. It recovers the entire log, so `checkedReplay` can check a condition on the
 ordered message reads. All results concern the decision alone and allow arbitrary output oracles.
 
+## References
+
+* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024]
+
 Parts of this file were produced with Claude (Anthropic) and Codex (OpenAI).
 -/
 
