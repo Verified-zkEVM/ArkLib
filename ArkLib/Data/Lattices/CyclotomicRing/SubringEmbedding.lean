@@ -36,8 +36,10 @@ for the paper's $k h_{car}$. Part (1) of Lemma 4.2 there is `isUnit_subringEmbed
 lemma's last sentence, that a unit of the challenge subring $S$ stays a unit after extending
 scalars to $S_E$, is `isUnit_extendScalars` at the inclusion of the coefficient field into $E$.
 Part (2) is the three norm identities. Part (3), that multiplication by $c$ in $S$ and by its
-image in the larger ring have the same Euclidean operator norm, is not formalized. See
-[the paper page](../../../../docs/kb/papers/DBKVBGLZT26.md) for the correspondence and the gap.
+image in the larger ring have the same Euclidean operator norm, is `Rq.mulOpNorm_subringEmbedding`.
+It is proved in `NormBounds.MultiplicationNorm`, which imports this file, so that this file does not
+depend on Mathlib's matrix analysis. See [the paper page](../../../../docs/kb/papers/DBKVBGLZT26.md)
+for the correspondence.
 
 ## Main definitions
 

@@ -3,6 +3,7 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: XC0R
 -/
+import ArkLib.Data.Lattices.CyclotomicRing.NormBounds.MultiplicationNorm
 import ArkLib.Data.Lattices.CyclotomicRing.SubringEmbedding
 import ArkLib.Data.Lattices.CyclotomicRing.Subfield.Basis
 
@@ -11,7 +12,10 @@ import ArkLib.Data.Lattices.CyclotomicRing.Subfield.Basis
 
 The map $Y \mapsto X^4$ evaluated on small elements: coefficients move to the positions divisible
 by $4$, an inverse pair maps to an inverse pair, the unit $Y$ maps to the unit $X^4$, and the
-three centered norms of $3 + 15Y$ agree with those of its image. Extending scalars maps the unit
+three centered norms of $3 + 15Y$ agree with those of its image. Under $Y \mapsto X^2$ into
+$\mathbb{Z}_{17}[X]/(X^4+1)$, the negacyclic matrix of the image of $3 + 15Y$ holds two copies of
+the negacyclic matrix of $3 + 15Y$, one at the even positions and one at the odd positions. So the
+image has the multiplication norm of $3 + 15Y$. Extending scalars maps the unit
 $Y$ to a unit over any field that receives $\mathbb{Z}_{17}$, and commutes with the embedding.
 For $\beta = \alpha$ the map is the identity. For $\beta > \alpha$ the map $Y \mapsto X$ from
 $\mathbb{Z}_{17}[Y]/(Y^8+1)$ to $\mathbb{Z}_{17}[X]/(X^2+1)$ is not multiplicative, so the
@@ -113,6 +117,35 @@ example : Rq.l2NormSq _ (subringEmbedding 1 3 (lin 3 15)) = Rq.l2NormSq _ (lin 3
 example : Rq.lInftyNorm _ (subringEmbedding 1 3 (lin 3 15)) = Rq.lInftyNorm _ (lin 3 15) :=
   Rq.lInftyNorm_subringEmbedding (by decide) _
 
+/-! ### The multiplication norm of $3 + 15Y$ -/
+
+/-- The rows of an integer matrix. -/
+private def rows {m n : ℕ} (M : Matrix (Fin m) (Fin n) ℤ) : List (List ℤ) :=
+  List.ofFn fun i => List.ofFn fun j => M i j
+
+/-- info: [[3, 2], [-2, 3]] -/
+#guard_msgs in
+#eval rows (Rq.negacyclicMatrix (lin 3 15))
+
+-- The image is `3 + 15 X ^ 2`. Rows and columns `0, 2` hold the matrix above, including the sign of
+-- the wrap past `X ^ 4 = -1` in entry `(0, 2)`, and rows and columns `1, 3` hold a second copy.
+/-- info: [[3, 0, 2, 0], [0, 3, 0, 2], [-2, 0, 3, 0], [0, -2, 0, 3]] -/
+#guard_msgs in
+#eval rows (Rq.negacyclicMatrix (subringEmbedding 1 2 (lin 3 15)))
+
+example :
+    (Rq.negacyclicMatrix (subringEmbedding 1 2 (lin 3 15))).submatrix
+        (strideIndexEquiv (by decide : 1 ≤ 2)) (strideIndexEquiv (by decide : 1 ≤ 2))
+      = Matrix.blockDiagonal fun _ => Rq.negacyclicMatrix (lin 3 15) :=
+  Rq.negacyclicMatrix_subringEmbedding _ _
+
+example : Rq.mulOpNorm (subringEmbedding 1 2 (lin 3 15)) = Rq.mulOpNorm (lin 3 15) :=
+  Rq.mulOpNorm_subringEmbedding (by decide) _
+
+example (c : Rq (powTwoCyclotomic (R := ZMod 17) 1)) :
+    Rq.mulOpNorm (subringEmbedding 1 3 c) = Rq.mulOpNorm c :=
+  Rq.mulOpNorm_subringEmbedding (by decide) c
+
 /-! ### Equal dimensions and a larger source dimension -/
 
 /-- info: [3, 5] -/
@@ -208,5 +241,19 @@ info: 'ArkLib.Lattices.CyclotomicModulus.Rq.lInftyNorm_subringEmbedding' depends
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Rq.lInftyNorm_subringEmbedding
+
+/--
+info: 'ArkLib.Lattices.CyclotomicModulus.Rq.negacyclicMatrix_subringEmbedding' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Rq.negacyclicMatrix_subringEmbedding
+
+/--
+info: 'ArkLib.Lattices.CyclotomicModulus.Rq.mulOpNorm_subringEmbedding' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Rq.mulOpNorm_subringEmbedding
 
 end SubringEmbeddingTest
