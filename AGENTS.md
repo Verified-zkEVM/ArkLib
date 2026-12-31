@@ -33,7 +33,8 @@ Start with [`README.md`](README.md) for the project overview.
 - `ArkLib/ProofSystem/` - protocol formalizations built on the core.
 - `ArkLib/OracleReduction/InteractiveProof/` - interactive-proof security using the legacy protocol representation.
 - `ArkLib/NonInteractiveArgument/` - protocol-independent NARG games.
-- `ArkLib/OracleReduction/NARG/` - legacy NARG adapters and the canonical Fiat–Shamir transform.
+- `ArkLib/OracleReduction/NARG/` - legacy NARG adapters.
+- `ArkLib/Interactive/FiatShamir/` - canonical and duplex-sponge Fiat–Shamir transforms.
 - `ArkLib/Security/` - shared security games and private-coin operations.
 - `ArkLib/Commitments/` - commitments and opening arguments.
 - `ArkLib/ToCompPoly/` - bridges to CompPoly's computable representations.

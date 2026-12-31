@@ -12,10 +12,8 @@ public import VCVio.OracleComp.SimSemantics.StateT.StateProjection
 /-!
 # Duplex-sponge Fiat–Shamir oracles
 
-The ideal hash and permutation oracles of duplex-sponge Fiat–Shamir, and their sampled
-realizations. They import neither interaction layer, so the legacy construction in
-`ArkLib/OracleReduction/NARG/FiatShamir/DuplexSponge/Construction.lean` and an interaction-layer
-compiler can share them.
+This module defines the ideal hash and permutation oracles and samples their realizations
+for the compiler in `ArkLib/Interactive/FiatShamir/DuplexSponge/Compiler.lean`.
 
 ## Main definitions
 
@@ -60,8 +58,9 @@ def duplexSpongeOracle (StartType : Type) (U : Type) [SpongeSize U] :
 the permutation slot `p` are exposed. The backward slot `p⁻¹` is omitted.
 
 This encodes the oracle access of the honest verifier in Construction 4.3, invoked as
-`𝒱^{h,p}` in Hyb₀, line 3 of Figure 4. It is used by `deriveTranscriptDSFS` and
-`Verifier.duplexSpongeFiatShamirForward`. The protocol compiler lifts the verifier into the full
+`𝒱^{h,p}` in Hyb₀, line 3 of Figure 4.
+`Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamirForward` uses this interface.
+The protocol compiler lifts the verifier into the full
 `duplexSpongeOracle` so the prover and verifier share one oracle specification.
 -/
 @[reducible]

@@ -59,8 +59,7 @@ Each verifier message is sampled independently and uniformly, then revealed only
 The prover's private randomness and state are not returned. The final verifier check is not
 executed: this view is unconditional and contains no acceptance decision. No verifier argument
 is needed: the protocol specifies the message spaces, and this experiment samples them uniformly.
-The ambient oracle interface `oSpec` is interpreted by `impl`. DSFS instantiates it with
-`unifSpec` and its uniform-sampling handler, supplying the prover's private randomness here.
+The handler `impl` interprets the ambient oracle interface `oSpec`.
 The finite challenge sampler chooses its enumeration classically, so this view is noncomputable. -/
 noncomputable def honestVerifierView
     (impl : QueryImpl oSpec ProbComp)

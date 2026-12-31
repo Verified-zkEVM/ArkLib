@@ -900,7 +900,7 @@ the point of deriving a new challenge. To be precise:
 - The domain of the oracle is `Statement × pSpec.MessagesUpTo i.1.castSucc`
 - The range of the oracle is `pSpec.Challenge i`
 
-Single-salt Fiat-Shamir and its state-restoration game instantiate the query context
+The single-salt state-restoration game instantiates the query context
 `Statement` with `StmtIn × Salt`. The salt is chosen by the prover and included in each query;
 the original IP verifier still receives only `StmtIn` and the protocol transcript. -/
 @[inline, reducible]

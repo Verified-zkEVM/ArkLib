@@ -9,10 +9,11 @@ Many developments are paper-scoped and spread across several modules.
 ArkLib/
   Data/               foundational math, coding theory, polynomials, probability, etc.
   Interactive/        interaction layer: protocols as PolyFun trees, execution, security
+    FiatShamir/       canonical and duplex-sponge Fiat–Shamir transforms
   Relation/           claims, witness relations, oracle interfaces and oracle data families
   OracleReduction/    legacy IOR abstractions and security theory
-    InteractiveProof/ honest protocols and public-coin security
-    NARG/             legacy NARG adapters and canonical Fiat–Shamir
+    InteractiveProof/ public-coin interactive-proof security
+    NARG/             legacy NARG adapters
   NonInteractiveArgument/  protocol-independent NARG interfaces and adaptive games
   Security/           shared game execution and private-coin operations
   Commitments/        commitments and opening arguments
@@ -94,7 +95,8 @@ home_page/            site assets and assembled website root
   tree of appended specifications (`Legacy/OracleAppend.lean`) and pure challenge slots
   (`Legacy/PureSlots.lean`). Its acceptance tests live in `ArkLibTest/Interactive/`.
   `FiatShamir/DuplexSponge/` compiles general protocol specifications into salted non-interactive
-  reductions. `Completeness.lean` covers fixed salt and sponge oracles. See the
+  reductions. `Completeness.lean` covers fixed sponges and perfect completeness for random
+  sponges. See the
   [interaction-layer DSFS compiler](fiat-shamir.md#interaction-layer-duplex-sponge-compiler).
   The zero-knowledge simulator lives in `Simulator.lean` and `Programming.lean`, with the
   hybrid proofs under `ZeroKnowledge/`. The public theorems are in `ZeroKnowledge.lean`.
@@ -131,8 +133,7 @@ home_page/            site assets and assembled website root
   layer while protocol clients migrate. Core transcript operations live in `ProtocolSpec/Basic.lean`.
   Message and challenge prefix lemmas live in `ProtocolSpec/PrefixLemmas.lean`. Round and
   optional-run factorization lemmas live in `Execution.lean`.
-- `ArkLib/OracleReduction/InteractiveProof/IP.lean` owns the honest protocol interface and its compatibility
-  with the legacy reduction. `Soundness.lean` owns adaptive interactive security.
+- `ArkLib/OracleReduction/InteractiveProof/Soundness.lean` defines adaptive interactive security.
   `StateRestorationSoundness.lean` owns the general and ordinary `IP` state-restoration
   games and private-coin preservation lemmas. `ZeroKnowledge.lean` defines honest-verifier zero
   knowledge. These modules reuse the legacy protocol specification and executor.
@@ -141,11 +142,10 @@ home_page/            site assets and assembled website root
   `ZeroKnowledge.lean` defines the two-stage adaptive simulation games.
   `ArkLib/OracleReduction/NARG/Adapter.lean` adapts legacy one-message reductions and transports
   their experiments across private-sampling adapters.
-- `ArkLib/OracleReduction/NARG/FiatShamir/Canonical.lean` exports the [canonical transform
-  and its completeness results](fiat-shamir.md). Its `Construction.lean`
-  defines the statement-keyed transform. `Completeness.lean` states fixed-table perfect
-  completeness and shared lazy random-oracle completeness, with execution lemmas in
-  `Completeness/Shared.lean`.
+- `ArkLib/Interactive/FiatShamir/Compiler.lean` defines the [canonical transform](fiat-shamir.md).
+  `Completeness.lean` proves that it preserves the source error with a shared random oracle.
+  `Soundness.lean` and `KnowledgeSoundness.lean` relate its security to state restoration.
+  `Salt.lean` covers salted protocols and `MeasuredKnowledgeSoundness.lean` bounds extractor costs.
 - `ArkLib/Security/` contains only shared security machinery: `Game.lean` initializes
   and executes a shared oracle, `PrivateCoins.lean` separates private samples from
   public-query budgets and logs, and `PermutationProgramming/` holds the generic permutation
@@ -155,7 +155,7 @@ home_page/            site assets and assembled website root
   target when both handlers need lifting into a third monad. The lemmas `QueryImpl.add_lift_right`
   and `QueryImpl.add_lift_left` normalize the inferred lifts for existing sum lemmas.
   `DuplexSponge/` holds the ideal overwrite-duplex sponge and the hash and permutation oracles
-  shared by both DSFS compilers. It also owns the protocol-independent trace index, BackTrack
+  for the DSFS compiler. It also contains the protocol-independent trace index, BackTrack
   and LookAhead scans, and pending rate cache.
   These modules import neither interaction layer. The `NARG.lean` and `ZeroKnowledge.lean` tests
   in `ArkLibTest/NonInteractiveArgument/` exercise this boundary, and
@@ -382,69 +382,8 @@ home_page/            site assets and assembled website root
   that are not yet formalized.
 
 - `ArkLib.lean` is a generated umbrella import file, not a hand-maintained module index.
-- `DuplexSponge/Defs.lean` defines the legacy proof payload and imports the shared sponge
-  oracles from `ArkLib/Security/DuplexSponge/Oracle.lean`.
-  `DuplexSpongeOracleFamily.sample` samples the hash function and permutation once.
-  `DuplexSpongeOracleFamily.withStatefulOracle` keeps that realization fixed while threading
-  the ambient state.
-  The reference protocol runner lives in `DuplexSponge/Completeness/ReferenceExecution.lean`.
-- `InteractiveProof/IP.lean` owns `InteractiveProver`, `InteractiveVerifier`, and
-  `InteractiveProtocol`, with a private uniform-coin slot before the shared oracles.
-  `NonInteractiveArgument/NARG.lean` owns the honest prover and
-  verifier interface. The compilers in `FiatShamir/Canonical/Construction.lean` and
-  `FiatShamir/DuplexSponge/Construction.lean` expose NARG-string generation and Boolean
-  verification as functions.
-  Explicit `toReductionProver`, `toReductionVerifier`, and `toReduction` adapters retain the
-  existing security machinery. Exact computation equalities connect the application compilers
-  to those compatibility views without changing oracle effects. See
-  [fiat-shamir.md](fiat-shamir.md) for entry points and hypotheses.
-- `FiatShamir/Codec.lean` owns the protocol-message codec. The ideal-oracle sponge lives in
-  `ArkLib/Security/DuplexSponge/Sponge.lean`. `DuplexSponge/Construction.lean` owns the full-walk
-  round runner and the length-parameterized prover and verifier compilers.
-  `duplexSpongeFiatShamir δ sampleSalt` samples one private ambient salt, absorbs it once, and
-  uses the same salt for every round. The canonical FS transformation is `fiatShamirSalted δ sampleSalt`
-  in `FiatShamir/Canonical/Construction.lean`. Salt is NARG metadata. Application statements,
-  witnesses, relations, and interactive message types remain unchanged. Abstract `compileFiatShamir`
-  supplies the generic salt adapter; state restoration carries the salt separately from the IP statement.
-  The sampler cannot inspect application inputs, witness-bearing prover states, or the FS oracle.
-  The uniform-salt compilers take `InteractiveProtocol oSpec` and produce
-  `NonInteractiveArgument.Randomized (oSpec + fsSpec)`, where `fsSpec` is the canonical verifier
-  message or duplex-sponge oracle. The completeness predicates supply uniform private coins internally.
-  Default DSFS completeness runs all verifier message handlers and needs no terminal-state
-  preservation hypothesis. A zero-length salt has no encoded symbols and no wire-format marker.
-  Use `pure #v[]` for a query-free zero-length sampler; arbitrary zero-length sampler computations
-  can still make ambient queries, even though their return value is unique.
-  The default runner absorbs messages whenever a later verifier message exists and runs through
-  `Fin.last n`. `DuplexSponge/Optimized.lean` exposes the variant that stops at
-  `ProtocolSpec.proverMessageEnd`, with conditional completeness results.
-  The reduction prover's terminal output is `(true, ())`.
-  `Canonical/Security/Soundness.lean` exposes soundness and knowledge-soundness statements;
-  their proofs live in `Canonical/Security/Proofs/Soundness.lean`.
-  DSFS soundness, knowledge soundness, and zero knowledge are downstream work.
-  Prefer inferred lifts in DSFS `do` blocks. `open scoped DuplexSpongeFS` pins honest
-  permutation queries to the forward slot; unrestricted inference can select the identically
-  typed inverse slot. Keep explicit lifts when stating routing equations or crossing ambiguous
-  oracle interfaces.
-  `DuplexSponge/Completeness/ReferenceExecution.lean` contains the full reference runner and
-  `Prover.withTranscript`. `DuplexSponge/Completeness/Execution.lean` tracks the reference
-  execution's ambient state. `Completeness/FullWalk.lean` identifies the default prover with
-  that execution. `Optimized/Completeness.lean` shows that the optimized prover has the full
-  walk's law when the omitted handlers preserve the ambient state, and transfers the full-walk
-  results to it. `Perfect.lean`
-  gives transcript reconstruction and fixed-oracle support inclusion. The public
-  statements live in `DuplexSponge/Completeness.lean`.
-  The quantitative proof uses `Security/PermutationProgramming/Comparison.lean` and
-  `DuplexSponge/Completeness/{TaggedExecution,IIDExecution,Capacity,Bounds}.lean`.
-  Generic one-message execution and stateless completeness lemmas live in
-  `OracleReduction/Execution.lean` and `OracleReduction/Security/Basic.lean`; read-only handler
-  simulation lives upstream in `VCVio/OracleComp/SimSemantics/StateT/Basic.lean`.
-  Complete-prefix conversion lemmas belong beside `ProtocolSpec.MessagesUpTo.completeMessages`.
-  The reference executions support the completeness proofs.
-- The quantitative DSFS completeness hypotheses live in `FiatShamir/DecoderBias.lean` and
-  `DuplexSponge/Nondegeneracy.lean`. The proof uses the shared bounds in
-  `ArkLib/Security/DuplexSponge/QueryBounds.lean` and
-  `ArkLib/Security/DuplexSponge/CapacityBounds.lean`. The rate-block budget and capacity loss live in
-  `DuplexSponge/Completeness/ErrorBound.lean`. Generic permutation oracle specifications,
+- `ArkLib/Security/DuplexSponge/QueryBounds.lean` and `CapacityBounds.lean` provide shared
+  query and capacity bounds. Generic permutation oracle specifications,
   conditioning, subdistribution, uniform restriction, programming, and comparison lemmas live
   in `ArkLib/Security/PermutationProgramming/`. The sponge imports the generic oracle
   specifications from `PermutationProgramming/Oracle.lean`. `Data/Equiv/VectorAppend.lean`
@@ -468,12 +407,8 @@ home_page/            site assets and assembled website root
   `IsQueryBoundP` budget. The predicate selects which queries count toward the bound.
   Uniform knowledge soundness fixes one extractor before quantifying over natural-number budgets;
   the `WithExtractor` predicates express the guarantee for a supplied extractor at one budget.
-  `FiatShamir/Canonical/Security/Soundness.lean` states the transfers to the canonical single-salt
-  transform. `FiatShamir/Canonical/Completeness.lean` states fixed-oracle perfect completeness and
-  preservation of arbitrary completeness error for lazy random-oracle execution. The
-  completeness proofs live in the adjacent `Canonical/Completeness/` directory. The reusable
-  support criterion lives in `OracleReduction/Security/Basic.lean`, with message-prefix lemmas
-  in `OracleReduction/ProtocolSpec/PrefixLemmas.lean`.
+  `OracleReduction/Security/Basic.lean` states the support criterion. See
+  `OracleReduction/ProtocolSpec/PrefixLemmas.lean` for message-prefix lemmas.
 - Across the PolyFun/VCVio boundary, import generic polynomial-functor and handler structure from
   PolyFun and oracle/probability specializations from VCVio. Dependency internals are not an ArkLib
   proof surface: if an ordinary import is missing a usable law, upstream that law rather than reaching through the module boundary.
