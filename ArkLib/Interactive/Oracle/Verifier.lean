@@ -9,8 +9,8 @@ public import ArkLib.Interactive.Execution
 public import ArkLib.Interactive.Oracle.Message
 public import ArkLib.Interactive.Oracle.Prover
 public import ArkLib.Relation.OracleBundle
-public import VCVio.OracleComp.SimSemantics.QueryImpl.Compose
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
+public import VCVio.OracleComp.SimSemantics.QueryImpl.Compose
 
 /-!
 # Oracle verifiers
