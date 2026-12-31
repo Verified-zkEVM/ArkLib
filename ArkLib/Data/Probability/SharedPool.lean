@@ -32,7 +32,7 @@ The implementation shares one pool per fold group when filtering by operator nor
 
 namespace Probability.SharedPool
 
-variable {α : Type}
+variable {α : Type*}
 
 /-- The scan succeeds as soon as it has collected the requested number of values. -/
 def scan : ℕ → List (Option α) → Option (List α)
@@ -47,16 +47,16 @@ def drawVectors (w : ℕ) (xs : List (Option α)) : Option (List α) :=
   if w ≤ ys.length then some (ys.take w) else none
 
 /-- Scanning returns the same ordered prefix as filtering all blocks first. -/
-theorem scan_eq (w : ℕ) (xs : List (Option α)) :
+theorem scan_eq_drawVectors (w : ℕ) (xs : List (Option α)) :
     scan w xs = drawVectors w xs := by
   induction xs generalizing w with
   | nil => cases w <;> simp [scan, drawVectors]
   | cons x xs ih => cases w <;> cases x <;> simp [scan, ih, drawVectors]
 
 /-- The scan fails exactly when the tape contains fewer than `w` hits. -/
-theorem exhausted (w : ℕ) (xs : List (Option α)) :
+theorem scan_eq_none_iff (w : ℕ) (xs : List (Option α)) :
     scan w xs = none ↔ (xs.filterMap id).length < w := by
-  simp [scan_eq, drawVectors]
+  simp [scan_eq_drawVectors, drawVectors]
 
 /-- Number of tapes of length `t` with too few hits, given `u` hit labels and `v` miss labels. -/
 def shortfall (t u v : ℕ) : ℕ → ℕ
@@ -92,7 +92,7 @@ private theorem weighted_step {a b c d x y : ℕ} (sum : a + b = c + d)
 
 /-- For positive `M` and `u + v`, a lower bound `u / (u + v)` on the hit rate `A / M`
 gives an upper bound on the probability of failure. -/
-theorem lower_rate (t w A M u v : ℕ) (h : A ≤ M) (hp : M * u ≤ (u + v) * A) :
+theorem shortfall_le_of_rate_le (t w A M u v : ℕ) (h : A ≤ M) (hp : M * u ≤ (u + v) * A) :
     (u + v) ^ t * shortfall t A (M - A) w ≤ M ^ t * shortfall t u v w := by
   induction t generalizing w with
   | zero => cases w <;> simp [shortfall_zero, shortfall.eq_1]
@@ -196,9 +196,9 @@ private theorem split_mass (a : List (Option α)) (t : ℕ)
   rw [mass, sum_blocks]
   simp [step, hits]
 
-theorem fail_iff (w : ℕ) (xs : List (Option α)) :
+theorem fail_eq_one_iff (w : ℕ) (xs : List (Option α)) :
     fail w xs = 1 ↔ scan w xs = none := by
-  simp [exhausted, fail, hits]
+  simp [scan_eq_none_iff, fail, hits]
 
 /-- Count tapes of length `t` with fewer than `w` hits. -/
 theorem mass_fail (a : List (Option α)) (t w : ℕ) :
@@ -227,7 +227,7 @@ theorem reads_cons (w : ℕ) (x : Option α) (xs : List (Option α)) :
     reads (w + 1) (x :: xs) = 1 + reads (if x.isSome then w else w + 1) xs := by
   cases x <;> simp [reads, List.range_succ_eq_map, fail, hits, Function.comp_def]
 
-theorem reads_le (w : ℕ) (xs : List (Option α)) : reads w xs ≤ xs.length := by
+theorem reads_le_length (w : ℕ) (xs : List (Option α)) : reads w xs ≤ xs.length := by
   simpa [reads, fail, List.sum_map_ite (fun j ↦ hits (xs.take j) < w) (fun _ ↦ 1) (fun _ ↦ 0)]
     using List.length_filter_le (fun j ↦ decide (hits (xs.take j) < w)) (List.range xs.length)
 
@@ -250,7 +250,7 @@ theorem mass_reads (a : List (Option α)) (t w : ℕ) :
 
 /-- For positive hit rate `p`, the mean number of reads is at most `w / p`.
 The inequality with denominators cleared also covers an empty alphabet and zero hit rate. -/
-theorem mean_bound (a : List (Option α)) (t w : ℕ) :
+theorem hits_mul_mass_reads_le (a : List (Option α)) (t w : ℕ) :
     hits a * mass a t (reads w) ≤ w * a.length ^ (t + 1) := by
   rw [mass_reads, ← hits_add_misses a]
   exact probes_le ..
@@ -276,15 +276,15 @@ private theorem first_hit (a : List (Option α)) (t : ℕ) (y : α) (ys : List �
     rw [hit, ite_eq_right hz, mass_constant, Nat.mul_zero]
 
 /-- Multiplicity of an ordered tuple among independent draws from the hit entries. -/
-def multiplicity (a : List (Option α)) (ys : List α) : ℕ :=
+def tupleMultiplicity (a : List (Option α)) (ys : List α) : ℕ :=
   (ys.map fun y ↦ (a.filterMap id).count y).prod
 
 /-- On success the output has the product law of the hits, even with unequal multiplicities.
 The counting identity holds even when no tape succeeds. -/
 theorem mass_returns (a : List (Option α)) (t : ℕ) (ys : List α) :
     mass a t (returns ys) * hits a ^ ys.length +
-        shortfall t (hits a) (misses a) ys.length * multiplicity a ys =
-      a.length ^ t * multiplicity a ys := by
+        shortfall t (hits a) (misses a) ys.length * tupleMultiplicity a ys =
+      a.length ^ t * tupleMultiplicity a ys := by
   induction t generalizing ys with
   | zero =>
     cases ys with
@@ -292,10 +292,10 @@ theorem mass_returns (a : List (Option α)) (t : ℕ) (ys : List α) :
     | cons y ys => simp [mass, returns, scan, shortfall_zero]
   | succ t ih =>
     cases ys with
-    | nil => simp [mass_eq_sum, returns, scan, multiplicity, shortfall]
+    | nil => simp [mass_eq_sum, returns, scan, tupleMultiplicity, shortfall]
     | cons y ys =>
-      have step : multiplicity a (y :: ys) =
-          (a.filterMap id).count y * multiplicity a ys := by simp [multiplicity]
+      have step : tupleMultiplicity a (y :: ys) =
+          (a.filterMap id).count y * tupleMultiplicity a ys := by simp [tupleMultiplicity]
       rw [first_hit, step, List.length_cons, shortfall_step, pow_succ]
       have full := ih (y :: ys)
       rw [step, List.length_cons, pow_succ] at full
@@ -314,8 +314,8 @@ theorem uniform_of_success (a : List (Option α)) (t : ℕ) (ys : List α)
     (supported : ∀ y ∈ ys, y ∈ a.filterMap id) :
     mass a t (returns ys) * (a.filterMap id).dedup.length ^ ys.length +
       mass a t (fail ys.length) = a.length ^ t := by
-  have prod : multiplicity a ys = m ^ ys.length := by
-    rw [multiplicity, List.map_congr_left (g := fun _ ↦ m)
+  have prod : tupleMultiplicity a ys = m ^ ys.length := by
+    rw [tupleMultiplicity, List.map_congr_left (g := fun _ ↦ m)
       (fun y h ↦ balanced y (supported y h)), List.map_const', List.prod_replicate]
   have n : hits a = (a.filterMap id).dedup.length * m := by
     have h := List.sum_map_count_dedup_eq_length (a.filterMap id)
@@ -326,7 +326,7 @@ theorem uniform_of_success (a : List (Option α)) (t : ℕ) (ys : List α)
   have eq := mass_returns a t ys
   rw [← mass_fail, prod, n, mul_pow, ← Nat.mul_assoc, ← Nat.add_mul] at eq
   have pos : 0 < m ^ ys.length := by
-    rw [← prod, multiplicity]
+    rw [← prod, tupleMultiplicity]
     exact Nat.pos_of_ne_zero (List.prod_ne_zero (by simpa [List.count_eq_zero] using supported))
   exact Nat.eq_of_mul_eq_mul_right pos eq
 
