@@ -25,6 +25,12 @@ removed them. The tests `CompositionCertificates`, `LegacyVerifier`,
 `LegacyVerifier` now builds the legacy two-message transcript locally, since its former source
 `LegacyEquivalence` is removed.
 
+Later, #1900 deleted the legacy specification (`Spec/General`, `Spec/RoundPolynomial`,
+`Spec/SingleRound`) and the tests `CompositionCertificates`, `LegacyVerifier` and
+`Spec/RoundPolynomial`. The two sum facts of `LegacyVerifier` (rows #1 and #2 below) moved to
+`ArkLibTest/ProofSystem/Sumcheck/Round.lean` as `input_sum_fails` and `message_sum_passes`.
+The two client migrations below took place earlier, in #1752.
+
 Two clients of the removed modules moved to the Sum-check:
 
 - `scripts/SumcheckRuntime.lean` (`lake exe sumcheck-runtime`) runs the honest prover of the
@@ -638,7 +644,8 @@ security proofs do not use a legacy fold-to-sequential bridge.
 The original kept `ArkLibTest/ProofSystem/Sumcheck/LegacyVerifier.lean` is outside D7's editable
 paths. The deletion of the frozen Sumcheck layer retargeted it from the frozen `legacyTranscript`
 to `Sumcheck.simpleLegacyTranscript`, which has the same definition. None of the new Core
-tests imports it.
+tests imports it. #1900 later deleted it and kept rows #1 and #2 in
+`ArkLibTest/ProofSystem/Sumcheck/Round.lean`.
 
 ### Supporting declarations added by D7
 

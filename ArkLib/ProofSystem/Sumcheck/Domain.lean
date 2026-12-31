@@ -21,12 +21,9 @@ public import Mathlib.Tactic.FinCases
 /-!
 # Sum-check evaluation domains
 
-The sum-check protocol reduces a claim about a sum of a polynomial over an evaluation domain. The
-*domain* is, in general, a product `∏ᵢ Dᵢ` of per-coordinate evaluation sets `Dᵢ ⊆ R`, and —
-crucially — **the `Dᵢ` may differ from one coordinate to the next**. This file defines that domain
-abstraction once, so both the oracle-mode (`Sumcheck.Spec`) and witness-mode (`Sumcheck.Structured`)
-sum-checks can consume it, so different protocols can pick the domain best suited to them on a
-case-by-case basis (Boolean hypercube, SWIRL-style hyperprism, …).
+Structured sum-check uses a product of evaluation sets `Dᵢ ⊆ R`. Each coordinate can have its
+own set. For example, a protocol can use a larger set for the first coordinate and Boolean
+points for the rest.
 
 ## Main definitions
 
@@ -34,9 +31,7 @@ case-by-case basis (Boolean hypercube, SWIRL-style hyperprism, …).
   `mᵢ` and an injection `Fin mᵢ ↪ R` for each coordinate `i : Fin k`.
 * `SumcheckDomain.points` / `SumcheckDomain.cube` — the per-coordinate domain as a `Finset R`, and
   the dependent product cube `∏ᵢ (univ.map (embed i))` as a `Finset (Fin k → R)`.
-* `SumcheckDomain.uniform D₀ k` — the same `m`-point embedding in every coordinate. Its `cube` is
-  *definitionally* the homogeneous `(univ.map D₀) ^ᶠ k` used today, so `Sumcheck.Spec` can migrate
-  onto this abstraction with no semantic change.
+* `SumcheckDomain.uniform D₀ k` uses the same `m`-point embedding in every coordinate.
 * `SumcheckDomain.prepend` — prepend a coordinate (used to build heterogeneous domains).
 * `boolDomain R k` — the Boolean hypercube `{0,1}^k` (the canonical `0 ↦ 0, 1 ↦ 1` embedding in
   every coordinate). The plain multilinear sum-check instance.
@@ -71,9 +66,7 @@ def cube (D : SumcheckDomain R k) : Finset (Fin k → R) := Fintype.piFinset D.p
 
 /-- The *uniform* domain: the same `m`-point embedding `D₀` in every one of the `k` coordinates.
 
-Its `cube` is *definitionally* `Fintype.piFinset (fun _ : Fin k => univ.map D₀)`, which is exactly
-the `(univ.map D₀) ^ᶠ k` used by `Sumcheck.Spec` today — so migrating `Spec` onto this abstraction
-is a `rfl`-rename with no downstream change. -/
+Its `cube` is definitionally `Fintype.piFinset (fun _ : Fin k => univ.map D₀)`. -/
 def uniform (D₀ : Fin m ↪ R) (k : ℕ) : SumcheckDomain R k where
   size := fun _ => m
   embed := fun _ => D₀
@@ -87,8 +80,7 @@ def uniform (D₀ : Fin m ↪ R) (k : ℕ) : SumcheckDomain R k where
 @[simp] lemma points_uniform (D₀ : Fin m ↪ R) (k : ℕ) (i : Fin k) :
     (uniform D₀ k).points i = Finset.univ.map D₀ := rfl
 
-/-- The uniform cube is definitionally the homogeneous product `Fintype.piFinset (fun _ => univ.map
-D₀)` (= the `(univ.map D₀) ^ᶠ k` notation used by `Sumcheck.Spec`). -/
+/-- The uniform cube is definitionally the product `(univ.map D₀) ^ᶠ k`. -/
 lemma cube_uniform (D₀ : Fin m ↪ R) (k : ℕ) :
     (uniform D₀ k).cube = Fintype.piFinset (fun _ : Fin k => Finset.univ.map D₀) := rfl
 
@@ -123,9 +115,7 @@ def drop (D : SumcheckDomain R k) (j : ℕ) : SumcheckDomain R (k - j) where
 @[simp] lemma points_drop (D : SumcheckDomain R k) (j : ℕ) (i : Fin (k - j)) :
     (D.drop j).points i = D.points ⟨j + i, by omega⟩ := rfl
 
-/-- Dropping coordinates from a uniform domain is again uniform. So the per-round suffix cube
-`((uniform D₀ N).drop j).cube` reduces *definitionally* to today's `(univ.map D₀) ^ᶠ (N - j)` — the
-`rfl` hook that lets `Sumcheck.Spec`'s round-`i` sum migrate onto `drop` with no semantic change. -/
+/-- Dropping the first `j` coordinates leaves a uniform domain on `N - j` coordinates. -/
 @[simp] lemma drop_uniform (D₀ : Fin m ↪ R) (N j : ℕ) :
     (uniform D₀ N).drop j = uniform D₀ (N - j) := rfl
 

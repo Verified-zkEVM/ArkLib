@@ -593,8 +593,8 @@ each protocol. The following legacy results matter for interaction-layer design.
   round-by-round knowledge soundness for binary and finite chains. `Security/GuardedBridges.lean`
   and `Security/GuardedSoundness.lean` derive ordinary knowledge soundness and soundness from
   round-by-round guarantees of a guarded verifier, with the sum of the per-challenge errors.
-- **End-to-end protocols.** The legacy proofs for Binary Basefold, FRI-Binius and the full
-  Sumcheck reduction use these guarded interfaces to derive ordinary knowledge soundness.
+- **End-to-end protocols.** The legacy proofs for Binary Basefold and FRI-Binius use these
+  guarded interfaces to derive ordinary knowledge soundness.
   The public [roadmap](../../ROADMAP.md) lists their security theorems.
 - **Retired.** The legacy state-restoration definitions (#1409) and the duplex-sponge
   Fiat–Shamir skeleton (#1368) were removed. The legacy single-salt game of
@@ -603,9 +603,9 @@ each protocol. The following legacy results matter for interaction-layer design.
   game under their table hypotheses.
 
 Apart from the conditional single-salt transfers of `SRTransfer.lean` and `SRReverse.lean`
-above, these legacy results do not relate the legacy-layer and interaction-layer security games. No
-theorem relates the Sumcheck to the legacy Sumcheck verifier; the earlier
-`Sumcheck.LegacyEquivalence` did this for the removed compatibility verifier.
+above, these legacy results do not relate the legacy-layer and interaction-layer security games.
+ArkLib has deleted the legacy Sumcheck specification. The removed `Sumcheck.LegacyEquivalence`
+related the removed compatibility verifier to the legacy Sumcheck verifier.
 
 The preserved `archive/oracle-reduction-v2-pre-split` branch contains the earlier interaction-layer
 prototype and protocol ports (FRI, Spartan, Fiat–Shamir, BCS, boundary transport, security

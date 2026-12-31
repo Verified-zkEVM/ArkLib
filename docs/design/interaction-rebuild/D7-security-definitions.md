@@ -122,7 +122,7 @@ D4:
 
 - *Program equality* when the prover's slots at challenge nodes are `pure`. This covers the honest
   Sumcheck prover, whose `receiveChallenge` is `pure fun chal => …`
-  (`Sumcheck/Spec/SingleRound.lean:236–238`).
+  (`Sumcheck/Spec/SingleRound.lean`).
 - *Equality in distribution* for an arbitrary prover, when the challenge implementation is
   stateless and separate from the shared-oracle state. ArkLib's uniform sampler satisfies it: the
   legacy experiment's `QueryImpl.addLift impl challengeQueryImpl` (`Security/Basic.lean:95`) draws

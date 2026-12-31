@@ -106,8 +106,7 @@ theorem mem_language (P : Residual F Stmt In d) (H : Finset F) (s : Stmt) (o : I
 
 /-- **One polynomial oracle as a residual.** The oracle holds a polynomial of degree at most `d`,
 which is the polynomial of the residual. There is no statement, and the evaluator queries the
-oracle once at the point. This is the input of the legacy quotient zero test
-(`QuotientZeroTest`). -/
+oracle once at the point. -/
 def ofOracle (d : ℕ) :
     Residual F Unit
       (OracleBundle.of (CPolynomial.DegreeLT F (d + 1)) CPolynomial.DegreeLT.instOracleInterface) d

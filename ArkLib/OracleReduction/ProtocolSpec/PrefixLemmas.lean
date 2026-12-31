@@ -62,22 +62,6 @@ lemma extend_apply_castSucc {k : Fin n}
         pSpec.«Type» (Fin.castLE k.isLt x))
     (fun i hi => ms ⟨i, hi⟩) _ l) hl
 
-/-- Extending a complete message prefix by a verifier step preserves its full message tuple. -/
-theorem completeMessages_extend (j : Fin n) (hd : pSpec.dir j = .V_to_P)
-    (messages : pSpec.MessagesUpTo j.castSucc)
-    (h : ∀ k : pSpec.MessageIdx, k.val.val < j.val)
-    (h' : ∀ k : pSpec.MessageIdx, k.val.val < j.val + 1) :
-    MessagesUpTo.completeMessages j.succ (messages.extend hd) h' =
-      MessagesUpTo.completeMessages j.castSucc messages h := by
-  funext k
-  let motive : Fin (j.val + 1) → Type := fun k =>
-    pSpec.dir (k.castLE (by omega)) = .P_to_V → pSpec.«Type» (k.castLE (by omega))
-  let v : (k : Fin j.val) → motive k.castSucc := fun k hk => messages ⟨k, hk⟩
-  change (Fin.dconcat (motive := motive) v _
-    (⟨k.val.val, h k⟩ : Fin j.val).castSucc) k.property = _
-  rw [Fin.dconcat_castSucc]
-  rfl
-
 end MessagesUpTo
 
 /-- A full tuple with a given concatenated prefix has the preceding prefix. -/

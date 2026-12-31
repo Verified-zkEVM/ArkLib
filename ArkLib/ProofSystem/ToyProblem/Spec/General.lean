@@ -18,10 +18,8 @@ public import ArkLib.OracleReduction.Security.RbrGame
 /-!
 # Toy problem oracle reduction (ABF26 Construction 6.2)
 
-We describe the ABF26 §6 toy-problem IOR as an `OracleReduction` over
-ArkLib's `OracleReduction` framework, following the conventions used by
-`ArkLib/ProofSystem/Fri/Spec/SingleRound.lean` and
-`ArkLib/ProofSystem/Sumcheck/Spec/SingleRound.lean`:
+We describe the ABF26 §6 toy-problem IOR as an `OracleReduction` following the conventions of
+`ArkLib/ProofSystem/Fri/Spec/SingleRound.lean`.
 
 * `Statement`, `OracleStatement`, `Witness`, `OutputStatement` — input /
   oracle / witness / output type aliases (all `@[reducible]`).

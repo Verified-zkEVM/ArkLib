@@ -386,6 +386,8 @@ Two test files outside the old directories import the old layer and must stay.
   `FullTranscript (Spec.SingleRound.pSpec R deg)`. Whether its reductions satisfy the test's
   `rfl` and `simp` steps is not verified; a local two-line definition is the fallback. The core
   `legacyTranscript` (`Interactive/Execution.lean`, line 70) has a different signature.
+  #1900 later deleted this test with the legacy Sum-check specification. Its two sum facts
+  (rows #1 and #2) moved to `ArkLibTest/ProofSystem/Sumcheck/Round.lean`.
 - `ArkLibTest/OracleReduction/MeasuredExtraction.lean` imports
   `ArkLib.Interactive.Oracle.Security.KnowledgeResources.Composition` (line 7). Lines 24–61
   (section `Search`) test the legacy layer and stay. Lines 63–203 (`MeasuredExtractionTest`, the
