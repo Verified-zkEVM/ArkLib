@@ -23,9 +23,10 @@ For the invalid one-variable table `(0, 2)`, the product is `6X(6X − 2)`. At
 agrees with the product only at `0` and `-1`. Thus the false aggregate reaches a
 true output on exactly two of the seventeen challenges for each nonzero `τ`.
 
-For a digit table over `ZMod q` and a ring homomorphism into a challenge field `E`,
-the root language characterizes the original balanced digits. Their centered bounds
-use `ZMod q`, while the probability bound for an invalid digit uses the size of `E`.
+For prime `q`, a digit table over `ZMod q` and a ring homomorphism into a challenge field `E`,
+the root language characterizes the original balanced digits. The homomorphism is injective
+because `ZMod q` is a field. The centered bounds of the digits use `ZMod q`, while the
+probability bound for an invalid digit uses the size of `E`.
 
 Parts of this file were produced with OpenAI Codex.
 -/

@@ -126,9 +126,11 @@ theorem validAcceptance_stage_iff_mem [Nontrivial F] (d : ℕ) (a : Fin m → F)
       ((sumcheckTarget F d k target full, sumcheckChallenges F d k full),
         childOracles 4 t w (childStarts d (.quaternary t) start)) ∈ language d a k := by
   intro S C c full
-  refine (S.validAcceptance_sumcheckWith_iff_of_determines C k c _ tr
-    (fun _ x ↦ (batchSummand d a).eqFactored_omitCoeff_zero_determines x)).trans ?_
-  exact mem_stage_language_fixStmts_iff_values d a t w start τ _ _
+  refine (validAcceptance_stage_iff d a (.quaternary t) w start τ target tr).trans ?_
+  change _ ↔ combine d a (values (sumcheckChallenges F d k full)
+    (childOracles 4 t w (childStarts d (.quaternary t) start))) = sumcheckTarget F d k target full
+  simp only [combine, values_children, childOracles]
+  rfl
 
 end Algebra
 
