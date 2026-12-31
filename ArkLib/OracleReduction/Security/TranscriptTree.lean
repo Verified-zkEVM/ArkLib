@@ -39,8 +39,7 @@ public import ArkLib.OracleReduction.Security.TranscriptTree.Composition
   challenges satisfy some combinatorial condition, a tree-based extractor outputs a valid witness.*
   They differ only in that condition:
 
-  - plain `(k)`-special soundness (`Security.SpecialSoundness`) asks the `kᵢ` sibling challenges at
-    each round to be pairwise distinct;
+  - plain `(k)`-special soundness requires pairwise distinct sibling challenges at each round,
   - coordinate-wise special soundness (`Security.CoordinateWiseSpecialSoundness`) asks for a finer,
     coordinate-structured condition used by lattice-based arguments.
 

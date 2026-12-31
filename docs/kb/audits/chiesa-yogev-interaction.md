@@ -63,11 +63,9 @@ described before.
 Sources: [loop][sumcheck-loop], [round][sumcheck-round],
 [summands][sumcheck-summand].
 
-What remains open is the use of the generic results. No protocol under `ArkLib/ProofSystem/`
-instantiates the interaction-layer knowledge or state-restoration certificates. There is no
-interaction-layer rewinding extractor, and no Fiat–Shamir or BCS bridge from state restoration.
-At `ace55c3e29`, these security results did not yet exist and this paragraph named them as the
-missing layer.
+The interaction layer now proves round-by-round knowledge soundness for Sum-check
+(`sumcheck_rbrKnowledgeSoundness`) and FRI (`fri_rbrKnowledgeSoundness`) directly.
+It still lacks a rewinding extractor and a BCS bridge from state restoration.
 
 > **Update, December 12, 2026.** This section predates the Fiat–Shamir bridge and the removal of
 > the fixed-round state-restoration game.
@@ -293,11 +291,6 @@ logs, but the game passed empty default logs. On `main`, state restoration exist
 interaction layer; the [state-restoration correspondence](interaction-state-restoration-correspondence.md)
 compares it with WARP.
 
-> **Update, December 12, 2026.** The previous sentence predates the legacy single-salt game in
-> `ArkLib/OracleReduction/InteractiveProof/StateRestorationSoundness.lean` and the Fiat–Shamir
-> bridge from the interaction layer's state-restoration game. The interaction layer's
-> fixed-round game was also removed on that date.
-
 ### 7. The compiler needs causal extraction and actual promise transport
 
 The book's [modular BCS construction][cy-bcs] applies hash-chain Fiat-Shamir to interactive BCS.
@@ -350,7 +343,7 @@ records what changed on `main`.
 | Guarded rejection and honest composition | [Guarded][legacy-guarded] and [GuardedCompleteness][legacy-guarded-complete] | Retain rejection and actual-state seam hypotheses, replace old operational interfaces selectively | Guarded round-by-round knowledge composition (#1295) and bridges from guarded round-by-round guarantees to ordinary soundness (#1349) are proved |
 | Fixed-prefix ordinary RBR append | [Append/RoundByRound][legacy-rbr-append], with pure first verifier | Useful proof skeleton; do not drop purity or inherit fresh-state terminal assumptions | No change to this assessment found |
 | Salt construction and output-query simulation | [Salt][legacy-salt] | Keep concrete syntax/simulation lemmas; whole-execution and SR security transport remain obligations | No change to this assessment found |
-| General knowledge composition and RBR implications | [Append/Security][legacy-security-append] and [Implications][legacy-implications] contain admissions | Desired conclusions to restate and prove, not established infrastructure | Neither file contains `sorry`. #1360 proved soundness and knowledge soundness of append; the state-restoration implications left with #1409 |
+| General knowledge composition | [Append/Security][legacy-security-append] contained admissions | The audit could not rely on these conclusions | #1360 proved soundness and knowledge soundness of append |
 | Rewinding and SR operational interfaces | [SR][legacy-sr] discards actual logs in its knowledge game | Preserve intended capabilities in notes, replace deficient game contracts | ArkLib still lacks a rewinding runner. #1409 removed legacy SR |
 | BCS, slow FS and sponge security | [FS][legacy-fs] has admitted completeness and unfinished security | No proved shortcut to the book's compiler | The interaction layer proves [Fiat–Shamir completeness and security](../../wiki/fiat-shamir.md) |
 
@@ -433,7 +426,6 @@ than the formal empty/prover/full-transcript clauses.
 [legacy-rbr-append]: https://github.com/Verified-zkEVM/ArkLib/blob/ace55c3e29da1fc55a321378ada55ea4f7ed8790/ArkLib/OracleReduction/Composition/Sequential/Append/RoundByRound.lean
 [legacy-salt]: https://github.com/Verified-zkEVM/ArkLib/blob/ace55c3e29da1fc55a321378ada55ea4f7ed8790/ArkLib/OracleReduction/Salt.lean
 [legacy-security-append]: https://github.com/Verified-zkEVM/ArkLib/blob/ace55c3e29da1fc55a321378ada55ea4f7ed8790/ArkLib/OracleReduction/Composition/Sequential/Append/Security.lean
-[legacy-implications]: https://github.com/Verified-zkEVM/ArkLib/blob/ace55c3e29da1fc55a321378ada55ea4f7ed8790/ArkLib/OracleReduction/Security/Implications.lean
 [legacy-fs]: https://github.com/Verified-zkEVM/ArkLib/blob/ace55c3e29da1fc55a321378ada55ea4f7ed8790/ArkLib/OracleReduction/FiatShamir/Basic.lean
 [vc-hashing]: https://github.com/Verified-zkEVM/VCVio/blob/f5119c64ebb055d69c143704e12eba6df7dc386c/VCVio/CryptoFoundations/MerkleTree/Hashing/Defs.lean
 [vc-binding]: https://github.com/Verified-zkEVM/VCVio/blob/f5119c64ebb055d69c143704e12eba6df7dc386c/VCVio/CryptoFoundations/MerkleTree/Hashing/Binding.lean

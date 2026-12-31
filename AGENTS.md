@@ -31,9 +31,7 @@ Start with [`README.md`](README.md) for the project overview.
   theory. It is meant to replace the legacy layer ([`README.md`](README.md#two-layers)).
 - `ArkLib/OracleReduction/` - the legacy layer: IOR abstractions and security theory.
 - `ArkLib/ProofSystem/` - protocol formalizations built on the core.
-- `ArkLib/OracleReduction/InteractiveProof/` - interactive-proof security using the legacy protocol representation.
 - `ArkLib/NonInteractiveArgument/` - protocol-independent NARG games.
-- `ArkLib/OracleReduction/NARG/` - legacy NARG adapters.
 - `ArkLib/Interactive/FiatShamir/` - canonical and duplex-sponge Fiat–Shamir transforms.
 - `ArkLib/Security/` - shared security games and private-coin operations.
 - `ArkLib/Commitments/` - commitments and opening arguments.

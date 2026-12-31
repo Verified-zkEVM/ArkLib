@@ -12,9 +12,7 @@ State-restoration (SR) security allows a prover to explore several continuations
   \end{enumerate}
   The prover repeats these steps until it decides to stop, then outputs \((\Instance,\SaltString,(\IPProverMessage_1,\ldots,\IPProverMessage_{\IPRoundComplexity}))\). We say that the prover is \emph{\(\SRMoveBound\)-move} if it stops after at most \(\SRMoveBound\) moves (\Cref{def:counted_queries}). The same prover interface is used for soundness and knowledge soundness. The implementation supports arbitrary protocol schedules; the displays use alternating rounds for readability.
 
-  \lean{IP.SRProver}
   \uses{def:public_coin_ip_structure, def:transcript}
-  \leanok
 \end{definition}
 
 \begin{definition}[IP state-restoration game {\cite[Definition~3.12]{CO25}~\cite[Definition~13.2.1]{ChiesaYogev2024}}]
@@ -38,9 +36,7 @@ State-restoration (SR) security allows a prover to explore several continuations
   \end{gathered}
   \]
   The vectors \(\IPProverMessages\) and \(\IPVerifierMessages\) specify the full transcript \((\IPProverMessage_1,\IPVerifierMessage_1,\ldots,\IPProverMessage_{\IPRoundComplexity},\IPVerifierMessage_{\IPRoundComplexity})\). The move--response trace \(\QueryLog^{\mathrm{sr}}\) is the ordered list of pairs \(\bigl((\RoundIndex,\Instance',\SaltString',\IPProverMessage'_1,\ldots,\IPProverMessage'_{\RoundIndex}),\IPVerifierMessage'\bigr)\) from Step~1. A \emph{\(\SRMoveBound\)-move} prover performs at most \(\SRMoveBound\) iterations of Step~1, under the counting convention of \Cref{def:counted_queries}.
-  \lean{IP.srGame}
   \uses{def:sr_prover, def:transcript, def:counted_queries}
-  \leanok
 \end{definition}
 
 \begin{definition}[State-restoration soundness {\cite[Definition~3.13]{CO25}~\cite[Definition~13.2.2]{ChiesaYogev2024}}]
@@ -57,9 +53,7 @@ State-restoration (SR) security allows a prover to explore several continuations
     \end{array}\right]\le\IPSRSoundnessError(s,\InstanceSizeBound,\SRMoveBound).
   \end{equation*}
   The size test restricts the failure event; it neither conditions the sampling nor changes the game.
-  \lean{IP.srSoundness}
   \uses{def:ip_state_restoration_game, def:counted_queries}
-  \leanok
 \end{definition}
 
 \begin{definition}[State-restoration knowledge soundness {\cite[Definition~13.2.3]{ChiesaYogev2024}, adapted from \cite[Definition~3.14]{CO25}}]
@@ -80,9 +74,5 @@ State-restoration (SR) security allows a prover to explore several continuations
   The extractor receives the original statement \(\Instance\), the chosen salt \(\SaltString\) separately, all prover messages \(\IPProverMessages\), all verifier messages \(\IPVerifierMessages\), and the prover's move--response trace \(\QueryLog^{\mathrm{sr}}\) from \Cref{def:ip_state_restoration_game}. It returns a witness for \(\Instance\) or \(\bot\), and may use fresh private randomness; by convention, \((\Instance,\bot)\notin\Relation\).
 
   One extractor family is chosen before all \(s,\InstanceSizeBound,\SRMoveBound\) and adversaries. It may use the public salt-size and instance-size parameters, but not the move budget. The size restriction applies to the entire failure event, including missing witnesses. This is the information-theoretic straightline definition with the book's full-transcript extractor interface; no polynomial-time requirement is imposed, so a theorem that claims the full paper notion also needs a running-time bound for the same named extractor. \cite[Definition~3.14]{CO25} withholds the verifier messages \(\IPVerifierMessages\) from the straightline extractor, so an extractor for that definition, which ignores them, is also one for this definition, but not conversely. The single-salt game specializes the paper's vector of per-round salts to a salt supplied from the first round, with no fresh later salts.
-  \lean{IP.SRExtractor, IP.srKnowledgeSoundnessFailureProb,
-    IP.srKnowledgeSoundness, IP.srKnowledgeSoundnessWithExtractor,
-    IP.srKnowledgeSoundness_iff_srSoundness}
   \uses{def:ip_state_restoration_game, def:counted_queries, def:oracle_run}
-  \leanok
 \end{definition}

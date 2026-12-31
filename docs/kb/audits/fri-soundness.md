@@ -31,7 +31,7 @@ author credit are recorded on the paper page.
 | Literal measured extractor | `Fri.Spec.Extractor.extractHistory_eq_profile` | Public result is the first projection of the measured program |
 | End-to-end knowledge soundness with named extractor | `Fri.Spec.knowledge_soundness_with` | Every input statement; actual logged knowledge game; extraction failure includes `none` |
 | Knowledge game with the extractor's operation profile | `Fri.Spec.knowledgeSoundnessWithResources_extract` and `Fri.Spec.knowledgeSoundnessWithResources_extract_domainEnvelope` | The budget is the schedule-specific profile or its polynomial bound at the initial domain size. View preparation, handler evaluation beyond the declared prices, and local computation are outside the budget. |
-| End-to-end existential knowledge soundness | `Fri.Spec.knowledge_soundness` | Forgets the named extractor and its costs; equivalent to relation soundness for this game |
+| End-to-end existential knowledge soundness | `Fri.Spec.knowledge_soundness` | Forgets the named extractor and its costs |
 | End-to-end round-by-round soundness | `Fri.Spec.rbr_soundness` | Fixed-prefix `OracleVerifier.rbrSoundness` and original input/output relations |
 
 ## Parameters and conclusions
@@ -211,8 +211,7 @@ other input accesses, and a total rejecting execution with `D > N`.
 The development establishes information-theoretic ordinary soundness, round-by-round soundness,
 and a named straightline knowledge game for powers-of-two folding domains, together with
 deterministic extraction correctness and instruction profiles for the same named program.
-The existential knowledge game alone is equivalent to relation soundness; the named algorithm
-and its operation profile retain the additional extraction evidence. Complete execution bounds,
+The existential knowledge game alone gives no cost bound. Complete execution bounds,
 Fiat–Shamir and commitment security remain separate obligations. Numerical MCA estimates
 retain their own hypotheses.
 

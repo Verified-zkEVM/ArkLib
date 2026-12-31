@@ -29,11 +29,6 @@ public import ArkLib.OracleReduction.Security.RbrGame
   bound for each stage of a named extractor, such as the one named in
   `Verifier.rbrKnowledgeSoundnessWith`. No predicate here states such a bound.
 
-  For inhabited input-witness types, `Security.Implications` identifies the existential knowledge
-  form with round-by-round soundness of the induced languages. This language-soundness equivalence
-  is distinct from the terminal relation-soundness equivalence and does not characterize native
-  certificates.
-
   ## References
 
   * [Canetti, R., Chen, Y., Holmgren, J., Lombardi, A., Rothblum, G. N., Rothblum, R. D., and
@@ -480,10 +475,7 @@ alone of a bad transition (some intermediate witness makes the knowledge state f
 after the challenge, while the witness extracted back from it makes it false at the prefix) is at
 most `rbrKnowledgeError i`.
 
-The extractor is unconstrained, so this contract carries no efficiency content; see the module
-documentation. For inhabited input-witness types, `Security.Implications` identifies it with
-round-by-round soundness of the induced languages. This is distinct from the terminal equivalence
-with `Verifier.relationSoundness`; native notions are not characterized here. -/
+The definition places no cost bound on the extractor. See the module documentation. -/
 def rbrKnowledgeSoundness (relIn : Set (StmtIn × WitIn))
     (relOut : Set (StmtOut × WitOut))
     (verifier : Verifier oSpec StmtIn StmtOut pSpec)

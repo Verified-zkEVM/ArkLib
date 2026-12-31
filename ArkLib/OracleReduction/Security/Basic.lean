@@ -21,11 +21,7 @@ This file defines basic security notions for (oracle) reductions:
 - Simulator types for zero-knowledge
 
 Security notions are predicates on reductions and verifiers. The adaptive NARG notions are in
-`ArkLib.NonInteractiveArgument.NARG`, and the adapters from one-message reductions to NARGs are in
-`ArkLib.OracleReduction.NARG.Adapter`.
-
-Other files in the same directory define more refined soundness notions, such as
-state-restoration, round-by-round, and rewinding soundness.
+`ArkLib.NonInteractiveArgument.NARG`. `RoundByRound.lean` defines round-by-round security.
 -/
 
 @[expose] public section
@@ -243,8 +239,7 @@ section Soundness
   1. (Plain) soundness
   2. Knowledge soundness
 
-  These definitions fix the input statement before initializing the shared oracle. The adaptive
-  interactive definitions in `InteractiveProof/Soundness.lean` allow an oracle-aided chooser.
+  These definitions fix the input statement before initializing the shared oracle.
 
   Note: all soundness definitions are really defined for the **verifier** only. The (honest)
 prover does not feature into the definitions.
@@ -298,8 +293,7 @@ def Straightline.withCoins (E : Straightline oSpec StmtIn WitIn WitOut pSpec) :
     StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec :=
   fun x wOut tr logP logV => OptionT.mk (liftComp (E x wOut tr logP logV).run (unifSpec + oSpec))
 
-/-- A straight-line extractor that makes no shared-oracle queries, such as `IP.SRExtractor`, is a
-straight-line extractor with coins. -/
+/-- Lift a probabilistic extractor that makes no shared-oracle queries. -/
 def StraightlineWithCoins.ofProbComp
     (E : StmtIn → WitOut → FullTranscript pSpec → QueryLog oSpec → QueryLog oSpec →
       OptionT ProbComp WitIn) :
@@ -423,10 +417,8 @@ def knowledgeSoundnessWith
   still excluded from the event, matching the convention for (plain) soundness: a run in which
   the verifier does not accept imposes no obligation on the extractor.
 
-  The extractor is unconstrained, so this contract carries no efficiency content. The classical
-  witness selector `Extractor.Straightline.choose` makes it equivalent to
-  `Verifier.relationSoundness` (`Verifier.knowledgeSoundness_iff_relationSoundness`). Extraction in
-  the cryptographic sense needs a named extractor and a bound on its complete execution.
+  This contract places no cost bound on the extractor. Efficient extraction needs a named
+  extractor and a bound on its complete execution.
   `knowledgeSoundnessWith` fixes the extractor. `knowledgeSoundnessWithResources` in
   `Security/Resources.lean` additionally bounds the declared instruction counts of a measured
   program returning the same value, which does not bound the extractor's complete execution.
@@ -523,10 +515,6 @@ structure Simulator (oSpec : OracleSpec ι) (StmtIn : Type) {n : ℕ} (pSpec : P
   SimState : Type
   oracleSim : QueryImpl oSpec (StateT SimState (OracleComp oSpec))
   proverSim : StmtIn → StateT SimState (OracleComp oSpec) pSpec.FullTranscript
-
-/- Public-coin honest-verifier and adaptive NARG zero-knowledge are defined in
-`ArkLib.OracleReduction.InteractiveProof.ZeroKnowledge` and
-`ArkLib.NonInteractiveArgument.ZeroKnowledge`, respectively. -/
 
 end ZeroKnowledge
 

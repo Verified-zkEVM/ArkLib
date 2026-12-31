@@ -1,5 +1,7 @@
 # Embedding the legacy layer into the interaction layer
 
+> ArkLib deleted the legacy bridge on 2026-12-31.
+
 The modules under `ArkLib/Interactive/Legacy/` embed legacy protocol specifications,
 provers, verifiers and oracle verifiers into the interaction layer. They also relate the two
 executions and transfer completeness, soundness, knowledge soundness and their round-by-round
