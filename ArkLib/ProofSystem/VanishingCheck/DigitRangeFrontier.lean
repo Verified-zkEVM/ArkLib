@@ -22,13 +22,17 @@ the previous target. Only then does it sample one seed `ρ`. It uses the weights
 `1, ρ, …, ρ^(n-1)` at the same point `r` and runs the next equality-factored Sum-check.
 The child oracles stay fixed during reporting and batching.
 
-`transition_rbrKnowledgeSoundness` uses witness `Unit` for the oracle claims.
-`pr_transition_valid_le` bounds the chance of a true accepted output for a fixed
-false input. On canonical oracles, `validAcceptance_stage_iff_mem` identifies the
-input after the first stage. For later levels, `validAcceptance_transition_iff_mem`
-recovers the next point and weights from the transcript. The output statement
-alone does not carry this point. `DigitRangeReduction` keeps the point in the public
-statement as it composes all levels. No norm term is fused into these rounds.
+`transition_perfectlyComplete`, `transition_rbrSoundness` and
+`transition_nonAdaptiveSoundness` are the security statements, in ArkLib's standard notions.
+`transition_rbrKnowledgeSoundness` has witness `Unit`, so its extractor recovers nothing: it is
+the knowledge form of round-by-round soundness, from which `transition_rbrSoundness` follows.
+No theorem here extracts the digit table.
+
+On canonical oracles, `validAcceptance_stage_iff_mem` identifies the input after the first
+stage. For later levels, `validAcceptance_transition_iff_mem` recovers the next point and
+weights from the transcript. The output statement alone does not carry this point.
+`DigitRangeReduction` keeps the point in the public statement as it composes all levels.
+No norm term is fused into these rounds.
 
 The verifier and honest prover are executable. The proof uses `error` only to
 bound probabilities. It is noncomputable because division in `ℝ≥0∞` is noncomputable.
@@ -314,8 +318,8 @@ instance hasUniformChallenges [SampleableType F] (n k : ℕ) :
 section Soundness
 variable [Fintype F] [SampleableType F]
 
-/-- Round-by-round knowledge soundness for the oracle claims. The witness is `Unit`
-and the final claim still has to be checked. -/
+/-- Round-by-round knowledge soundness for the oracle claims. The witness is `Unit`, so the
+extractor recovers nothing, and the final claim still has to be checked. -/
 theorem transition_rbrKnowledgeSoundness (d : ℕ) (a : Fin m → F) (k : ℕ) :
     (Choreo.oracleVerifier (transition d a k)).rbrKnowledgeSoundness
       (language d a k).unitRelation
@@ -357,8 +361,9 @@ theorem transition_rbrSoundness (d : ℕ) (a : Fin m → F) (k : ℕ) :
     ((OracleVerifier.rbrKnowledgeSoundnessUsing_iff ..).mp
       (transition_rbrKnowledgeSoundness d a k))
 
-/-- For fixed input oracles and an incorrect target, this bounds the probability that
-the verifier accepts and outputs a true claim. -/
+/-- Ordinary soundness for an input fixed before the seed is drawn, including weights that
+earlier challenges determined. For a false input, the verifier accepts with a true output with
+probability at most `(n - 1 + 4k) / |F|` over the seed and the new round challenges. -/
 theorem transition_nonAdaptiveSoundness (d : ℕ) (a : Fin m → F) (k : ℕ) :
     (Choreo.oracleVerifier (transition d a k)).nonAdaptiveSoundness
       (language d a k) ((products F (m * d)).eqFactored.language 0)
@@ -366,27 +371,6 @@ theorem transition_nonAdaptiveSoundness (d : ℕ) (a : Fin m → F) (k : ℕ) :
   Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le (transition_rbrSoundness d a k)
     (sum_error_le (m * d) k)
 
-open Probability ProbabilityTheory
-
-/-- With any fixed false input, including weights determined by earlier challenges,
-this bounds the chance of a true accepted output over just the new draws. -/
-theorem pr_transition_valid_le (d : ℕ) (a : Fin m → F) (target : F) (r : Fin k → F)
-    (o : ((products F (m * d)).Oracle k).Data) (h : ((target, r), o) ∉ language d a k)
-    {P : OracleTranscript (transitionProtocolSpec F (m * d) k) → Type}
-    (prover : OracleProverStrategy unifSpec _ P) :
-    let V := Choreo.oracleVerifier (transition d a k)
-    let oracle := StatefulOracle.fresh (challengeSpec oracleRoles
-      (transitionProtocolSpec F (m * d) k))
-    Pr{let ⟨_, _, decision⟩ ← oracle.experiment (V.run (target, r) o prover)}[
-      ∃ out, decision = some out ∧ out ∈ (products F (m * d)).eqFactored.language 0] ≤
-      ((m * d - 1 + k * 4 : ℕ) : ℝ≥0∞) / Fintype.card F := by
-  intro V oracle
-  let S := (products F (m * d)).eqFactored
-  let : MeasurableSpace (Outcome oracleRoles (transitionProtocolSpec F (m * d) k) P
-      (OracleVerifier.Output (F × S.Stmt 0) (S.Oracle 0))) := ⊤
-  rw [prEvent_eq_evalDist_of_discrete]
-  exact (V.nonAdaptiveSoundness_iff oracle _ _ _).mp
-    (transition_nonAdaptiveSoundness d a k) P ((target, r), o) h prover
 
 end Soundness
 

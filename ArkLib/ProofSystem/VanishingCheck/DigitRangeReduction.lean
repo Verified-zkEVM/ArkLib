@@ -31,12 +31,14 @@ and passes the point and scalar to the next protocol. The remaining claim says t
 the scalar is the value at that point of the multilinear extension of the table
 `x ↦ w x * (w x + 1)`. Pairing takes place before interpolation.
 
-For a fixed table with a bad digit, `pr_valid_le` bounds the probability that all
-checks pass **and** the remaining claim is true. The numerator counts the initial
-draw, the degrees of the rounds and the degrees of the batching polynomials.
-This is ordinary soundness. The interactive knowledge error in (187) charges one
-more per coordinate of each stage. Extracting a witness and verifying the remaining
-claim against a commitment are separate tasks.
+`perfectlyComplete`, `exists_rbrSoundness` and `nonAdaptiveSoundness` state completeness and
+soundness in ArkLib's standard notions. For a fixed table with a bad digit,
+`nonAdaptiveSoundness` bounds the probability that all checks pass **and** the remaining claim
+is true. The numerator counts the initial draw, the degrees of the rounds and the degrees of the
+batching polynomials. This is ordinary soundness: no theorem in this file extracts a witness.
+The interactive knowledge error in (187) charges one more per coordinate of each stage.
+Extracting a witness and verifying the remaining claim against a commitment are separate
+tasks.
 
 ## References
 
@@ -519,31 +521,14 @@ theorem exists_rbrSoundness [Fintype F] [SampleableType F] (b : Base) :
   rw [hdeg] at hs
   exact hs
 
-/-- Ordinary soundness for a table fixed before the verifier draws the range point. -/
+/-- Ordinary soundness for a table fixed before the verifier draws the range point. For a table
+with a bad digit and any prover, the verifier passes every check with a true remaining claim with
+probability at most `numerator k b / |F|`. -/
 theorem nonAdaptiveSoundness [Fintype F] [SampleableType F] (b : Base) :
     (Choreo.oracleVerifier (reduction F k b)).nonAdaptiveSoundness (input F k b) (output F k)
       ((numerator k b : ℝ≥0∞) / Fintype.card F) := by
   obtain ⟨e, he, _, le⟩ := exists_rbrSoundness F k b
   exact Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le he le
-
-/-- For any prover and a fixed table containing a bad digit, bound the probability
-of passing all checks and leaving a true evaluation claim. -/
-theorem pr_valid_le [Fintype F] [SampleableType F] (b : Base)
-    (w : (Fin k → Fin 2) → F) (hw : ∃ x, ¬ Balanced b (w x))
-    {P : OracleTranscript (reductionProtocolSpec F k b) → Type}
-    (prover : OracleProverStrategy unifSpec _ P) :
-    let V := Choreo.oracleVerifier (reduction F k b)
-    let oracle := StatefulOracle.fresh (challengeSpec oracleRoles (reductionProtocolSpec F k b))
-    Pr{let ⟨_, _, decision⟩ ← oracle.experiment (V.run () w prover)}[
-      ∃ out, decision = some out ∧ out ∈ output F k] ≤
-        (numerator k b : ℝ≥0∞) / Fintype.card F := by
-  intro V oracle
-  obtain ⟨x, hx⟩ := hw
-  let : MeasurableSpace (Outcome oracleRoles (reductionProtocolSpec F k b) P
-      (OracleVerifier.Output ((Fin k → F) × F) (table F k))) := ⊤
-  rw [prEvent_eq_evalDist_of_discrete]
-  exact (V.nonAdaptiveSoundness_iff oracle _ _ _).mp
-    (nonAdaptiveSoundness F k b) P ((), w) (fun h ↦ hx (h x)) prover
 
 section Retention
 variable {B : OracleBundle} {X Y Z : Type} {p q : OracleProtocolSpec}
