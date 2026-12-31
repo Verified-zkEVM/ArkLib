@@ -272,56 +272,6 @@ def Straightline :=
   QueryLog oSpec → -- verifier's query log
   OptionT (OracleComp oSpec) WitIn -- input witness
 
-/-- A straight-line extractor with private coins. Like `Straightline`, it runs once, after the
-execution, and never receives the prover. It sees the input statement, the output witness, the
-transcript and both public query logs, and it queries the shared oracles `oSpec` through the
-game's handler, in the shared state that the execution leaves. It also samples private coins
-through the `unifSpec` slot of `unifSpec + oSpec`, which the game answers uniformly. A
-deterministic extractor is the case that never samples. -/
-abbrev StraightlineWithCoins :=
-  StmtIn → -- input statement
-  WitOut → -- output witness
-  FullTranscript pSpec → -- reduction transcript
-  QueryLog oSpec → -- prover's public query log
-  QueryLog oSpec → -- verifier's query log
-  OptionT (OracleComp (unifSpec + oSpec)) WitIn -- input witness
-
-variable {oSpec StmtIn WitIn WitOut pSpec}
-
-/-- A straight-line extractor that samples no coins is a straight-line extractor with coins. -/
-def Straightline.withCoins (E : Straightline oSpec StmtIn WitIn WitOut pSpec) :
-    StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec :=
-  fun x wOut tr logP logV => OptionT.mk (liftComp (E x wOut tr logP logV).run (unifSpec + oSpec))
-
-/-- Lift a probabilistic extractor that makes no shared-oracle queries. -/
-def StraightlineWithCoins.ofProbComp
-    (E : StmtIn → WitOut → FullTranscript pSpec → QueryLog oSpec → QueryLog oSpec →
-      OptionT ProbComp WitIn) :
-    StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec :=
-  fun x wOut tr logP logV => OptionT.mk (liftComp (E x wOut tr logP logV).run (unifSpec + oSpec))
-
-/-- In the game, a lifted coin-free extractor runs exactly as the original extractor on `impl`. -/
-@[simp] theorem Straightline.simulateQ_withCoins {σ : Type}
-    (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (E : Straightline oSpec StmtIn WitIn WitOut pSpec) (x : StmtIn) (wOut : WitOut)
-    (tr : FullTranscript pSpec) (logP logV : QueryLog oSpec) :
-    simulateQ ((QueryImpl.id' unifSpec).addLift impl : QueryImpl _ (StateT σ ProbComp))
-      (E.withCoins x wOut tr logP logV).run = simulateQ impl (E x wOut tr logP logV).run := by
-  simp only [withCoins, OptionT.run_mk, QueryImpl.addLift_def,
-    QueryImpl.simulateQ_add_liftComp_right, QueryImpl.liftTarget_self]
-
-/-- In the game, a lifted extractor without shared-oracle queries runs on its own coins and
-leaves the shared state unchanged. -/
-@[simp] theorem StraightlineWithCoins.simulateQ_ofProbComp {σ : Type}
-    (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (E : StmtIn → WitOut → FullTranscript pSpec → QueryLog oSpec → QueryLog oSpec →
-      OptionT ProbComp WitIn) (x : StmtIn) (wOut : WitOut)
-    (tr : FullTranscript pSpec) (logP logV : QueryLog oSpec) :
-    simulateQ ((QueryImpl.id' unifSpec).addLift impl : QueryImpl _ (StateT σ ProbComp))
-      (ofProbComp E x wOut tr logP logV).run = liftM (E x wOut tr logP logV).run := by
-  simp only [ofProbComp, OptionT.run_mk, QueryImpl.addLift_def,
-    QueryImpl.simulateQ_add_liftComp_left, simulateQ_liftTarget, simulateQ_id']
-
 end Extractor
 
 namespace Verifier

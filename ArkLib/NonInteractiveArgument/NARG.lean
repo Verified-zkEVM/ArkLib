@@ -81,8 +81,7 @@ end HonestArgument
 `Option (StmtIn × StmtOut)`: the prover output a false statement (`x ∉ langIn`) the verifier
 accepted into `stmtOut ∈ langOut`. The unbounded and query-bounded predicates use the
 same event. A statement-size bound `size x ≤ n` belongs in the event: take
-`langIn := {x | size x ≤ n → x ∈ L}`, or let the verifier reject larger statements (for a legacy
-Boolean verifier, `Verifier.restrictSize size n`). -/
+`langIn := {x | size x ≤ n → x ∈ L}`, or let the verifier reject larger statements. -/
 def nargSoundFailEvent {StmtIn StmtOut : Type} (langIn : Set StmtIn) (langOut : Set StmtOut) :
     Option (StmtIn × StmtOut) → Prop
   | some (x, stmtOut) => x ∉ langIn ∧ stmtOut ∈ langOut

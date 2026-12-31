@@ -134,16 +134,22 @@ pull requests that landed them:
 and the state-restoration record above map each deleted declaration.
 
 Adversaries whose private coin sampling interleaves with oracle queries were open in October.
-The tree game now covers them. These items were left open in October and remain open on `main`:
+The tree game now covers them. The October audit left the following items open.
 
 - a bound on extraction running time, as opposed to declared instruction counts;
 - cached-oracle costs that depend on the query history, or expected rather than worst-case costs;
-- exact adapters to the textbook statements;
+- exact adapters to the legacy layer and to the textbook statements. For the legacy single-salt
+  game, `Interactive/Legacy/SRTransfer.lean` and `SRReverse.lean` give conditional transfers in
+  both directions, under their hypotheses on the legacy table initializer. These are partial
+  transfers, not full adapters;
 - the relation between WARP's extractor, which sees the completed challenges, and ARC's
   challenge-erased extractor interface;
 - one extractor and one error bound for a whole range of proximity parameters `δ`. Indexing
   `relIn`, `relOut` and the knowledge state function by `δ` gives a separate
   theorem for each `δ`, whose extractor may depend on `δ`.
+
+On 2026-12-31 ArkLib deleted the conditional transfers and the legacy single-salt game.
+ArkLib no longer requires a legacy adapter. The textbook correspondence remains open.
 
 ## WARP's probability statement and the native statement
 
@@ -216,11 +222,12 @@ unqueried ancestors or adding their reconstruction to its query budget.
 
 The old layer contains useful ingredients, not merely obsolete notation:
 
-- [ProtocolSpec/Basic](../../../ArkLib/OracleReduction/ProtocolSpec/Basic.lean) defines
-  `challengeOracleInterfaceSR` using the input and `MessagesUpTo` at the challenge index.
-  The latter stores prover messages, not prior verifier responses. Thus the actual old key
-  already has the important challenge-free shape despite prose referring to a transcript.
-  `deriveTranscriptSR` also performs completion after the adversary selects its input/messages.
+- At `eb55e25406`, `challengeOracleInterfaceSR` used the input and `MessagesUpTo` at the
+  challenge index. The message prefix excluded earlier verifier responses.
+  `deriveTranscriptSR` completed the transcript after the adversary selected its
+  input and messages. ArkLib deleted both helpers on 2026-12-31.
+  [ProtocolSpec/Basic](../../../ArkLib/OracleReduction/ProtocolSpec/Basic.lean) still defines
+  `MessagesUpTo`.
 - [Salt](../../../ArkLib/OracleReduction/Salt.lean) pairs each prover message with its salt and
   proves verifier-query/output simulation facts for the transformed interface. This is a useful
   model for a future representation adapter. The new presentation keeps salts in restoration

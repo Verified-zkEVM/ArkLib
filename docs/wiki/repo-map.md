@@ -924,8 +924,8 @@ home_page/            site assets and assembled website root
   defines shape append, `appendSplit`, the generic structure-preservation/recombination lemmas
   for sequential protocol append, and `ChallengeTree.EscapeEvent.append` (composition of escape
   events along that split). The umbrella `Security/TranscriptTree.lean` re-exports both files.
-  Both plain and coordinate-wise special soundness are instances of `Verifier.treeSpecialSound` for
-  different shapes; neither special-soundness file imports the other.
+  `Verifier.treeSpecialSound` takes a challenge tree shape. For thresholds `kᵢ ≥ 2`,
+  `CWSSStructure.ofSpecialSound` gives the one-coordinate construction for plain special soundness.
   `ArkLib/Security/CoordinateWise/Layout.lean` defines the blocks and layouts of one vector
   challenge (a star per block, a nested tree across blocks). In the same directory,
   `LayoutVecTree.lean`, `LayoutBlockFinder.lean` and `LayoutTreeFinder.lean` connect layouts to

@@ -201,10 +201,14 @@ We define some supporting definitions for a protocol specification.
         \item The type of all \emph{messages} from prover to verifier is
         \begin{equation*} \pSpec.\Messages := \prod_{i : \pSpec.\MessageIdx} \pSpec.\Message\ i \end{equation*}
 
+        \item The type \(\pSpec.\MessagesUpTo\;k\) contains the prover messages at positions
+        strictly before \(k\).
+
         \item The type of all \emph{challenges} from verifier to prover is
         \begin{equation*} \pSpec.\Challenges := \prod_{i : \pSpec.\ChallengeIdx} \pSpec.\Challenge\ i \end{equation*}
     \end{itemize}
-    \lean{ProtocolSpec.Transcript, ProtocolSpec.FullTranscript, ProtocolSpec.Messages, ProtocolSpec.Challenges}
+    \lean{ProtocolSpec.Transcript, ProtocolSpec.FullTranscript, ProtocolSpec.Messages,
+      ProtocolSpec.MessagesUpTo, ProtocolSpec.Challenges}
     \leanok
     \uses{def:protocol_spec, def:protocol_spec_components}
 \end{definition}
@@ -843,14 +847,16 @@ share every message before the round where their challenges diverge.
     \(\InputRelation, \OutputRelation\) if there is a tree-based extractor such that, for every input
     statement and every challenge tree that satisfies \(S\) and on which the verifier accepts every
     leaf, the extractor returns a valid input witness from every valid witnessing of the leaves.
-    \emph{\((k_i)\)-special soundness} is the instance in which the \(k_i\) sibling challenges at
-    each round are pairwise distinct. \emph{Coordinate-wise special soundness}~\cite{FMN24} is the
-    instance with arity \(\ell_i(k_i - 1) + 1\) and the coordinate-wise sibling condition.
+    \emph{Coordinate-wise special soundness}~\cite{FMN24} uses the shape with arity
+    \(\ell_i(k_i - 1) + 1\) and the coordinate-wise sibling condition.
     \lean{Verifier.treeSpecialSound, Verifier.coordinateWiseSpecialSound,
       Verifier.coordinateWiseSpecialSoundWith}
     \leanok
     \uses{def:challenge_tree}
 \end{definition}
+
+\emph{\((k_i)\)-special soundness} uses the shape in which each challenge round \(i\)
+has \(k_i\) children at each node and the sibling challenges are pairwise distinct.
 
 \begin{theorem}[Coordinate-Wise Special Soundness Generalizes Special Soundness]
     \label{thm:cwss_of_special_sound_iff}
@@ -896,6 +902,8 @@ verifier runs, so the usual argument does not apply.
     Round-by-round knowledge soundness for relations \(\InputRelation, \OutputRelation\) with error
     function \(\epsilon\) implies round-by-round soundness for the induced languages (the statements
     that have some valid witness) with the same error function \(\epsilon\).
+    \lean{Verifier.rbrSoundness_of_rbrKnowledgeSoundness}
+    \leanok
     \uses{def:round_by_round_knowledge_soundness, def:round_by_round_soundness}
 \end{theorem}
 

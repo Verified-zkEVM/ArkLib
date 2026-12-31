@@ -1325,10 +1325,11 @@ reduction-of-knowledge view, and seeing the query logs is the usual straightline
 random oracle model.
 
 `Verifier.knowledgeSoundness` places no bound on the extractor's cost. An unbounded extractor
-can simply choose a witness when one exists. A cost bound for the same named extractor makes
-`knowledgeSoundnessWith` an efficient straightline extraction statement.
-[`Security/Resources.lean`](ArkLib/OracleReduction/Security/Resources.lean) states such bounds
-through measured programs. [KP23] also permits adversary-dependent rewinding extraction, while the
+can simply choose a witness when one exists. `knowledgeSoundnessWith` fixes the extractor.
+Efficient straightline extraction also requires a bound on its complete execution.
+[`Security/Resources.lean`](ArkLib/OracleReduction/Security/Resources.lean) bounds only the
+declared instruction charges of a measured program that returns the same result. Pure computation
+incurs no charge. [KP23] also permits adversary-dependent rewinding extraction, while the
 RBR notion of [CMS19] extracts from a qualifying prefix. Transferring either result requires
 matching its extractor access, quantifiers, success experiment, and efficiency assumptions.
 

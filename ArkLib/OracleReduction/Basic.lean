@@ -1099,12 +1099,3 @@ theorem Verifier.PureForm.isPure {V : Verifier oSpec StmtIn StmtOut pSpec} (P : 
 end IsPure
 
 end Classes
-
-namespace Verifier
-variable {ι : Type} {spec : OracleSpec ι} {Statement : Type} {rounds : ℕ}
-  {pSpec : ProtocolSpec rounds}
-/-- Guard the final Boolean decision by the statement-size bound, after the same execution. -/
-def restrictSize (V : Verifier spec Statement Bool pSpec) (size : Statement → ℕ)
-    (bound : ℕ) : Verifier spec Statement Bool pSpec where
-  verify x tr := (fun b => decide (size x ≤ bound) && b) <$> V.verify x tr
-end Verifier

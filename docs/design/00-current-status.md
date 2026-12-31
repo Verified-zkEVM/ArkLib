@@ -183,11 +183,13 @@ core counterpart or records why it was retired.
 | State restoration on protocol trees | `Security/StateRestoration/*` | #1647, #1648 |
 | Measured state restoration and Fiat–Shamir | `Security/StateRestoration/Measured`, `Security/StateRestoration/MeasuredOfRoundByRound`, `NonInteractive/MeasuredSecurity`, `FiatShamir/MeasuredKnowledgeSoundness` | this branch |
 | Agreeing oracle verifiers | `Security/Agreement` | #1484, #1717 |
-| Context lifting along lenses, run laws and security transfers | `LiftContext`, `Oracle/LiftContext` (see [lift-context.md](interaction-layer/lift-context.md)) | this branch |
+| Context lifting and security transfers | `LiftContext`, `Oracle/LiftContext` | this branch |
 | Step-by-step inductive RBR soundness certificates | `Security/RoundByRound/Tree` (`RBRSoundnessTree`) | #1715 |
 | Mode-indexed choreographies, projections, erasure, and sequential composition | `Choreo/Context`, `Choreo/Basic`, `Choreo/Projection`, `Choreo/Erase`, `Choreo/Composition` | #1716, #1717 |
 | Stage-chain RBR soundness and knowledge composition | `Security/Composition/RoundByRoundSoundness` (`StageChain.RbrSoundnessStages`, `StageChain.RbrKnowledgeStages`) | #1718 |
 | Bad events at challenge lines ([D16](interaction-rebuild/D16-security-alongside-scripts.md)) | `Security/RoundByRound/BadEvents`, `Security/Implications/BadEvents` | #1735 |
+
+For run laws, see [context lifting along lenses](interaction-layer/lift-context.md).
 
 Oracle bundles, their constructors and the oracle maps between them are in
 [`ArkLib/Relation/OracleBundle.lean`](../../ArkLib/Relation/OracleBundle.lean), beside

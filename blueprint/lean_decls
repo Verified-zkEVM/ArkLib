@@ -348,17 +348,12 @@ ProtocolSpec.FullTranscript.append
 ProtocolSpec.Message
 ProtocolSpec.MessageIdx
 ProtocolSpec.Messages
-ProtocolSpec.Messages.deriveTranscriptFS
-ProtocolSpec.Messages.deriveTranscriptSR
 ProtocolSpec.MessagesUpTo
-ProtocolSpec.MessagesUpTo.deriveTranscriptSRAux
 ProtocolSpec.Transcript
 ProtocolSpec.Type
 ProtocolSpec.append
 ProtocolSpec.dir
-ProtocolSpec.fsVerifierMessageOracle
 ProtocolSpec.seqCompose
-ProtocolSpec.srVerifierMessageOracle
 Prover
 Prover.append
 Prover.liftContext
@@ -524,6 +519,7 @@ Verifier.liftContext_soundness
 Verifier.rbrKnowledgeSoundness
 Verifier.rbrKnowledgeSoundnessWith
 Verifier.rbrSoundness
+Verifier.rbrSoundness_of_rbrKnowledgeSoundness
 Verifier.run
 Verifier.seqCompose
 Verifier.seqCompose_knowledgeSoundness

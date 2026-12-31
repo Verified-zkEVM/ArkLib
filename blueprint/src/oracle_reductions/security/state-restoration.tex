@@ -10,7 +10,11 @@ State-restoration (SR) security allows a prover to explore several continuations
       \(\IPVerifierMessage_{\RoundIndex}:=\OracleFunction_{\RoundIndex}(\Instance,\SaltString,\IPProverMessage_1,\ldots,\IPProverMessage_{\RoundIndex})\).
     \item The game sends \(\IPVerifierMessage_{\RoundIndex}\) to the prover.
   \end{enumerate}
-  The prover repeats these steps until it decides to stop, then outputs \((\Instance,\SaltString,(\IPProverMessage_1,\ldots,\IPProverMessage_{\IPRoundComplexity}))\). We say that the prover is \emph{\(\SRMoveBound\)-move} if it stops after at most \(\SRMoveBound\) moves (\Cref{def:counted_queries}). The same prover interface is used for soundness and knowledge soundness. The implementation supports arbitrary protocol schedules; the displays use alternating rounds for readability.
+  The prover repeats these steps until it decides to stop, then outputs
+  \((\Instance,\SaltString,(\IPProverMessage_1,\ldots,\IPProverMessage_{\IPRoundComplexity}))\).
+  We say that the prover is \emph{\(\SRMoveBound\)-move} if it stops after at most
+  \(\SRMoveBound\) moves (\Cref{def:counted_queries}). Soundness and knowledge soundness use
+  the same prover interface. The displays use alternating rounds for readability.
 
   \uses{def:public_coin_ip_structure, def:transcript}
 \end{definition}

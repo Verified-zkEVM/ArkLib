@@ -91,14 +91,18 @@ notion needs its own statement of what its unbounded form means, with its actual
 
 | Notion | Extractor in ArkLib | Content without a cost bound | Additional obligation for efficient extraction |
 |---|---|---|---|
-| Terminal knowledge soundness | `Extractor.Straightline` | An unbounded extractor can select a witness by classical choice | Complete execution of the named extractor in its declared access model |
-| Round-by-round knowledge soundness | Legacy `Extractor.RoundByRound`; the backward witness maps of an interaction-layer `KnowledgeStateFunction` | Each prefix has a local bound on bad challenges | Execution of each stage on its available prefix, intermediate witness sizes, and their composition |
+| Terminal | `Extractor.Straightline` | Classical witness choice | Complete execution cost |
+| Round-by-round | Backward maps | Local bounds on bad challenges | Stage and composition costs |
 | Special soundness and CWSS | `Extractor.TreeBased`, from the statement, a transcript tree and its leaf witnesses | Each structured accepting tree with valid leaf witnesses yields an input witness, or exhibits an escape event; with a classical selector, the input statement lies in the language of the input relation | Tree processing; a knowledge corollary also bounds obtaining the tree and producing any escape |
 | State-restoration knowledge soundness | `SRExtractor` | One extractor per budget; below | One extractor for every budget, realized by a measured program within a cost bound (`srKnowledgeSoundnessWithResources`); below |
 
-**Round-by-round knowledge soundness.** The legacy existential notion `rbrKnowledgeSoundness`
-admits a round-by-round extractor built directly by classical choice, so it carries no efficiency
-content. Bare interaction-layer knowledge state functions assert no extraction efficiency;
+For terminal knowledge soundness, bound the named extractor in its declared access model.
+For round-by-round knowledge soundness, the backward maps belong to `Extractor.RoundByRound`
+in the legacy layer and `KnowledgeStateFunction` in the interaction layer. Bound each stage
+on its available prefix, intermediate witness sizes and the cost of composing the stages.
+
+**Round-by-round knowledge soundness.** Neither layer requires efficient extraction in its
+unmeasured round-by-round knowledge soundness predicate.
 `Interactive.MeasuredKnowledgeStateFunction` adds an operation-count budget for each stage,
 under the scope limits stated in `Interactive/Security/RoundByRound/MeasuredExtraction.lean`.
 `MeasuredStages.programAlong` composes these named programs along a completed transcript.

@@ -351,14 +351,17 @@ records what changed on `main`.
 | Guarded rejection and honest composition | [Guarded][legacy-guarded] and [GuardedCompleteness][legacy-guarded-complete] | Retain rejection and actual-state seam hypotheses, replace old operational interfaces selectively | Guarded round-by-round knowledge composition (#1295) and bridges from guarded round-by-round guarantees to ordinary soundness (#1349) are proved |
 | Fixed-prefix ordinary RBR append | [Append/RoundByRound][legacy-rbr-append], with pure first verifier | Useful proof skeleton; do not drop purity or inherit fresh-state terminal assumptions | No change to this assessment found |
 | Salt construction and output-query simulation | [Salt][legacy-salt] | Keep concrete syntax/simulation lemmas; whole-execution and SR security transport remain obligations | No change to this assessment found |
-| General knowledge composition and RBR implications | [Append/Security][legacy-security-append] and [Implications][legacy-implications] contain admissions | Desired conclusions to restate and prove, not established infrastructure | Neither file contains `sorry`. #1360 proved soundness and knowledge soundness of append; the state-restoration implications left with #1409. ArkLib deleted `Implications.lean` on 2026-12-31 |
+| General knowledge composition and RBR implications | [Append/Security][legacy-security-append] and [Implications][legacy-implications] contain admissions | Desired conclusions to restate and prove, not established infrastructure | Neither file contains `sorry`. #1360 proved soundness and knowledge soundness of append; the state-restoration implications left with #1409 |
 | Rewinding and SR operational interfaces | [SR][legacy-sr] discards actual logs in its knowledge game | Preserve intended capabilities in notes, replace deficient game contracts | ArkLib still lacks a rewinding runner. #1409 removed legacy SR |
 | BCS, slow FS and sponge security | [FS][legacy-fs] has admitted completeness and unfinished security | No proved shortcut to the book's compiler | The interaction layer proves [Fiat–Shamir completeness and security](../../wiki/fiat-shamir.md) |
 
-On `main`, the `RoundByRound.ofRelation` extractor chooses an input witness by classical choice
-and makes no time claim. It should not be used to satisfy compiler knowledge obligations. At
-`ace55c3e29`, functional commitment `extractability` also ended in a `False` placeholder; #1422
-replaced it with a real experiment (`extractabilityExperiment`).
+On 2026-12-31 ArkLib deleted `Implications.lean`, which had no admissions at deletion.
+
+At `eb55e25406`, the `RoundByRound.ofRelation` extractor chose an input witness by classical
+choice and made no time claim. It could not establish efficient extraction for a compiler.
+ArkLib deleted this extractor on 2026-12-31. At `ace55c3e29`, functional commitment
+`extractability` also ended in a `False` placeholder. #1422 replaced it with a real experiment
+(`extractabilityExperiment`).
 
 A promising small reuse experiment is to encode a native committed-scalar fork bundle as a
 legacy extraction tree, read leaf witnesses from actual opening messages, define a direct

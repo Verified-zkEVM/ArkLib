@@ -25,6 +25,13 @@ Write \(\OracleFamily\) for the public oracles specified by the NARG's model. Fo
   \leanok
 \end{definition}
 
+\begin{remark}[One-message soundness]
+  View the NARG string as the prover's only message. Adaptive NARG soundness holds if and
+  only if the resulting one-message protocol has adaptive soundness for the same input and
+  output languages. Both games use the same public query selector, budget and error bound.
+  ArkLib proved this equivalence on the legacy layer and deleted the proof on 2026-12-31.
+\end{remark}
+
 \begin{definition}[Adaptive NARG knowledge soundness {\cite[Definition~7.1.5]{ChiesaYogev2024}, adapted from \cite[Definition~3.6]{CO25}}]
   \label{def:adaptive_narg_knowledge_soundness}
   Let \(\NARGVerifier\) be a NARG verifier for relation \(\Relation\), with oracle distribution \(\OracleDistribution(\secpar,\InstanceSizeBound)\) and the public parameter convention above.
@@ -55,3 +62,14 @@ Write \(\OracleFamily\) for the public oracles specified by the NARG's model. Fo
   \uses{def:oracle_run, def:counted_queries}
   \leanok
 \end{definition}
+
+\begin{remark}[One-message knowledge soundness]
+  Fix a NARG extractor \(E\) and an output language \(L\). The corresponding straightline
+  extractor reads the proof from the sole prover message, ignores the unit output witness
+  and runs \(E\) on the statement, proof and both public query logs.
+  Adaptive NARG knowledge soundness with \(E\) holds if and only if the one-message protocol
+  has adaptive knowledge soundness with this fixed extractor, the same input relation and
+  output relation \(L \times \{\star\}\), where \(\{\star\}\) is the full unit type.
+  Both games use the same public query selector, budget and error bound.
+  ArkLib proved this equivalence on the legacy layer and deleted the proof on 2026-12-31.
+\end{remark}
