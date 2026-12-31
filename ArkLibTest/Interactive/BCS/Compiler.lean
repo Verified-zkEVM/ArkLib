@@ -1,0 +1,265 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Alexander Hicks, Quang Dao
+-/
+
+import ArkLib.Interactive.BCS.Compiler
+
+/-!
+# Public choices and exact replay in the interactive BCS compiler
+
+The prover chooses a branch with no slots or a branch with two. On the second branch,
+the verifier reads a bit at the challenge, consults the clear input and reads the second
+slot at the selected bit. It repeats the first read. The response and the proof at the
+second slot have type `Bool` or `ℕ` according to the selected bit.
+
+## Main definitions
+
+* `echo` commits to the data itself. Each check makes one observable ambient query.
+* `source` implements the two branches. Its input statement requests an optional extra read.
+* `check` records the compiled verifier's verdict and the exact sequence of checks.
+
+## Implementation notes
+
+These tests adapt the missing and surplus answer cases of #1866. Changing the claims
+also changes the opening protocol. Running the honest opening strategy on each modified
+list supplies well-typed proofs, including for duplicates and unread positions.
+
+## References
+
+* [ChiesaYogev2024, Construction 24.1.1]
+
+Parts of this file were produced with Claude (Anthropic) and Codex (OpenAI).
+-/
+
+namespace Interactive.BCS.CompilerTests
+
+open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
+
+/-- A verification query records the slot and the position in that slot. -/
+abbrev audit : OracleSpec (Bool × Bool) := (Bool × Bool) →ₒ Unit
+
+/-- Commit to the full data, open by sending the selected value, and record each check. -/
+def echo {X : Type} (tag : Bool) (R : Bool → Type) [∀ i, DecidableEq (R i)]
+    (read : X → (i : Bool) → R i) :
+    FunctionalCommitment audit X ⟨Bool, R, read⟩ where
+  PP := Unit
+  Cm := X
+  Aux := Unit
+  setup := pure ()
+  commit _ x := pure (x, ())
+  openProtocolSpec i := .message (R i) fun _ => .done
+  prover i _ _ _ data _ := pure ⟨read data i, pure ⟨⟩⟩
+  verifier i := ⟨fun stmt tr => OptionT.mk do
+    let _ ← QueryImpl.id' audit (tag, i)
+    return if read stmt.2.1 i = tr.1 ∧ tr.1 = stmt.2.2 then some PUnit.unit else none⟩
+
+/-- The second slot has a Boolean on the left and a number on the right. -/
+abbrev Response : Bool → Type
+  | false => Bool
+  | true => ℕ
+
+local instance (i : Bool) : DecidableEq (Response i) := by
+  cases i <;> simp only [Response] <;> infer_instance
+
+/-- Read either projection of the second slot. -/
+def readPair (x : Bool × ℕ) : (i : Bool) → Response i
+  | false => x.1
+  | true => x.2
+
+/-- Compare values of different response types using their numerical codes. -/
+def code : (i : Bool) → Response i → ℕ
+  | false, b => if b then 1 else 0
+  | true, n => n
+
+/-- The first slot is an ordinary bit-valued function. -/
+abbrev first : OracleInterface (Bool → Bool) := OracleInterface.instFunction
+
+/-- The second slot exposes its two fields by dependent queries. -/
+abbrev second : OracleInterface (Bool × ℕ) := ⟨Bool, Response, readPair⟩
+
+/-- The input is a single bit that enables acceptance. -/
+abbrev inputs := OracleBundle.of Bool OracleInterface.instDefault
+
+/-- Only the true branch contains any oracle messages. -/
+abbrev spec : OracleProtocolSpec := .message Bool fun
+  | false => .done
+  | true => .oracle (Bool → Bool) first (.challenge Bool (.oracle (Bool × ℕ) second .done))
+
+/-- The two checks use different tags, even at the same query. -/
+def schemes : Schemes audit spec
+  | false => ⟨⟩
+  | true => (⟨echo false (fun _ => Bool) (fun f => f), (), inferInstanceAs (DecidableEq Bool)⟩,
+      ⟨echo true Response readPair, (), inferInstanceAs (DecidableEq Bool)⟩, ⟨⟩)
+
+/-- The true branch records the challenge between the two oracle markers. -/
+abbrev view (c : Bool) : ViewTranscript spec := ⟨true, (), c, (), ⟨⟩⟩
+
+/-- The clear input gates acceptance. An extra read makes first-read order observable. -/
+def decision : OracleVerifier spec Bool ℕ inputs .empty where
+  verify extra v := match v with
+    | ⟨false, _⟩ => pure 0
+    | ⟨true, (), c, (), _⟩ =>
+      let o := (pathBundle inputs spec (view c).path).spec
+      OptionT.mk do
+        let a ← (liftM (o.query (.inr (.inl c))) : OracleComp o Bool)
+        let ok ← (liftM (o.query (.inl ())) : OracleComp o Bool)
+        let b ← (liftM (o.query (.inr (.inr (.inl a)))) : OracleComp o (Response a))
+        let again ← (liftM (o.query (.inr (.inl c))) : OracleComp o Bool)
+        if extra then
+          let _ ← (liftM (o.query (.inr (.inr (.inl (!a))))) : OracleComp o (Response (!a)))
+        return if ok && a == again then some (code a b) else none
+  outputMap _ _ := OracleMap.toEmpty _
+
+/-- The witness chooses the public branch. Negation redirects the second read. -/
+def source : OracleReduction spec Bool inputs Bool ℕ .empty Unit where
+  prover _ _ branch := match branch with
+    | false => pure ⟨false, pure ((0, ()), ())⟩
+    | true => pure ⟨true, pure ⟨Bool.not, pure fun c =>
+        pure ⟨(true, 7), pure ((if (show Bool from c) then 1 else 7, ()), ())⟩⟩⟩
+  verifier := decision
+
+/-- Deterministic prover steps make no ambient calls or draws. -/
+def step {α : Type} (p : OracleComp (unifSpec + audit) α) : α :=
+  simulateQ (r := Id) (⟨fun
+    | .inl n => (0 : Fin (n + 1))
+    | .inr _ => ()⟩ : QueryImpl (unifSpec + audit) Id) p
+
+/-- Collect every remaining message and fail if the suffix requests a challenge. -/
+def collect {α : Type} : (p : ProtocolSpec) →
+    ProverStrategy (unifSpec + audit) p (fun _ => α) → Option (Transcript p)
+  | .pure _, _ => some ⟨⟩
+  | .liftBind (.message _) next, P => do
+    let ⟨x, more⟩ := step P
+    return ⟨x, ← collect (next x) more⟩
+  | .liftBind (.challenge _) _, _ => none
+
+/-- Supply the sole challenge to the compiled prover on the branch that requests it. -/
+def honest (branch c extra : Bool) : Option (Transcript (protocol schemes)) := do
+  match step ((compile schemes source).prover (extra, true) branch) with
+  | ⟨false, rest⟩ =>
+    let ⟨claim, _⟩ := step rest
+    return ⟨false, claim, ⟨⟩⟩
+  | ⟨true, rest⟩ =>
+    let ⟨a, receive⟩ := step rest
+    let ⟨b, suffix⟩ := step ((step receive) c)
+    let ⟨claims, proofs⟩ := step suffix
+    return ⟨true, a, c, b, claims, ← collect (openings schemes (view c).path claims) proofs⟩
+
+/-- Simulate the compiled verifier and log the positions passed to the opening verifiers. -/
+def check (extra enabled : Bool) (wire : Transcript (protocol schemes)) :
+    Option ℕ × List (Bool × Bool) :=
+  let handler : QueryImpl audit (StateM (List (Bool × Bool))) :=
+    ⟨fun q calls => ((), calls ++ [q])⟩
+  (simulateQ handler ((verifier schemes decision).verify (extra, enabled) wire).run).run []
+
+/-- On the empty branch the claims message is a unit and the protocol ends immediately. -/
+example : terminal schemes ⟨false, ⟨⟩⟩ = .message Unit (fun _ => .done) := rfl
+
+/-- Inspect both commitments and the ordered query lists actually sent by the prover. -/
+def inspect (wire : Transcript (protocol schemes)) :
+    Option ((Bool × Bool) × (Bool × ℕ) × List Bool × List Bool) :=
+  match wire with
+  | ⟨false, (), ⟨⟩⟩ => none
+  | ⟨true, a, _, b, claims, _⟩ => some ((a false, a true), b, claims.1.1, claims.2.1.1)
+
+/-- Exercise the empty branch, both challenges and an extra read on the second slot. -/
+def casesToRun := [(false, false, false), (true, false, false), (true, true, false),
+  (true, false, true)]
+
+/--
+info: [some none, some (some ((true, false), (true, 7), [false], [true])),
+  some (some ((true, false), (true, 7), [true], [false])),
+  some (some ((true, false), (true, 7), [false], [true, false]))]
+-/
+#guard_msgs in
+#eval casesToRun.map fun (branch, c, extra) => (honest branch c extra).map inspect
+
+-- Two reads at the same position in the first slot trigger just one opening.
+/--
+info: [some (some 0, []), some (some 7, [(false, false), (true, true)]),
+  some (some 1, [(false, true), (true, false)]),
+  some (some 7, [(false, false), (true, true), (true, false)])]
+-/
+#guard_msgs (whitespace := lax) in
+#eval casesToRun.map fun (branch, c, extra) => (honest branch c extra).map (check extra true)
+
+/-- The source read order includes the clear input and a repeat, before deduplication. -/
+example : (decision.verifyWithLog false (view false) (true, Bool.not, (true, 7), ())).2 =
+    [⟨.inr (.inl false), true⟩, ⟨.inl (), true⟩, ⟨.inr (.inr (.inl true)), (7 : ℕ)⟩,
+      ⟨.inr (.inl false), true⟩] := rfl
+
+/-- Make a submission with arbitrary lists, optionally flipping the first slot's answers. -/
+def submission (as bs : List Bool) (flip : Bool := false) :
+    Claims schemes (view false).path :=
+  let a : Bool → Bool := if flip then id else Bool.not
+  (⟨as, first.batch.answer a as⟩, ⟨bs, second.batch.answer (true, 7) bs⟩, ())
+
+/-- A selected right entry needs a numerical opening after the bit opening. -/
+example : openings schemes (view false).path (submission [false] [true]) =
+    .message Bool (fun _ => .message ℕ fun _ => .done) := rfl
+
+/-- A selected left entry needs a Boolean opening instead. -/
+example : openings schemes (view true).path (submission [true] [false]) =
+    .message Bool (fun _ => .message Bool fun _ => .done) := rfl
+
+/-- Run the honest opening strategy with both original commitments on the submitted queries. -/
+def rebuild (c : Bool) (claims : Claims schemes (view false).path) :
+    Option (Transcript (protocol schemes)) := do
+  let roots : Roots schemes (view c).path := (Bool.not, (true, 7), ())
+  let P := openProver schemes (view c).path claims roots ((), (), ())
+    (Bool.not, (true, 7), ())
+  return ⟨true, Bool.not, c, (true, 7), claims,
+    ← collect (openings schemes (view c).path claims) P⟩
+
+/-- Missing data interrupts replay. -/
+example : decision.replay false (view false) true
+    (answers schemes (view false).path (submission [false] [])) = none := by decide
+
+/-- A false input bit completes replay with a rejection. -/
+example : decision.replay false (view false) false
+    (answers schemes (view false).path (submission [false] [true])) = some none := by decide
+
+/-- Flipping the first answer and redirecting the second read passes checked replay. -/
+example : replay schemes decision (false, true) (view false) (submission [false] [false] true) =
+    some 1 := by decide
+
+/-- Modify the claims and record the result of the entire verifier, including authentication. -/
+def attempt (as bs : List Bool) (flip c extra : Bool := false) (enabled : Bool := true) :=
+  (rebuild c (submission as bs flip)).map (check extra enabled)
+
+-- Missing, redirected, repeated, reordered and surplus entries all fail before any check.
+-- The same holds when the clear input disables acceptance.
+/-- info: true -/
+#guard_msgs in
+#eval [attempt [] [true], attempt [false] [], attempt [false] [true] (flip := true),
+  attempt [false] [true] (c := true), attempt [false, false] [true], attempt [false] [true, true],
+  attempt [false] [false, true] (extra := true), attempt [false, true] [true],
+  attempt [false] [true, false], attempt [false] [true] (enabled := false)].all
+    (· == some (none, []))
+
+-- The wrong first answer redirects the read to a covered entry. Replay then succeeds,
+-- but the first check fails. Both controls reach the second check.
+/--
+info: [some (none, [(false, false)]), some (some 7, [(false, false), (true, true)]),
+  some (some 7, [(false, false), (true, true), (true, false)])]
+-/
+#guard_msgs in
+#eval [attempt [false] [false] (flip := true), attempt [false] [true],
+  attempt [false] [true, false] (extra := true)]
+
+/-- Bypassing replay confirms that each proof would verify on its own. -/
+def authentic (wire : Transcript (protocol schemes)) : Bool :=
+  let ⟨v, roots, claims, proofs⟩ := parse schemes (terminal schemes) wire
+  let verify := (openVerifier schemes v.path claims roots).verify ⟨⟩ proofs
+  (simulateQ (r := Id) (⟨fun _ => ()⟩ : QueryImpl audit Id) verify.run : Option PUnit).isSome
+
+-- These proofs authenticate the duplicate, the permuted list and the two surplus positions.
+/-- info: [some true, some true, some true, some true] -/
+#guard_msgs in
+#eval [submission [false, false] [true], submission [false] [false, true],
+  submission [false, true] [true], submission [false] [true, false]].map
+  fun claims => (rebuild false claims).map authentic
+
+end Interactive.BCS.CompilerTests

@@ -10,6 +10,8 @@ canonical_url: https://snargsbook.org/
 related_concepts:
   - interactive-oracle-proofs
 related_modules:
+  - ArkLib/Interactive/BCS/Compiler.lean
+  - ArkLib/Interactive/BCS/Soundness.lean
   - ArkLib/Interactive/ProtocolSpec.lean
   - ArkLib/Interactive/Security/Composition/Soundness.lean
   - ArkLib/OracleReduction/Security/RoundByRound.lean
@@ -136,6 +138,39 @@ message types, and explicit shared-state execution. The book's relevant IOP expe
 fixed-round strings and precisely specified randomness and extractor observations. Some
 differences are useful generalizations; others are missing specialization or compiler proofs.
 The detailed comparison records which is which rather than assuming equivalence.
+
+### Departures from Construction 24.1.1
+
+ArkLib's [interactive BCS compiler](../../../ArkLib/Interactive/BCS/Compiler.lean) implements
+a variant of [Construction 24.1.1][bcs-construction]. Public messages can select different
+continuations. The statement contains the clear input oracle data. The source reduction has
+no output oracles. Each oracle message uses a functional commitment with a fixed public
+parameter. All slots share one ambient oracle. Typed tags can separate queries, but establishing
+equivalence to the book's independent round oracles requires a separate proof.
+
+The prover sends a single claims message followed by sequential, possibly interactive,
+openings. The book requires coverage of the reads. ArkLib requires exactly the distinct reads
+in first-read order within each slot. The verifier can therefore reject an authentic extra
+answer, duplicate or permutation before making a world query. The opening protocol depends
+on the query list. The compiler imposes no power-of-two restriction. A Merkle adapter may
+impose one. The book's communication and hash counts need separate analysis for each adapter.
+
+[Theorem 24.3.1 and Lemma 24.3.2][bcs-security] motivate
+[adaptive soundness](../../../ArkLib/Interactive/BCS/Soundness.lean). The prover chooses the
+input before interaction. The theorem allows arbitrary languages and charges a sum over
+backend games, including distinct alternatives under public choices. A game can cover
+mutually exclusive slots. The proof requires earlier verifier calls to preserve the selected
+check's acceptance probability. It uses separate prover and verifier budgets. The batch
+extraction game counts both disagreement with publication-time extraction and a change in
+extraction at the final prover log. A single-opening bound need not transfer to batches in
+a stateful world because rejection can skip checks and change the state seen by later claims.
+
+The proof transfers local views only from compiled acceptance to source acceptance.
+Straight-line knowledge soundness for this interactive variant extends the results of
+Chapter 24. The state-restoration and noninteractive arguments are separate questions.
+
+[bcs-construction]: https://github.com/hash-based-snargs-book/hash-based-snargs-book/blob/305fa3d9d19ee6dba135de64b3156d1760df8426/snargs-book.tex#L16994-L17059
+[bcs-security]: https://github.com/hash-based-snargs-book/hash-based-snargs-book/blob/305fa3d9d19ee6dba135de64b3156d1760df8426/snargs-book.tex#L17341-L17425
 
 ## Source Access
 
