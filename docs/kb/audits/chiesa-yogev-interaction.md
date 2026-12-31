@@ -357,10 +357,10 @@ records what changed on `main`.
 
 On 2026-12-31 ArkLib deleted `Implications.lean`, which had no admissions at deletion.
 
-At `eb55e25406`, the `RoundByRound.ofRelation` extractor chose an input witness by classical
-choice and made no time claim. It could not establish efficient extraction for a compiler.
-ArkLib deleted this extractor on 2026-12-31. At `ace55c3e29`, functional commitment
-`extractability` also ended in a `False` placeholder. #1422 replaced it with a real experiment
+Until 2026-12-31, the `RoundByRound.ofRelation` extractor on `main` chose an input witness by
+classical choice and made no time claim. It should not have been used to satisfy compiler
+knowledge obligations. ArkLib deleted it on 2026-12-31. At `ace55c3e29`, functional commitment
+`extractability` also ended in a `False` placeholder; #1422 replaced it with a real experiment
 (`extractabilityExperiment`).
 
 A promising small reuse experiment is to encode a native committed-scalar fork bundle as a
