@@ -30,8 +30,7 @@ The interaction layer supports execution, composition,
 Native protocols and components include Sum-check, FRI, batched FRI, the
 Binary Basefold block, [Spartan](docs/design/interaction-rebuild/D19-spartan.md),
 [Plonk](docs/design/interaction-rebuild/D20-plonk.md), WHIR, `VanishingCheck` and `Batching`.
-ArkLib has deleted the legacy versions of Spartan and Plonk. Spartan, Plonk and KZG have no
-legacy dependencies.
+Spartan and Plonk exist only on the interaction layer. KZG also has no legacy dependencies.
 
 Under `ArkLib/Interactive/`, the bridge and `Security/LegacyZeroKnowledge.lean` import legacy
 definitions. Three modules under `FiatShamir/DuplexSponge/` also import from the legacy directory.
@@ -89,7 +88,8 @@ batched FRI and Binary Basefold remain in the tree pending removal.
   includes `BatchedFri.Spec.batchedFRI_perfectCompleteness` and
   `BatchedFri.Spec.batchedFRI_soundness`, with error the batching error plus the FRI error.
   Instances cover affine-space, power and multilinear generators.
-- **Binary Basefold** ([`ProofSystem/Binius/BinaryBasefold/`](ArkLib/ProofSystem/Binius/BinaryBasefold/)).
+- **Binary Basefold**
+  ([`ProofSystem/Binius/BinaryBasefold/`](ArkLib/ProofSystem/Binius/BinaryBasefold/)).
   In the interaction layer, `Binius.BinaryBasefold.basefold_rbrKnowledgeSoundness` proves
   round-by-round knowledge soundness. The legacy version includes perfect completeness,
   round-by-round knowledge soundness and ordinary knowledge soundness of the full protocol.
@@ -197,8 +197,8 @@ batched FRI and Binary Basefold remain in the tree pending removal.
   `Fri.friMeasuredStages` and `Fri.friMeasuredKnowledgeStateFunction`, proves that their composed
   program computes `extractAlong`, and bounds its cost.
   `Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources` proves straight-line knowledge soundness of
-  FRI with that extractor and budget. No production protocol instantiates the
-  state-restoration theorems yet. The old generic implementation that lived under
+  FRI with that extractor and budget. WHIR uses the state-restoration theorems for knowledge
+  soundness and Fiat–Shamir extraction. The old generic implementation that lived under
   `ArkLib/Interactive/Oracle/` was retired, and that path now holds current oracle modules; the
   [migration list](docs/design/interaction-layer/migration-list.md) records its replacements. The
   [interaction-layer status page](docs/design/00-current-status.md) has the details.
@@ -209,11 +209,13 @@ batched FRI and Binary Basefold remain in the tree pending removal.
   stages for knowledge state functions
   (`Interactive/Security/RoundByRound/MeasuredExtraction.lean`).
   Composition (`MeasuredStages.programAlong`) preserves the named extractor and sums its stage
-  budgets. FRI's measured stages are the production client, and
-  `Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources` is FRI's end-to-end measured
-  knowledge-soundness theorem. State-restoration and Fiat–Shamir knowledge soundness have
-  measured forms ([D23](docs/design/interaction-rebuild/D23-resource-indexed-security.md)),
-  which FRI does not instantiate yet. The
+  budgets. FRI and WHIR both have measured straight-line knowledge soundness
+  (`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources` and
+  `Whir.whir_nonAdaptiveKnowledgeSoundnessWithResources`). WHIR also instantiates the
+  measured state-restoration and Fiat–Shamir theorems
+  ([D23](docs/design/interaction-rebuild/D23-resource-indexed-security.md)) in
+  [`Whir/Protocol/MeasuredKnowledge.lean`](ArkLib/ProofSystem/Whir/Protocol/MeasuredKnowledge.lean).
+  These two results remain open for FRI. The
   [extractor-efficiency design](docs/design/03a-extractor-efficiency.md) states their accounting scope.
 - **Commitment games**: binding and extractability experiments that keep the oracle state left by
   setup ([`Commitments/Functional/Basic.lean`](ArkLib/Commitments/Functional/Basic.lean)).
@@ -221,8 +223,7 @@ batched FRI and Binary Basefold remain in the tree pending removal.
 ## In progress
 
 - **Rewinding knowledge soundness.** Implement the interaction-layer instance of VCVio's
-  planned rewinding engine
-  ([#1410](https://github.com/Verified-zkEVM/ArkLib/issues/1410)).
+  rewinding engine ([#1410](https://github.com/Verified-zkEVM/ArkLib/issues/1410)).
 - **Akita.** A recursive lattice polynomial commitment with checkpoint extraction
   ([#1378](https://github.com/Verified-zkEVM/ArkLib/issues/1378)).
 - **Reusable ring switching and Flock.** Interaction-layer reference-Flock conformance and the Flock

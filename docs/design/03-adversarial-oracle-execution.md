@@ -470,6 +470,5 @@ explicit.
 - Quantum access requires a separate linear execution model and lies outside this classical core.
 
 State restoration and compiler security require causal query evidence, extraction, resource bounds,
-and guarantee transport beyond ordinary composition. FRI and Spartan ports and their two-way
-legacy correspondences are separate clients; they are not prerequisites for establishing the
-composition API against Sumcheck.
+and guarantee transport beyond ordinary composition. We can establish the composition API for
+Sumcheck independently of FRI, Spartan and other protocols.

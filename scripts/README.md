@@ -14,7 +14,7 @@ This directory contains various utility scripts for the ArkLib project.
 - **`update-lib.sh`** - Update ArkLib.lean with all imports from source files, followed by the
   umbrella's long-file exemption `set_option linter.style.longFile 0`
 - **`check-imports.sh`** - Check whether `ArkLib.lean` is up to date with all tracked source modules
-- **[`check-legacy-imports.py`](#legacy-imports)** - Reject new legacy importers and stale allowlist entries
+- **[`check-legacy-imports.py`](#legacy-imports)** - Reject new importers and stale entries
 - **`test-legacy-imports.py`** - Test the legacy import checker in temporary Git repositories
 - **`check-warning-log.py`** - Fail on scoped warning classes found in a captured build log
 - **`AxiomSweep.lean`** (`lake exe axiomsweep`) - Kernel-level axiom/`sorry` accounting and
@@ -192,8 +192,9 @@ lake exe lint-style
 
 ### Legacy imports
 
-Use `ArkLib/Interactive/` for new code. The [roadmap](../ROADMAP.md#priority-replace-the-legacy-layer)
-explains the migration rule. The Check Imports workflow and `validate.sh` run both commands below.
+Use `ArkLib/Interactive/` for new code. The
+[roadmap](../ROADMAP.md#priority-replace-the-legacy-layer) explains the migration rule.
+The Check Imports workflow and `validate.sh` run both commands below.
 
 ```bash
 uv run --no-project --python 3.12 python ./scripts/test-legacy-imports.py

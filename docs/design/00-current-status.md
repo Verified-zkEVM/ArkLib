@@ -1,7 +1,8 @@
 # Current status
 
-**Last reviewed:** 2026-12-31 for protocol coverage in the
-[legacy layer](#legacy-oracle-reduction-layer), 2026-11-04 for the rest of this page.
+**Last reviewed:** 2026-12-31 for [legacy protocol coverage](#legacy-oracle-reduction-layer)
+and [measured extraction for FRI and WHIR](#interaction-layer-security), 2026-11-04 for the
+rest of this page.
 
 **Scope:** the supported dependency baseline, what the interaction
 layer (`ArkLib/Interactive/`) provides on `main`, and the legacy-layer results that
@@ -51,15 +52,12 @@ The round-by-round theorems imply non-adaptive knowledge soundness. A test appli
 `Spartan.spartan_nonAdaptiveKnowledgeSoundness` applies
 `OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness_le` to the whole protocol.
 `Spartan.spartan_nonAdaptiveKnowledgeSoundnessWithExtractor` also identifies the extractor.
-What remains open: no protocol under
-`ArkLib/ProofSystem/` instantiates the state-restoration certificates, and no protocol other than
-FRI (`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources`) proves measured straight-line knowledge
-soundness. There is no interaction-layer rewinding extractor. The state-restoration and
-Fiat–Shamir knowledge theorems have measured forms ([below](#interaction-layer-security)), which no
-protocol instantiates yet. The interaction-layer state-restoration game adds no salt of its own,
-and the former game with a separate prover-chosen salt field per round has no dedicated theorem
-now (see
-[below](#interaction-layer-security)).
+
+Like FRI, WHIR has measured straight-line knowledge soundness. WHIR also instantiates the
+[measured state-restoration and Fiat–Shamir knowledge theorems](#interaction-layer-security).
+The interaction layer has no rewinding extractor yet. Its state-restoration game adds no salt
+of its own. The former game with a separate prover-chosen salt field per round has no dedicated
+theorem now.
 
 A rework of the interaction layer's interfaces is proposed and not yet merged. Records
 [D10](interaction-rebuild/D10-relations-on-data.md),
@@ -595,7 +593,7 @@ each protocol. The following legacy results matter for interaction-layer design.
   round-by-round guarantees of a guarded verifier, with the sum of the per-challenge errors.
 - **End-to-end protocols.** The legacy proofs for Binary Basefold, FRI-Binius and the full
   Sumcheck reduction use these guarded interfaces to derive ordinary knowledge soundness.
-  The public [roadmap](../../ROADMAP.md) lists their theorems and error bounds for reference.
+  The public [roadmap](../../ROADMAP.md) lists their security theorems.
 - **Retired.** The legacy state-restoration definitions (#1409) and the duplex-sponge
   Fiat–Shamir skeleton (#1368) were removed. The legacy single-salt game of
   `OracleReduction/InteractiveProof/StateRestorationSoundness.lean` remains, and

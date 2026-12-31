@@ -2,6 +2,7 @@
 """Reject new direct imports of the legacy layer and stale allowlist entries."""
 
 import argparse
+from collections.abc import Iterator
 from pathlib import Path
 import re
 import subprocess
@@ -10,39 +11,77 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 ALLOWLIST = ROOT / "scripts/legacy_import_allowlist.txt"
 EXEMPT = ("ArkLib/OracleReduction/", "ArkLibTest/OracleReduction/")
-# Quoted components of a Lean identifier can contain spaces and comment delimiters.
-TOKEN = re.compile(r"--|/-|(?:«[^»]*»|(?!/-|--)[^\s«])+")
+
+# Lean 4.37, Init/Meta/Defs.lean: isIdFirst and isIdRest. Python's Unicode
+# identifier classes differ from Lean's, including for Greek letters and subscripts.
+FIRST = (
+    r"A-Za-z_\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u017f"
+    r"\u0391-\u039f\u03a1-\u03a2\u03a4-\u03a9\u03b1-\u03ba\u03bc-\u03fb"
+    r"\u1f00-\u1ffe\u2100-\u214f\U0001d49c-\U0001d59f"
+)
+REST = FIRST + r"0-9'!?\u2080-\u2089\u2090-\u209c\u1d62-\u1d6a\u2c7c"
+COMPONENT = rf"(?:«[^»]*»|[{FIRST}][{REST}]*)"
+IDENT = re.compile(rf"{COMPONENT}(?:\.{COMPONENT})*")
 BLOCK = re.compile(r"/-|-/")
+KEYWORDS = {"module", "prelude", "public", "meta", "import", "all"}
+# Ignore quotes on each component. A dot inside «…» is part of that component.
 LEGACY_MODULE = re.compile(r"(?:ArkLib|«ArkLib»)\.(?:OracleReduction|«OracleReduction»)(?:\.|$)")
 
 
+def header_tokens(source: str) -> Iterator[str]:
+    """Read identifiers and keywords using Lean.Parser.whitespace and identFnAux."""
+    source = source.replace("\r\n", "\n")
+    pos = 0
+    while pos < len(source):
+        if source[pos] in " \n":
+            pos += 1
+        elif source.startswith("--", pos):
+            pos = source.find("\n", pos + 2)
+            if pos == -1:
+                return
+        elif source.startswith(("/--", "/-!"), pos):
+            return
+        elif source.startswith("/-", pos):
+            # Lean consumes the third character when it rules out a doc comment.
+            depth = 1
+            for marker in BLOCK.finditer(source, pos + 3):
+                depth += 1 if marker[0] == "/-" else -1
+                if depth == 0:
+                    pos = marker.end()
+                    break
+            else:
+                return
+        elif match := IDENT.match(source, pos):
+            yield match[0]
+            pos = match.end()
+        else:
+            return
+
+
 def imports_legacy(source: str) -> bool:
-    """Scan header commands until the first declaration, skipping nested comments."""
-    depth = 0
-    pending_import = False
-    for line in source.splitlines():
-        # After the first module, accept further modules on the same line.
-        reading_modules = pending_import
-        start = 0
-        while match := (BLOCK if depth else TOKEN).search(line, start):
-            start = match.end()
-            token = match[0]
-            if token == "/-":
-                depth += 1
-            elif depth:
-                depth -= 1
-            elif token == "--":
-                break
-            elif token in {"module", "prelude", "public", "meta"}:
-                continue
-            elif token == "import":
-                pending_import = reading_modules = True
-            elif not reading_modules:
-                return False
-            elif token != "all":
-                if LEGACY_MODULE.match(token):
-                    return True
-                pending_import = False
+    """Parse the prefix defined by Lean 4.37's Lean/Parser/Module/Syntax.lean."""
+    tokens = header_tokens(source)
+    token = next(tokens, None)
+    if token == "module":
+        token = next(tokens, None)
+    if token == "prelude":
+        token = next(tokens, None)
+
+    while token is not None:
+        if token == "public":
+            token = next(tokens, None)
+        if token == "meta":
+            token = next(tokens, None)
+        if token != "import":
+            return False
+        token = next(tokens, None)
+        if token == "all":
+            token = next(tokens, None)
+        if token is None or token in KEYWORDS:
+            return False
+        if LEGACY_MODULE.match(token):
+            return True
+        token = next(tokens, None)
     return False
 
 
@@ -53,7 +92,7 @@ def importers() -> set[str]:
         if not path or path.startswith(EXEMPT):
             continue
         try:
-            source = (ROOT / path).read_text(encoding="utf-8-sig")
+            source = (ROOT / path).read_bytes().decode("utf-8")
         except FileNotFoundError:  # Git still lists unstaged deletions.
             continue
         if "OracleReduction" in source and imports_legacy(source):

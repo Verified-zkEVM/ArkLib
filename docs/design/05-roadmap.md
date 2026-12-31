@@ -41,7 +41,7 @@ On 2026-12-31, ArkLib extended the **native-only rule** of
 [issue #1410](https://github.com/Verified-zkEVM/ArkLib/issues/1410) (2026-12-11) to every
 protocol. Port each legacy protocol to the interaction layer and prove its security there,
 or delete it. No proof of correspondence with the legacy version is required before deletion.
-Spartan and Plonk are native, and ArkLib has deleted their legacy versions.
+Spartan and Plonk exist only on the interaction layer.
 
 Follow the [removal order](../../ROADMAP.md#priority-replace-the-legacy-layer).
 
@@ -51,9 +51,10 @@ Follow the [removal order](../../ROADMAP.md#priority-replace-the-legacy-layer).
    transcript trees and coordinate-wise special soundness (#1410) before porting Hachi.
 3. Delete `ArkLib/OracleReduction/`.
 
-[Current status](00-current-status.md#interaction-layer-security) lists the native protocols
-and the certificates that still lack a protocol client. For each protocol, record the exact
-statement, oracle interface, prover information, success event and error bound.
+The [public roadmap](../../ROADMAP.md#priority-replace-the-legacy-layer) lists the native
+protocols. [Interaction-layer security](00-current-status.md#interaction-layer-security)
+describes the security certificates and their protocol clients. For each protocol, record the
+exact statement, oracle interface, prover information, success event and error bound.
 
 1. **Efficient Sumcheck.** Optimize the Boolean multilinear case using CompPoly evaluation
    tables, with proved message/update algorithms and separately stated costs.
@@ -204,7 +205,7 @@ The milestone legend is fixed across the efficiency chapters:
 
 ### Native resource composition
 
-FRI instantiates a production native measured certificate (below).
+FRI and WHIR both use measured extraction stages.
 `ArkLib/Interactive/Security/Composition/MeasuredStages.lean` proves resource closure under a
 change of input statement (the deleted generic layer's `changeInputState`) and under protocol
 append. `KnowledgeStateFunction.MeasuredStages.comap` pulls the stage programs back along a change
@@ -222,8 +223,12 @@ Complete execution still needs bounds on intermediate sizes and on the cost of c
 FRI is a concrete client: `ArkLib/ProofSystem/Fri/MeasuredKnowledge.lean` defines
 `Fri.friMeasuredStages` and `Fri.friMeasuredKnowledgeStateFunction`, proves that the composed
 program computes `extractAlong` (`Fri.run_friMeasuredStages`) and bounds its cost by
-`extractCostBound n s d d` (`Fri.programAlong_budget_friMeasuredStages_le`). The other native
-clients are acceptance fixtures. The measured straight-line theorems
+`extractCostBound n s d d` (`Fri.programAlong_budget_friMeasuredStages_le`).
+WHIR uses `Whir.whirMeasuredStages` in
+[`MeasuredKnowledge.lean`](../../ArkLib/ProofSystem/Whir/Protocol/MeasuredKnowledge.lean)
+to bound the costs of straight-line, state-restoration and Fiat–Shamir extraction.
+
+The measured straight-line theorems
 (`Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing`, its oracle and
 Choreo forms) bound the stage programs by one common step bound per move, and so do the measured
 state-restoration and Fiat–Shamir theorems

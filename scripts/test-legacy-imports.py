@@ -3,6 +3,7 @@
 
 import os
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
 import sys
@@ -45,15 +46,19 @@ class LegacyImportsTests(unittest.TestCase):
 
     def test_reports_every_new_importer(self) -> None:
         files = {
-            "Plain.lean": "import ArkLib.OracleReduction\n",
+            "Plain.lean": LEGACY,
             "ArkLib/Public.lean": "module\npublic " + LEGACY,
-            "ArkLibTest/Meta.lean": "meta " + LEGACY,
-            "scripts/Multiple.lean": "public meta import Foo ArkLib.OracleReduction.Bar Baz\n",
+            "ArkLibTest/Meta.lean": "module\nmeta " + LEGACY,
+            "scripts/Multiple.lean": "module\nimport Init public meta " + LEGACY,
             "OneLine.lean": "module prelude public import ArkLib.OracleReduction.Basic\n",
-            "Modifiers.lean": "module\npublic /- note -/\nmeta import all\n  ArkLib.OracleReduction\n",
-            "Commands.lean": "import Foo import\n  ArkLib.OracleReduction.Basic\n",
-            "Split.lean": "import /- note -/\n  ArkLib.OracleReduction.Bar\n",
-            "Quoted.lean": "import all ArkLib.«OracleReduction».Bar\n",
+            "Modifiers.lean": "module\npublic /- note -/\nmeta " + LEGACY,
+            "Commands.lean": "import Init import\n  ArkLib.OracleReduction.Basic\n",
+            "SameLine.lean": "import Init import ArkLib.OracleReduction.Basic\n",
+            "Split.lean": "import /- note -/\n  ArkLib.OracleReduction.Basic\n",
+            "Quoted.lean": "module\nimport all ArkLib.«OracleReduction».Basic\n",
+            "BothQuoted.lean": "import «ArkLib».«OracleReduction».Basic\n",
+            "Adjacent.lean": "module\npublic import«ArkLib».OracleReduction.Basic\n",
+            "All.lean": "module\nimport all«ArkLib».OracleReduction.Basic\n",
         }
         for path, source in files.items():
             self.track(path, source)
@@ -62,6 +67,37 @@ class LegacyImportsTests(unittest.TestCase):
             self.assertIn(path, output)
         self.assertEqual(output.count("ArkLib/Interactive/"), 1)
         self.assertIn("ROADMAP.md", output)
+
+    def test_comment_boundaries(self) -> None:
+        comments = {
+            "Separator.lean": "-- overview\u2028more text\n",
+            "CarriageReturn.lean": "-- overview\rmore text\r\n",
+            "Short.lean": "/-/-/\n",
+            "Nested.lean": "/- Outer /- nested -/ comment -/\n",
+        }
+        for path, comment in comments.items():
+            self.track(path, comment + "module\npublic " + LEGACY)
+        output = self.check(1)
+        for path in comments:
+            self.assertIn(path, output)
+
+    def test_doc_comments_end_the_header(self) -> None:
+        tokens = runpy.run_path(str(SCRIPT))["header_tokens"]
+        for doc in ("/-- Definition. -/", "/-! Module notes. -/"):
+            source = f"import Init\n{doc}\ndef exampleValue := 0\n"
+            self.assertEqual(list(tokens(source)), ["import", "Init"])
+
+    def test_namespace_after_import(self) -> None:
+        self.track("Namespace.lean", """module
+import Init namespace ArkLib.OracleReduction.Example
+end ArkLib.OracleReduction.Example
+""")
+        self.check(0)
+
+    def test_root_module(self) -> None:
+        self.track("ArkLib/OracleReduction.lean", "module\n")
+        self.track("Root.lean", "import ArkLib.OracleReduction\n")
+        self.assertIn("Root.lean", self.check(1))
 
     def test_exempt_and_untracked_files(self) -> None:
         self.track("ArkLib/OracleReduction/A.lean", LEGACY)
@@ -72,12 +108,15 @@ class LegacyImportsTests(unittest.TestCase):
     def test_similar_names_and_comments(self) -> None:
         self.track("ArkLib/OracleReductionX/A.lean", """module
 /- Outer /- inner -/
-import ArkLib.OracleReduction
+import ArkLib.OracleReduction.Basic
 -/
 import ArkLib.OracleReductionX
+import ArkLib.OracleReduction₁
+import ArkLib.«OracleReduction.Basic»
+import «ArkLib.OracleReduction».Basic
 import Foo.«Bar ArkLib.OracleReduction.A»
 public import Other.ArkLib.OracleReduction -- ArkLib.OracleReduction.A
-import Foo /- ArkLib.OracleReduction.B -/ Bar
+import Init /- ArkLib.OracleReduction.Basic -/
 """)
         self.check(0)
 
