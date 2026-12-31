@@ -47,14 +47,7 @@ ArkLib/ProofSystem/Binius/BinaryBasefold/Steps/FinalSumcheck.lean
 ArkLib/ProofSystem/Binius/BinaryBasefold/Steps/Fold.lean
 ArkLib/ProofSystem/Binius/BinaryBasefold/Steps/Fold/Protocol.lean
 ArkLib/ProofSystem/Binius/FRIBinius/Unrolled/General.lean
-ArkLib/ProofSystem/Component/CheckClaim.lean
-ArkLib/ProofSystem/Component/DoNothing.lean
-ArkLib/ProofSystem/Component/NoInteraction.lean
-ArkLib/ProofSystem/Component/QuotientZeroTest.lean
-ArkLib/ProofSystem/Component/RandomQuery.lean
 ArkLib/ProofSystem/Component/ReduceClaim.lean
-ArkLib/ProofSystem/Component/SendChallenge.lean
-ArkLib/ProofSystem/Component/SendClaim.lean
 ArkLib/ProofSystem/Component/SendWitness.lean
 ArkLib/ProofSystem/Fri/Spec/AdaptiveSoundness.lean
 ArkLib/ProofSystem/Fri/Spec/Completeness.lean
@@ -77,10 +70,7 @@ ArkLib/ProofSystem/RingSwitching/Packing/ProductSumcheck/SeqCompose.lean
 ArkLib/ProofSystem/RingSwitching/Packing/ProductSumcheck/Terminal.lean
 ArkLib/ProofSystem/RingSwitching/Packing/RingSwitch.lean
 ArkLib/ProofSystem/RingSwitching/RoundVerifiers.lean
-ArkLib/ProofSystem/Sumcheck/Spec/General.lean
-ArkLib/ProofSystem/Sumcheck/Spec/SingleRound.lean
 ArkLib/ProofSystem/ToyProblem/Spec/General.lean
 ArkLib/ProofSystem/ToyProblem/Spec/SimplifiedIOR.lean
-ArkLibTest/ProofSystem/GeneratorBatch.lean
 ArkLibTest/ProofSystem/RingSwitching/Conformance/DirectOpening.lean
 scripts/ToyProblemRuntime.lean
