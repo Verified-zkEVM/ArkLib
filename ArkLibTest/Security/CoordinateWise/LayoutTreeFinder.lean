@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: ArkLib Contributors
 -/
 
-import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.LayoutTreeFinder
+import ArkLib.Security.CoordinateWise.LayoutTreeFinder
 import ArkLibTest.OracleReduction.Security.CoordinateWiseSpecialSoundness.BlockStructure
 
 /-!

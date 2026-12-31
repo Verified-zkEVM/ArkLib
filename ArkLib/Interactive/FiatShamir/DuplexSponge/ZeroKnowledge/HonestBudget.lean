@@ -6,7 +6,7 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 module
 
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.HonestTraversal
-public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.QueryBounds
+public import ArkLib.Security.DuplexSponge.QueryBounds
 
 /-!
 # The honest permutation budget of the compiler

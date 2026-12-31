@@ -204,8 +204,9 @@ realization, including over an infinite statement type.
 `Perfect.lean` establishes support
 inclusion for the reference run, and `Execution.lean` tracks the ambient state
 for both variants. `Completeness/FullWalk.lean` identifies the default prover with that reference
-execution and proves its perfect and quantitative completeness. `QueryBounds.lean` owns the
-duplex query-count and rate-block lemmas. `TaggedExecution.lean` and
+execution and proves its perfect and quantitative completeness.
+`ArkLib/Security/DuplexSponge/QueryBounds.lean` proves the duplex query-count and rate-block
+lemmas. `TaggedExecution.lean` and
 `IIDExecution.lean` compare real and independent squeezing, `Capacity.lean` bounds
 the rate-block collision loss, and `Bounds.lean` combines that loss with decoder bias.
 Serialization preserves the acceptance probability.

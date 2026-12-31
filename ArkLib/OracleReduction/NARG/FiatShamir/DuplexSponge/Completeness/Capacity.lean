@@ -6,7 +6,7 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 module
 
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.TaggedExecution
-public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Permutation.CapacityBounds
+public import ArkLib.Security.DuplexSponge.CapacityBounds
 public import ArkLib.Security.PermutationProgramming.Comparison
 public import ArkLib.Security.PermutationProgramming.KilledProgramming
 import ArkLib.Data.Equiv.VectorAppend

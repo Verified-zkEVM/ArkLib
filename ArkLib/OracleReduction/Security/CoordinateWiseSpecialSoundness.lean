@@ -5,16 +5,16 @@ Authors: Tobias Rothmann
 -/
 module
 
-public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Combinatorics
+public import ArkLib.Security.CoordinateWise.Combinatorics
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Homogeneous
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Basic
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.BlockComposition
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.BlockStructure
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Composition
-public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Layout
-public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.LayoutBlockFinder
-public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.LayoutTreeFinder
-public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.LayoutVecTree
+public import ArkLib.Security.CoordinateWise.Layout
+public import ArkLib.Security.CoordinateWise.LayoutBlockFinder
+public import ArkLib.Security.CoordinateWise.LayoutTreeFinder
+public import ArkLib.Security.CoordinateWise.LayoutVecTree
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.NoChallenge
 
 /-!

@@ -9,18 +9,18 @@ source_metadata: ../sources/DBKVBGLZT26/metadata.yml
 status: seeded
 related_modules:
   - ArkLib/Data/Probability/SharedPool.lean
-  - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean
+  - ArkLib/Security/CoordinateWise/Layout.lean
   - ArkLib/Data/Lattices/CyclotomicRing/SetupView.lean
   - ArkLib/Data/Lattices/CyclotomicRing/SharedSetup.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean
   - ArkLib/Data/Lattices/CyclotomicRing/NormBounds/MultiplicationNorm.lean
-  - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutVecTree.lean
+  - ArkLib/Security/CoordinateWise/LayoutVecTree.lean
   - ArkLib/ProofSystem/VanishingCheck/DigitRange.lean
   - ArkLib/ProofSystem/VanishingCheck/DigitRangeStage.lean
   - ArkLib/ProofSystem/VanishingCheck/DigitRangeFrontier.lean
   - ArkLib/ProofSystem/VanishingCheck/DigitRangeReduction.lean
   - ArkLib/ProofSystem/VanishingCheck/DigitRangeFusion.lean
-  - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean
+  - ArkLib/Security/CoordinateWise/LayoutBlockFinder.lean
   - ArkLib/ProofSystem/RingSwitching/Residue/Kernel.lean
   - ArkLib/ProofSystem/RingSwitching/Residue/Recurrence.lean
   - ArkLib/ProofSystem/RingSwitching/Residue/Soundness.lean
@@ -28,7 +28,7 @@ related_modules:
   - ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Direct.lean
   - ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Expanded.lean
   - ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Verification.lean
-  - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean
+  - ArkLib/Security/CoordinateWise/LayoutTreeFinder.lean
   - ArkLib/Data/MvPolynomial/NestedEvaluationTree.lean
   - ArkLib/Data/Lattices/CyclotomicRing/SubringEmbedding.lean
   - ArkLib/Data/MvPolynomial/VecTreeInterpolation.lean
@@ -142,7 +142,7 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 
 - [`ArkLib/Data/Probability/SharedPool.lean`](../../../ArkLib/Data/Probability/SharedPool.lean)
   counts failing tapes, reads and ordered output tuples for a scan of independent uniform blocks.
-- [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean)
+- [`ArkLib/Security/CoordinateWise/Layout.lean`](../../../ArkLib/Security/CoordinateWise/Layout.lean)
   defines blocks and layouts, with the special layouts and their arities.
 - [`SetupView.split`](../../../ArkLib/Data/Lattices/CyclotomicRing/SetupView.lean) implements (35). Matrix
   entries occupy a prefix in row-major order, with consecutive coefficients per entry.
@@ -160,7 +160,7 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   (`Composition.lean`, `Guarded.lean`) and the packages (`Package.lean`, `Escape.lean`) take such a
   structure; a homogeneous one enters through `CWSSStructure.toBlock`
   (`Verifier.coordinateWiseSpecialSoundWith_toBlock_iff`).
-- [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutVecTree.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutVecTree.lean)
+- [`ArkLib/Security/CoordinateWise/LayoutVecTree.lean`](../../../ArkLib/Security/CoordinateWise/LayoutVecTree.lean)
   reads a tree of a layout as a structured `Rewinding.VecTree`.
 - [Digit range](../../../ArkLib/ProofSystem/VanishingCheck/DigitRange.lean) pairs the
   roots of the balanced alphabet as in (79). Products are evaluated at Boolean
@@ -249,7 +249,7 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   last range point. If a selected digit is nonbinary, the masked paired table
   vanishes there with probability at most `k / |F|`. Splitting on the fixed
   table keeps this cost within the range bound.
-- [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean)
+- [`ArkLib/Security/CoordinateWise/LayoutBlockFinder.lean`](../../../ArkLib/Security/CoordinateWise/LayoutBlockFinder.lean)
   relates a block to VCVio's block finder: a family of `1 + ∑ u, (k u - 1)` points is a star
   exactly when its image is a block star (`isBlockSpecialSoundFamily_iff_isBlockSpecialSound`),
   every block star is the image of a star family, and on a block with nonempty alphabets
@@ -269,7 +269,7 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   given the digit layout, range bounds and field identities. The correctness theorems
   take field digits and bounds on their centered representatives. They recover the
   energy of those representatives even if several encodings give the same residue.
-- [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean)
+- [`ArkLib/Security/CoordinateWise/LayoutTreeFinder.lean`](../../../ArkLib/Security/CoordinateWise/LayoutTreeFinder.lean)
   runs VCVio's multi-round block finder `OracleComp.blockTreeFinder` on the blocks of a layout
   (`Layout.treeFinder`). Its contract has the stars of the blocks as node predicate, `Layout.error`
   as error and `Layout.arity` as cost (`Layout.isTreeFinder_treeFinder`), and the leaves of a
@@ -292,11 +292,11 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   embeds the power-of-two cyclotomic ring of dimension `2^β` into that of dimension `2^α`, for
   `β ≤ α`, and extends its scalars along a field homomorphism.
 - Tests: `ArkLibTest/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean`,
-  `ArkLibTest/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean`,
+  `ArkLibTest/Security/CoordinateWise/LayoutBlockFinder.lean`,
   `ArkLibTest/Data/Lattices/CyclotomicRing/NormBounds/MultiplicationNorm.lean`,
   `ArkLibTest/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean`,
   `ArkLibTest/Data/Lattices/CyclotomicRing/SubringEmbedding.lean`,
-  `ArkLibTest/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean`,
+  `ArkLibTest/Security/CoordinateWise/LayoutTreeFinder.lean`,
   `ArkLibTest/Data/Probability/SharedPool.lean`,
   `ArkLibTest/Data/MvPolynomial/VecTreeInterpolation.lean`.
 

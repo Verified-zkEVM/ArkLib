@@ -7,7 +7,7 @@ module
 
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.ErrorBound
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.ReferenceExecution
-public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.QueryBounds
+public import ArkLib.Security.DuplexSponge.QueryBounds
 public import ArkLib.Security.PrivateCoins
 public import VCVio.OracleComp.QueryTracking.QueryBound
 

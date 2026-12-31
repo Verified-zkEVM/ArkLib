@@ -5,7 +5,7 @@ Authors: aryaethn, Quang Dao
 -/
 module
 
-public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Layout
+public import ArkLib.Security.CoordinateWise.Layout
 public import VCVio.CryptoFoundations.Rewinding.Finder
 
 /-!

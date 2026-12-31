@@ -6,7 +6,7 @@ Authors: ArkLib Contributors
 
 import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.BlockStructure
 import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Basic
-import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.LayoutVecTree
+import ArkLib.Security.CoordinateWise.LayoutVecTree
 import ArkLib.ProofSystem.Component.SendWitness
 
 /-!

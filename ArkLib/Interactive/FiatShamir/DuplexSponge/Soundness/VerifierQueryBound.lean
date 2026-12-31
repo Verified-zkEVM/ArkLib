@@ -9,7 +9,7 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.StaticCodec
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.CollisionHazard
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.Defs
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.DirectVerifier
-public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.QueryBounds
+public import ArkLib.Security.DuplexSponge.QueryBounds
 public import ArkLib.Security.DuplexSponge.Lookahead
 
 /-!

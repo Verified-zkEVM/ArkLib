@@ -5,7 +5,7 @@ Authors: Tobias Rothmann
 -/
 module
 
-public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Combinatorics
+public import ArkLib.Security.CoordinateWise.Combinatorics
 public import ArkLib.OracleReduction.Security.TranscriptTree
 
 /-!
@@ -33,8 +33,8 @@ public import ArkLib.OracleReduction.Security.TranscriptTree
 open ProtocolSpec
 
 -- No `noncomputable section` here: everything below is `Prop`-valued or computable data, and
--- `CoordEq`'s `Decidable` instance in `Combinatorics.lean` is the search step of the star-center
--- machinery, so it must stay computable. A section here would silently swallow a codegen failure.
+-- the star-center search uses the `Decidable` instance for `CoordEq` from
+-- `ArkLib/Security/CoordinateWise/Combinatorics.lean`. A section here would hide a codegen failure.
 
 /-! ## Coordinate-wise structure on a protocol -/
 

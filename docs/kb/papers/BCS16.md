@@ -10,7 +10,6 @@ related_concepts:
   - interactive-oracle-proofs
 related_modules:
   - ArkLib/OracleReduction/Basic.lean
-  - ArkLib/OracleReduction/VectorIOR.lean
 ---
 
 # BCS16
@@ -33,8 +32,6 @@ specializations.
 
 - [`ArkLib/OracleReduction/Basic.lean`](../../../ArkLib/OracleReduction/Basic.lean) cites `BCS16`
   when describing vector IOPs as the original IOP formulation.
-- [`ArkLib/OracleReduction/VectorIOR.lean`](../../../ArkLib/OracleReduction/VectorIOR.lean)
-  presents the corresponding specialization at the code level.
 
 ## Version Notes
 
