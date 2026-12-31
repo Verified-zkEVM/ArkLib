@@ -12,7 +12,19 @@ public import ArkLib.Data.Polynomial.CoefficientAgreement
 public import ArkLib.ProofSystem.Whir.Spec.Shared.Transition
 public import VCVioFoxglove.OracleComp.Bridge
 
-/-! # WHIR: the bad events and errors of Theorem 5.2 of [ACFY24] -/
+/-! # WHIR: the bad events and errors of Theorem 5.2 of [ACFY24]
+
+## Correspondence with [ACFY24]
+
+* `finalCheck_mass`: Theorem 5.2, item 5 of its proof.
+* `oodCollision_mass`: Lemma 4.25.
+* `shift_mass`: Claim 5.4.
+
+## References
+
+* [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
+    with Super-Fast Verification*][ACFY24]
+-/
 
 @[expose]
 public section
@@ -158,8 +170,8 @@ theorem uniformMass_forall_mem
   rw [Finset.card_filter_forall_mem_fin, Fintype.card_fun, Fintype.card_fin, Nat.cast_pow,
     Nat.cast_pow, div_eq_mul_inv, div_eq_mul_inv, mul_pow, ENNReal.inv_pow]
 
-/-- Final queries (Theorem 5.2 item 5 of [ACFY24]): if `f` is `δ`-far from the constrained code,
-`t` uniform queries all agree with the encoding of `f̂` with probability at most `(1 - δ) ^ t`. -/
+/-- Final queries: if `f` is `δ`-far from the constrained code, `t` uniform queries all agree with
+the encoding of `f̂` with probability at most `(1 - δ) ^ t`. -/
 theorem finalCheck_mass
     {t : ℕ}
     (domain : Domain.SmoothCosetFftDomain log_order F)
@@ -249,8 +261,8 @@ theorem evalOnPoints_injOn
     (h_p.trans_le (by exact_mod_cast h_card)) (h_q.trans_le (by exact_mod_cast h_card))
     fun i _ ↦ congrFun h i
 
-/-- Out-of-domain sample (Lemma 4.25 of [ACFY24]): two distinct polynomials `δ`-close to `f`
-agree at a uniform point with probability at most `2 ^ m · ℓ² / (2 · |F|)`. -/
+/-- Out-of-domain sample: two distinct polynomials `δ`-close to `f` agree at a uniform point with
+probability at most `2 ^ m · ℓ² / (2 · |F|)`. -/
 theorem oodCollision_mass
     (domain : Domain.SmoothCosetFftDomain log_order F)
     (m : ℕ)
@@ -440,10 +452,10 @@ theorem card_agree_div_le
 
 variable [Fintype F]
 
-/-- Shift queries and combination randomness (Claim 5.4 of [ACFY24]). If `f` is `δ`-far from the
-constrained code and no two candidates for `g` agree at the out-of-domain point, then `g` is
-`δ'`-close to the constrained code of the next statement with probability at most
-`(1 - δ) ^ t + ℓ · (t + 1) / |F|` over the shift queries and the combination randomness. -/
+/-- Shift queries and combination randomness. If `f` is `δ`-far from the constrained code and no two
+candidates for `g` agree at the out-of-domain point, then `g` is `δ'`-close to the constrained code
+of the next statement with probability at most `(1 - δ) ^ t + ℓ · (t + 1) / |F|` over the shift
+queries and the combination randomness. -/
 theorem shift_mass
     [NeZero degZ] [NeZero degX]
     (domain : Domain.SmoothCosetFftDomain log_order F)
