@@ -940,7 +940,8 @@ verifier runs, so the usual argument does not apply.
     \emph{Honest-verifier} zero-knowledge asks for a simulator whose transcripts, on every valid
     input, are (statistically) indistinguishable from those of the interaction between the honest
     prover and the honest verifier. Full zero-knowledge asks the same against every (malicious)
-    verifier. We describe public-coin honest-verifier zero-knowledge in \Cref{def:hvzk}.
+    verifier. \Cref{def:hvzk} defines public-coin honest-verifier zero-knowledge. ArkLib does not
+    formalize full interactive zero-knowledge.
 \end{remark}
 
 \input{oracle_reductions/security/zero-knowledge}

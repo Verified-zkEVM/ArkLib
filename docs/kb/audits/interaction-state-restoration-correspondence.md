@@ -138,7 +138,7 @@ The tree game now covers them. These items were left open in October and remain 
 
 - a bound on extraction running time, as opposed to declared instruction counts;
 - cached-oracle costs that depend on the query history, or expected rather than worst-case costs;
-- exact adapters to the textbook statements,
+- exact adapters to the textbook statements;
 - the relation between WARP's extractor, which sees the completed challenges, and ARC's
   challenge-erased extractor interface;
 - one extractor and one error bound for a whole range of proximity parameters `δ`. Indexing
