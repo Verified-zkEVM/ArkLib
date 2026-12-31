@@ -13,7 +13,7 @@ public import ArkLib.Interactive.Security.Implications.KnowledgeSoundness
 /-!
 # Straight-line knowledge soundness of interactive BCS
 
-T2 extends the adaptive reduction of [ChiesaYogev2024, Lemma 24.3.2] to knowledge.
+T2 extends the adaptive reduction of Lemma 24.3.2 of [ChiesaYogev2024] to knowledge.
 The source decoder uses the compiled prover's saved transcript. Extraction drift accounts
 for the change from commitment-time prefixes to the final log.
 
@@ -37,7 +37,8 @@ the private draws have identical laws even for a randomized source extractor.
 
 ## References
 
-* [ChiesaYogev2024, Theorem 24.3.1 and Lemma 24.3.2]
+* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024],
+  Theorem 24.3.1 and Lemma 24.3.2.
 
 Parts of this file were produced with Claude (Anthropic) and Codex (OpenAI).
 -/
@@ -53,7 +54,10 @@ variable {ι : Type} {ambient : OracleSpec.{0, 0} ι} {p : OracleProtocolSpec}
   {X S T W U : Type} {I : OracleInterface X} {B : OracleBundle}
 
 /-- Adapt the argument decoder to the IOP prover's saved input and terminal record. On
-acceptance the source and compiled statements differ only by empty oracle data. -/
+acceptance the source and compiled statements differ only by empty oracle data.
+The source knowledge bound covers arbitrary records chosen by the source prover. The
+recorded input selects `D`, even if it differs from the actual input used by the relation
+and extractor. The reduction saves the actual input, compiled transcript and prover output. -/
 def sourceDecoder (p : OracleProtocolSpec) {q : ProtocolSpec} {O : Transcript q → Type}
     (D : X → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := O) T U) :
     Extractor.OutputDecoder (roles := oracleRoles) (protocol := p)
@@ -283,8 +287,8 @@ private theorem knowledgeSoundness_of_fault_bound (δ : ℝ≥0∞)
 
 end Experiments
 
-/-- For clear commitments, extracting the published messages preserves the exact source
-knowledge error for every adaptive prover budget. -/
+/-- For clear commitments, extracting the published messages preserves the source
+knowledge error bound for every adaptive prover budget. -/
 theorem bcs_boundedKnowledgeSoundness_clear (eqs : Comparisons p)
     [∀ c, SampleableType (challengeSpec plainRoles (protocol (clearSchemes ambient eqs)) c)]
     {O : Transcript (protocol (clearSchemes ambient eqs)) → Type}
@@ -305,10 +309,12 @@ variable (s : Schemes ambient p) (d : Budgets s) (C : Cover s d)
   {O : Transcript (protocol s) → Type}
   (D : S × B.Data → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := O) T U)
 
-/-- **T2 of #1876**, extending [ChiesaYogev2024, Theorem 24.3.1 and Lemma 24.3.2].
-For every adaptive prover making at most `t` world queries, the probability of
-a valid decoded output without an extracted witness in `R` is at most `ε + C.error t`.
-The same extractor works at every budget satisfying the hypotheses. -/
+/-- Suppose the source extractor has knowledge error at most `ε` for the adapted decoder
+and all supported decision logs respect the slot read caps. Assume stability, bounded
+verification cost and online batch extractability for each backend. For any adaptive
+prover making at most `t` world queries, the probability of a valid decoded output in `K`
+without an extracted witness in `R` is at most `ε + C.error t`. The same extractor works
+at every prover budget. -/
 theorem bcs_boundedKnowledgeSoundness
     (source : V.nonAdaptiveKnowledgeSoundnessWithExtractor R {z | (z.1.1, z.2) ∈ K}
       (sourceDecoder p D) E ε)

@@ -97,13 +97,14 @@ private theorem batch_done (qs : List Unit) :
   | nil => rfl
   | cons _ _ ih => exact ih
 
-local instance (c : ChallengeNode oracleRoles p) : SampleableType
+local instance sourceSamples (c : ChallengeNode oracleRoles p) : SampleableType
     (challengeSpec oracleRoles p c) := by
   rcases c with ⟨_ | ⟨_, i⟩, h⟩
   · contradiction
   · exact i.elim
 
-private theorem noChallenges (c : ChallengeNode plainRoles q) : False := by
+/-- No choice of claims introduces a challenge in the clear opening suffix. -/
+example (c : ChallengeNode plainRoles q) : False := by
   rcases c with ⟨_ | ⟨_, _ | ⟨⟨⟨qs, _⟩, _⟩, i⟩⟩, h⟩
   · contradiction
   · contradiction
@@ -112,7 +113,10 @@ private theorem noChallenges (c : ChallengeNode plainRoles q) : False := by
     exact i.elim
 
 local instance (c : ChallengeNode plainRoles q) : SampleableType
-    (challengeSpec plainRoles q c) := (noChallenges c).elim
+    (challengeSpec plainRoles q c) :=
+  protocolSamples s sourceSamples (fun
+    | .inl _ => fun _ i => i.val.elim
+    | .inr i => nomatch i) c
 
 private theorem secure : Secure s budgets world cover := by
   intro j
@@ -121,10 +125,8 @@ private theorem secure : Secure s budgets world cover := by
     exact isQueryBoundP_pure _ _ _
   refine ⟨rfl, stable_of_queryFree world free, free, ?_⟩
   have inst : ∀ qs c, SampleableType
-      (challengeSpec plainRoles (fc.sequentialBatch.openProtocolSpec qs) c) := by
-    intro qs
-    rw [batch_done]
-    exact fun c => c.val.elim
+      (challengeSpec plainRoles (fc.sequentialBatch.openProtocolSpec qs) c) :=
+    batchSamples fc (fun _ i => i.val.elim)
   exact ⟨inst, clear_batch_extractable world bit (ChallengeSampler.uniform _)⟩
 
 /-- Even an inconsistent reply gives a log with exactly one read. -/
@@ -146,7 +148,7 @@ private abbrev O (_ : Transcript q) := Bool × Bool
 private def decoder (_ : Input) : Extractor.OutputDecoder (roles := plainRoles)
     (ProverOut := O) Bool Bool where
   claim _ out := some out.1
-  witness obs _ _ := some obs.2.1.2
+  witness := Extractor.OutputReader.ofPair (Claim := fun _ => Bool)
 
 /-- Read the bit directly from the source transcript. -/
 private def extract : Extractor.OracleStraightLine p Input Bool Bool :=
