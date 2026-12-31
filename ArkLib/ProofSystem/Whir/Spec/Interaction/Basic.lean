@@ -6,8 +6,8 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 module
 
 public import ArkLib.Interactive.Choreo.Notation
-public import ArkLib.ProofSystem.Whir.Spec.Shared.Folding
-public import ArkLib.ProofSystem.Whir.Spec.Shared.Transition
+public import ArkLib.ProofSystem.Whir.Spec.Folding
+public import ArkLib.ProofSystem.Whir.Spec.Transition
 
 /-!
 # WHIR: oracle slots and the virtual fold oracle

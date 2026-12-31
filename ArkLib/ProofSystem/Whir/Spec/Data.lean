@@ -34,7 +34,6 @@ where
   target : F
   weightPolynomial : WeightPolynomial F num_vars degZ degX
 
-
 section Oracles
 
 -- The Oracles before the Sumcheck step
@@ -72,7 +71,6 @@ target. -/
 
 end Oracles
 
-
 open MvPolynomial in
 structure Witness
   (F : Type) [Field F]
@@ -82,18 +80,12 @@ where
 
 end Definitions
 
-
 section Helpers
 
 namespace Statement
 
 variable {F : Type} [Field F]
   {num_vars degZ degX : ℕ}
-
-abbrev num_weight_poly_vars
-  (_statement : Statement F num_vars degZ degX) :
-  ℕ :=
-  num_vars + 1
 
 end Statement
 
@@ -116,7 +108,6 @@ abbrev code {F : Type} [Field F] [DecidableEq F]
     statement.target
 
 end Helpers
-
 
 end Whir.Spec
 

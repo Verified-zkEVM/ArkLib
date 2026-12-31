@@ -6,7 +6,7 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 module
 
 public import ArkLib.Data.Domain.CosetFftDomain.Subdomain
-public import ArkLib.ProofSystem.Whir.Spec.Shared.Data
+public import ArkLib.ProofSystem.Whir.Spec.Data
 
 /-! # WHIR: per-round domains, statements and witnesses -/
 
@@ -52,30 +52,6 @@ lemma subdomainRec_aux_eq {log_order round : ℕ} :
       Finset.univ_unique
     ]
 
-@[grind =]
-lemma subdomainRec_heq_subdomain
-    {domain : Domain.SmoothCosetFftDomain log_order F} {round : ℕ} :
-  subdomainRec domain step round ≍ domain.subdomain (∑ (i : Fin round), step i) := by
-  fun_induction subdomainRec
-  · grind [Fin.sum_univ_zero]
-  · grind [
-      Fin.sum_univ_add,
-      Finset.univ_unique
-    ]
-
-lemma subdomainRec_add {domain : Domain.SmoothCosetFftDomain log_order F} {a b : ℕ} :
-    subdomainRec domain step (a + b) ≍
-    (subdomainRec (subdomainRec domain step a) (fun x => step (x + a)) b) := by
-  apply HEq.trans subdomainRec_heq_subdomain
-  symm
-  apply HEq.trans subdomainRec_heq_subdomain
-  rewrite [Fin.sum_univ_add]
-  apply HEq.trans _ Domain.CosetFftDomain.subdomain_subdomain
-  congr
-  · exact subdomainRec_aux_eq
-  · exact subdomainRec_heq_subdomain
-  · grind
-
 def numVarsRec (num_vars : ℕ) (k : ℕ → ℕ) : ℕ → ℕ
   | 0         => num_vars
   | round + 1 => numVarsRec num_vars k round - k round
@@ -95,12 +71,6 @@ lemma numVarsRec_eq {num_vars : ℕ} {k : ℕ → ℕ} {round : ℕ} :
   | succ round ih =>
     rw [numVarsRec_succ, ih, Fin.sum_univ_castSucc, Nat.sub_sub]
     rfl
-
-@[simp]
-lemma numVarsRec_const_eq {num_vars k round : ℕ} :
-    numVarsRec num_vars (fun _ ↦ k) round = num_vars - round * k := by
-  rw [numVarsRec_eq]
-  simp
 
 @[grind .]
 lemma lt_numVarsRec_add_one_of_sum {num_vars M : ℕ} {k : ℕ → ℕ} {i : Fin M}
@@ -126,13 +96,6 @@ abbrev StatementRound
   (num_sumcheck_rounds : ℕ → ℕ)
   (round : Fin num_rounds) : Type :=
   Statement F (numVarsRec num_vars num_sumcheck_rounds round.val) degZ degX
-
-abbrev WitnessRound
-  (F : Type) [Field F]
-  (num_vars : ℕ)
-  (num_sumcheck_rounds : ℕ → ℕ)
-  (round : Fin num_rounds) : Type :=
-  Witness F (numVarsRec num_vars num_sumcheck_rounds round.val)
 
 end Types
 

@@ -5,7 +5,7 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Whir.Spec.Shared.RoundTypes
+public import ArkLib.ProofSystem.Whir.Spec.RoundTypes
 
 /-! # WHIR: folding parameters -/
 
@@ -44,13 +44,6 @@ structure Domains (F : Type) [Field F] {num_vars : ℕ} (params : FoldingParams 
   domain : (round : ℕ) → Domain.SmoothCosetFftDomain (log_order round) F
   numVarsRec_le :
     ∀ round, numVarsRec num_vars params.num_sumcheck_rounds round ≤ log_order round
-
-abbrev OracleStatementRound {F : Type} [Field F] [DecidableEq F] {num_vars num_rounds : ℕ}
-    {params : FoldingParams num_vars}
-    (domains : Domains F params)
-    (round : Fin num_rounds)
-    (idx : OracleIdx) : Type :=
-  OracleStatement (domains.domain round.val) idx
 
 /-- `|Lᵢ^(2^kᵢ)| ≥ 2^(mᵢ₊₁)` when `|L₀| ≥ 2^m`. -/
 lemma numVarsRec_le_subdomainRec_aux {num_vars log_order : ℕ} (h : num_vars ≤ log_order)

@@ -7,7 +7,7 @@ module
 
 public import ArkLib.ProofSystem.Sumcheck.Spec.SingleRound
 public import ArkLib.ProofSystem.Whir.Spec.Interaction.Basic
-public import ArkLib.ProofSystem.Whir.Spec.Shared.SumcheckRound
+public import ArkLib.ProofSystem.Whir.Spec.SumcheckRound
 
 /-!
 # WHIR: the relations of completeness and the honest prover

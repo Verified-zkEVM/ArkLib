@@ -7,7 +7,7 @@ module
 
 public import ArkLib.Data.Probability.Instances
 public import ArkLib.ProofSystem.Whir.Spec.Interaction.Basic
-public import ArkLib.ProofSystem.Whir.Spec.Shared.SumcheckRound
+public import ArkLib.ProofSystem.Whir.Spec.SumcheckRound
 
 /-!
 # WHIR: the languages of round-by-round soundness

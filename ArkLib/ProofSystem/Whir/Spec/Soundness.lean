@@ -9,7 +9,7 @@ public import ArkLib.Data.CodingTheory.ListDecodability
 public import ArkLib.Data.CodingTheory.ProximityGenerator.Basic
 public import ArkLib.Data.Finset.QueryCount
 public import ArkLib.Data.Polynomial.CoefficientAgreement
-public import ArkLib.ProofSystem.Whir.Spec.Shared.Transition
+public import ArkLib.ProofSystem.Whir.Spec.Transition
 public import VCVioFoxglove.OracleComp.Bridge
 
 /-! # WHIR: the bad events and errors of Theorem 5.2 of [ACFY24]

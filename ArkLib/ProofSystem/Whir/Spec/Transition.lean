@@ -7,8 +7,8 @@ module
 
 public import ArkLib.Data.Domain.CosetFftDomain.Subdomain
 public import ArkLib.Data.MvPolynomial.RestrictDegree
-public import ArkLib.ProofSystem.Whir.Spec.Shared.Data
-public import ArkLib.ProofSystem.Whir.Spec.Shared.Utils
+public import ArkLib.ProofSystem.Whir.Spec.Data
+public import ArkLib.ProofSystem.Whir.Spec.Utils
 
 /-! # WHIR: statement transitions -/
 

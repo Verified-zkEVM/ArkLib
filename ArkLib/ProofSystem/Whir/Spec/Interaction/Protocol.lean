@@ -5,7 +5,7 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Whir.Spec.Shared.FoldingParams
+public import ArkLib.ProofSystem.Whir.Spec.FoldingParams
 public import ArkLib.ProofSystem.Whir.Spec.Interaction.Rounds
 
 /-! # WHIR as one `Choreo` script

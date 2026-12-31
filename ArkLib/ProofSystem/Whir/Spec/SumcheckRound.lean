@@ -7,7 +7,7 @@ module
 
 public import ArkLib.Data.CodingTheory.ProximityGap.Folding.ListDecodability
 public import ArkLib.Data.CodingTheory.ProximityGap.Folding.Multilinear
-public import ArkLib.ProofSystem.Whir.Spec.Shared.Soundness
+public import ArkLib.ProofSystem.Whir.Spec.Soundness
 
 /-! # WHIR: one sumcheck round (Claim 5.3 of [ACFY24])
 

@@ -235,48 +235,6 @@ theorem foldAtPointRec_reads
     simp only [foldAtPoint, StateT.run_bind, ih, StateT.run_pure]
     exact Prod.ext rfl (List.append_assoc _ _ _)
 
-/-- `foldAtPointRec` reads `2 ^ k` points. -/
-theorem length_foldIndices :
-    (k : ℕ) → (h : k ≤ log_order) → (j : Fin (2 ^ (log_order - k))) →
-      (foldIndices k h j).length = 2 ^ k
-  | 0, _, _ => rfl
-  | k + 1, h, j => by
-    rw [foldIndices, List.length_append, length_foldIndices k, length_foldIndices k]
-    ring
-
-/-- `foldAtPointRec` reads the block over `j`: the indices congruent to `j` modulo the size of
-`L^(2^k)`, which are the points of `L` whose `2 ^ k`-th power is the `j`-th point of `L^(2^k)`. -/
-theorem mem_foldIndices :
-    (k : ℕ) → (h : k ≤ log_order) → (j : Fin (2 ^ (log_order - k))) →
-      (x : Fin (2 ^ log_order)) →
-      (x ∈ foldIndices k h j ↔ x.val % 2 ^ (log_order - k) = j.val)
-  | 0, _, j, x => by
-    simp only [foldIndices, List.mem_singleton, Nat.sub_zero, Nat.mod_eq_of_lt x.isLt]
-    exact Fin.ext_iff
-  | k + 1, h, j, x => by
-    have h_pow : 2 ^ (log_order - k) = 2 * 2 ^ (log_order - (k + 1)) := by
-      rw [← pow_succ', show log_order - (k + 1) + 1 = log_order - k by omega]
-    have h_j := j.isLt
-    have h_mod : x.val % 2 ^ (log_order - k) % 2 ^ (log_order - (k + 1)) =
-        x.val % 2 ^ (log_order - (k + 1)) :=
-      Nat.mod_mod_of_dvd _ ⟨2, by rw [h_pow, mul_comm]⟩
-    have h_lt := Nat.mod_lt x.val (Nat.two_pow_pos (log_order - k))
-    have h_half : (j.val + 2 ^ (log_order - (k + 1))) % 2 ^ (log_order - k) =
-        j.val + 2 ^ (log_order - (k + 1)) := Nat.mod_eq_of_lt (by omega)
-    rw [foldIndices, List.mem_append, mem_foldIndices k, mem_foldIndices k]
-    simp only [Fin.val_add, Fin.val_castLE, Fin.val_cast,
-      show log_order - k - 1 = log_order - (k + 1) by omega, h_half]
-    rw [← h_mod]
-    constructor
-    · rintro (h_x | h_x)
-      · rw [h_x, Nat.mod_eq_of_lt h_j]
-      · rw [h_x, Nat.add_mod_right, Nat.mod_eq_of_lt h_j]
-    · intro h_x
-      by_cases h_r : x.val % 2 ^ (log_order - k) < 2 ^ (log_order - (k + 1))
-      · exact Or.inl (by rwa [Nat.mod_eq_of_lt h_r] at h_x)
-      · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)] at h_x
-        exact Or.inr (by omega)
-
 end Fold
 
 end Spec

@@ -6,7 +6,7 @@ Authors: Julian Sutherland
 module
 
 public import ArkLib.ProofSystem.Sumcheck.Impl.SpecAgreement
-public import ArkLib.ProofSystem.Whir.Spec.Shared.Transition
+public import ArkLib.ProofSystem.Whir.Spec.Transition
 public import ArkLib.ToCompPoly.Multivariate.Eq
 public import CompPoly.Multivariate.Rename
 
@@ -15,7 +15,7 @@ public import CompPoly.Multivariate.Rename
 
 The WHIR scripts compute on CompPoly's polynomials. This file defines the carriers of the
 statement, the witness and the messages, the operations of the honest prover and of the verifier
-on them, and the lemmas that relate each operation to the operation of `Spec/Shared` on Mathlib
+on them, and the lemmas that relate each operation to the operation of the specification on Mathlib
 polynomials.
 
 ## Carriers
