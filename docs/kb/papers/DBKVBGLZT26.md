@@ -45,10 +45,13 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 
 - **Lemma 4.2 (1) and (2) (challenge-subring embedding).** For dimensions `2^β ≤ 2^α`,
   `CyclotomicModulus.subringEmbedding` is the map (38), `Y ↦ X^{2^{α-β}}`, with `2^{α-β}` in the
-  role of `k h_car`. It is a ring homomorphism over every coefficient field, so
-  `isUnit_subringEmbedding` is part (1) over `F_q` and over an extension field `E`. Part (2) is
-  `Rq.l1Norm_subringEmbedding`, `Rq.l2NormSq_subringEmbedding` (squared `ℓ₂`) and
-  `Rq.lInftyNorm_subringEmbedding`, for the centered norms over `ZMod q`.
+  role of `k h_car`. It is a ring homomorphism over every coefficient field, and
+  `isUnit_subringEmbedding` is part (1). The lemma's last sentence, that a unit of `S` stays a
+  unit after extending scalars to `S_E`, is `isUnit_extendScalars`: `extendScalars f β` applies a
+  field homomorphism `f : F →+* E` to each coefficient and is a ring homomorphism
+  (`extendScalarsHom`). `subringEmbedding_extendScalars` says that it commutes with the
+  embedding. Part (2) is `Rq.l1Norm_subringEmbedding`, `Rq.l2NormSq_subringEmbedding` (squared
+  `ℓ₂`) and `Rq.lInftyNorm_subringEmbedding`, for the centered norms over `ZMod q`.
 - **Corollary 10.11 (heterogeneous-coordinate CWSS accounting).** A round samples a tuple over
   sets `X_{i,u}` and needs `k_{i,u}` distinct values at coordinate `u`. ArkLib renders the star
   condition as `CoordinateWise.IsBlockSpecialSoundFamily`, one star with an alphabet and a
@@ -186,7 +189,7 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   composition infrastructure for the structures with layouts, not a statement of the paper.
 - [`ArkLib/Data/Lattices/CyclotomicRing/SubringEmbedding.lean`](../../../ArkLib/Data/Lattices/CyclotomicRing/SubringEmbedding.lean)
   embeds the power-of-two cyclotomic ring of dimension `2^β` into that of dimension `2^α`, for
-  `β ≤ α`.
+  `β ≤ α`, and extends its scalars along a field homomorphism.
 - Tests: `ArkLibTest/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean`,
   `ArkLibTest/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean`,
   `ArkLibTest/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean`,
@@ -242,8 +245,8 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 - Mixed trees with a Fiat–Shamir factor, and checkpoint extraction (Definitions 10.15 and 10.16,
   Theorem 10.17). Everything after the interpolation lemma is open; the design is tracked in
   [#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1472).
-- Lemma 4.2 (3), the equality of the Euclidean operator norms of multiplication by the image of
-  an element `c` in the two rings. ArkLib defines no operator norm of multiplication on `Rq`.
+- Lemma 4.2 (3): multiplication by `c` in the challenge subring `S` and by its image `ι(c)` in
+  the A ring have the same Euclidean operator norm.
 
 ## Source Access
 

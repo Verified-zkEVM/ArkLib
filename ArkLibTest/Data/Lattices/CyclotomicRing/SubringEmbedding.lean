@@ -11,10 +11,11 @@ import ArkLib.Data.Lattices.CyclotomicRing.Subfield.Basis
 
 The map $Y \mapsto X^4$ evaluated on small elements: coefficients move to the positions divisible
 by $4$, an inverse pair maps to an inverse pair, the unit $Y$ maps to the unit $X^4$, and the
-three centered norms of $3 + 15Y$ agree with those of its image. For $\beta = \alpha$ the map is
-the identity. For $\beta > \alpha$ the map $Y \mapsto X$ from $\mathbb{Z}_{17}[Y]/(Y^8+1)$ to
-$\mathbb{Z}_{17}[X]/(X^2+1)$ is not multiplicative, so the hypothesis $\beta \le \alpha$ of
-`subringEmbedding_mul` cannot be dropped.
+three centered norms of $3 + 15Y$ agree with those of its image. Extending scalars maps the unit
+$Y$ to a unit over any field that receives $\mathbb{Z}_{17}$, and commutes with the embedding.
+For $\beta = \alpha$ the map is the identity. For $\beta > \alpha$ the map $Y \mapsto X$ from
+$\mathbb{Z}_{17}[Y]/(Y^8+1)$ to $\mathbb{Z}_{17}[X]/(X^2+1)$ is not multiplicative, so the
+hypothesis $\beta \le \alpha$ of `subringEmbedding_mul` cannot be dropped.
 
 Parts of this file were produced with Claude (Anthropic).
 -/
@@ -64,10 +65,32 @@ private theorem isUnit_Xpow_one : IsUnit (Xpow (powTwoCyclotomic (R := ZMod 17) 
 example : IsUnit (subringEmbedding 1 3 (Xpow (powTwoCyclotomic (R := ZMod 17) 1) 1)) :=
   isUnit_subringEmbedding (by decide) isUnit_Xpow_one
 
--- The unit statement over any coefficient field `E`, for example an extension field of `ZMod q`.
+-- The unit statement holds over any coefficient field `E`.
 example {E : Type*} [Field E] [BEq E] [LawfulBEq E] [DecidableEq E]
     {c : Rq (powTwoCyclotomic (R := E) 1)} (hc : IsUnit c) : IsUnit (subringEmbedding 1 3 c) :=
   isUnit_subringEmbedding (by decide) hc
+
+/-! ### Scalar extension -/
+
+/-- info: [3, 5] -/
+#guard_msgs in
+#eval coeffs (extendScalars (RingHom.id (ZMod 17)) 1 (lin 3 5))
+
+-- Extending scalars along `f : ZMod 17 →+* E` keeps the unit `Y` of the challenge subring a unit,
+-- and embedding it afterwards gives a unit of `E[X]/(X^8+1)`.
+example {E : Type*} [Field E] [BEq E] [LawfulBEq E] [DecidableEq E] (f : ZMod 17 →+* E) :
+    IsUnit (extendScalars f 1 (Xpow (powTwoCyclotomic (R := ZMod 17) 1) 1)) :=
+  isUnit_extendScalars f isUnit_Xpow_one
+
+example {E : Type*} [Field E] [BEq E] [LawfulBEq E] [DecidableEq E] (f : ZMod 17 →+* E) :
+    IsUnit
+      (subringEmbedding 1 3 (extendScalars f 1 (Xpow (powTwoCyclotomic (R := ZMod 17) 1) 1))) :=
+  isUnit_subringEmbedding (by decide) (isUnit_extendScalars f isUnit_Xpow_one)
+
+example {E : Type*} [Field E] [BEq E] [LawfulBEq E] [DecidableEq E] (f : ZMod 17 →+* E) :
+    subringEmbedding 1 3 (extendScalars f 1 (lin 3 5))
+      = extendScalars f 3 (subringEmbedding 1 3 (lin 3 5)) :=
+  subringEmbedding_extendScalars (by decide) f _
 
 /-! ### Norms of $3 + 15Y$, whose centered coefficients are $3$ and $-2$ -/
 
@@ -150,6 +173,20 @@ info: 'ArkLib.Lattices.CyclotomicModulus.isUnit_subringEmbedding' depends on axi
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms isUnit_subringEmbedding
+
+/--
+info: 'ArkLib.Lattices.CyclotomicModulus.isUnit_extendScalars' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms isUnit_extendScalars
+
+/--
+info: 'ArkLib.Lattices.CyclotomicModulus.subringEmbedding_extendScalars' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms subringEmbedding_extendScalars
 
 /--
 info: 'ArkLib.Lattices.CyclotomicModulus.Rq.l1Norm_subringEmbedding' depends on axioms:

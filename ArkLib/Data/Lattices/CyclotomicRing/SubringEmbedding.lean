@@ -7,6 +7,7 @@ module
 
 public import ArkLib.Data.Lattices.CyclotomicRing.Galois.Automorphism
 public import ArkLib.Data.Lattices.CyclotomicRing.NormBounds.Basic
+public import ArkLib.Data.Lattices.CyclotomicRing.Subfield.Basis
 
 /-!
 # The Subring Embedding Between Power-of-Two Cyclotomic Rings
@@ -19,6 +20,11 @@ $k \cdot 2^{\alpha-\beta}$ and puts zeros at every other position. It is an inje
 homomorphism, so it maps units to units, and it preserves the centered $\ell_1$, squared $\ell_2$
 and $\ell_\infty$ norms over `ZMod q`.
 
+`extendScalars f β` extends scalars along a field homomorphism `f : R →+* E`: it maps
+$R[Y]/(Y^{2^\beta}+1)$ to $E[Y]/(Y^{2^\beta}+1)$ by applying `f` to each coefficient. It is an
+injective ring homomorphism, so it also maps units to units, and it commutes with the subring
+embedding.
+
 The map is computable: like `galoisAut`, it reduces a finite sum of monomials. Its bundled form
 `subringEmbeddingHom` is computable too. Multiplicativity is proved in the semantic quotient
 `CyclotomicRing`, where the image of `c` is the class of `Polynomial.aeval (X ^ 2 ^ (α - β))`
@@ -26,13 +32,12 @@ applied to the polynomial of `c`.
 
 This is the challenge-subring embedding of [DBKVBGLZT26], Section 4.4, equation (38), with
 challenge-ring dimension $2^\beta$, larger ring dimension $2^\alpha$ and stride $2^{\alpha-\beta}$
-for the paper's $k h_{car}$. Parts (1) and (2) of Lemma 4.2 there are `isUnit_subringEmbedding`
-and the three norm identities. The map and its unit statement hold over every coefficient field,
-so the unit statement after extending scalars to an extension field $E$ is
-`isUnit_subringEmbedding` at `R = E`. Part (3), the equality of the Euclidean operator norms of
-multiplication, is not formalized: ArkLib defines no operator norm of multiplication on `Rq`.
-See [the paper page](../../../../docs/kb/papers/DBKVBGLZT26.md) for the correspondence and the
-gap.
+for the paper's $k h_{car}$. Part (1) of Lemma 4.2 there is `isUnit_subringEmbedding`. The
+lemma's last sentence, that a unit of the challenge subring $S$ stays a unit after extending
+scalars to $S_E$, is `isUnit_extendScalars` at the inclusion of the coefficient field into $E$.
+Part (2) is the three norm identities. Part (3), that multiplication by $c$ in $S$ and by its
+image in the larger ring have the same Euclidean operator norm, is not formalized. See
+[the paper page](../../../../docs/kb/papers/DBKVBGLZT26.md) for the correspondence and the gap.
 
 ## Main definitions
 
@@ -40,6 +45,9 @@ gap.
   `Rq (powTwoCyclotomic β) → Rq (powTwoCyclotomic α)` given by $Y \mapsto X^{2^{\alpha-\beta}}$.
 * `CyclotomicModulus.subringEmbeddingHom`: the same map as a ring homomorphism, for
   $\beta \le \alpha$.
+* `CyclotomicModulus.extendScalars f β` and `CyclotomicModulus.extendScalarsHom f β`: the map
+  `Rq (powTwoCyclotomic (R := R) β) → Rq (powTwoCyclotomic (R := E) β)` that applies a field
+  homomorphism `f : R →+* E` to each coefficient, and the same map as a ring homomorphism.
 
 ## Main statements
 
@@ -47,6 +55,9 @@ gap.
   the argument when $2^{\alpha-\beta}$ divides $j$, and zero otherwise.
 * `subringEmbedding_injective` and `subringEmbedding_self` (the identity for $\beta = \alpha$).
 * `isUnit_subringEmbedding`: the image of a unit is a unit.
+* `extendScalars_coeff`, `extendScalars_injective`, `isUnit_extendScalars` (scalar extension maps
+  units to units) and `subringEmbedding_extendScalars` (scalar extension commutes with the
+  subring embedding).
 * `Rq.l1Norm_subringEmbedding`, `Rq.l2NormSq_subringEmbedding`, `Rq.lInftyNorm_subringEmbedding`:
   the centered norms of the image equal those of the argument.
 
@@ -73,7 +84,9 @@ variable {R : Type*} [Field R] [BEq R] [LawfulBEq R] [DecidableEq R]
 $R[X]/(X^{2^\alpha}+1)$. On a reduced representative $c = \sum_{k<2^\beta} c_k Y^k$ it forms
 $\sum_k c_k X^{k \cdot 2^{\alpha-\beta}}$ and reduces modulo $X^{2^\alpha}+1$. For
 $\beta \le \alpha$ no reduction occurs (`subringEmbedding_coeff`) and the map is a ring
-homomorphism (`subringEmbeddingHom`). -/
+homomorphism (`subringEmbeddingHom`). For $\beta > \alpha$ the truncated subtraction
+$\alpha - \beta = 0$ gives stride $1$: the map sends $Y$ to $X$ and reduces modulo
+$X^{2^\alpha}+1$, which in general does not preserve products. -/
 def subringEmbedding (β α : ℕ) (c : Rq (powTwoCyclotomic (R := R) β)) :
     Rq (powTwoCyclotomic (R := R) α) :=
   Rq.mk _ (∑ k ∈ range (powTwoCyclotomic (R := R) β).φ.natDegree,
@@ -116,19 +129,23 @@ theorem subringEmbedding_add (a b : Rq (powTwoCyclotomic (R := R) β)) :
     map_add (Rq.toQuotientHom _) _ _]
   simp only [toQuotient_subringEmbedding, Rq.add_val, CPolynomial.toPoly_add, map_add]
 
+omit [DecidableEq R] in
+/-- The reduced representative of $1$ is the polynomial $1$. -/
+private theorem one_val_toPoly (β : ℕ) :
+    (1 : Rq (powTwoCyclotomic (R := R) β)).val.toPoly = 1 := by
+  have h2 : 0 < 2 ^ β := by positivity
+  change ((powTwoCyclotomic (R := R) β).reduce 1).toPoly = 1
+  rw [reduce_toPoly, CPolynomial.toPoly_one]
+  refine (Polynomial.modByMonic_eq_self_iff
+    (IsCyclotomic.monic (Φ := powTwoCyclotomic (R := R) β))).mpr ?_
+  rw [Polynomial.degree_one, powTwoCyclotomic_toPoly, ← Polynomial.C_1,
+    Polynomial.degree_X_pow_add_C h2]
+  exact_mod_cast h2
+
 /-- The subring embedding maps $1$ to $1$. -/
 theorem subringEmbedding_one : subringEmbedding (R := R) β α 1 = 1 := by
-  have h2 : 0 < 2 ^ β := by positivity
-  have hone : (1 : Rq (powTwoCyclotomic (R := R) β)).val.toPoly = 1 := by
-    change ((powTwoCyclotomic (R := R) β).reduce 1).toPoly = 1
-    rw [reduce_toPoly, CPolynomial.toPoly_one]
-    refine (Polynomial.modByMonic_eq_self_iff
-      (IsCyclotomic.monic (Φ := powTwoCyclotomic (R := R) β))).mpr ?_
-    rw [Polynomial.degree_one, powTwoCyclotomic_toPoly, ← Polynomial.C_1,
-      Polynomial.degree_X_pow_add_C h2]
-    exact_mod_cast h2
   apply Rq.toQuotient_injective (powTwoCyclotomic (R := R) α)
-  rw [toQuotient_subringEmbedding, hone, map_one, map_one]
+  rw [toQuotient_subringEmbedding, one_val_toPoly, map_one, map_one]
   exact (map_one (Rq.toQuotientHom _)).symm
 
 /-- For $\beta \le \alpha$, the subring embedding is multiplicative. -/
@@ -268,6 +285,138 @@ private theorem sup_range_subringEmbedding_coeff (h : β ≤ α)
     exact Nat.mul_lt_mul_of_pos_right (mem_range.mp hk) hs
 
 end Embedding
+
+/-! ### Scalar extension -/
+
+section ScalarExtension
+
+variable {R E : Type*} [Field R] [BEq R] [LawfulBEq R] [Field E] [BEq E] [LawfulBEq E]
+  [DecidableEq E]
+
+/-- **Scalar extension** along a field homomorphism `f : R →+* E`: the map from
+$R[Y]/(Y^{2^\beta}+1)$ to $E[Y]/(Y^{2^\beta}+1)$ that applies `f` to each coefficient of the
+reduced representative. It is a ring homomorphism (`extendScalarsHom`). -/
+def extendScalars (f : R →+* E) (β : ℕ) (c : Rq (powTwoCyclotomic (R := R) β)) :
+    Rq (powTwoCyclotomic (R := E) β) :=
+  (Rq.powTwoCoeffEquiv β).symm fun i => f (c.val.coeff i)
+
+variable {β α : ℕ}
+
+/-- Coefficient $k$ of the scalar extension of $c$ is `f` applied to coefficient $k$ of $c$. -/
+theorem extendScalars_coeff (f : R →+* E) (c : Rq (powTwoCyclotomic (R := R) β)) (k : ℕ) :
+    (extendScalars f β c).val.coeff k = f (c.val.coeff k) := by
+  by_cases hk : k < 2 ^ β
+  · exact congrFun ((Rq.powTwoCoeffEquiv β).apply_symm_apply _) ⟨k, hk⟩
+  · rw [coeff_eq_zero_of_le β _ (Nat.not_lt.mp hk), coeff_eq_zero_of_le β c (Nat.not_lt.mp hk),
+      map_zero]
+
+/-- The polynomial of the scalar extension of $c$ is the polynomial of $c$ mapped by `f`. -/
+private theorem extendScalars_toPoly (f : R →+* E) (c : Rq (powTwoCyclotomic (R := R) β)) :
+    (extendScalars f β c).val.toPoly = Polynomial.map f c.val.toPoly := by
+  ext k
+  rw [Polynomial.coeff_map, ← CPolynomial.coeff_toPoly, ← CPolynomial.coeff_toPoly,
+    extendScalars_coeff]
+
+/-- In the semantic quotient, the scalar extension of $c$ is the class of the polynomial of $c$
+mapped by `f`. -/
+private theorem toQuotient_extendScalars (f : R →+* E) (c : Rq (powTwoCyclotomic (R := R) β)) :
+    (extendScalars f β c).toQuotient = Ideal.Quotient.mk _ (Polynomial.map f c.val.toPoly) := by
+  rw [Rq.toQuotient, quotientHom_apply, extendScalars_toPoly]
+
+omit [DecidableEq E] in
+/-- Mapping coefficients by `f` sends the ideal generated by $Y^{2^\beta}+1$ over `R` into the
+ideal generated by $Y^{2^\beta}+1$ over `E`. -/
+private theorem map_mem_modIdeal (f : R →+* E) {p : Polynomial R}
+    (hp : p ∈ (powTwoCyclotomic (R := R) β).modIdeal) :
+    Polynomial.map f p ∈ (powTwoCyclotomic (R := E) β).modIdeal := by
+  simp only [modIdeal, Ideal.mem_span_singleton] at hp ⊢
+  obtain ⟨c, rfl⟩ := hp
+  rw [Polynomial.map_mul, powTwoCyclotomic_toPoly, powTwoCyclotomic_toPoly, Polynomial.map_add,
+    Polynomial.map_pow, Polynomial.map_X, Polynomial.map_one]
+  exact dvd_mul_right _ _
+
+/-- Scalar extension maps $0$ to $0$. -/
+theorem extendScalars_zero (f : R →+* E) : extendScalars f β 0 = 0 := by
+  apply Rq.toQuotient_injective (powTwoCyclotomic (R := E) β)
+  rw [toQuotient_extendScalars, Rq.zero_val, CPolynomial.toPoly_zero, Polynomial.map_zero,
+    map_zero]
+  exact (map_zero (Rq.toQuotientHom _)).symm
+
+/-- Scalar extension is additive. -/
+theorem extendScalars_add (f : R →+* E) (a b : Rq (powTwoCyclotomic (R := R) β)) :
+    extendScalars f β (a + b) = extendScalars f β a + extendScalars f β b := by
+  apply Rq.toQuotient_injective (powTwoCyclotomic (R := E) β)
+  rw [show (extendScalars f β a + extendScalars f β b).toQuotient
+      = (extendScalars f β a).toQuotient + (extendScalars f β b).toQuotient from
+    map_add (Rq.toQuotientHom _) _ _]
+  simp only [toQuotient_extendScalars, Rq.add_val, CPolynomial.toPoly_add, Polynomial.map_add,
+    map_add]
+
+/-- Scalar extension maps $1$ to $1$. -/
+theorem extendScalars_one (f : R →+* E) : extendScalars f β 1 = 1 := by
+  apply Rq.toQuotient_injective (powTwoCyclotomic (R := E) β)
+  rw [toQuotient_extendScalars, one_val_toPoly, Polynomial.map_one, map_one]
+  exact (map_one (Rq.toQuotientHom _)).symm
+
+/-- Scalar extension is multiplicative. -/
+theorem extendScalars_mul (f : R →+* E) (a b : Rq (powTwoCyclotomic (R := R) β)) :
+    extendScalars f β (a * b) = extendScalars f β a * extendScalars f β b := by
+  have hab : (a * b).val.toPoly - a.val.toPoly * b.val.toPoly
+      ∈ (powTwoCyclotomic (R := R) β).modIdeal := by
+    have hmul : (a * b).toQuotient = a.toQuotient * b.toQuotient :=
+      map_mul (Rq.toQuotientHom _) a b
+    rw [← Ideal.Quotient.eq, map_mul]
+    simpa only [Rq.toQuotient, quotientHom_apply] using hmul
+  have hmul : (extendScalars f β a * extendScalars f β b).toQuotient
+      = (extendScalars f β a).toQuotient * (extendScalars f β b).toQuotient :=
+    map_mul (Rq.toQuotientHom _) _ _
+  apply Rq.toQuotient_injective (powTwoCyclotomic (R := E) β)
+  rw [hmul, toQuotient_extendScalars, toQuotient_extendScalars, toQuotient_extendScalars,
+    ← map_mul, Ideal.Quotient.eq, ← Polynomial.map_mul, ← Polynomial.map_sub]
+  exact map_mem_modIdeal f hab
+
+/-- Scalar extension along `f : R →+* E` as a ring homomorphism. -/
+def extendScalarsHom (f : R →+* E) (β : ℕ) :
+    Rq (powTwoCyclotomic (R := R) β) →+* Rq (powTwoCyclotomic (R := E) β) where
+  toFun := extendScalars f β
+  map_one' := extendScalars_one f
+  map_mul' := extendScalars_mul f
+  map_zero' := extendScalars_zero f
+  map_add' := extendScalars_add f
+
+/-- The ring homomorphism `extendScalarsHom` applies `extendScalars`. -/
+@[simp] theorem extendScalarsHom_apply (f : R →+* E) (c : Rq (powTwoCyclotomic (R := R) β)) :
+    extendScalarsHom f β c = extendScalars f β c := rfl
+
+/-- Scalar extension is injective: a field homomorphism is injective. -/
+theorem extendScalars_injective (f : R →+* E) :
+    Function.Injective (extendScalars f β) := by
+  intro a b hab
+  apply Subtype.ext
+  rw [CPolynomial.eq_iff_coeff]
+  intro k
+  apply f.injective
+  rw [← extendScalars_coeff f a k, hab, extendScalars_coeff]
+
+/-- Scalar extension maps units to units. -/
+theorem isUnit_extendScalars (f : R →+* E) {c : Rq (powTwoCyclotomic (R := R) β)}
+    (hc : IsUnit c) : IsUnit (extendScalars f β c) :=
+  hc.map (extendScalarsHom f β)
+
+/-- For $\beta \le \alpha$, scalar extension commutes with the subring embedding. -/
+theorem subringEmbedding_extendScalars [DecidableEq R] (h : β ≤ α) (f : R →+* E)
+    (c : Rq (powTwoCyclotomic (R := R) β)) :
+    subringEmbedding β α (extendScalars f β c) = extendScalars f α (subringEmbedding β α c) := by
+  apply Subtype.ext
+  rw [CPolynomial.eq_iff_coeff]
+  intro j
+  rw [subringEmbedding_coeff h, extendScalars_coeff, extendScalars_coeff,
+    subringEmbedding_coeff h]
+  split_ifs
+  · rfl
+  · exact (map_zero f).symm
+
+end ScalarExtension
 
 /-! ### Centered norms -/
 
