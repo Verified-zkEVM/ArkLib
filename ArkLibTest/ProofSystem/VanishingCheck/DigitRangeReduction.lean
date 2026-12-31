@@ -30,11 +30,11 @@ info: 'VanishingCheck.DigitRange.Reduction.perfectlyComplete' depends on axioms:
 #print axioms VanishingCheck.DigitRange.Reduction.perfectlyComplete
 
 /--
-info: 'VanishingCheck.DigitRange.Reduction.pr_valid_le' depends on axioms:
+info: 'VanishingCheck.DigitRange.Reduction.nonAdaptiveSoundness' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms VanishingCheck.DigitRange.Reduction.pr_valid_le
+#print axioms VanishingCheck.DigitRange.Reduction.nonAdaptiveSoundness
 
 /--
 info: 'VanishingCheck.DigitRange.Reduction.validAcceptance_iff' depends on axioms:
@@ -128,11 +128,16 @@ example {P : OracleTranscript (reductionProtocolSpec E 1 .b16) → Type}
     let oracle := StatefulOracle.fresh (challengeSpec oracleRoles (reductionProtocolSpec E 1 .b16))
     Pr{let ⟨_, _, decision⟩ ← oracle.experiment (V.run () (fun _ ↦ (8 : E)) prover)}[
       ∃ out, decision = some out ∧ out ∈ output E 1] ≤ (8 : ℝ≥0∞) / 97 := by
+  intro V oracle
   have bad : ¬ Balanced .b16 (8 : E) := by
     rintro ⟨j, hj, h⟩
     change j < 8 at hj
     interval_cases j <;> revert h <;> decide
-  refine (pr_valid_le E 1 .b16 (fun _ ↦ 8) ⟨fun _ ↦ 0, bad⟩ prover).trans_eq ?_
+  let : MeasurableSpace (Outcome oracleRoles (reductionProtocolSpec E 1 .b16) P
+      (OracleVerifier.Output ((Fin 1 → E) × E) (table E 1))) := ⊤
+  rw [prEvent_eq_evalDist_of_discrete]
+  refine ((V.nonAdaptiveSoundness_iff oracle _ _ _).mp (nonAdaptiveSoundness E 1 .b16) P
+    ((), fun _ ↦ 8) (fun h ↦ bad (h fun _ ↦ 0)) prover).trans_eq ?_
   change ((8 : ℕ) : ℝ≥0∞) / Fintype.card E = 8 / 97
   rw [ZMod.card]
   norm_num

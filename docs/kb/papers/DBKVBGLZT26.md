@@ -210,8 +210,8 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   `x ↦ w(x)(w(x) + 1)` at the last point. The original table stays fixed, even on
   rejected transcripts. The verifier does not read it.
   `perfectlyComplete` proves that the honest prover passes the checks and leaves
-  a true claim. With a bad digit, `pr_valid_le` bounds the probability of these
-  two events together for any prover. In order of increasing base, the ordinary
+  a true claim. With a bad digit, `nonAdaptiveSoundness` bounds the probability of
+  these two events together for any prover. In order of increasing base, the ordinary
   soundness bounds are `3k`, `5k`, `7k + 1`, `9k + 3` and `11k + 8`, divided by
   the challenge field size. `exists_rbrSoundness` also bounds the error at each
   challenge. The initial point costs `k / |F|`. After that the largest degree
