@@ -10,7 +10,13 @@ public import ArkLib.OracleReduction.ProtocolSpec.SeqCompose
 public import Mathlib.RingTheory.Henselian
 public import Mathlib.RingTheory.RegularLocalRing.Defs
 
-/-! # WHIR: auxiliary lemmas -/
+/-! # WHIR: auxiliary lemmas
+
+## References
+
+* [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
+    with Super-Fast Verification*][ACFY24]
+-/
 
 @[expose]
 public section Public
@@ -20,22 +26,22 @@ namespace Whir.Spec.Utils
 open MvPolynomial in
 lemma composePolynomials_degree
     {F : Type} [Field F]
-  {num_vars degZ degX : ℕ}
-  (f : F⦃≤ 1⦄[X Fin num_vars])
-  (w : {w : MvPolynomial (Fin (num_vars + 1)) F //
-    degreeOf 0 w ≤ degZ ∧ ∀ i : Fin num_vars, degreeOf i.succ w ≤ degX}) :
+  {numVars degZ degX : ℕ}
+  (f : F⦃≤ 1⦄[X Fin numVars])
+  (w : {w : MvPolynomial (Fin (numVars + 1)) F //
+    degreeOf 0 w ≤ degZ ∧ ∀ i : Fin numVars, degreeOf i.succ w ≤ degX}) :
   MvPolynomial.eval₂
     MvPolynomial.C
     (Fin.cases f.val MvPolynomial.X)
     w.val
-  ∈ F⦃≤ degZ + degX⦄[X Fin num_vars] := by
+  ∈ F⦃≤ degZ + degX⦄[X Fin numVars] := by
   rw [mem_restrictDegree_iff_degreeOf_le]
   intro v
   rw [eval₂_eq']
   refine (degreeOf_sum_le v _ _).trans (Finset.sup_le fun d hd => ?_)
   refine (degreeOf_C_mul_le _ v _).trans ?_
   have hd₀ : d 0 ≤ degZ := (monomial_le_degreeOf 0 hd).trans w.property.left
-  have hdₛ : ∀ i : Fin num_vars, d i.succ ≤ degX :=
+  have hdₛ : ∀ i : Fin numVars, d i.succ ≤ degX :=
     fun i => (monomial_le_degreeOf i.succ hd).trans (w.property.right i)
   have hf : degreeOf v f.val ≤ 1 := (mem_restrictDegree_iff_degreeOf_le _ _).mp f.property v
   refine (degreeOf_prod_le v _ _).trans ?_
@@ -44,8 +50,8 @@ lemma composePolynomials_degree
   have h₀ : degreeOf v (f.val ^ d 0) ≤ degZ :=
     (degreeOf_pow_le _ _ _).trans (by nlinarith [hd₀])
   have hₛ :
-      ∑ i : Fin num_vars, degreeOf v (X i ^ d i.succ : MvPolynomial (Fin num_vars) F) ≤ degX :=
-    calc _ ≤ ∑ i : Fin num_vars, d i.succ * (if v = i then 1 else 0) :=
+      ∑ i : Fin numVars, degreeOf v (X i ^ d i.succ : MvPolynomial (Fin numVars) F) ≤ degX :=
+    calc _ ≤ ∑ i : Fin numVars, d i.succ * (if v = i then 1 else 0) :=
           Finset.sum_le_sum fun i _ => (degreeOf_pow_le _ _ _).trans (by rw [degreeOf_X])
       _ = d v.succ := by simp
       _ ≤ degX := hdₛ _

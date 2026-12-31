@@ -51,9 +51,9 @@ example : ∀ j : Fin (2 ^ (3 - 1)),
     foldIndices 1 (by decide) j = [j.castLE (by decide), j.castLE (by decide) + 4] := by
   decide
 
-example : foldIndices (log_order := 3) 2 (by decide) 1 = [1, 5, 3, 7] := by decide
+example : foldIndices (logOrder := 3) 2 (by decide) 1 = [1, 5, 3, 7] := by decide
 
-example : foldIndices (log_order := 3) 3 (by decide) 0 = [0, 4, 2, 6, 1, 5, 3, 7] := by decide
+example : foldIndices (logOrder := 3) 3 (by decide) 0 = [0, 4, 2, 6, 1, 5, 3, 7] := by decide
 
 example (j : Fin (2 ^ (3 - 2))) :
     ((foldAtPointRec (m := StateM (List (Fin (2 ^ 3)))) domain

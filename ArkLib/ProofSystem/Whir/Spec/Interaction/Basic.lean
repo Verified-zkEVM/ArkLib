@@ -15,6 +15,11 @@ public import ArkLib.ProofSystem.Whir.Spec.Transition
 The data that the WHIR scripts and their specification share: the oracle slot of a word, the
 statement of the specification after some sumcheck rounds, and the virtual oracle `Fold(f, α)`.
 All of it is computable.
+
+## References
+
+* [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
+    with Super-Fast Verification*][ACFY24]
 -/
 
 @[expose]
@@ -27,31 +32,31 @@ namespace Spec
 open Interactive Interactive.Choreo Polynomial MvPolynomial
 
 variable {F : Type} [Field F] [DecidableEq F]
-  {log_order : ℕ}
-  {num_vars degZ degX : ℕ}
+  {logOrder : ℕ}
+  {numVars degZ degX : ℕ}
 
 variable (F) in
-/-- A word on a domain of size `2 ^ log_order`, queried by index. -/
+/-- A word on a domain of size `2 ^ logOrder`, queried by index. -/
 @[reducible]
-def wordSlot (log_order : ℕ) : OracleSlot :=
-  ⟨Fin (2 ^ log_order) → F, OracleInterface.instFunction⟩
+def wordSlot (logOrder : ℕ) : OracleSlot :=
+  ⟨Fin (2 ^ logOrder) → F, OracleInterface.instFunction⟩
 
 variable (F) in
 /-- A WHIR statement after `k` sumcheck rounds, with their challenges. -/
-abbrev SumcheckStatement (num_vars degZ degX k : ℕ) : Type :=
-  Statement F num_vars degZ degX × (Fin k → F)
+abbrev SumcheckStatement (numVars degZ degX k : ℕ) : Type :=
+  Statement F numVars degZ degX × (Fin k → F)
 
 omit [DecidableEq F] in
 /-- The virtual oracle `Fold(f, α)`: a query reads `f` and folds the answers. -/
 def foldMap
-    (domain : Domain.SmoothCosetFftDomain log_order F)
+    (domain : Domain.SmoothCosetFftDomain logOrder F)
     {k : ℕ}
     (α : Fin k → F)
-    (h : k ≤ log_order) :
-    OracleMap (wordSlot F log_order).bundle (wordSlot F (log_order - k)).bundle where
+    (h : k ≤ logOrder) :
+    OracleMap (wordSlot F logOrder).bundle (wordSlot F (logOrder - k)).bundle where
   f w := foldAtPointRec (m := Id) domain w α h
   impl.toFun q :=
-    foldAtPointRec domain (fun i ↦ liftM ((wordSlot F log_order).bundle.spec.query i)) α h q
+    foldAtPointRec domain (fun i ↦ liftM ((wordSlot F logOrder).bundle.spec.query i)) α h q
   law w q := simulateQ_foldAtPointRec _ domain _ w (fun _ ↦ rfl) α h q
 
 end Spec

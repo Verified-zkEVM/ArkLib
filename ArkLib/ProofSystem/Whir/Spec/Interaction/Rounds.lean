@@ -15,6 +15,11 @@ public import ArkLib.ProofSystem.Whir.Spec.Interaction.Carrier
 The four rounds of WHIR compute on the carriers of `Carrier.lean`: the statement holds a
 `CWeightPolynomial`, the witness and the final message are `CMultilinear`s, and the sumcheck
 message is a `CRoundMessage`. The scripts are computable.
+
+## References
+
+* [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
+    with Super-Fast Verification*][ACFY24]
 -/
 
 @[expose]
@@ -29,8 +34,8 @@ open scoped Interactive.Choreo.ProtocolNotation
 open Sumcheck.Impl.Representation (evaluate)
 
 variable {F : Type} [Field F] [DecidableEq F]
-  {log_order : ℕ}
-  {num_vars degZ degX : ℕ}
+  {logOrder : ℕ}
+  {numVars degZ degX : ℕ}
 
 variable (F degZ degX) in
 /-- The protocol spec of a sumcheck round: the round polynomial, then a challenge. -/
@@ -38,30 +43,30 @@ abbrev sumcheckProtocolSpec : OracleProtocolSpec :=
   OracleProtocolSpec.message (CRoundMessage F (degZ + degX)) fun _ ↦
     OracleProtocolSpec.challenge F OracleProtocolSpec.done
 
-variable (F log_order) in
+variable (F logOrder) in
 /-- The protocol spec of a code switch: the new word, the out-of-domain sample and its answer,
 then the shift queries and the combination randomness. -/
-abbrev codeSwitchProtocolSpec (log_order' t : ℕ) : OracleProtocolSpec :=
-  OracleProtocolSpec.oracle (Fin (2 ^ log_order') → F) OracleInterface.instFunction <|
+abbrev codeSwitchProtocolSpec (logOrder' t : ℕ) : OracleProtocolSpec :=
+  OracleProtocolSpec.oracle (Fin (2 ^ logOrder') → F) OracleInterface.instFunction <|
     OracleProtocolSpec.challenge F <|
       OracleProtocolSpec.message F fun _ ↦
-        OracleProtocolSpec.challenge ((Fin t → Fin (2 ^ log_order)) × F)
+        OracleProtocolSpec.challenge ((Fin t → Fin (2 ^ logOrder)) × F)
           OracleProtocolSpec.done
 
-variable (F log_order) in
+variable (F logOrder) in
 /-- The protocol spec of the final round: the final polynomial, then the final queries. -/
 abbrev finalProtocolSpec (m t : ℕ) : OracleProtocolSpec :=
   OracleProtocolSpec.message (CMultilinear F m) fun _ ↦
-    OracleProtocolSpec.challenge (Fin t → Fin (2 ^ log_order)) OracleProtocolSpec.done
+    OracleProtocolSpec.challenge (Fin t → Fin (2 ^ logOrder)) OracleProtocolSpec.done
 
 /-- Sumcheck round `j` of `k`. The prover computes the round polynomial of `ŵ(f̂(X), X)` in
 coefficient form, and the verifier evaluates it. -/
-def sumcheckRound {k : Fin (num_vars + 1)} (j : Fin k) :
+def sumcheckRound {k : Fin (numVars + 1)} (j : Fin k) :
     OracleScript
-      (CSumcheckStatement F num_vars degZ degX j) (wordSlot F log_order).bundle
-      (CSumcheckStatement F num_vars degZ degX (j + 1)) (wordSlot F log_order).bundle
+      (CSumcheckStatement F numVars degZ degX j) (wordSlot F logOrder).bundle
+      (CSumcheckStatement F numVars degZ degX (j + 1)) (wordSlot F logOrder).bundle
       (sumcheckProtocolSpec F degZ degX)
-      (CMultilinear F num_vars) (CMultilinear F num_vars) :=
+      (CMultilinear F numVars) (CMultilinear F numVars) :=
   protocol
     input (statement, α), oracles f, witness w
     prover sends h : CRoundMessage F (degZ + degX) :=
@@ -73,13 +78,13 @@ def sumcheckRound {k : Fin (num_vars + 1)} (j : Fin k) :
       oracles f, witness w
 
 /-- The end of the sumcheck: the claim is on the virtual oracle `Fold(f, α)`. -/
-def foldOracle (domain : Domain.SmoothCosetFftDomain log_order F) (k : Fin (num_vars + 1))
-    (h_domain : num_vars ≤ log_order) :
+def foldOracle (domain : Domain.SmoothCosetFftDomain logOrder F) (k : Fin (numVars + 1))
+    (h_domain : numVars ≤ logOrder) :
     OracleScript
-      (CSumcheckStatement F num_vars degZ degX k) (wordSlot F log_order).bundle
-      (CStatement F (num_vars - k) degZ degX) (wordSlot F (log_order - k)).bundle
+      (CSumcheckStatement F numVars degZ degX k) (wordSlot F logOrder).bundle
+      (CStatement F (numVars - k) degZ degX) (wordSlot F (logOrder - k)).bundle
       OracleProtocolSpec.done
-      (CMultilinear F num_vars) (CMultilinear F (num_vars - k)) :=
+      (CMultilinear F numVars) (CMultilinear F (numVars - k)) :=
   protocol
     input (statement, α), oracles f, witness w
     output ⟨statement.target, statement.weightPolynomial.fold α⟩,
@@ -88,19 +93,19 @@ def foldOracle (domain : Domain.SmoothCosetFftDomain log_order F) (k : Fin (num_
 
 /-- The code switch, from a word on `L` to a word on `L'`. -/
 def codeSwitch [NeZero degZ] [NeZero degX]
-    (domain : Domain.SmoothCosetFftDomain log_order F) {log_order' : ℕ}
-    (domain' : Domain.SmoothCosetFftDomain log_order' F) (t : ℕ) :
+    (domain : Domain.SmoothCosetFftDomain logOrder F) {logOrder' : ℕ}
+    (domain' : Domain.SmoothCosetFftDomain logOrder' F) (t : ℕ) :
     OracleScript
-      (CStatement F num_vars degZ degX) (wordSlot F log_order).bundle
-      (CSumcheckStatement F num_vars degZ degX 0) (wordSlot F log_order').bundle
-      (codeSwitchProtocolSpec F log_order log_order' t)
-      (CMultilinear F num_vars) (CMultilinear F num_vars) :=
+      (CStatement F numVars degZ degX) (wordSlot F logOrder).bundle
+      (CSumcheckStatement F numVars degZ degX 0) (wordSlot F logOrder').bundle
+      (codeSwitchProtocolSpec F logOrder logOrder' t)
+      (CMultilinear F numVars) (CMultilinear F numVars) :=
   protocol
     input statement, oracles f, witness w
-    prover sends oracle g : Fin (2 ^ log_order') → F := w.encode domain'
+    prover sends oracle g : Fin (2 ^ logOrder') → F := w.encode domain'
     verifier sends challenge z0 : F
     prover sends y0 : F := w.evalPow z0
-    verifier sends challenge c : (Fin t → Fin (2 ^ log_order)) × F
+    verifier sends challenge c : (Fin t → Fin (2 ^ logOrder)) × F
     verifier queries vals j : F := f (c.1 j) for j < t
     output
       (cNextStatement domain statement.weightPolynomial statement.target z0 y0 c.1 c.2 vals,
@@ -108,19 +113,19 @@ def codeSwitch [NeZero degZ] [NeZero degX]
       oracles g, witness w
 
 /-- The final round. -/
-def finalRound (domain : Domain.SmoothCosetFftDomain log_order F) (t : ℕ) :
+def finalRound (domain : Domain.SmoothCosetFftDomain logOrder F) (t : ℕ) :
     OracleScript
-      (CStatement F num_vars degZ degX) (wordSlot F log_order).bundle
+      (CStatement F numVars degZ degX) (wordSlot F logOrder).bundle
       Unit OracleBundle.empty
-      (finalProtocolSpec F log_order num_vars t)
-      (CMultilinear F num_vars) (CMultilinear F num_vars) :=
+      (finalProtocolSpec F logOrder numVars t)
+      (CMultilinear F numVars) (CMultilinear F numVars) :=
   protocol
     input statement, oracles f, witness w
-    prover sends f_hat : CMultilinear F num_vars := w
-    verifier sends challenge rs : Fin t → Fin (2 ^ log_order)
+    prover sends fHat : CMultilinear F numVars := w
+    verifier sends challenge rs : Fin t → Fin (2 ^ logOrder)
     verifier queries vals ℓ : F := f (rs ℓ) for ℓ < t
     verifier checks "final" :
-      cFinalCheck domain statement.weightPolynomial statement.target f_hat rs vals
+      cFinalCheck domain statement.weightPolynomial statement.target fHat rs vals
     output ()
 
 end Spec

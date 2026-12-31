@@ -41,6 +41,11 @@ computable counterparts of `WeightPolynomial.fold`, `MvPolynomial.fixPrefix`,
 under `LinearMvExtension.powAlgHom`, `encode`, `nextStatement` and `finalCheck`. The honest prover
 recomputes `ŵ(f̂(X), X)` in each sumcheck round and enumerates the Boolean suffix. The operations
 make no running-time claim.
+
+## References
+
+* [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
+    with Super-Fast Verification*][ACFY24]
 -/
 
 @[expose]
@@ -53,7 +58,7 @@ namespace Spec
 open MvPolynomial CPoly
 
 variable {F : Type} [Field F] [DecidableEq F]
-  {log_order num_vars degZ degX : ℕ}
+  {logOrder numVars degZ degX : ℕ}
 
 /-! ### Operations on CompPoly data -/
 
@@ -227,8 +232,8 @@ abbrev CMultilinear (F : Type) [Field F] (m : ℕ) : Type :=
 
 variable (F) in
 /-- A computable WHIR statement after `k` sumcheck rounds, with their challenges. -/
-abbrev CSumcheckStatement (num_vars degZ degX k : ℕ) : Type :=
-  CStatement F num_vars degZ degX × (Fin k → F)
+abbrev CSumcheckStatement (numVars degZ degX k : ℕ) : Type :=
+  CStatement F numVars degZ degX × (Fin k → F)
 
 /-- The Mathlib weight polynomial that a computable weight polynomial denotes. -/
 def CWeightPolynomial.toSpec {m : ℕ} (w : CWeightPolynomial F m degZ degX) :
@@ -244,17 +249,17 @@ def CMultilinear.toSpec {m : ℕ} (p : CMultilinear F m) : F⦃≤ 1⦄[X Fin m]
   Sumcheck.Impl.Computable.toRestrictDegree p.val p.property
 
 /-- The final checks on carriers: `f̂(pow(zₗ)) = valsₗ` and `∑_b ŵ(f̂(b), b) = σ`. -/
-def cFinalCheck {t m : ℕ} (domain : Domain.SmoothCosetFftDomain log_order F)
+def cFinalCheck {t m : ℕ} (domain : Domain.SmoothCosetFftDomain logOrder F)
     (w : CWeightPolynomial F m degZ degX) (target : F) (f : CMultilinear F m)
-    (rs : Fin t → Fin (2 ^ log_order)) (vals : Fin t → F) : Prop :=
+    (rs : Fin t → Fin (2 ^ logOrder)) (vals : Fin t → F) : Prop :=
   (∀ ℓ, f.val.eval (powPoint m (domain (rs ℓ))) = vals ℓ) ∧
     cWeightSum f.val w.val = target
 
 omit [DecidableEq F] in
 /-- `cFinalCheck` holds exactly when `finalCheck` holds on the denotations. -/
-theorem cFinalCheck_iff {t m : ℕ} (domain : Domain.SmoothCosetFftDomain log_order F)
+theorem cFinalCheck_iff {t m : ℕ} (domain : Domain.SmoothCosetFftDomain logOrder F)
     (w : CWeightPolynomial F m degZ degX) (target : F) (f : CMultilinear F m)
-    (rs : Fin t → Fin (2 ^ log_order)) (vals : Fin t → F) :
+    (rs : Fin t → Fin (2 ^ logOrder)) (vals : Fin t → F) :
     cFinalCheck domain w target f rs vals ↔
       finalCheck domain w.toSpec target f.toSpec rs vals := by
   unfold cFinalCheck finalCheck ReedSolomon.weightConstraint
@@ -263,7 +268,7 @@ theorem cFinalCheck_iff {t m : ℕ} (domain : Domain.SmoothCosetFftDomain log_or
 
 omit [DecidableEq F] in
 /-- The evaluations of `f̂` at the powers of the domain points are the encoding of `f̂`. -/
-theorem cEncode_eq {m : ℕ} (domain : Domain.SmoothCosetFftDomain log_order F)
+theorem cEncode_eq {m : ℕ} (domain : Domain.SmoothCosetFftDomain logOrder F)
     (f : CMultilinear F m) :
     (fun i => f.val.eval (powPoint m (domain i))) = encode domain f.toSpec := by
   funext i
@@ -281,12 +286,12 @@ def CMultilinear.toWitness {m : ℕ} (p : CMultilinear F m) : Witness F m :=
   ⟨p.toSpec⟩
 
 /-- `ŵ(Z, α, X)` with its degree bounds. -/
-def CWeightPolynomial.fold {k : ℕ} (w : CWeightPolynomial F num_vars degZ degX)
-    (α : Fin k → F) : CWeightPolynomial F (num_vars - k) degZ degX :=
+def CWeightPolynomial.fold {k : ℕ} (w : CWeightPolynomial F numVars degZ degX)
+    (α : Fin k → F) : CWeightPolynomial F (numVars - k) degZ degX :=
   ⟨cFoldWeight w.val α, cFoldWeight_degreeOf_le w.property α⟩
 
 /-- `CWeightPolynomial.fold` denotes `WeightPolynomial.fold`. -/
-theorem CWeightPolynomial.toSpec_fold {k : ℕ} (w : CWeightPolynomial F num_vars degZ degX)
+theorem CWeightPolynomial.toSpec_fold {k : ℕ} (w : CWeightPolynomial F numVars degZ degX)
     (α : Fin k → F) : (w.fold α).toSpec = w.toSpec.fold α :=
   Subtype.ext (fromCMvPolynomial_cFoldWeight w.val α)
 
@@ -314,17 +319,17 @@ theorem CMultilinear.toRestrictDegree_compose {m : ℕ} (f : CMultilinear F m)
 
 /-- The honest message of sumcheck round `j`: the round polynomial of `ŵ(f̂(X), X)` after the
 challenges `α`, summed over the Boolean suffix. -/
-def roundMessageC {k : Fin (num_vars + 1)} (j : Fin k) (α : Fin j → F)
-    (f : CMultilinear F num_vars) (w : CWeightPolynomial F num_vars degZ degX) :
+def roundMessageC {k : Fin (numVars + 1)} (j : Fin k) (α : Fin j → F)
+    (f : CMultilinear F numVars) (w : CWeightPolynomial F numVars degZ degX) :
     CRoundMessage F (degZ + degX) :=
-  Sumcheck.Impl.Computable.indexedMessage (n := num_vars) (⇑(booleanDomain F))
+  Sumcheck.Impl.Computable.indexedMessage (n := numVars) (⇑(booleanDomain F))
     (j.castLE (by omega)) α (f.compose w).val (f.compose w).property
 
 /-- `roundMessageC` denotes the projected round polynomial of the specification. -/
-theorem toMessage_roundMessageC {k : Fin (num_vars + 1)} (j : Fin k) (α : Fin j → F)
-    (f : CMultilinear F num_vars) (w : CWeightPolynomial F num_vars degZ degX) :
+theorem toMessage_roundMessageC {k : Fin (numVars + 1)} (j : Fin k) (α : Fin j → F)
+    (f : CMultilinear F numVars) (w : CWeightPolynomial F numVars degZ degX) :
     Sumcheck.Impl.Representation.toMessage F (degZ + degX) (roundMessageC j α f w) =
-      Sumcheck.Spec.SingleRound.projectedRoundPolynomial F num_vars (degZ + degX)
+      Sumcheck.Spec.SingleRound.projectedRoundPolynomial F numVars (degZ + degX)
         (booleanDomain F) (j.castLE (by omega)) α
         (Witness.composePolynomials f.toSpec w.toSpec) := by
   unfold roundMessageC
@@ -341,22 +346,22 @@ theorem CMultilinear.evalPow_eq {m : ℕ} (f : CMultilinear F m) (z : F) :
   eval_powPoint_eq f.val z
 
 /-- The encoding of `f̂` on `L`, computed point by point. -/
-def CMultilinear.encode {m : ℕ} (domain : Domain.SmoothCosetFftDomain log_order F)
-    (f : CMultilinear F m) : Fin (2 ^ log_order) → F :=
+def CMultilinear.encode {m : ℕ} (domain : Domain.SmoothCosetFftDomain logOrder F)
+    (f : CMultilinear F m) : Fin (2 ^ logOrder) → F :=
   fun i => f.evalPow (domain i)
 
 omit [DecidableEq F] in
 /-- `CMultilinear.encode` is the Reed–Solomon encoding of the denotation. -/
-theorem CMultilinear.encode_eq {m : ℕ} (domain : Domain.SmoothCosetFftDomain log_order F)
+theorem CMultilinear.encode_eq {m : ℕ} (domain : Domain.SmoothCosetFftDomain logOrder F)
     (f : CMultilinear F m) : f.encode domain = Whir.Spec.encode domain f.toSpec :=
   cEncode_eq domain f
 
 /-- The statement after a code switch, on carriers: `ŵ + Z · ∑ⱼ γ^(j+1) · eq(zⱼ, X)` with target
 `σ + γ · y₀ + ∑ⱼ γ^(j+2) · valsⱼ`. -/
 def cNextStatement [NeZero degZ] [NeZero degX]
-    (domain : Domain.SmoothCosetFftDomain log_order F) {t m : ℕ}
+    (domain : Domain.SmoothCosetFftDomain logOrder F) {t m : ℕ}
     (weight : CWeightPolynomial F m degZ degX) (target z0 y0 : F)
-    (shiftPoints : Fin t → Fin (2 ^ log_order)) (γ : F) (vals : Fin t → F) :
+    (shiftPoints : Fin t → Fin (2 ^ logOrder)) (γ : F) (vals : Fin t → F) :
     CStatement F m degZ degX where
   target := target + γ * y0 + ∑ j : Fin t, γ ^ (j.val + 2) * vals j
   weightPolynomial :=
@@ -366,18 +371,18 @@ def cNextStatement [NeZero degZ] [NeZero degX]
 
 /-- `cNextStatement` denotes `nextStatement`. -/
 theorem toSpec_cNextStatement [NeZero degZ] [NeZero degX]
-    (domain : Domain.SmoothCosetFftDomain log_order F) {t m : ℕ}
+    (domain : Domain.SmoothCosetFftDomain logOrder F) {t m : ℕ}
     (weight : CWeightPolynomial F m degZ degX) (target z0 y0 : F)
-    (shiftPoints : Fin t → Fin (2 ^ log_order)) (γ : F) (vals : Fin t → F) :
+    (shiftPoints : Fin t → Fin (2 ^ logOrder)) (γ : F) (vals : Fin t → F) :
     (cNextStatement domain weight target z0 y0 shiftPoints γ vals).toSpec =
       nextStatement domain weight.toSpec target z0 y0 shiftPoints γ vals := by
   unfold cNextStatement nextStatement CStatement.toSpec
   exact congrArg (Statement.mk _) (Subtype.ext (fromCMvPolynomial_cNextWeight _ _ _))
 
 /-- The final checks on carriers are decidable by evaluation. -/
-instance {t m : ℕ} (domain : Domain.SmoothCosetFftDomain log_order F)
+instance {t m : ℕ} (domain : Domain.SmoothCosetFftDomain logOrder F)
     (w : CWeightPolynomial F m degZ degX) (target : F) (f : CMultilinear F m)
-    (rs : Fin t → Fin (2 ^ log_order)) (vals : Fin t → F) :
+    (rs : Fin t → Fin (2 ^ logOrder)) (vals : Fin t → F) :
     Decidable (cFinalCheck domain w target f rs vals) := by
   unfold cFinalCheck
   infer_instance

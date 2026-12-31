@@ -404,7 +404,8 @@ folding rounds and take a union bound.
 \end{lemma}
 
 \begin{theorem}\label{thm: whir_rbr_soundness}
-    % \lean{WhirIOP.whir_rbr_soundness} % TODO: theorem is not currently formalized.
+\lean{Whir.Spec.whir, Whir.Spec.whir_rbrSoundness}
+\leanok
 \uses{thm:folding_preserves_listdecoding,lemma:out_of_domain_sampling_crs_eq_rs,lemma:gen_mutual_corr_agreement,def:constrained_code}
     Consider $(\field, M, (k_i, m_i, \evaldomain_i, t_i)_{0 \leq i \leq M}, \widehat{w}_0, \sigma_0, m, d^\star, d)$ with the following ingrediants and conditions,
     \begin{itemize}

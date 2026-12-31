@@ -95,7 +95,7 @@ private def vals (l : List K) : List ℕ := l.map ZMod.val
 /-- info: some [14, 2] -/
 #guard_msgs in
 #eval fixture.map fun (f, w) ↦
-  let h := roundMessageC (num_vars := 2) (k := 1) (0 : Fin 1) Fin.elim0 f w
+  let h := roundMessageC (numVars := 2) (k := 1) (0 : Fin 1) Fin.elim0 f w
   vals [evaluate K 2 h 0 + evaluate K 2 h 1, evaluate K 2 h 4]
 
 /-- info: some [2] -/
@@ -125,10 +125,10 @@ private def vals (l : List K) : List ℕ := l.map ZMod.val
 
 /-- One WHIR round, one sumcheck round in each iteration and two queries. -/
 private def params : FoldingParams 2 where
-  num_whir_rounds := 1
-  num_sumcheck_rounds := fun _ ↦ 1
-  sum_num_sumcheck_rounds_le := by decide
-  num_queries := fun _ ↦ 2
+  numWhirRounds := 1
+  numSumcheckRounds := fun _ ↦ 1
+  sum_numSumcheckRounds_le := by decide
+  numQueries := fun _ ↦ 2
 
 /-- The domains of the iterations, as subdomains of the coset. -/
 private def domains : Domains K params := Domains.ofSubdomains params domain (by decide)

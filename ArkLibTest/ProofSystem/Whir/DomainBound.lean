@@ -24,7 +24,7 @@ open Whir.Spec Interactive.Choreo
 variable {F : Type} [Field F] [DecidableEq F]
 
 example (params : FoldingParams 1) (domains : Domains F params) :
-    domains.log_order 0 ≠ 0 :=
+    domains.logOrder 0 ≠ 0 :=
   fun h ↦ absurd (h ▸ domains.numVarsRec_le 0 : (1 : ℕ) ≤ 0) (by decide)
 
 example {degZ degX : ℕ} [NeZero degZ] [NeZero degX]
@@ -37,7 +37,7 @@ example {degZ degX : ℕ} [NeZero degZ] [NeZero degX]
       (CMultilinear F 1) (CMultilinear F 1) :=
   codeSwitch domain domain' t
 
-example {num_vars log_order degZ degX : ℕ} [NeZero degZ] [NeZero degX]
-    (params : FoldingParams num_vars) (domain : Domain.SmoothCosetFftDomain log_order F)
-    (h : num_vars ≤ log_order) :=
+example {numVars logOrder degZ degX : ℕ} [NeZero degZ] [NeZero degX]
+    (params : FoldingParams numVars) (domain : Domain.SmoothCosetFftDomain logOrder F)
+    (h : numVars ≤ logOrder) :=
   whir (degZ := degZ) (degX := degX) params (Domains.ofSubdomains params domain h)

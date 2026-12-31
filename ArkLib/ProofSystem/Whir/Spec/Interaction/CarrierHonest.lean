@@ -36,25 +36,25 @@ open Interactive Interactive.Choreo OracleComp
 open Sumcheck.Impl.Representation (evaluate toMessage evaluate_eq)
 
 variable {F : Type} [Field F] [DecidableEq F]
-  {log_order num_vars degZ degX : ℕ}
+  {logOrder numVars degZ degX : ℕ}
 
 /-- The honest claims on carriers after `k` sumcheck rounds: the denotation is in
 `roundRelation`. -/
-def cRoundRelation (domain : Domain.SmoothCosetFftDomain log_order F) (k : ℕ) :
-    Set ((CSumcheckStatement F num_vars degZ degX k × (wordSlot F log_order).bundle.Data) ×
-      CMultilinear F num_vars) :=
+def cRoundRelation (domain : Domain.SmoothCosetFftDomain logOrder F) (k : ℕ) :
+    Set ((CSumcheckStatement F numVars degZ degX k × (wordSlot F logOrder).bundle.Data) ×
+      CMultilinear F numVars) :=
   {x | (((x.1.1.1.toSpec, x.1.1.2), x.1.2), x.2.toWitness) ∈ roundRelation domain k}
 
 /-- The honest claims on carriers: the denotation is in `relation`. -/
-def cRelation (domain : Domain.SmoothCosetFftDomain log_order F) :
-    Set ((CStatement F num_vars degZ degX × (wordSlot F log_order).bundle.Data) ×
-      CMultilinear F num_vars) :=
+def cRelation (domain : Domain.SmoothCosetFftDomain logOrder F) :
+    Set ((CStatement F numVars degZ degX × (wordSlot F logOrder).bundle.Data) ×
+      CMultilinear F numVars) :=
   {x | ((x.1.1.toSpec, x.1.2), x.2.toWitness) ∈ relation domain}
 
 /-- The computed honest round polynomial passes the sumcheck check and keeps the relation. -/
-theorem cHonest_sumcheckRound (domain : Domain.SmoothCosetFftDomain log_order F)
-    {k : Fin (num_vars + 1)} (j : Fin k) (statement : CStatement F num_vars degZ degX)
-    (α : Fin j → F) (f : Fin (2 ^ log_order) → F) (w : CMultilinear F num_vars)
+theorem cHonest_sumcheckRound (domain : Domain.SmoothCosetFftDomain logOrder F)
+    {k : Fin (numVars + 1)} (j : Fin k) (statement : CStatement F numVars degZ degX)
+    (α : Fin j → F) (f : Fin (2 ^ logOrder) → F) (w : CMultilinear F numVars)
     (h_rel : (((statement, α), f), w) ∈ cRoundRelation domain j) :
     letI h := roundMessageC j α w statement.weightPolynomial
     evaluate F (degZ + degX) h 0 + evaluate F (degZ + degX) h 1 = statement.target ∧
@@ -66,13 +66,13 @@ theorem cHonest_sumcheckRound (domain : Domain.SmoothCosetFftDomain log_order F)
   exact h
 
 /-- The fold of the honest word is the encoding of `f̂(α, ·)`, on carriers. -/
-theorem cHonest_foldOracle (domain : Domain.SmoothCosetFftDomain log_order F)
-    (k : Fin (num_vars + 1)) (h_domain : num_vars ≤ log_order)
-    (statement : CStatement F num_vars degZ degX) (α : Fin k → F)
-    (f : Fin (2 ^ log_order) → F) (w : CMultilinear F num_vars)
+theorem cHonest_foldOracle (domain : Domain.SmoothCosetFftDomain logOrder F)
+    (k : Fin (numVars + 1)) (h_domain : numVars ≤ logOrder)
+    (statement : CStatement F numVars degZ degX) (α : Fin k → F)
+    (f : Fin (2 ^ logOrder) → F) (w : CMultilinear F numVars)
     (h_rel : (((statement, α), f), w) ∈ cRoundRelation domain k) :
     (((⟨statement.target, statement.weightPolynomial.fold α⟩ :
-          CStatement F (num_vars - k) degZ degX),
+          CStatement F (numVars - k) degZ degX),
         ProximityGap.iteratedFoldWord domain f k α), w.fixPrefix k α) ∈
       cRelation (domain.subdomain k) := by
   have h := honest_foldOracle domain k h_domain statement.toSpec α f w.toWitness h_rel
@@ -82,11 +82,11 @@ theorem cHonest_foldOracle (domain : Domain.SmoothCosetFftDomain log_order F)
 
 /-- The honest code switch on carriers keeps the relation. -/
 theorem cHonest_codeSwitch [NeZero degZ] [NeZero degX]
-    (domain : Domain.SmoothCosetFftDomain log_order F) {log_order' : ℕ}
-    (domain' : Domain.SmoothCosetFftDomain log_order' F) {t : ℕ}
-    (statement : CStatement F num_vars degZ degX) (f : Fin (2 ^ log_order) → F)
-    (w : CMultilinear F num_vars) (h_rel : ((statement, f), w) ∈ cRelation domain)
-    (z0 : F) (c : (Fin t → Fin (2 ^ log_order)) × F) :
+    (domain : Domain.SmoothCosetFftDomain logOrder F) {logOrder' : ℕ}
+    (domain' : Domain.SmoothCosetFftDomain logOrder' F) {t : ℕ}
+    (statement : CStatement F numVars degZ degX) (f : Fin (2 ^ logOrder) → F)
+    (w : CMultilinear F numVars) (h_rel : ((statement, f), w) ∈ cRelation domain)
+    (z0 : F) (c : (Fin t → Fin (2 ^ logOrder)) × F) :
     (((cNextStatement domain statement.weightPolynomial statement.target z0 (w.evalPow z0)
           c.1 c.2 (fun j ↦ f (c.1 j)),
         (Fin.elim0 : Fin 0 → F)),
@@ -98,10 +98,10 @@ theorem cHonest_codeSwitch [NeZero degZ] [NeZero degX]
 
 omit [DecidableEq F] in
 /-- The honest final polynomial passes the final checks on carriers. -/
-theorem cHonest_finalRound (domain : Domain.SmoothCosetFftDomain log_order F) {t : ℕ}
-    (statement : CStatement F num_vars degZ degX) (f : Fin (2 ^ log_order) → F)
-    (w : CMultilinear F num_vars) (h_rel : ((statement, f), w) ∈ cRelation domain)
-    (rs : Fin t → Fin (2 ^ log_order)) :
+theorem cHonest_finalRound (domain : Domain.SmoothCosetFftDomain logOrder F) {t : ℕ}
+    (statement : CStatement F numVars degZ degX) (f : Fin (2 ^ logOrder) → F)
+    (w : CMultilinear F numVars) (h_rel : ((statement, f), w) ∈ cRelation domain)
+    (rs : Fin t → Fin (2 ^ logOrder)) :
     cFinalCheck domain statement.weightPolynomial statement.target w rs (fun ℓ ↦ f (rs ℓ)) :=
   (cFinalCheck_iff domain statement.weightPolynomial statement.target w rs _).mpr
     (honest_finalRound domain statement.toSpec f w.toWitness h_rel rs)

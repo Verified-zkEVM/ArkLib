@@ -584,9 +584,8 @@ lemma subdomain_zero_eq_self {n : ℕ} {ω : SmoothCosetFftDomain n F} :
   funext i
   exact CosetFftDomainClass.subdomain_0_apply
 
-section WisDom
+section Subdomain
 
--- Honestly, it's _so hard_ to work on ArkLib 'by hand'... why do _I_ have to tag this?
 attribute [local grind ext] Domain.CosetFftDomainClass.ext
 
 omit [DecidableEq F] in
@@ -603,10 +602,8 @@ lemma mkSubgroupUnit_zero {n : ℕ} {ω : SmoothCosetFftDomain n F} :
   Units.ext (by simp [CosetFftDomainClass.mkSubgroupUnit, CosetFftDomainClass.ne_zero])
 
 omit [DecidableEq F] in
-/--
-WisDom #0:
-  take a look whether a general addition version can be proven without the less than hypothesis
--/
+/-- The subdomain of a subdomain is a subdomain: the indices add. The equality is heterogeneous
+because the two sizes are equal only propositionally. -/
 @[grind _=_]
 lemma subdomain_subdomain {n k j : ℕ} {ω : SmoothCosetFftDomain n F} :
     (ω.subdomain k).subdomain j ≍ ω.subdomain (k + j) := by
@@ -615,17 +612,13 @@ lemma subdomain_subdomain {n k j : ℕ} {ω : SmoothCosetFftDomain n F} :
   exact CosetFftDomainClass.subdomain_comp h
 
 omit [DecidableEq F] in
-/--
-WisDom #1:
-  take a look whether subdomain_subdomain_one can be proven without the less than hypothesis
-
-- Don't need `k < n`
--/
+/-- The first subdomain of the `k`-th subdomain is the `(k + 1)`-th subdomain, with no bound on
+`k`. -/
 @[simp, grind _=_]
 lemma subdomain_subdomain_one {n k : ℕ} {ω : SmoothCosetFftDomain n F} :
     (ω.subdomain k).subdomain 1 = ω.subdomain (k + 1) := eq_of_heq subdomain_subdomain
 
-end WisDom
+end Subdomain
 
 /-- Search through a smooth coset FFT domain for an element whose `2 ^ i`th power is `x`,
   using `fuel` as the remaining search bound. -/

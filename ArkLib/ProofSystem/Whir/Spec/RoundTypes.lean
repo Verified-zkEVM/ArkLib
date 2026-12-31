@@ -8,7 +8,13 @@ module
 public import ArkLib.Data.Domain.CosetFftDomain.Subdomain
 public import ArkLib.ProofSystem.Whir.Spec.Data
 
-/-! # WHIR: per-round domains, statements and witnesses -/
+/-! # WHIR: per-round domains, statements and witnesses
+
+## References
+
+* [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
+    with Super-Fast Verification*][ACFY24]
+-/
 
 @[expose]
 public section Public
@@ -19,53 +25,53 @@ namespace Spec
 
 section RecForDefeq
 
-variable {F : Type} [Field F] {log_order : ℕ} {step : ℕ → ℕ}
+variable {F : Type} [Field F] {logOrder : ℕ} {step : ℕ → ℕ}
 
-def subdomainRec_aux (log_order : ℕ) (step : ℕ → ℕ) : ℕ → ℕ
-  | 0         => log_order
-  | round + 1 => subdomainRec_aux log_order step round - (step round)
+def subdomainRecAux (logOrder : ℕ) (step : ℕ → ℕ) : ℕ → ℕ
+  | 0         => logOrder
+  | round + 1 => subdomainRecAux logOrder step round - (step round)
 
 def subdomainRec
-    (domain : Domain.SmoothCosetFftDomain log_order F)
+    (domain : Domain.SmoothCosetFftDomain logOrder F)
   (step : ℕ → ℕ) :
-  (round : ℕ) → Domain.SmoothCosetFftDomain (subdomainRec_aux log_order step round) F
+  (round : ℕ) → Domain.SmoothCosetFftDomain (subdomainRecAux logOrder step round) F
   | 0         => domain
   | round + 1 => (subdomainRec domain step round).subdomain (step round)
 
 @[simp, grind =]
-lemma subdomainRec_zero {domain : Domain.SmoothCosetFftDomain log_order F} :
+lemma subdomainRec_zero {domain : Domain.SmoothCosetFftDomain logOrder F} :
     subdomainRec domain step 0 = domain := rfl
 
 @[simp, grind =]
-lemma subdomainRec_succ {domain : Domain.SmoothCosetFftDomain log_order F} {round : ℕ} :
+lemma subdomainRec_succ {domain : Domain.SmoothCosetFftDomain logOrder F} {round : ℕ} :
     subdomainRec domain step (round + 1) =
       (subdomainRec domain step round).subdomain (step round) :=
   rfl
 
 @[simp, grind =]
-lemma subdomainRec_aux_eq {log_order round : ℕ} :
-    subdomainRec_aux log_order step round = log_order - ∑ (i : Fin round), step i := by
-  fun_induction subdomainRec_aux
+lemma subdomainRecAux_eq {logOrder round : ℕ} :
+    subdomainRecAux logOrder step round = logOrder - ∑ (i : Fin round), step i := by
+  fun_induction subdomainRecAux
   · grind [Fin.sum_univ_zero]
   · grind [
       Fin.sum_univ_add,
       Finset.univ_unique
     ]
 
-def numVarsRec (num_vars : ℕ) (k : ℕ → ℕ) : ℕ → ℕ
-  | 0         => num_vars
-  | round + 1 => numVarsRec num_vars k round - k round
+def numVarsRec (numVars : ℕ) (k : ℕ → ℕ) : ℕ → ℕ
+  | 0         => numVars
+  | round + 1 => numVarsRec numVars k round - k round
 
 @[simp, grind =]
-lemma numVarsRec_zero {num_vars : ℕ} {k : ℕ → ℕ} : numVarsRec num_vars k 0 = num_vars := rfl
+lemma numVarsRec_zero {numVars : ℕ} {k : ℕ → ℕ} : numVarsRec numVars k 0 = numVars := rfl
 
 @[simp, grind =]
-lemma numVarsRec_succ {num_vars : ℕ} {k : ℕ → ℕ} {round : ℕ} :
-    numVarsRec num_vars k (round + 1) = numVarsRec num_vars k round - k round := rfl
+lemma numVarsRec_succ {numVars : ℕ} {k : ℕ → ℕ} {round : ℕ} :
+    numVarsRec numVars k (round + 1) = numVarsRec numVars k round - k round := rfl
 
-/-- `mᵢ = num_vars - Σ_{j < i} kⱼ`. -/
-lemma numVarsRec_eq {num_vars : ℕ} {k : ℕ → ℕ} {round : ℕ} :
-    numVarsRec num_vars k round = num_vars - ∑ j : Fin round, k j := by
+/-- `mᵢ = numVars - Σ_{j < i} kⱼ`. -/
+lemma numVarsRec_eq {numVars : ℕ} {k : ℕ → ℕ} {round : ℕ} :
+    numVarsRec numVars k round = numVars - ∑ j : Fin round, k j := by
   induction round with
   | zero => simp
   | succ round ih =>
@@ -73,8 +79,8 @@ lemma numVarsRec_eq {num_vars : ℕ} {k : ℕ → ℕ} {round : ℕ} :
     rfl
 
 @[grind .]
-lemma lt_numVarsRec_add_one_of_sum {num_vars M : ℕ} {k : ℕ → ℕ} {i : Fin M}
-    (h : ∑ j : Fin M, k j ≤ num_vars) : k i < numVarsRec num_vars k i + 1 := by
+lemma lt_numVarsRec_add_one_of_sum {numVars M : ℕ} {k : ℕ → ℕ} {i : Fin M}
+    (h : ∑ j : Fin M, k j ≤ numVars) : k i < numVarsRec numVars k i + 1 := by
   rw [numVarsRec_eq, Fin.sum_univ_eq_sum_range k i]
   rw [Fin.sum_univ_eq_sum_range k M] at h
   have h_prefix : ∑ j ∈ Finset.range (i.val + 1), k j ≤ ∑ j ∈ Finset.range M, k j :=
@@ -87,15 +93,15 @@ section Types
 
 variable
   {F : Type} [Field F]
-  {log_order : ℕ}
+  {logOrder : ℕ}
   {num_rounds : ℕ}
 
 abbrev StatementRound
   (F : Type) [Field F]
-  (num_vars degZ degX : ℕ)
-  (num_sumcheck_rounds : ℕ → ℕ)
+  (numVars degZ degX : ℕ)
+  (numSumcheckRounds : ℕ → ℕ)
   (round : Fin num_rounds) : Type :=
-  Statement F (numVarsRec num_vars num_sumcheck_rounds round.val) degZ degX
+  Statement F (numVarsRec numVars numSumcheckRounds round.val) degZ degX
 
 end Types
 

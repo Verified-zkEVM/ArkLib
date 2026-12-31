@@ -42,16 +42,16 @@ open scoped NNReal ENNReal
 open Sumcheck.Impl.Representation (evaluate toMessage evaluate_eq)
 
 variable {F : Type} [Field F] [DecidableEq F]
-  {log_order num_vars degZ degX : ℕ}
+  {logOrder numVars degZ degX : ℕ}
 
 /-- The claims on carriers after `k` sumcheck rounds whose denotation is in `roundLanguage`. -/
-def cRoundLanguage (domain : Domain.SmoothCosetFftDomain log_order F) (δ : ℝ≥0) (k : ℕ) :
-    Set (CSumcheckStatement F num_vars degZ degX k × (wordSlot F log_order).bundle.Data) :=
+def cRoundLanguage (domain : Domain.SmoothCosetFftDomain logOrder F) (δ : ℝ≥0) (k : ℕ) :
+    Set (CSumcheckStatement F numVars degZ degX k × (wordSlot F logOrder).bundle.Data) :=
   {x | ((x.1.1.toSpec, x.1.2), x.2) ∈ roundLanguage domain δ k}
 
 /-- The claims on carriers whose denotation is in `language`. -/
-def cLanguage (domain : Domain.SmoothCosetFftDomain log_order F) (δ : ℝ≥0) :
-    Set (CStatement F num_vars degZ degX × (wordSlot F log_order).bundle.Data) :=
+def cLanguage (domain : Domain.SmoothCosetFftDomain logOrder F) (δ : ℝ≥0) :
+    Set (CStatement F numVars degZ degX × (wordSlot F logOrder).bundle.Data) :=
   {x | (x.1.toSpec, x.2) ∈ language domain δ}
 
 section Challenges
@@ -60,19 +60,19 @@ variable [Fintype F] [SampleableType F]
 
 /-- Sumcheck challenge on carriers: the bound of `sumcheck_challenge_spec` for `cRoundLanguage`. -/
 theorem cSumcheck_challenge_spec
-    (domain : Domain.SmoothCosetFftDomain log_order F) (j : ℕ) (δ ℓ err : ℝ≥0)
-    (h_domain : num_vars ≤ log_order) (h_j : j < num_vars)
+    (domain : Domain.SmoothCosetFftDomain logOrder F) (j : ℕ) (δ ℓ err : ℝ≥0)
+    (h_domain : numVars ≤ logOrder) (h_j : j < numVars)
     (h_list : Code.IsListDecodable
-      (ReedSolomon.code (domain.subdomain j : Fin (2 ^ (log_order - j)) ↪ F) (2 ^ (num_vars - j)) :
-        Set (Fin (2 ^ (log_order - j)) → F)) δ ℓ)
+      (ReedSolomon.code (domain.subdomain j : Fin (2 ^ (logOrder - j)) ↪ F) (2 ^ (numVars - j)) :
+        Set (Fin (2 ^ (logOrder - j)) → F)) δ ℓ)
     (h_mca : CoreDefinitions.mcaError (CoreDefinitions.univariatePowersGenerator F 1)
-      (ReedSolomon.code (domain.subdomain (j + 1) : Fin (2 ^ (log_order - (j + 1))) ↪ F)
-        (2 ^ (num_vars - (j + 1)))) δ ≤ err)
+      (ReedSolomon.code (domain.subdomain (j + 1) : Fin (2 ^ (logOrder - (j + 1))) ↪ F)
+        (2 ^ (numVars - (j + 1)))) δ ≤ err)
     (h_rate : δ < 1 - (LinearCode.rate
-      (ReedSolomon.code (domain.subdomain (j + 1) : Fin (2 ^ (log_order - (j + 1))) ↪ F)
-        (2 ^ (num_vars - (j + 1)))) : ℝ≥0))
-    (statement : CStatement F num_vars degZ degX) (α : Fin j → F)
-    (f : Fin (2 ^ log_order) → F) (h : CRoundMessage F (degZ + degX))
+      (ReedSolomon.code (domain.subdomain (j + 1) : Fin (2 ^ (logOrder - (j + 1))) ↪ F)
+        (2 ^ (numVars - (j + 1)))) : ℝ≥0))
+    (statement : CStatement F numVars degZ degX) (α : Fin j → F)
+    (f : Fin (2 ^ logOrder) → F) (h : CRoundMessage F (degZ + degX))
     (h_state : ((statement, α), f) ∉ cRoundLanguage domain δ j) :
     Pr{let a ← $ᵗ F}[
       evaluate F (degZ + degX) h 0 + evaluate F (degZ + degX) h 1 = statement.target ∧
@@ -87,17 +87,17 @@ theorem cSumcheck_challenge_spec
 /-- Shift queries and combination randomness on carriers: the bound of `shift_challenge_spec` for
 `cLanguage`, `cRoundLanguage` and `cNextStatement`. -/
 theorem cShift_challenge_spec [NeZero degZ] [NeZero degX]
-    (domain : Domain.SmoothCosetFftDomain log_order F) {log_order' : ℕ}
-    (domain' : Domain.SmoothCosetFftDomain log_order' F) (t : ℕ) (δ δ' ℓ : ℝ≥0)
-    (h_domain : num_vars ≤ log_order)
+    (domain : Domain.SmoothCosetFftDomain logOrder F) {logOrder' : ℕ}
+    (domain' : Domain.SmoothCosetFftDomain logOrder' F) (t : ℕ) (δ δ' ℓ : ℝ≥0)
+    (h_domain : numVars ≤ logOrder)
     (h_list : Code.IsListDecodable
-      (ReedSolomon.code (domain' : Fin (2 ^ log_order') ↪ F) (2 ^ num_vars) :
-        Set (Fin (2 ^ log_order') → F)) δ' ℓ)
-    (statement : CStatement F num_vars degZ degX) (f : Fin (2 ^ log_order) → F)
-    (g : Fin (2 ^ log_order') → F) (z0 y0 : F)
+      (ReedSolomon.code (domain' : Fin (2 ^ logOrder') ↪ F) (2 ^ numVars) :
+        Set (Fin (2 ^ logOrder') → F)) δ' ℓ)
+    (statement : CStatement F numVars degZ degX) (f : Fin (2 ^ logOrder) → F)
+    (g : Fin (2 ^ logOrder') → F) (z0 y0 : F)
     (h_state : (statement, f) ∉ cLanguage domain δ)
-    (h_ood : ¬ OodCollision domain' num_vars g δ' z0) :
-    Pr{let c ← $ᵗ ((Fin t → Fin (2 ^ log_order)) × F)}[
+    (h_ood : ¬ OodCollision domain' numVars g δ' z0) :
+    Pr{let c ← $ᵗ ((Fin t → Fin (2 ^ logOrder)) × F)}[
       ((cNextStatement domain statement.weightPolynomial statement.target z0 y0 c.1 c.2
           (fun j ↦ f (c.1 j)),
         (Fin.elim0 : Fin 0 → F)), g) ∈
@@ -110,16 +110,16 @@ theorem cShift_challenge_spec [NeZero degZ] [NeZero degX]
 omit [Fintype F] [SampleableType F] in
 /-- Final queries on carriers: the bound of `final_challenge_spec` for `cLanguage` and
 `cFinalCheck`. -/
-theorem cFinal_challenge_spec (domain : Domain.SmoothCosetFftDomain log_order F) (t : ℕ)
-    (δ : ℝ≥0) (h_domain : num_vars ≤ log_order)
-    (statement : CStatement F num_vars degZ degX) (f : Fin (2 ^ log_order) → F)
-    (f_hat : CMultilinear F num_vars) (h_state : (statement, f) ∉ cLanguage domain δ) :
-    Pr{let rs ← $ᵗ (Fin t → Fin (2 ^ log_order))}[
-      cFinalCheck domain statement.weightPolynomial statement.target f_hat rs
+theorem cFinal_challenge_spec (domain : Domain.SmoothCosetFftDomain logOrder F) (t : ℕ)
+    (δ : ℝ≥0) (h_domain : numVars ≤ logOrder)
+    (statement : CStatement F numVars degZ degX) (f : Fin (2 ^ logOrder) → F)
+    (fHat : CMultilinear F numVars) (h_state : (statement, f) ∉ cLanguage domain δ) :
+    Pr{let rs ← $ᵗ (Fin t → Fin (2 ^ logOrder))}[
+      cFinalCheck domain statement.weightPolynomial statement.target fHat rs
         (fun ℓ ↦ f (rs ℓ))] ≤
       (finalError t δ : ℝ≥0) := by
   simp only [cFinalCheck_iff]
-  exact final_challenge_spec domain t δ h_domain statement.toSpec f f_hat.toSpec h_state
+  exact final_challenge_spec domain t δ h_domain statement.toSpec f fHat.toSpec h_state
 
 end Challenges
 
