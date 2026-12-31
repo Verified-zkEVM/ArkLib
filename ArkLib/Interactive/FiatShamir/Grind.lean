@@ -7,7 +7,7 @@ module
 
 public import ArkLib.Interactive.FiatShamir.KnowledgeSoundness
 public import ArkLib.Interactive.Security.StateRestoration.Grind
-public import ArkLib.ToVCVio.AcceptedScan
+public import VCVio.OracleComp.QueryTracking.RandomOracle.AcceptedScan.Dependent
 
 /-!
 # Fiat–Shamir with grinding
@@ -46,9 +46,8 @@ probability of the check at `c.original` and `T` is the number of nonces
 start from a cache that holds other keys, which is the situation in the middle of a run. A key
 that is already in the cache returns its cached answer and is not a fresh attempt.
 
-The search is the generic scan `OracleComp.AcceptedScan.searchKeys`
-(`ArkLib.ToVCVio.AcceptedScan`, staged for VCVio) on the keys of the nonces, with the test
-`FiatShamir.grindPasses`.
+The search is VCVio's generic scan `OracleComp.AcceptedScan.scanKeys` on the keys of the nonces,
+with the test `FiatShamir.grindPasses`.
 
 This file bounds the search at one node. It does not build the full Fiat–Shamir prover with
 grinding, which would run the search at every node, or prove its completeness.
@@ -249,7 +248,7 @@ def searchNonce (stmt : StmtIn) (c : ChallengeNode plainRoles (p.withGrinding g 
     OracleComp (keyedChallengeSpec StmtIn (p.withGrinding g Nonce))
       (Option ((key : StmtIn × ChallengeNode plainRoles (p.withGrinding g Nonce)) ×
         keyedChallengeSpec StmtIn (p.withGrinding g Nonce) key)) :=
-  AcceptedScan.searchKeys grindPasses (nonces.map fun n => (stmt, c.replaceInserted n))
+  AcceptedScan.scanKeys grindPasses (nonces.map fun n => (stmt, c.replaceInserted n))
 
 variable [∀ c, SampleableType (challengeSpec plainRoles p c)]
   [∀ c, SampleableType (challengeSpec plainRoles (p.withGrinding g Nonce) c)]
@@ -282,7 +281,7 @@ theorem prEvent_searchNonce_eq_none (stmt : StmtIn)
         (searchNonce stmt c nonces)).run cache}[r.1 = none] =
       (1 - Pr{let w ← $ᵗ (g c.original).Word}[(g c.original).pass w = true]) ^
         nonces.length := by
-  rw [searchNonce, AcceptedScan.prEvent_searchKeys_eq_none _ _
+  rw [searchNonce, AcceptedScan.prEvent_scanKeys_eq_none _ _
     (hn.map fun _ _ h => c.replaceInserted_injective (congrArg Prod.snd h)) cache
     fun t ht => by
       obtain ⟨n, hn, rfl⟩ := List.mem_map.mp ht
