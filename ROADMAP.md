@@ -33,10 +33,8 @@ Binary Basefold block, [Spartan](docs/design/interaction-rebuild/D19-spartan.md)
 Spartan and Plonk exist only on the interaction layer. KZG also has no legacy dependencies.
 
 Under `ArkLib/Interactive/`, the bridge and `Security/LegacyZeroKnowledge.lean` import legacy
-definitions. Three modules under `FiatShamir/DuplexSponge/` also import from the legacy directory.
-`Soundness/VerifierQueryBound` and `ZeroKnowledge/HonestBudget` import `QueryBounds`, and
-`ZeroKnowledge/CapacityForestBound` imports `Permutation.CapacityBounds`. Neither bounds module
-depends on the legacy model. A separate PR moves both out of the legacy directory.
+definitions. The duplex-sponge compiler under `FiatShamir/DuplexSponge/` imports its query and
+capacity bounds from `ArkLib/Security/DuplexSponge/`, outside the legacy directory.
 Under `ProofSystem/Sumcheck/`, only the legacy specification in `Spec/` imports the legacy layer.
 
 Until the port is complete, ArkLib makes no backward-compatibility guarantees and does not

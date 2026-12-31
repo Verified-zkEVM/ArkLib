@@ -16,9 +16,6 @@ ArkLib/Commitments/Functional/Hachi/Sumcheck/Rounds.lean
 ArkLib/Commitments/Functional/Hachi/TraceHead/Completeness.lean
 ArkLib/Commitments/Functional/Hachi/TraceHead/Protocol.lean
 ArkLib/Commitments/Functional/Hachi/ZeroCheck/Reduction.lean
-ArkLib/Interactive/FiatShamir/DuplexSponge/Soundness/VerifierQueryBound.lean
-ArkLib/Interactive/FiatShamir/DuplexSponge/ZeroKnowledge/CapacityForestBound.lean
-ArkLib/Interactive/FiatShamir/DuplexSponge/ZeroKnowledge/HonestBudget.lean
 ArkLib/Interactive/Legacy/Execution.lean
 ArkLib/Interactive/Legacy/LiftContext.lean
 ArkLib/Interactive/Legacy/Protocol.lean
@@ -80,7 +77,6 @@ ArkLib/ProofSystem/RingSwitching/Packing/ProductSumcheck/SeqCompose.lean
 ArkLib/ProofSystem/RingSwitching/Packing/ProductSumcheck/Terminal.lean
 ArkLib/ProofSystem/RingSwitching/Packing/RingSwitch.lean
 ArkLib/ProofSystem/RingSwitching/RoundVerifiers.lean
-ArkLib/ProofSystem/Stir/MainThm.lean
 ArkLib/ProofSystem/Sumcheck/Spec/General.lean
 ArkLib/ProofSystem/Sumcheck/Spec/SingleRound.lean
 ArkLib/ProofSystem/ToyProblem/Spec/General.lean
