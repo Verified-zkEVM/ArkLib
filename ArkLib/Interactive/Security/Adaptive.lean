@@ -28,6 +28,10 @@ interactive proof [ChiesaYogev2024, Definition 13.1.2] as `Verifier.nonAdaptiveS
 soundness [ChiesaYogev2024, Definition 23.1.6]. It omits that definition's bound on extraction
 time, and its extractor also receives the prover's output witness and the query logs.
 
+For query-bounded security, `AdaptiveProver.program` combines the chooser and the interaction.
+`BoundedAdaptiveProver` charges only selected world queries. `Verifier.boundedSoundness` fixes
+a budget, while `Verifier.boundedKnowledgeSoundness` requires one extractor across budgets.
+
 Each adaptive notion implies its non-adaptive counterpart with the same world, fresh uniform
 challenges and error `ε`. The knowledge implication assumes security against every adaptive prover
 and a decoder independent of the statement. A prover for a fixed statement can choose it without
@@ -79,6 +83,38 @@ def AdaptiveProver.ofProverStrategy
   choose := pure (adv.1, ())
   prover := fun _ _ => adv.2
 
+/-- Run the chooser and all prover moves against the challenge sampler. Stopping before the
+decision separates the prover's query budget from the verifier's cost. -/
+def AdaptiveProver.program (adv : AdaptiveProver ambient StmtIn protocol ProverOut) :
+    OracleComp (unifSpec + (ambient + challengeSpec plainRoles protocol))
+      (StmtIn × (tr : Transcript protocol) × ProverOut tr) := do
+  let (stmt, state) ← simulateQ QueryImpl.proverWithCoins adv.choose
+  let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run protocol
+    ((adv.prover stmt state).simulate QueryImpl.proverWithCoins)
+    (sampler plainRoles protocol QueryImpl.challengeWithCoins)
+  return (stmt, ⟨tr, out⟩)
+
+/-- Extend a world query selector to the three slots of the interaction. Neither private
+coins nor challenges consume the prover's budget. -/
+def AdaptiveProver.worldSelector (counts : ι → Prop) : ℕ ⊕ (ι ⊕ κ) → Prop
+  | .inr (.inl query) => counts query
+  | _ => False
+
+/-- A decidable world selector lets the query counter classify every interaction query. -/
+instance (counts : ι → Prop) [DecidablePred counts] :
+    DecidablePred (AdaptiveProver.worldSelector (κ := κ) counts)
+  | .inl _ => isFalse id
+  | .inr (.inl query) => inferInstanceAs (Decidable (counts query))
+  | .inr (.inr _) => isFalse id
+
+/-- Adaptive provers that make at most `queryBound` selected world queries on every execution,
+including queries used to choose the statement or compute the final output. -/
+abbrev BoundedAdaptiveProver (ambient : OracleSpec ι) (StmtIn : Type) (protocol : ProtocolSpec)
+    (ProverOut : Transcript protocol → Type) (counts : ι → Prop) [DecidablePred counts]
+    (queryBound : ℕ) :=
+  {adv : AdaptiveProver ambient StmtIn protocol ProverOut //
+    IsQueryBoundP adv.program (AdaptiveProver.worldSelector counts) queryBound}
+
 namespace Verifier
 
 section Embedded
@@ -93,6 +129,19 @@ def adaptiveRun (adv : AdaptiveProver ambient StmtIn protocol ProverOut)
       (StmtIn × Outcome plainRoles protocol ProverOut StmtOut) := do
   let (stmt, state) ← simulateQ QueryImpl.proverWithCoins adv.choose
   Prod.mk stmt <$> V.runWithCoins stmt (adv.prover stmt state) embedding
+
+/-- The adaptive run first executes the entire budgeted prover program, then answers the
+verifier's decision queries in the same world. -/
+theorem adaptiveRun_eq_program (adv : AdaptiveProver ambient StmtIn protocol ProverOut)
+    (embedding : verifierSpec ⊂ₒ ambient := by
+      first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
+    V.adaptiveRun adv embedding = (do
+      let (stmt, ⟨tr, out⟩) ← adv.program
+      let verdict ← simulateQ QueryImpl.verifierWithCoins
+        ((V.liftWorld embedding).verify stmt tr).run
+      pure (stmt, ⟨tr, out, verdict⟩)) := by
+  simp only [adaptiveRun, runWithCoins, AdaptiveProver.program, _root_.map_bind,
+    LawfulApplicative.map_pure, bind_assoc, LawfulMonad.pure_bind]
 
 /-- Lifting the verifier leaves the chooser and its state unchanged. -/
 theorem adaptiveRun_liftWorld (embedding : verifierSpec ⊂ₒ ambient)
@@ -404,6 +453,104 @@ abbrev knowledgeSoundness {Adv : Type w}
     (ε : ℝ≥0∞) : Prop :=
   AdversaryModel.knowledgeSoundness _ inputRelation outputRelation (fun stmt => (D stmt).judgement)
     (V.adaptiveStraightLineOn world prover D) ε
+
+section Bounded
+
+variable (world : StatefulOracle unifSpec ambient) (counts : ι → Prop) [DecidablePred counts]
+
+/-- For every output family and every adaptive prover within budget, the probability of choosing
+a false input and receiving an accepted output in the language is at most `ε`. -/
+def boundedSoundness (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
+    (queryBound : ℕ) (ε : ℝ≥0∞) : Prop :=
+  ∀ ProverOut : Transcript protocol → Type,
+    AdversaryModel.soundness
+      (V.adaptiveModelOn world (fun adv : BoundedAdaptiveProver ambient StmtIn protocol
+        ProverOut counts queryBound => adv.val))
+      inputLanguage outputLanguage (fun obs => obs.2.2) ε
+
+/-- For every adaptive prover within budget, `E` preserves the statement and outcome distribution.
+The probability of a valid decoded output without a valid extracted input witness is at most
+`ε`. The decoder can depend on the chosen statement. -/
+def boundedKnowledgeSoundnessWithExtractor (inputRelation : Set (StmtIn × WitIn))
+    (outputRelation : Set (StmtOut × DecodedWit)) (queryBound : ℕ)
+    (decoder : StmtIn → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
+      StmtOut DecodedWit)
+    (E : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit) (ε : ℝ≥0∞) : Prop :=
+  V.knowledgeSoundnessWithExtractor world inputRelation outputRelation
+    (fun adv : BoundedAdaptiveProver ambient StmtIn protocol ProverOut counts queryBound => adv.val)
+    decoder E ε
+
+/-- A single extractor achieves `error queryBound` at every prover budget. The query restriction
+applies to the prover alone [ChiesaYogev2024, §24.3]. -/
+def boundedKnowledgeSoundness (inputRelation : Set (StmtIn × WitIn))
+    (outputRelation : Set (StmtOut × DecodedWit))
+    (decoder : StmtIn → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
+      StmtOut DecodedWit)
+    (error : ℕ → ℝ≥0∞) : Prop :=
+  ∃ E, ∀ queryBound, V.boundedKnowledgeSoundnessWithExtractor world counts inputRelation
+    outputRelation queryBound decoder E (error queryBound)
+
+variable {V world counts} {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
+  {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × DecodedWit)}
+  {decoder : StmtIn → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
+    StmtOut DecodedWit}
+  {E : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit}
+  {bound smaller : ℕ} {ε δ : ℝ≥0∞}
+
+/-- A smaller query budget and a larger error preserve adaptive soundness. -/
+theorem boundedSoundness.mono
+    (h : V.boundedSoundness world counts inputLanguage outputLanguage bound ε)
+    (hbound : smaller ≤ bound) (herr : ε ≤ δ) :
+    V.boundedSoundness world counts inputLanguage outputLanguage smaller δ := by
+  intro Out adv
+  exact (h Out ⟨adv.val, adv.property.mono hbound⟩).trans herr
+
+/-- Restricting the prover budget preserves the extractor and allows any larger error. -/
+theorem boundedKnowledgeSoundnessWithExtractor.mono
+    (h : V.boundedKnowledgeSoundnessWithExtractor world counts inputRelation outputRelation
+      bound decoder E ε) (hbound : smaller ≤ bound) (herr : ε ≤ δ) :
+    V.boundedKnowledgeSoundnessWithExtractor world counts inputRelation outputRelation
+      smaller decoder E δ := by
+  intro adv
+  obtain ⟨hm, hc, hb⟩ := h ⟨adv.val, adv.property.mono hbound⟩
+  exact ⟨hm, hc, hb.trans herr⟩
+
+/-- Increasing the error pointwise preserves the single extractor for all budgets. -/
+theorem boundedKnowledgeSoundness.mono {error larger : ℕ → ℝ≥0∞}
+    (h : V.boundedKnowledgeSoundness world counts inputRelation outputRelation decoder error)
+    (herr : ∀ budget, error budget ≤ larger budget) :
+    V.boundedKnowledgeSoundness world counts inputRelation outputRelation decoder larger := by
+  obtain ⟨extractor, hex⟩ := h
+  exact ⟨extractor, fun budget =>
+    boundedKnowledgeSoundnessWithExtractor.mono (hex budget) le_rfl (herr budget)⟩
+
+variable (V counts)
+
+/-- Soundness for all adaptive provers applies at every query budget with unchanged error. -/
+theorem boundedSoundness_of_soundness (queryBound : ℕ)
+    (h : V.soundness world inputLanguage outputLanguage ε) :
+    V.boundedSoundness world counts inputLanguage outputLanguage queryBound ε :=
+  fun Out adv => h Out adv.val
+
+/-- A fixed extractor for all adaptive provers works at every selected query budget. -/
+theorem boundedKnowledgeSoundnessWithExtractor_of_knowledgeSoundnessWithExtractor
+    (queryBound : ℕ)
+    (h : V.knowledgeSoundnessWithExtractor world inputRelation outputRelation
+      (fun adv : AdaptiveProver ambient StmtIn protocol ProverOut => adv) decoder E ε) :
+    V.boundedKnowledgeSoundnessWithExtractor world counts inputRelation outputRelation
+      queryBound decoder E ε :=
+  fun adv => h adv.val
+
+/-- Unrestricted knowledge soundness gives a constant error function. The same extractor
+works simultaneously for all bounded provers. -/
+theorem boundedKnowledgeSoundness_of_knowledgeSoundness
+    (h : V.knowledgeSoundness world inputRelation outputRelation
+      (fun adv : AdaptiveProver ambient StmtIn protocol ProverOut => adv) decoder ε) :
+    V.boundedKnowledgeSoundness world counts inputRelation outputRelation decoder (fun _ => ε) := by
+  obtain ⟨⟨extractor⟩, hex⟩ := h
+  exact ⟨extractor, fun _ adv => hex adv.val⟩
+
+end Bounded
 
 /-- Knowledge soundness against tagged pure choosers is non-adaptive straight-line knowledge
 soundness at the given prover output type. Both notions choose an extractor before the prover. -/

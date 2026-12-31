@@ -6,6 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.Interactive.ProtocolSpec
+public import ToMathlib.Control.StateT
 public import VCVio.OracleComp.SimSemantics.Append
 public import VCVio.OracleComp.SimSemantics.QueryImpl.Compose
 
@@ -36,6 +37,7 @@ For a plain protocol the prover type unfolds as follows, by `rfl`:
 * `Readable.Prover`: the plain prover, written by recursion on the protocol.
 * `Generic.ProverStrategy.simulate impl p`: the prover `p` with its oracle queries answered by
   `impl`.
+* `Generic.ProverStrategy.simulateWithState` passes a handler state from one move to the next.
 
 ## Main statements
 
@@ -46,6 +48,8 @@ For a plain protocol the prover type unfolds as follows, by `rfl`:
   with the composed implementation.
 * `Generic.ProverStrategy.simulate_mapOutput`: answering the queries commutes with mapping the
   prover's output.
+* `Generic.ProverStrategy.run_simulateWithState` compares the resulting run with an execution
+  in the state monad against the lifted counterpart.
 
 ## Implementation notes
 
@@ -276,5 +280,117 @@ theorem Generic.ProverStrategy.simulate_mapOutput {P : PFunctor.{uA, 0}}
     exact congrArg (fun g => Choice.map .focal (owner roles a) g v)
       (funext fun x => funext fun r => Generic.ProverStrategy.simulate_mapOutput impl _
         (fun tr => f ⟨x, tr⟩) r)
+
+namespace Generic.ProverStrategy
+
+variable {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
+  {ι : Type} {ambient : OracleSpec ι} {m : Type → Type} [Monad m] {σ : Type}
+
+/-- Simulate each prover action from the state left by the previous action. At a receiving
+node all continuations inherit the same state until the incoming move selects one. The final
+output includes the state after the leaf action, so it also accounts for queries made there. -/
+def simulateWithState (impl : QueryImpl ambient (StateT σ m)) :
+    {protocol : FreeM P Unit} → {ProverOut : Generic.Transcript roles protocol → Type} →
+    σ → Generic.ProverStrategy roles ambient protocol ProverOut →
+    Focal roles m protocol (fun tr => ProverOut tr × σ)
+  | .pure _, _, state, prover => (simulateQ impl prover).run state
+  | .liftBind a _, _, state, prover =>
+    (fun result => Choice.map .focal (owner roles a)
+      (fun _ next => simulateWithState impl result.2 next) result.1) <$>
+        (simulateQ impl prover).run state
+
+/-- The last simulation step returns the output and the state of the output computation. -/
+theorem simulateWithState_done (impl : QueryImpl ambient (StateT σ m)) (state : σ)
+    {ProverOut : Generic.Transcript roles (Pure.pure (f := FreeM P) PUnit.unit) → Type}
+    (prover : Generic.ProverStrategy roles ambient
+      (Pure.pure (f := FreeM P) PUnit.unit) ProverOut) :
+    simulateWithState impl state prover =
+      ((simulateQ impl prover).run state : m (ProverOut ⟨⟩ × σ)) := rfl
+
+/-- At a node, the state passed to the next prover includes exactly the effects through
+the current move. This exposes the state at each interaction boundary. -/
+theorem simulateWithState_node (impl : QueryImpl ambient (StateT σ m)) (state : σ)
+    (a : P.A) (rest : P.B a → FreeM P Unit)
+    {ProverOut : Generic.Transcript roles (.liftBind a rest) → Type}
+    (prover : Generic.ProverStrategy roles ambient (.liftBind a rest) ProverOut) :
+    simulateWithState impl state prover =
+      (fun result => Choice.map .focal (owner roles a)
+        (fun _ next => simulateWithState impl result.2 next) result.1) <$>
+          (simulateQ impl prover).run state := rfl
+
+variable [LawfulMonad m]
+
+/-- A lifted stateless handler leaves the state untouched. Forgetting it at the leaf gives
+the ordinary simulation as a strategy, before choosing any counterpart. -/
+theorem mapOutput_simulateWithState_liftTarget (impl : QueryImpl ambient m) (state : σ) :
+    (protocol : FreeM P Unit) → {ProverOut : Generic.Transcript roles protocol → Type} →
+    (prover : Generic.ProverStrategy roles ambient protocol ProverOut) →
+    Strategy.mapOutput (B := ProverOut) (fun _ => Prod.fst)
+      (simulateWithState (impl.liftTarget (StateT σ m)) state prover) = simulate impl prover
+  | .pure _, _, prover => by
+    change Prod.fst <$> (simulateQ (impl.liftTarget (StateT σ m)) prover).run state =
+      simulateQ impl prover
+    rw [simulateQ_liftTarget, StateT.run_liftM, LawfulMonad.bind_pure_comp, Functor.map_map]
+    exact LawfulFunctor.id_map _
+  | .liftBind a rest, _, prover => by
+    rw [simulateWithState_node, simulate_node, simulateQ_liftTarget, StateT.run_liftM,
+      LawfulMonad.bind_pure_comp]
+    change Choice.map .focal (owner roles a) _ <$> (_ <$> (_ <$> simulateQ impl prover)) = _
+    rw [Functor.map_map, Functor.map_map]
+    refine congrArg (· <$> _) (funext fun payload => ?_)
+    refine (congrFun (Choice.map_comp _ _ _ _) payload).trans ?_
+    exact congrArg (fun f => Choice.map .focal (owner roles a) f payload)
+      (funext fun _ => funext fun next =>
+        mapOutput_simulateWithState_liftTarget impl state _ next)
+
+/-- Lift the other party's actions through `StateT` without giving it access to the prover's
+state. This is the counterpart used to compare the two ways of running a simulation. -/
+def liftCounterpart (σ : Type) :
+    {protocol : FreeM P Unit} → {Out : Generic.Transcript roles protocol → Type} →
+    Counterpart roles m protocol Out → Counterpart roles (StateT σ m) protocol Out
+  | .pure _, _, other => liftM other
+  | .liftBind a _, _, other =>
+    Choice.map .counterpart (owner roles a) (fun _ next => liftCounterpart σ next) <$>
+      (liftM other : StateT σ m _)
+
+private theorem step_state {X R S : Type} {A A' B : X → Type}
+    (role : Interaction.TwoParty.Role) (state : σ)
+    (action : StateT σ m (Choice .focal role X A)) (other : m (Choice .counterpart role X B))
+    (next : σ → ∀ x, A x → A' x) (pack : R × σ → S)
+    (left : ∀ x, A' x → B x → m S) (right : ∀ x, A x → B x → StateT σ m R)
+    (h : ∀ state x p c, left x (next state x p) c = pack <$> (right x p c).run state) :
+    step role .focalFirst
+      ((fun result => Choice.map .focal role (next result.2) result.1) <$> action.run state)
+      other left =
+      pack <$> (step role .focalFirst action (liftM other) right).run state := by
+  cases role <;> simp only [step, Schedule.seq, bind_map_left, Choice.map, StateT.run_bind,
+    StateT.run_liftM, bind_assoc, LawfulMonad.pure_bind, _root_.map_bind, h]
+
+/-- Running the state-threading prover in `m` agrees with running both parties in `StateT σ m`
+from the same initial state. The map pairs the final state with the prover output and leaves
+the transcript and counterpart output unchanged. This equality holds before interpreting any
+remaining effects in `m`. -/
+theorem run_simulateWithState (impl : QueryImpl ambient (StateT σ m)) :
+    (protocol : FreeM P Unit) → {ProverOut Out : Generic.Transcript roles protocol → Type} →
+    (state : σ) → (prover : Generic.ProverStrategy roles ambient protocol ProverOut) →
+    (other : Counterpart roles m protocol Out) →
+    Interaction.TwoParty.Lens.run protocol (simulateWithState impl state prover) other =
+      (fun result => ⟨result.1.1, (result.1.2.1, result.2), result.1.2.2⟩) <$>
+        (Interaction.TwoParty.Lens.run protocol (simulate impl prover)
+          (liftCounterpart σ other)).run state
+  | .pure ⟨⟩, _, _, state, prover, other => by
+    rw [run_pure, run_pure]
+    simp only [simulateWithState, simulate, liftCounterpart, StateT.run_bind, StateT.run_liftM,
+      StateT.run_pure, bind_assoc, LawfulMonad.pure_bind, _root_.map_bind,
+      LawfulApplicative.map_pure]
+  | .liftBind a rest, _, _, state, prover, other => by
+    rw [run_node, run_node, simulateWithState_node, simulate_node, liftCounterpart, step_map]
+    refine step_state _ state _ _ (fun st _ next => simulateWithState impl st next) _ _ _ ?_
+    intro st x next counterpart
+    rw [run_simulateWithState impl (rest (roles.toFunB a x)), bind_map_left, StateT.run_bind,
+      _root_.map_bind]
+    simp only [StateT.run_pure, LawfulApplicative.map_pure]
+
+end Generic.ProverStrategy
 
 end Interactive

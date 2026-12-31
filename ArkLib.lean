@@ -1042,6 +1042,7 @@ public import ArkLib.Interactive.Oracle.QueriesByMove
 public import ArkLib.Interactive.Oracle.QueriesByMoveLemmas
 public import ArkLib.Interactive.Oracle.Reassociation
 public import ArkLib.Interactive.Oracle.Reduction
+public import ArkLib.Interactive.Oracle.Replay
 public import ArkLib.Interactive.Oracle.Routing
 public import ArkLib.Interactive.Oracle.SentOracles
 public import ArkLib.Interactive.Oracle.ToPlain
@@ -1073,6 +1074,7 @@ public import ArkLib.Interactive.Security.FreshChallenges
 public import ArkLib.Interactive.Security.Implications.BadEvents
 public import ArkLib.Interactive.Security.Implications.KnowledgeSoundness
 public import ArkLib.Interactive.Security.Implications.MeasuredKnowledgeSoundness
+public import ArkLib.Interactive.Security.Implications.RandomInput
 public import ArkLib.Interactive.Security.Implications.RoundByRound
 public import ArkLib.Interactive.Security.KnowledgeSoundness
 public import ArkLib.Interactive.Security.LegacyZeroKnowledge
@@ -1765,6 +1767,7 @@ public import ArkLib.ToMathlib.RingTheory.Radical.Representative
 public import ArkLib.ToMathlib.Set.Finite
 public import ArkLib.ToVCVio.PairingDLog
 public import ArkLib.ToVCVio.QueryBound
+public import ArkLib.ToVCVio.Replay
 
 -- Like `Mathlib.lean`, this umbrella imports every module and has no length limit.
 set_option linter.style.longFile 0

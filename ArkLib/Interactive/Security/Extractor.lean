@@ -226,6 +226,130 @@ theorem Verifier.runWithLog_eq {ι : Type} {StmtIn : Type} {ambient : OracleSpec
       pure (⟨tr, out, verdict⟩, queries.publicQueries.fst, verifyLog)) := by
   simp only [runWithLog, OracleComp.withWorldQueryLog_eq, bind_map_left]
 
+section ProverLog
+
+variable {ι κ : Type} {ambient : OracleSpec ι} {chal : OracleSpec κ}
+
+local notation "Full" => unifSpec + (ambient + chal)
+
+/-- Forward each query and append just its world entries to the state. Projecting a singleton
+log drops private coins and challenge draws without losing repeated world queries. -/
+def worldLogImpl : QueryImpl Full (StateT (QueryLog ambient) (OracleComp Full)) :=
+  ⟨fun query log => do
+    let answer ← liftM (OracleSpec.query (spec := Full) query)
+    let entry : QueryLog Full := [⟨query, answer⟩]
+    pure (answer, log ++ entry.publicQueries.fst)⟩
+
+/-- A run starting with `initial` adds exactly the world segment of the current computation.
+This lets an extractor resume at a move boundary without replaying earlier queries. -/
+theorem run_worldLogImpl {α : Type} (program : OracleComp Full α) (initial : QueryLog ambient) :
+    (simulateQ worldLogImpl program).run initial =
+      (fun result => (result.1, initial ++ result.2)) <$> program.withWorldQueryLog := by
+  unfold OracleComp.withWorldQueryLog
+  induction program using OracleComp.inductionOn generalizing initial with
+  | pure value =>
+    simp [QueryLog.publicQueries, QueryLog.snd, QueryLog.fst]
+  | query_bind query next ih =>
+    rw [simulateQ_bind, StateT.run_bind, simulateQ_spec_query, withQueryLog_bind,
+      withQueryLog_query]
+    have stepEq : (worldLogImpl (ambient := ambient) (chal := chal) query).run initial =
+        (do
+          let answer ← liftM (OracleSpec.query (spec := Full) query)
+          let entry : QueryLog Full := [⟨query, answer⟩]
+          pure (answer, initial ++ entry.publicQueries.fst)) := rfl
+    simp only [stepEq, bind_assoc, _root_.map_bind, LawfulMonad.pure_bind]
+    refine bind_congr fun answer => ?_
+    rw [ih]
+    simp only [Functor.map_map, Prod.map, id_eq, QueryLog.publicQueries,
+      QueryLog.snd_append, QueryLog.fst_append, List.append_assoc]
+
+/-- A resumed run can only extend the previous log. In particular, the log at any earlier
+move is a prefix of the log after the rest of the interaction. -/
+theorem prefix_of_mem_support_worldLogImpl {α : Type} (program : OracleComp Full α)
+    (initial : QueryLog ambient) {result : α × QueryLog ambient}
+    (h : result ∈ support ((simulateQ worldLogImpl program).run initial)) :
+    initial <+: result.2 := by
+  rw [run_worldLogImpl, _root_.support_map] at h
+  obtain ⟨record, _, rfl⟩ := h
+  exact ⟨record.2, rfl⟩
+
+/-- The prover can draw private coins and query the world. Route those queries into the full
+interaction while recording only the world answers in its state. -/
+def proverLogImpl : QueryImpl (unifSpec + ambient)
+    (StateT (QueryLog ambient) (OracleComp Full)) :=
+  ⟨fun query => simulateQ worldLogImpl (QueryImpl.proverWithCoins query)⟩
+
+private theorem lift_samplerNode {m : Type → Type} [Monad m] [LawfulMonad m]
+    {X σ : Type} {A : X → Type} (role : Interaction.TwoParty.Role)
+    (draw : role = .receiver → m X) (next : ∀ x, A x) :
+    (liftM (samplerNode role draw next) : StateT σ m _) =
+      samplerNode role (fun h => liftM (draw h)) next := by
+  cases role <;> simp only [samplerNode, _root_.liftM_pure, _root_.liftM_map]
+
+private theorem liftCounterpart_sampler {m : Type → Type} [Monad m] [LawfulMonad m] (σ : Type) :
+    (protocol : ProtocolSpec) →
+    (draw : (c : ChallengeNode plainRoles protocol) → m (challengeSpec plainRoles protocol c)) →
+    Generic.ProverStrategy.liftCounterpart σ (sampler plainRoles protocol draw) =
+      sampler plainRoles protocol (fun c => liftM (draw c))
+  | .pure ⟨⟩, _ => by
+    change (liftM (pure () : m Unit) : StateT σ m Unit) = pure ()
+    rw [_root_.liftM_pure]
+  | .liftBind a rest, draw => by
+    rw [Generic.ProverStrategy.liftCounterpart, sampler_node, sampler_node,
+      _root_.liftM_map, lift_samplerNode]
+    simp only [samplerNode_map, liftCounterpart_sampler σ]
+    rfl
+
+variable {protocol : ProtocolSpec} {ProverOut : Transcript protocol → Type}
+  (prover : ProverStrategy (unifSpec + ambient) protocol ProverOut)
+
+/-- The state returned by the simulated prover is the initial log followed by all prover world
+queries, including the final output step. Neither the sampler nor private coins add entries. -/
+theorem run_simulateWithState_proverLog (initial : QueryLog ambient) :
+    Interaction.TwoParty.Lens.run protocol (prover.simulateWithState proverLogImpl initial)
+      (sampler plainRoles protocol QueryImpl.challengeWithCoins) =
+      (fun result => ⟨result.1.1, (result.1.2.1, initial ++ result.2), result.1.2.2⟩) <$>
+        (Interaction.TwoParty.Lens.run protocol (prover.simulate QueryImpl.proverWithCoins)
+          (sampler plainRoles protocol QueryImpl.challengeWithCoins)).withWorldQueryLog := by
+  have hchal (c : ChallengeNode plainRoles protocol) :
+      simulateQ (worldLogImpl (ambient := ambient) (chal := challengeSpec plainRoles protocol))
+        (QueryImpl.challengeWithCoins c) =
+        liftM (QueryImpl.challengeWithCoins (ambient := ambient)
+          (chal := challengeSpec plainRoles protocol) c) := by
+    erw [simulateQ_spec_query]
+    apply StateT.ext
+    intro log
+    let draw := QueryImpl.challengeWithCoins (ambient := ambient)
+      (chal := challengeSpec plainRoles protocol) c
+    change (draw >>= fun value => pure (value, log ++ [])) =
+      (draw >>= fun value => pure (value, log))
+    rw [List.append_nil]
+  rw [Generic.ProverStrategy.run_simulateWithState, liftCounterpart_sampler]
+  have hrun := run_worldLogImpl
+    (Interaction.TwoParty.Lens.run protocol (prover.simulate QueryImpl.proverWithCoins)
+      (sampler plainRoles protocol QueryImpl.challengeWithCoins)) initial
+  rw [simulateQ_run_simulate_sampler] at hrun
+  simp only [hchal] at hrun
+  unfold proverLogImpl
+  rw [hrun, Functor.map_map]
+
+/-- In `runWithLog` the prover log is exactly the final state of the simulation from `[]`.
+The equation preserves the full outcome and the separate verifier log, so extraction can
+use this state without changing its joint distribution with the transcript. -/
+theorem Verifier.runWithLog_proverLog_eq {StmtIn StmtOut : Type}
+    (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn) :
+    V.runWithLog stmt prover = (do
+      let ⟨tr, (out, proveLog), _⟩ ← Interaction.TwoParty.Lens.run protocol
+        (prover.simulateWithState proverLogImpl [])
+        (sampler plainRoles protocol QueryImpl.challengeWithCoins)
+      let ⟨verdict, verifyLog⟩ ←
+        (simulateQ QueryImpl.verifierWithCoins.withLogging (V.verify stmt tr).run).run
+      pure (⟨tr, out, verdict⟩, proveLog, verifyLog)) := by
+  rw [run_simulateWithState_proverLog, bind_map_left]
+  rfl
+
+end ProverLog
+
 private theorem bind_logged {ι α β : Type} {spec : OracleSpec ι}
     {m : Type → Type} [Monad m] [LawfulMonad m] (impl : QueryImpl spec m)
     (program : OracleComp spec α) (next : α → m β) :
@@ -695,10 +819,7 @@ def runWithLog (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOr
     (prover.simulate (QueryImpl.ofLift unifSpec (OracleComp Full)))
     (sampler oracleRoles protocol
       (QueryImpl.ofLift (challengeSpec oracleRoles protocol) (OracleComp Full)))
-    (fun view pathData => pure ((simulateQ
-      ((pathBundle inputOracles protocol view.path).answer pathData).withLogging
-      (V.verify stmt view).run).run :
-        Option StmtOut × QueryLog (pathBundle inputOracles protocol view.path).spec))
+    (fun view pathData => pure (V.verifyWithLog stmt view pathData))
 
 /-- `OracleVerifier.runWithLog` runs the interaction with private coins. It then runs the decision
 with its input and message queries answered from the data, and logs them. The result is the
@@ -714,9 +835,7 @@ theorem runWithLog_eq (V : OracleVerifier protocol StmtIn StmtOut inputOracles
   let view := toView protocol tr
   let pathData : (pathBundle inputOracles protocol view.path).Data :=
     (data, viewMessages protocol tr)
-  let logged : Option StmtOut × QueryLog (pathBundle inputOracles protocol view.path).spec :=
-    (simulateQ ((pathBundle inputOracles protocol view.path).answer pathData).withLogging
-      (V.verify stmt view).run).run
+  let logged := V.verifyWithLog stmt view pathData
   pure ⟨⟨tr, out, logged.1.map fun t => (t, (V.outputMap stmt view).f pathData)⟩,
     logged.2⟩) := by
   simp only [runWithLog, executeWith, _root_.map_bind, bind_map_left, LawfulApplicative.map_pure]
@@ -728,20 +847,12 @@ theorem map_fst_runWithLog (V : OracleVerifier protocol StmtIn StmtOut inputOrac
     (stmt : StmtIn) (data : inputOracles.Data)
     (prover : OracleProverStrategy unifSpec protocol ProverOut) :
     Sigma.fst <$> V.runWithLog stmt data prover = V.run stmt data prover := by
-  have hfst : ∀ (view : ViewTranscript protocol)
-      (pathData : (pathBundle inputOracles protocol view.path).Data),
-      ((simulateQ ((pathBundle inputOracles protocol view.path).answer pathData).withLogging
-        (V.verify stmt view).run).run :
-          Option StmtOut × QueryLog (pathBundle inputOracles protocol view.path).spec).1 =
-        V.verifyWith stmt view pathData :=
-    fun view pathData => QueryImpl.fst_map_run_withLogging
-      ((pathBundle inputOracles protocol view.path).answer pathData) (V.verify stmt view).run
   rw [runWithLog_eq, run_eq, _root_.map_bind]
   refine bind_congr fun r => ?_
   obtain ⟨tr, out, _⟩ := r
   rw [LawfulApplicative.map_pure]
   dsimp only
-  erw [hfst (toView protocol tr) (data, viewMessages protocol tr)]
+  erw [V.fst_verifyWithLog stmt (toView protocol tr) (data, viewMessages protocol tr)]
 
 end Logged
 
