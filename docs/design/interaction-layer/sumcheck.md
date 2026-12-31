@@ -29,6 +29,7 @@ Later, #1900 deleted the legacy specification (`Spec/General`, `Spec/RoundPolyno
 `Spec/SingleRound`) and the tests `CompositionCertificates`, `LegacyVerifier` and
 `Spec/RoundPolynomial`. The two sum facts of `LegacyVerifier` (rows #1 and #2 below) moved to
 `ArkLibTest/ProofSystem/Sumcheck/Round.lean` as `input_sum_fails` and `message_sum_passes`.
+The two client migrations below took place earlier, in #1752.
 
 Two clients of the removed modules moved to the Sum-check:
 
