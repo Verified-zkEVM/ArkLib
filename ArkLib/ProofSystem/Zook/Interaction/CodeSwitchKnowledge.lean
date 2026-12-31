@@ -192,8 +192,8 @@ theorem codeSwitch_rbrKnowledgeSoundness
     (h_ood : IsZeroEvaderR R zeood εood)
     (h_ze : IsZeroEvaderM M ze εzero) :
     (oracleVerifier (codeSwitch (ι := ι) (St := St) encP zeood ze next)).rbrKnowledgeSoundness
-      (relaxedRelation Enc_C sl δ)
-      (fun _ _ ↦ relaxedRelation Enc_C' (switchForm sl Enc_C zeood ze) δ')
+      {p | relaxedRelation Enc_C sl δ p.1 p.2}
+      {p | relaxedRelation Enc_C' (switchForm sl Enc_C zeood ze) δ' p.1 p.2}
       (codeSwitchError M «Σ'» ι ι' Dood Dze (Set.range Enc_C') t tood δ δ' εood εzero) := by
   refine oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
     (fun x ↦ .oracle fun g ↦ .oracleChallenge

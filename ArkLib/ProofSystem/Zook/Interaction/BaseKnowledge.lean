@@ -108,7 +108,7 @@ theorem baseCase_rbrKnowledgeSoundness
     (h_inj : Function.Injective Enc_C)
     (h_δ : δ < (Code.minRelHammingDistCode (Set.range Enc_C) : ℝ)) :
     (oracleVerifier (baseCase (Ch := Ch) (t := t) Enc_C sl)).rbrKnowledgeSoundness
-      (relaxedRelation Enc_C sl δ) (fun _ _ _ (_ : Unit) ↦ True)
+      {p | relaxedRelation Enc_C sl δ p.1 p.2} (Set.univ : Set (_ × Unit))
       (baseCaseError R M «Σ» ι Ch (Set.range Enc_C) ℓ r t δ) := by
   refine oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
     (fun x ↦ .oracle fun g ↦ .message fun μt ↦ .oracleChallenge

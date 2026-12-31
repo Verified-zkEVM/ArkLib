@@ -354,7 +354,8 @@ theorem sumcheckRound_rbrKnowledgeSoundness
     (oracleVerifier
       (sumcheckRound (ι := ι) («Σ» := «Σ») (Ch := Ch) (dₛ := dₛ) (r := r) m sl' slₐ'
         j)).rbrKnowledgeSoundness
-      (midRelation Enc_C sl slₐ m δ j) (fun _ _ ↦ midRelation Enc_C sl slₐ m δ (j + 1))
+      {p | midRelation Enc_C sl slₐ m δ j p.1 p.2}
+      {p | midRelation Enc_C sl slₐ m δ (j + 1) p.1 p.2}
       (fun _ ↦ roundError M Ch (Set.range Enc_C) K dₛ δ j) := by
   obtain ⟨k, h₁⟩ : ∃ k, K = j + (k + 1) := ⟨K - (j + 1), by omega⟩
   refine oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
@@ -391,7 +392,7 @@ theorem sumcheck_rbrKnowledgeSoundness
     (oracleVerifier
       (sumcheck (ι := ι) («Σ» := «Σ») (Ch := Ch) (dₛ := dₛ) (r := r) m sl'
         slₐ')).rbrKnowledgeSoundness
-      (inputRelation Enc_C sl slₐ δ) (fun _ _ ↦ foldedRelation Enc_C sl slₐ m δ)
+      {p | inputRelation Enc_C sl slₐ δ p.1 p.2} {p | foldedRelation Enc_C sl slₐ m δ p.1 p.2}
       (sumcheckError M Ch (Set.range Enc_C) K dₛ δ) := by
   rw [Choreo.rbrKnowledgeSoundness_iff_uniformDraw, uniformDraw_append]
   exact rbrKnowledgeSoundnessUsing_bind _ _
@@ -402,9 +403,10 @@ theorem sumcheck_rbrKnowledgeSoundness
       (W := fun _ ↦ FoldedWitness R ℓ a dₘ dₛ r)
       (p := fun _ ↦ roundProtocolSpec M Ch dₛ)
       (Wit := fun _ ↦ MidWitness R ℓ a (p dₘ dₛ) r)
-      (relOut := foldedRelation Enc_C sl slₐ m δ)
+      (outputRelation := {p | foldedRelation Enc_C sl slₐ m δ p.1 p.2})
       K (fun j x ↦ sumcheckRound m sl' slₐ' j x) (fun x ↦ foldOutput m x)
-      (midRelation Enc_C sl slₐ m δ) (fun j _ ↦ roundError M Ch (Set.range Enc_C) K dₛ δ j)
+      (fun j ↦ {p | midRelation Enc_C sl slₐ m δ j p.1 p.2})
+      (fun j _ ↦ roundError M Ch (Set.range Enc_C) K dₛ δ j)
       (εTail := fun _ ↦ 0)
       (fun j ↦ sumcheckRound_rbrKnowledgeSoundness Enc_C sl slₐ m δ h_central h_inj h_δ h_d sl'
         slₐ' j j.isLt)

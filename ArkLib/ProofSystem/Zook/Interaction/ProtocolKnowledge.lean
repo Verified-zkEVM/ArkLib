@@ -68,8 +68,8 @@ theorem toBase_rbrKnowledgeSoundness
     (S : ⟨M{2 ^ K * ℓ + 2 ^ K * a}|(St)) (δ : ℝ) :
     (oracleVerifier (toBase (R := R) (ι := ι) («Σ» := «Σ») (M := M) (St := St) (K := K)
       (ℓ := ℓ) (a := a) (dₘ := dₘ) (dₛ := dₛ) (r := r))).rbrKnowledgeSoundness
-      (inputRelation Enc_C (leftForm S) (rightForm S) δ)
-      (fun _ _ ↦ relaxedRelation (Enc_C_flatₗ Enc_C) S δ)
+      {p | inputRelation Enc_C (leftForm S) (rightForm S) δ p.1 p.2}
+      {p | relaxedRelation (Enc_C_flatₗ Enc_C) S δ p.1 p.2}
       (fun _ ↦ 0) := by
   refine oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _ (fun _ ↦ .done)
     (fun _ _ w ↦ w) (fun _ ↦ trivial) fun x tr w _ h_out ↦ Or.inl ?_
@@ -115,8 +115,8 @@ theorem zook_rbrKnowledgeSoundness
     (h_ze : ∀ i, IsZeroEvaderM M (ze i) (εzero i))
     (S₀ : ⟨M{2 ^ K 0 * ℓ 0 + 2 ^ K 0 * a 0}|(St₀)) :
     (oracleVerifier (zook (Ch := Ch) N m Enc h_dim zeood ze S₀)).rbrKnowledgeSoundness
-      (inputRelation (Enc 0) (leftForm S₀) (rightForm S₀) (δ 0))
-      (fun _ _ _ (_ : Unit) ↦ True) (zookError N Enc δ εood εzero) := by
+      {p | inputRelation (Enc 0) (leftForm S₀) (rightForm S₀) (δ 0) p.1 p.2}
+      (Set.univ : Set (_ × Unit)) (zookError N Enc δ εood εzero) := by
   have h_base := baseCase_rbrKnowledgeSoundness (Ch := Ch) (t := t N) (Enc_C_flatₗ (Enc N))
     (zookForm (Ch := Ch) m Enc h_dim zeood ze S₀ N) (δ N)
     (fun x x' h_eq ↦ Prod.ext (Enc_C_flat_injective (Enc N) (h_inj N) h_eq).1
@@ -140,15 +140,15 @@ theorem zook_rbrKnowledgeSoundness
     (p := fun i ↦ stageProtocolSpec M (Fin w → M) (ι i) (ι (i + 1)) Ch (Dood i) (Dze i) (K i)
       (K (i + 1)) dₛ (t i) (tood i))
     (Wit := fun i ↦ FlatWitness R (K i) (ℓ i) (a i) (p dₘ dₛ) (r i))
-    (relOut := fun _ (_ : Unit) ↦ True)
+    (outputRelation := (Set.univ : Set (_ × Unit)))
     N
     (fun i x ↦ stage m (leftForm (zookForm (Ch := Ch) m Enc h_dim zeood ze S₀ i))
       (rightForm (zookForm (Ch := Ch) m Enc h_dim zeood ze S₀ i)) (Enc (i + 1))
       (h_dim i) (zeood i) (ze i) x)
     (fun x ↦ (toBase x).bind fun y ↦
       baseCase (Enc_C_flatₗ (Enc N)) (zookForm (Ch := Ch) m Enc h_dim zeood ze S₀ N) y)
-    (fun i ↦ inputRelation (Enc i) (leftForm (zookForm (Ch := Ch) m Enc h_dim zeood ze S₀ i))
-      (rightForm (zookForm (Ch := Ch) m Enc h_dim zeood ze S₀ i)) (δ i))
+    (fun i ↦ {p | inputRelation (Enc i) (leftForm (zookForm (Ch := Ch) m Enc h_dim zeood ze S₀ i))
+      (rightForm (zookForm (Ch := Ch) m Enc h_dim zeood ze S₀ i)) (δ i) p.1 p.2})
     (fun i ↦ stageError M (Fin w → M) (ι i) (ι (i + 1)) (Dood i) (Dze i) Ch (Set.range (Enc i))
       (ic (Set.range (Enc (i + 1))) (BHypercube (K (i + 1)))) (K i) dₛ (t i) (tood i)
       (δ i) (δ (i + 1)) (εood i) (εzero i))

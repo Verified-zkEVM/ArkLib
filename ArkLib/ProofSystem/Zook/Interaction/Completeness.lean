@@ -620,7 +620,8 @@ theorem zook_completeness [SampleableType R]
     (S₀ : ⟨M{2 ^ K 0 * ℓ 0 + 2 ^ K 0 * a 0}|(St₀))
     (oracle : StatefulOracle unifSpec
       (challengeSpec oracleRoles (zookProtocolSpec R M Ch ι Dood Dze K ℓ a r dₘ dₛ w t tood N))) :
-    (Choreo.oracleReduction (zook (Ch := Ch) N m Enc h_dim zeood ze S₀)).completeness oracle
+    (Choreo.oracleReduction
+      (zook (Ch := Ch) N m Enc h_dim zeood ze S₀)).completenessWithOracle oracle
       (exactRelation (Function.uncurry (Enc_C_flat' (k := K 0) (Enc 0))) S₀) Set.univ 0 :=
   (zook_perfectlyComplete N h_central h_d m Enc h_dim zeood ze h_central_ze S₀).completeness
     oracle

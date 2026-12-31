@@ -32,18 +32,18 @@ variable {protocol : OracleProtocolSpec} {StmtIn StmtOut : Type} {In Out : Oracl
 /-- The consequence rule of round-by-round knowledge soundness: map the input witness forwards
 and the output witness backwards. -/
 theorem rbrKnowledgeSoundnessUsing_of_imp {WitIn WitIn' WitOut WitOut' : Type}
-    {relIn : StmtIn × In.Data → WitIn → Prop} {relIn' : StmtIn × In.Data → WitIn' → Prop}
-    {relOut : OracleVerifier.Output StmtOut Out → WitOut → Prop}
-    {relOut' : OracleVerifier.Output StmtOut Out → WitOut' → Prop}
+    {relIn : Set ((StmtIn × In.Data) × WitIn)} {relIn' : Set ((StmtIn × In.Data) × WitIn')}
+    {relOut : Set (OracleVerifier.Output StmtOut Out × WitOut)}
+    {relOut' : Set (OracleVerifier.Output StmtOut Out × WitOut')}
     (fIn : StmtIn × In.Data → WitIn → WitIn') (fOut : WitOut' → WitOut)
-    (hIn : ∀ x w, relIn x w → relIn' x (fIn x w))
-    (hOut : ∀ y w, relOut' y w → relOut y (fOut w))
-    (h : V.rbrKnowledgeSoundnessUsing relIn (fun _ _ ↦ relOut) draw ε) :
-    V.rbrKnowledgeSoundnessUsing relIn' (fun _ _ ↦ relOut') draw ε := by
+    (hIn : ∀ x w, (x, w) ∈ relIn → (x, fIn x w) ∈ relIn')
+    (hOut : ∀ y w, (y, w) ∈ relOut' → (y, fOut w) ∈ relOut)
+    (h : V.rbrKnowledgeSoundnessUsing draw relIn relOut ε) :
+    V.rbrKnowledgeSoundnessUsing draw relIn' relOut' ε := by
   obtain ⟨F, hF⟩ := (V.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mp h
   refine (V.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨(F.comap id fIn (fun _ _ w ↦ fOut w)
-        (validOutput' := fun x tr (w : WitOut') ↦ V.validAcceptance x tr {out | relOut' out w})
+        (validOutput' := fun x tr (w : WitOut') ↦ V.validAcceptance x tr {out | (out, w) ∈ relOut'})
         (fun _ _ w ⟨out, hdec, hw⟩ ↦ ⟨out, hdec, hOut out w hw⟩)).weakenInput
         (fun x w ⟨v, hv, e⟩ ↦ e ▸ hIn x v hv),
       fun x ↦ (hF x).comap.weakenInput⟩

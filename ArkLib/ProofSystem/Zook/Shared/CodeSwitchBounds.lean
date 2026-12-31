@@ -169,7 +169,7 @@ theorem ood_challenge_spec [SampleableType Dood]
         ∃ G ∈ Ms, ∃ G' ∈ Ms, G ≠ G' ∧ zeood ρood ⋆ᵥ G = zeood ρood ⋆ᵥ G'))
     ((prEvent_exists_pair_le Ms (fun G G' ρood ↦ zeood ρood ⋆ᵥ G = zeood ρood ⋆ᵥ G') εood
       (fun _ _ _ h_eq ↦ h_eq.symm) fun G _ G' _ h_ne ↦ ?_).trans
-      (mul_le_mul' (ENNReal.div_le_div_right (pow_le_pow_left' h_card 2) 2) le_rfl))
+      (mul_le_mul' (ENNReal.div_le_div_right (pow_le_pow_left h_card 2) 2) le_rfl))
   refine le_trans (prEvent_mono _ _ _ fun ρood h_eq ↦ ?_) (h_ood (G - G') (sub_ne_zero.mpr h_ne))
   rw [lcMatVec_sub, h_eq, sub_self]
 

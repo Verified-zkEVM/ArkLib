@@ -137,8 +137,8 @@ theorem toSwitch_rbrKnowledgeSoundness
     (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St)) (m : Fin dₘ → M) (δ : ℝ) :
     (oracleVerifier (toSwitch (ι := ι) (w := w) (K := K) (ℓ := ℓ) (a := a) (dₘ := dₘ) (dₛ := dₛ)
       (r := r) (M := M) (St := St) (Ch := Ch))).rbrKnowledgeSoundness
-      (foldedRelation Enc_C sl slₐ m δ)
-      (fun _ _ ↦ relaxedRelation (plusEnc Enc_C) (sumcheckForm m sl slₐ) δ)
+      {p | foldedRelation Enc_C sl slₐ m δ p.1 p.2}
+      {p | relaxedRelation (plusEnc Enc_C) (sumcheckForm m sl slₐ) δ p.1 p.2}
       (fun _ ↦ 0) := by
   refine oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _ (fun _ ↦ .done)
     (fun _ _ w' ↦ flatOfPlus w') (fun _ ↦ trivial) fun x tr w' _ h_out ↦ Or.inl ?_
@@ -168,12 +168,12 @@ theorem stageSwitch_rbrKnowledgeSoundness
     (oracleVerifier (codeSwitch (ι := ι) (St := SumcheckState M St R Ch K dₘ)
       (castEncoding h_dim (Function.uncurry (Enc_C_flat' Enc_C₂))) zeood ze
       (fun x ↦ (fun i ↦ x.1 (Fin.cast h_dim.symm i), x.2)))).rbrKnowledgeSoundness
-      (relaxedRelation (plusEnc Enc_C) (sumcheckForm m sl slₐ) δ)
-      (fun _ _ ↦ inputRelation Enc_C₂
+      {p | relaxedRelation (plusEnc Enc_C) (sumcheckForm m sl slₐ) δ p.1 p.2}
+      {p | inputRelation Enc_C₂
         (leftForm (castForm h_dim.symm
           (switchForm (sumcheckForm m sl slₐ) (plusEnc Enc_C) zeood ze)))
         (rightForm (castForm h_dim.symm
-          (switchForm (sumcheckForm m sl slₐ) (plusEnc Enc_C) zeood ze))) δ')
+          (switchForm (sumcheckForm m sl slₐ) (plusEnc Enc_C) zeood ze))) δ' p.1 p.2}
       (codeSwitchError M (BHypercube K' → «Σ₂») ι ι' Dood Dze
         (ic (Set.range Enc_C₂) (BHypercube K')) t tood δ δ' εood εzero) := by
   have h_cs := codeSwitch_rbrKnowledgeSoundness (plusEnc Enc_C)
@@ -216,12 +216,12 @@ theorem stage_rbrKnowledgeSoundness
     (h_ood : IsZeroEvaderR R zeood εood)
     (h_ze : IsZeroEvaderM M ze εzero) :
     (oracleVerifier (stage m sl' slₐ' Enc_C₂ h_dim zeood ze)).rbrKnowledgeSoundness
-      (inputRelation Enc_C sl slₐ δ)
-      (fun _ _ ↦ inputRelation Enc_C₂
+      {p | inputRelation Enc_C sl slₐ δ p.1 p.2}
+      {p | inputRelation Enc_C₂
         (leftForm (castForm h_dim.symm
           (switchForm (sumcheckForm m sl slₐ) (plusEnc Enc_C) zeood ze)))
         (rightForm (castForm h_dim.symm
-          (switchForm (sumcheckForm m sl slₐ) (plusEnc Enc_C) zeood ze))) δ')
+          (switchForm (sumcheckForm m sl slₐ) (plusEnc Enc_C) zeood ze))) δ' p.1 p.2}
       (stageError M «Σ₂» ι ι' Dood Dze Ch (Set.range Enc_C)
         (ic (Set.range Enc_C₂) (BHypercube K')) K dₛ t tood δ δ' εood εzero) := by
   have h_cs := stageSwitch_rbrKnowledgeSoundness (Ch := Ch) Enc_C sl slₐ m δ δ' Enc_C₂ h_inj₂
@@ -236,16 +236,17 @@ theorem stage_rbrKnowledgeSoundness
       (W := fun _ ↦ FoldedWitness R ℓ a dₘ dₛ r)
       (p := fun _ ↦ roundProtocolSpec M Ch dₛ)
       (Wit := fun _ ↦ MidWitness R ℓ a (p dₘ dₛ) r)
-      (relOut := inputRelation Enc_C₂
+      (outputRelation := {p | inputRelation Enc_C₂
         (leftForm (castForm h_dim.symm
           (switchForm (sumcheckForm m sl slₐ) (plusEnc Enc_C) zeood ze)))
         (rightForm (castForm h_dim.symm
-          (switchForm (sumcheckForm m sl slₐ) (plusEnc Enc_C) zeood ze))) δ')
+          (switchForm (sumcheckForm m sl slₐ) (plusEnc Enc_C) zeood ze))) δ' p.1 p.2})
       K (fun j x ↦ sumcheckRound m sl' slₐ' j x)
       (fun x ↦ (foldOutput m x).bind fun y ↦ (toSwitch y).bind fun z ↦
         codeSwitch (castEncoding h_dim (Function.uncurry (Enc_C_flat' Enc_C₂))) zeood ze
           (fun x ↦ (fun i ↦ x.1 (Fin.cast h_dim.symm i), x.2)) z)
-      (midRelation Enc_C sl slₐ m δ) (fun j _ ↦ roundError M Ch (Set.range Enc_C) K dₛ δ j)
+      (fun j ↦ {p | midRelation Enc_C sl slₐ m δ j p.1 p.2})
+      (fun j _ ↦ roundError M Ch (Set.range Enc_C) K dₛ δ j)
       (fun j ↦ sumcheckRound_rbrKnowledgeSoundness Enc_C sl slₐ m δ h_central h_inj h_δ h_d sl'
         slₐ' j j.isLt)
       h_tail

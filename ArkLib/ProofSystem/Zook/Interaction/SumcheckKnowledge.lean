@@ -215,7 +215,7 @@ theorem maskRound_rbrKnowledgeSoundness
     (oracleVerifier
       (maskRound (ι := ι) («Σ» := «Σ») (St := St) (Ch := Ch) (k := K) (ℓ := ℓ) (a := a)
         (dₛ := dₛ) (r := r) m)).rbrKnowledgeSoundness
-      (inputRelation Enc_C sl slₐ δ) (fun _ _ ↦ midRelation Enc_C sl slₐ m δ 0)
+      {p | inputRelation Enc_C sl slₐ δ p.1 p.2} {p | midRelation Enc_C sl slₐ m δ 0 p.1 p.2}
       (fun _ ↦ maskError M Ch (Set.range Enc_C) K δ) := by
   refine oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
     (fun x ↦ .message fun μt ↦ .oracleChallenge
@@ -237,7 +237,7 @@ theorem foldOutput_rbrKnowledgeSoundness :
     (oracleVerifier
       (foldOutput (ι := ι) («Σ» := «Σ») (St := St) (Ch := Ch) (k := K) (ℓ := ℓ) (a := a)
         (dₛ := dₛ) (r := r) m)).rbrKnowledgeSoundness
-      (midRelation Enc_C sl slₐ m δ K) (fun _ _ ↦ foldedRelation Enc_C sl slₐ m δ)
+      {p | midRelation Enc_C sl slₐ m δ K p.1 p.2} {p | foldedRelation Enc_C sl slₐ m δ p.1 p.2}
       (fun _ ↦ 0) := by
   refine oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _ (fun _ ↦ .done)
     (fun _ _ w ↦ (⟨0, w⟩ : MidWitness R ℓ a (p dₘ dₛ) r)) (fun _ ↦ trivial)
