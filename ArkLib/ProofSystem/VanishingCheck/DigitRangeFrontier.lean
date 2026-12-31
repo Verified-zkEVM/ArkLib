@@ -152,7 +152,7 @@ def batch (F : Type) [Field F] [DecidableEq F] (n k : ℕ) :
     (t, (powerBatchGenerator F n ρ, fun _ ↦ ()), c.2)
 
 /-- A vector of child claims, a single seed, then four coefficients per round. -/
-abbrev spec (F : Type) [Field F] [DecidableEq F] (n k : ℕ) : OracleProtocolSpec :=
+abbrev transitionProtocolSpec (F : Type) [Field F] [DecidableEq F] (n k : ℕ) : OracleProtocolSpec :=
   FreeM.append (OracleProtocolSpec.message (Fin n → F) fun _ ↦ OracleProtocolSpec.done)
     fun _ ↦ FreeM.append (Batching.combineClaimsProtocolSpec F)
       fun _ ↦ (Codec.omitCoeff 0 : Codec F 4).sumcheckProtocolSpec k
@@ -162,7 +162,7 @@ The verifier compares the reported products with the incoming target before batc
 def transition (d : ℕ) (a : Fin m → F) (k : ℕ) :
     Choreo.OracleScript (F × (Fin k → F)) ((products F (m * d)).Oracle k)
       (F × (products F (m * d)).eqFactored.Stmt 0) ((products F (m * d)).eqFactored.Oracle 0)
-      (spec F (m * d) k) Unit Unit :=
+      (transitionProtocolSpec F (m * d) k) Unit Unit :=
   protocol
     input c
     run report d a k
@@ -271,7 +271,7 @@ theorem transition_perfectlyComplete (d : ℕ) (a : Fin m → F) (k : ℕ) :
 the next level costs at most `4 / |F|`. The seed uses `Nat.card` as in
 `Batching.batch_rbrKnowledgeSoundness`. The sum in `sum_error_le` uses `Fintype.card`. -/
 noncomputable def error (F : Type) [Field F] [DecidableEq F] [Fintype F] (n k : ℕ) :
-    ChallengeNode oracleRoles (spec F n k) → ℝ≥0∞ :=
+    ChallengeNode oracleRoles (transitionProtocolSpec F n k) → ℝ≥0∞ :=
   combineDraw (m := fun _ ↦ ℝ≥0∞) oracleRoles
     (OracleProtocolSpec.message (Fin n → F) fun _ ↦ OracleProtocolSpec.done)
     (fun _ ↦ FreeM.append (Batching.combineClaimsProtocolSpec F)
@@ -305,7 +305,7 @@ private theorem batch_sound [SampleableType F] (n k : ℕ) :
 
 /-- The batching seed and all subsequent round challenges admit uniform draws. -/
 instance hasUniformChallenges [SampleableType F] (n k : ℕ) :
-    Choreo.HasUniformChallenges (spec F n k) :=
+    Choreo.HasUniformChallenges (transitionProtocolSpec F n k) :=
   @Choreo.HasUniformChallenges.append _ _ inferInstance fun _ ↦
     @Choreo.HasUniformChallenges.append _ _ inferInstance fun _ ↦ inferInstance
 
@@ -324,14 +324,14 @@ theorem transition_rbrKnowledgeSoundness (d : ℕ) (a : Fin m → F) (k : ℕ) :
     (batch_sound (m * d) k)
     ((products F (m * d)).eqFactored.sumcheckWith_rbrKnowledgeSoundness (.omitCoeff 0) k)
   rw [Choreo.rbrKnowledgeSoundness_iff_uniformDraw]
-  unfold spec
+  unfold transitionProtocolSpec
   rw [Choreo.uniformDraw_append, Choreo.uniformDraw_append]
   exact Choreo.rbrKnowledgeSoundnessUsing_bind (report d a k) _ (report_sound d a k) h
 
 omit [SampleableType F] in
 /-- The verifier samples one batching seed and then `k` round challenges. -/
-theorem sum_error_le (n k : ℕ) (path : Path (spec F n k)) :
-    ∑ c ∈ challengeNodesOn oracleRoles (spec F n k) path, error F n k c ≤
+theorem sum_error_le (n k : ℕ) (path : Path (transitionProtocolSpec F n k)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (transitionProtocolSpec F n k) path, error F n k c ≤
       ((n - 1 + k * 4 : ℕ) : ℝ≥0∞) / Fintype.card F := by
   rw [Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat, ENNReal.add_div, error,
     sum_challengeNodesOn_combineDraw, Finset.sum_const_zero, zero_add,
@@ -370,16 +370,17 @@ open Probability ProbabilityTheory
 this bounds the chance of a true accepted output over just the new draws. -/
 theorem pr_transition_valid_le (d : ℕ) (a : Fin m → F) (target : F) (r : Fin k → F)
     (o : ((products F (m * d)).Oracle k).Data) (h : ((target, r), o) ∉ language d a k)
-    {P : OracleTranscript (spec F (m * d) k) → Type}
+    {P : OracleTranscript (transitionProtocolSpec F (m * d) k) → Type}
     (prover : OracleProverStrategy unifSpec _ P) :
     let V := Choreo.oracleVerifier (transition d a k)
-    let oracle := StatefulOracle.fresh (challengeSpec oracleRoles (spec F (m * d) k))
+    let oracle := StatefulOracle.fresh (challengeSpec oracleRoles
+      (transitionProtocolSpec F (m * d) k))
     Pr{let ⟨_, _, decision⟩ ← oracle.experiment (V.run (target, r) o prover)}[
       ∃ out, decision = some out ∧ out ∈ (products F (m * d)).eqFactored.language 0] ≤
       ((m * d - 1 + k * 4 : ℕ) : ℝ≥0∞) / Fintype.card F := by
   intro V oracle
   let S := (products F (m * d)).eqFactored
-  let : MeasurableSpace (Outcome oracleRoles (spec F (m * d) k) P
+  let : MeasurableSpace (Outcome oracleRoles (transitionProtocolSpec F (m * d) k) P
       (OracleVerifier.Output (F × S.Stmt 0) (S.Oracle 0))) := ⊤
   rw [prEvent_eq_evalDist_of_discrete]
   exact (V.nonAdaptiveSoundness_iff oracle _ _ _).mp

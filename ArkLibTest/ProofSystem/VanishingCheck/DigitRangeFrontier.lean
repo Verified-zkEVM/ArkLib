@@ -30,6 +30,10 @@ The first transition uses seed `2` and challenge `5`. Its target and weights fee
 the second transition at seed `7` and challenge `8`. Resetting the weights to ones
 breaks the product check.
 
+For a table over `ZMod q` embedded in a challenge field, the base-64 examples
+characterize both transitions on arbitrary transcripts. The first identifies the weights
+for the next level. The second uses the interpolant of the paired table.
+
 Parts of this file were produced with OpenAI Codex.
 -/
 
@@ -90,7 +94,7 @@ private def message (ρ : F) : Fin 4 → F :=
     List.ofFn msg == List.ofFn (message ρ)
 
 private def runStep (target : F) (v : Fin 2 → F) (ρ x : F) : Bool × F :=
-  let tr : OracleTranscript (spec F 2 1) := ⟨v, ρ, message ρ, x, ⟨⟩⟩
+  let tr : OracleTranscript (transitionProtocolSpec F 2 1) := ⟨v, ρ, message ρ, x, ⟨⟩⟩
   let out := (transition 2 ![(1 : F)] 1 (target, ![3])).eval leaves tr
   (out.1.all (·.holds), out.2.1.1)
 
@@ -111,7 +115,7 @@ private def runStep (target : F) (v : Fin 2 → F) (ρ x : F) : Bool × F :=
 
 private def forgedOutput (ρ x : F) : Bool :=
   let msg := ![12 + 5 * ρ, 4 + 10 * ρ, 12 + 10 * ρ, 4 + 10 * ρ]
-  let tr : OracleTranscript (spec F 2 1) := ⟨![11, 2], ρ, msg, x, ⟨⟩⟩
+  let tr : OracleTranscript (transitionProtocolSpec F 2 1) := ⟨![11, 2], ρ, msg, x, ⟨⟩⟩
   let out := (transition 2 ![(1 : F)] 1 (5, ![3])).eval leaves tr
   let s := 6 + 7 * x
   let left := s * (s - 2) * (s - 6) * (s - 12)
@@ -130,7 +134,7 @@ private def constants (i : Fin 8) (j : Fin 4) : Input F 1 0 :=
   ⟨CMvPolynomial.MLE table, CMvPolynomial.degreeOf_MLE_le table⟩
 
 private def acceptsAt (v : Fin 8 → F) (target ρ : F) : Bool :=
-  let tr : OracleTranscript (spec F 8 0) := ⟨v, ρ, ⟨⟩⟩
+  let tr : OracleTranscript (transitionProtocolSpec F 8 0) := ⟨v, ρ, ⟨⟩⟩
   let out := (transition 4 ![(1 : F), 2] 0 (target, Fin.elim0)).eval constants tr
   out.1.all (·.holds) &&
     out.2.1.1 == ∑ i : Fin 8, ρ ^ i.val * ((i.val : F) + 1)
@@ -154,7 +158,7 @@ private def honestStep {m d : ℕ} (a : Fin m → E) (target r ρ x : E)
   let st := ((b, fun _ : Fin (m * d) ↦ ()), ![r])
   let h := (products E (m * d)).eqFactored.honestMessage st o
   let msg := (Codec.omitCoeff 0 : Codec E 4).encode h
-  let tr : OracleTranscript (spec E (m * d) 1) := ⟨values ![r] o, ρ, msg, x, ⟨⟩⟩
+  let tr : OracleTranscript (transitionProtocolSpec E (m * d) 1) := ⟨values ![r] o, ρ, msg, x, ⟨⟩⟩
   let out := (transition d a 1 (target, ![r])).eval o tr
   (out.1.all (·.holds), out.2.1.1, out.2.1.2.1.1)
 
@@ -194,20 +198,51 @@ example (tr : OracleTranscript ((Codec.omitCoeff 0 : Codec F 2).sumcheckProtocol
   have hin := (validAcceptance_stage_iff_mem 2 ![(1 : F)] .leaf w (fun _ ↦ 0) ![7] 0 tr).mp h
   exact transition_perfectlyComplete 2 ![(1 : F)] 1 (next, leaves) () hin
 
-example (v : Fin 2 → E) (ρ : E)
-    (tr : OracleTranscript ((Codec.omitCoeff 0 : Codec E 4).sumcheckProtocolSpec 1)) :
+section ExtensionField
+
+variable {q k : ℕ} [Fact (Nat.Prime q)] {K : Type} [Field K] [DecidableEq K]
+    (φ : ZMod q →+* K) (table : (Fin k → Fin 2) → ZMod q)
+
+example (target : K) (r : Fin k → K) (v : Fin 2 → K) (ρ : K)
+    (tr : OracleTranscript ((Codec.omitCoeff 0 : Codec K 4).sumcheckProtocolSpec k)) :
     let mid := childStarts 2 Base.b64.rootChild (fun _ : Fin 1 ↦ 0)
     let last := childStarts 4 (.quaternary .leaf) mid
-    let S := (products E 2).eqFactored
+    let S := (products K 2).eqFactored
     let b := fun i : Fin 2 ↦ ρ ^ i.val
-    let c := (b ⬝ᵥ v, (b, fun _ : Fin 2 ↦ ()), (![3] : Fin 1 → E))
-    let full := S.decodeTranscript (.omitCoeff 0) 1 c tr
-    (Choreo.oracleVerifier (transition 2 ![(1 : E)] 1)).validAcceptance
-        ((15, ![3]), childOracles 4 (.quaternary .leaf) digits mid) ⟨v, ρ, tr⟩ (S.language 0) →
-      ((sumcheckTarget E 4 1 c.1 full, sumcheckChallenges E 4 1 full),
-        childOracles 4 .leaf digits last) ∈ language 4 b 1 := by
-  intro mid last S b c full h
-  exact ((validAcceptance_transition_iff_mem 2 ![(1 : E)] 15 ![3] .leaf digits mid v ρ tr).mp h).2
+    let c := (b ⬝ᵥ v, (b, fun _ : Fin 2 ↦ ()), r)
+    let full := S.decodeTranscript (.omitCoeff 0) k c tr
+    (Choreo.oracleVerifier (transition 2 ![(1 : K)] k)).validAcceptance
+        ((target, r), childOracles 4 (.quaternary .leaf) (φ ∘ table) mid)
+        ⟨v, ρ, tr⟩ (S.language 0) ↔
+      combine 2 ![(1 : K)] v = target ∧
+      ((sumcheckTarget K 4 k c.1 full, sumcheckChallenges K 4 k full),
+        childOracles 4 .leaf (φ ∘ table) last) ∈ language 4 b k := by
+  intro mid last S b c full
+  exact validAcceptance_transition_iff_mem 2 ![(1 : K)] target r .leaf (φ ∘ table) mid v ρ tr
+
+example (target : K) (r : Fin k → K) (prev : K) (v : Fin 8 → K) (ρ : K)
+    (tr : OracleTranscript ((Codec.omitCoeff 0 : Codec K 4).sumcheckProtocolSpec k)) :
+    let mid := childStarts 2 Base.b64.rootChild (fun _ : Fin 1 ↦ 0)
+    let last := childStarts 4 (.quaternary .leaf) mid
+    let a := CoreDefinitions.powerBatchGenerator K 2 prev
+    let S := (products K 8).eqFactored
+    let b := CoreDefinitions.powerBatchGenerator K 8 ρ
+    let c := (b ⬝ᵥ v, (b, fun _ : Fin 8 ↦ ()), r)
+    let full := S.decodeTranscript (.omitCoeff 0) k c tr
+    let u := sumcheckChallenges K 4 k full
+    let s := (CMvPolynomial.MLE (paired ∘ (φ ∘ table))).eval u
+    (Choreo.oracleVerifier (transition 4 a k)).validAcceptance
+        ((target, r), childOracles 4 .leaf (φ ∘ table) last) ⟨v, ρ, tr⟩ (S.language 0) ↔
+      combine 4 a v = target ∧
+      ∑ i, b i * ∏ j : Fin 4, (s - paired ((last i + j.val : ℕ) : K)) =
+        sumcheckTarget K 4 k c.1 full := by
+  intro mid last a S b c full u s
+  refine (validAcceptance_transition_iff 4 a target r
+    (childOracles 4 .leaf (φ ∘ table) last) v ρ tr).trans ?_
+  simp only [childOracles, eval_MLE_leaf, Tree.width, Nat.mul_one]
+  rfl
+
+end ExtensionField
 
 example :
     (Choreo.oracleVerifier (transition 1 ![(1 : F)] 0)).rbrKnowledgeSoundness
@@ -215,16 +250,17 @@ example :
       (Frontier.error F 1 0) :=
   transition_rbrKnowledgeSoundness 1 ![(1 : F)] 0
 
-example (path : PFunctor.FreeM.Path (spec F 1 0)) :
-    ∑ c ∈ challengeNodesOn oracleRoles (spec F 1 0) path, Frontier.error F 1 0 c ≤ 0 := by
+example (path : PFunctor.FreeM.Path (transitionProtocolSpec F 1 0)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (transitionProtocolSpec F 1 0) path,
+      Frontier.error F 1 0 c ≤ 0 := by
   simpa using sum_error_le (F := F) 1 0 path
 
 private def zeros : Fin 2 → Fin 4 → Input F 1 1 := fun _ _ ↦ ⟨0, by decide +kernel⟩
 
-example {P : OracleTranscript (spec F 2 1) → Type}
+example {P : OracleTranscript (transitionProtocolSpec F 2 1) → Type}
     (prover : OracleProverStrategy unifSpec _ P) :
     let V := Choreo.oracleVerifier (transition 2 ![(1 : F)] 1)
-    let oracle := StatefulOracle.fresh (challengeSpec oracleRoles (spec F 2 1))
+    let oracle := StatefulOracle.fresh (challengeSpec oracleRoles (transitionProtocolSpec F 2 1))
     Pr{let ⟨_, _, decision⟩ ← oracle.experiment (V.run (1, ![3]) zeros prover)}[
       ∃ out, decision = some out ∧ out ∈ (products F 2).eqFactored.language 0] ≤
       (5 : ℝ≥0∞) / 17 := by
