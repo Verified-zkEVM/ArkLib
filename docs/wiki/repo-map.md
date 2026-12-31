@@ -59,6 +59,9 @@ home_page/            site assets and assembled website root
   `RBRSoundnessTree`), their knowledge counterparts (`KnowledgeTree.lean`, `RBRKnowledgeTree` and
   `RBRKnowledgeCert`), backward extraction and local bounds (`Extraction.lean`), and measured
   extraction.
+  `Security/ExtractorAccess.lean` charges a fixed program for requests about its inputs.
+  `Security/UniformKnowledgeSoundness.lean` uses this program for both plain and oracle
+  extractors and proves when the resulting contract implies the measured one.
   `StateRestoration/` holds the state-restoration game on protocol specs (`Game.lean`, whose
   docstring is the folder overview), its soundness and knowledge-soundness notions
   (`Notions.lean`) and the theorems that round-by-round soundness and knowledge soundness imply
