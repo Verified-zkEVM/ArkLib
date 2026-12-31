@@ -10,7 +10,7 @@ public import ArkLib.ProofSystem.Zook.MaskSumcheck
 
 /-! # ZOOK: the sumcheck transcript of the mask polynomial
 
-Lemma 6.2 of [CFW26], item 2, for the mask polynomial `U_{σ,m}` of Definition 6.1 with masking
+Lemma 6.2 of [CFW26] for the mask polynomial `U_{σ,m}` of Definition 6.1 with masking
 degree `dₛ = d + 2`.
 
 Fixing the first variable of `ŝ` to `x` gives the polynomial `ŝ` of the mask `maskFix σ x`
@@ -20,18 +20,15 @@ Fixing the first variable of `ŝ` to `x` gives the polynomial `ŝ` of the mask `
 
 ## Main statements
 
-* `sum_maskPolyAt`, `eval_maskRoundPoly_maskCols`: the total and the round polynomials computed
-  from the columns are the sums of the mask polynomial over the hypercube.
-* `exists_mask_of_consistent`: if `m` generates `M`, every consistent transcript is the transcript
-  of some mask.
+* `sum_maskPolyAt`: the total computed from the columns is the sum of the mask polynomial over the
+  hypercube.
 
 ## Correspondence with [CFW26]
 
 * `foldRows_s_b`: Lemma 6.2, item 1, for one fold. After `k` folds the table has the single entry
   `∑ᵢ σᵢ · γᵢ₊₁ ⋯ γₖ` of the lemma.
 * `U_eq_maskPolyAt`: Definition 6.1.
-* `sum_maskPolyAt`, `eval_maskRoundPoly_maskCols`: Lemma 6.2.
-* `exists_mask_of_consistent`: Lemma 6.2, item 2.
+* `sum_maskPolyAt`: Lemma 6.2.
 
 ## References
 
@@ -96,11 +93,6 @@ theorem foldRows_s_b (σ : Mask R (k + 1) dₘ dₛ) (x : R) (h_x : ∀ y, Commu
 def maskCols (m : Fin dₘ → M) (σ : Mask R k dₘ (d + 2)) : Fin (d + 1) → Fin (k + 1) → M :=
   fun e i ↦ ∑ u, m u <• σ i (finProdFinEquiv (u, e))
 
-theorem maskCols_add (m : Fin dₘ → M) (σ σ' : Mask R k dₘ (d + 2)) :
-    maskCols m (σ + σ') = maskCols m σ + maskCols m σ' := by
-  funext e i
-  simp [maskCols, add_smul, Finset.sum_add_distrib]
-
 theorem maskCols_maskFix (m : Fin dₘ → M) (σ : Mask R (k + 1) dₘ (d + 2)) (x : R) :
     maskCols m (maskFix σ x) = fixCols (maskCols m σ) x := by
   funext e i
@@ -108,16 +100,6 @@ theorem maskCols_maskFix (m : Fin dₘ → M) (σ : Mask R (k + 1) dₘ (d + 2))
   · simp [maskCols, maskFix, fixCols, h_i, Fin.tail, add_smul, Finset.sum_add_distrib,
       Finset.smul_sum, smul_smul]
   · simp [maskCols, maskFix, fixCols, h_i, Fin.tail]
-
-/-- If `m` generates `M`, every family of columns is the family of columns of a mask. -/
-theorem maskCols_surjective {m : Fin dₘ → M}
-    (h_m : ∀ θ : M, ∃ c : Fin dₘ → R, ∑ u, m u <• c u = θ) :
-    Function.Surjective (maskCols (R := R) (k := k) (d := d) m) := by
-  intro A
-  choose c h_c using fun (e : Fin (d + 1)) (i : Fin (k + 1)) ↦ h_m (A e i)
-  refine ⟨fun i ue ↦ c (finProdFinEquiv.symm ue).2 i (finProdFinEquiv.symm ue).1, ?_⟩
-  funext e i
-  simp [maskCols, h_c]
 
 /-- The mask polynomial after a prefix of its variables is fixed. The weight `g e` is the sum of
 the `(e + 1)`-th powers of the prefix, and `X` holds the other variables. -/
@@ -172,29 +154,6 @@ theorem sum_maskPolyAt (m : Fin dₘ → M) : ∀ (k : ℕ) (σ : Mask R k dₘ 
     simp only [Fin.consEquiv, Equiv.coe_fn_mk, coe_cons, maskPolyAt_cons, sum_maskPolyAt m k,
       maskCols_maskFix, Fin.val_zero, Nat.cast_zero, Fin.val_one, Nat.cast_one]
     exact (maskTotal_succ _ _).symm
-
-/-- **The round polynomial of the mask polynomial**: at a central `x`, the round polynomial computed
-from the columns is the sum of the mask polynomial over the hypercube, with its first variable fixed
-to `x`. -/
-theorem eval_maskRoundPoly_maskCols (m : Fin dₘ → M) (σ : Mask R (k + 1) dₘ (d + 2))
-    (g : Fin d → R) (x : R) (h_x : ∀ y, Commute x y) :
-    UniPoly.eval (maskRoundPoly k (maskCols m σ) g) x =
-      ∑ b : BHypercube k, maskPolyAt σ m g (Fin.cons x (b : Fin k → R) : Fin (k + 1) → R) := by
-  rw [eval_maskRoundPoly _ _ _ h_x, ← maskCols_maskFix, ← sum_maskPolyAt]
-  exact Finset.sum_congr rfl fun b _ ↦ (maskPolyAt_cons σ m g x _).symm
-
-/-- **Every consistent transcript is the transcript of a mask.** If `m` generates `M` and the
-challenges are central, the map from masks to sumcheck transcripts of the mask polynomial is onto
-the consistent transcripts. -/
-theorem exists_mask_of_consistent {m : Fin dₘ → M}
-    (h_m : ∀ θ : M, ∃ c : Fin dₘ → R, ∑ u, m u <• c u = θ) (g : Fin d → R) (γ : Fin k → R)
-    (h_γ : ∀ i y, Commute (γ i) y) (μ : M) (h : Fin k → UniPoly M (d + 2))
-    (h_cons : Consistent k γ μ h) :
-    ∃ σ : Mask R k dₘ (d + 2),
-      maskTotal k (maskCols m σ) g = μ ∧ maskRounds k (maskCols m σ) g γ = h := by
-  obtain ⟨A, h_A⟩ := exists_maskRounds_eq k g γ h_γ μ h h_cons
-  obtain ⟨σ, rfl⟩ := maskCols_surjective (k := k) (d := d) h_m A
-  exact ⟨σ, h_A⟩
 
 end Zook
 
