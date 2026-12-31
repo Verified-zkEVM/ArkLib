@@ -93,7 +93,7 @@ omit [NeZero q] [IsCyclotomic Φ] [DecidableEq F] in
 theorem honestComputeG_fst_eval {TCom : Type} (hb : 0 < b) (φF : ZMod q →+* F)
     (i : ℕ) (hi : i < M + 1)
     (stmt : NestedRoundStatement Φ TCom F n μ (M + 1) m₁ i) (w : LiftedWitness Φ μ n) (T : F) :
-    (honestComputeG Φ m₁ b hb φF i hi stmt w).1.1.eval T
+    (honestComputeG Φ m₁ b hb φF i hi stmt w).1.val.eval T
       = hypercubeSum (M + 1) (sumcheckPolyZero Φ (M + 1) φF b stmt.zc.τ₀ w) (i + 1)
           (Fin.snoc stmt.challenges T) :=
   computableRoundPoly_eval _ _ _ T
@@ -103,7 +103,7 @@ omit [NeZero q] [IsCyclotomic Φ] [DecidableEq F] in
 theorem honestComputeG_snd_eval {TCom : Type} (hb : 0 < b) (φF : ZMod q →+* F)
     (i : ℕ) (hi : i < M + 1)
     (stmt : NestedRoundStatement Φ TCom F n μ (M + 1) m₁ i) (w : LiftedWitness Φ μ n) (T : F) :
-    (honestComputeG Φ m₁ b hb φF i hi stmt w).2.1.eval T
+    (honestComputeG Φ m₁ b hb φF i hi stmt w).2.val.eval T
       = hypercubeSum (M + 1)
           (sumcheckPolyAlpha Φ (M + 1) m₁ φF b stmt.zc.rlin stmt.zc.α stmt.zc.τα w) (i + 1)
           (Fin.snoc stmt.challenges T) :=

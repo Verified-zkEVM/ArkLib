@@ -148,7 +148,7 @@ theorem le_scalarMcaError_of_addSubgroup {F : Type*} [Field F] [DecidableEq F] [
   classical
   have hbij : Function.Bijective fun i : ι ↦ (⟨domain i, (hV _).2 ⟨i, rfl⟩⟩ : V) :=
     ⟨fun i j h ↦ domain.injective (congrArg Subtype.val h), fun x ↦ by
-      obtain ⟨i, hi⟩ := (hV x).1 x.2
+      obtain ⟨i, hi⟩ := (hV x).1 x.property
       exact ⟨i, Subtype.ext hi⟩⟩
   have hpow : ∃ k, Fintype.card ι = 2 ^ k := by
     let : Module (ZMod 2) V := AddCommGroup.zmodModule (n := 2)
@@ -180,7 +180,7 @@ theorem le_scalarMcaError_of_addSubgroup {F : Type*} [Field F] [DecidableEq F] [
   choose crd hcrd using hpt
   have hcrd_bij : Function.Bijective crd := by
     refine ⟨fun i j h ↦ domain.injective (by rw [← hcrd, ← hcrd, h]), fun x ↦ ?_⟩
-    obtain ⟨i, hi⟩ := (hV (ψ x)).1 (e.symm x).2
+    obtain ⟨i, hi⟩ := (hV (ψ x)).1 (e.symm x).property
     exact ⟨i, hψinj (by rw [hcrd, hi])⟩
   have hcount : ∀ (p : BinarySpace m → Prop) [DecidablePred p],
       #{i | p (crd i)} = #{x | p x} := fun p _ ↦

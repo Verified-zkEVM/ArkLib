@@ -141,7 +141,7 @@ theorem card_le_of_curve_roots (E : Finset F) (m : ℕ) (x : Fin (m + 1) → A)
   have hdeg : p.natDegree ≤ m := by
     apply Polynomial.natDegree_sum_le_of_forall_le
     intro j _
-    exact (Polynomial.natDegree_C_mul_X_pow_le _ _).trans (Nat.lt_succ_iff.mp j.2)
+    exact (Polynomial.natDegree_C_mul_X_pow_le _ _).trans (Nat.lt_succ_iff.mp j.isLt)
   have heval : ∀ γ ∈ E, p.eval γ = 0 := by
     intro γ hγ
     have h := congrArg φ (hroot γ hγ)
@@ -248,7 +248,7 @@ private structure CurveMCABadWitness (C : ModuleCode ι F A) (δ : ℝ≥0) (ℓ
   cols : Finset ι
   card_bound : Fintype.card ι - Nat.floor (δ * Fintype.card ι) ≤ cols.card
   codeword : C
-  fold_agree : ∀ i ∈ cols, ∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • u j i = codeword.1 i
+  fold_agree : ∀ i ∈ cols, ∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • u j i = codeword.val i
   row_not_projected : ∃ j : Fin (ℓ + 1),
     LinearCode.projectedWord (u j) cols ∉ LinearCode.projectedCodeSubmod C cols
 
@@ -288,25 +288,25 @@ private theorem curve_bad_witness_exists_collision_mismatch
     (w : CurveMCABadWitness C δ ℓ γ u) (c : Fin (ℓ + 1) → C)
     (halign : w.codeword = ∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • c j) :
     ∃ i ∈ w.cols,
-      ∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • u j i = ∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • (c j).1 i ∧
-      ∃ j, u j i ≠ (c j).1 i := by
+      ∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • u j i = ∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • (c j).val i ∧
+      ∃ j, u j i ≠ (c j).val i := by
   classical
-  have hmismatch : ∃ i ∈ w.cols, ∃ j, u j i ≠ (c j).1 i := by
+  have hmismatch : ∃ i ∈ w.cols, ∃ j, u j i ≠ (c j).val i := by
     by_contra hnone
     push Not at hnone
     obtain ⟨j, hj⟩ := w.row_not_projected
     apply hj
     rw [LinearCode.mem_projectedCodeSubmod_iff]
-    refine ⟨(c j).1, (c j).2, ?_⟩
+    refine ⟨(c j).val, (c j).property, ?_⟩
     funext i
     simp only [LinearCode.projectedWord, Set.domRestrict_apply]
     exact hnone i i.property j
   obtain ⟨i, hi, hm⟩ := hmismatch
   refine ⟨i, hi, ?_, hm⟩
   calc
-    ∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • u j i = w.codeword.1 i := w.fold_agree i hi
-    _ = (∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • c j : C).1 i := congrArg (fun c : C => c.1 i) halign
-    _ = ∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • (c j).1 i := by
+    ∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • u j i = w.codeword.val i := w.fold_agree i hi
+    _ = (∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • c j : C).val i := congrArg (fun c : C => c.val i) halign
+    _ = ∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • (c j).val i := by
       simp only [Submodule.coe_sum, Submodule.coe_smul, Finset.sum_apply, Pi.smul_apply]
 
 /-! ### Curve decodability in cardinality form -/
@@ -318,25 +318,25 @@ private theorem curve_decodable_cardinality_form
     (hcd : IsCurveDecodable (F := F) ℓ ((C : Set (ι → A))) δ a b)
     (f : Fin (ℓ + 1) → ι → A) (U : F → C)
     (B : Finset F)
-    (hBclose : ∀ γ ∈ B, δᵣ(∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • f j, (U γ).1) ≤ δ)
+    (hBclose : ∀ γ ∈ B, δᵣ(∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • f j, (U γ).val) ≤ δ)
     (haB : a ≤ B.card) :
     ∃ c : Fin (ℓ + 1) → C, ∃ E : Finset F,
       b ≤ E.card ∧
       ∀ γ ∈ E,
-        δᵣ(∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • f j, (U γ).1) ≤ δ ∧
-          (U γ).1 = ∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • (c j).1 := by
+        δᵣ(∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • f j, (U γ).val) ≤ δ ∧
+          (U γ).val = ∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • (c j).val := by
   classical
   have hprem : (a : ENNReal) / (Fintype.card F : ENNReal) ≤
-      Pr{let γ ← $ᵗ F}[δᵣ(∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • f j, (U γ).1) ≤ δ] := by
+      Pr{let γ ← $ᵗ F}[δᵣ(∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • f j, (U γ).val) ≤ δ] := by
     rw [SampleableType.prEvent_uniformSample]
     apply ENNReal.div_le_div_right
     exact_mod_cast (haB.trans (Finset.card_le_card (fun γ hγ =>
       Finset.mem_filter.mpr ⟨Finset.mem_univ _, hBclose γ hγ⟩)))
   obtain ⟨c, hc, hout⟩ :=
-    hcd f (fun γ => (U γ).1) (fun γ => (U γ).2) hprem
+    hcd f (fun γ => (U γ).val) (fun γ => (U γ).property) hprem
   let E := Finset.univ.filter fun γ : F =>
-    δᵣ(∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • f j, (U γ).1) ≤ δ ∧
-      (U γ).1 = ∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • c j
+    δᵣ(∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • f j, (U γ).val) ≤ δ ∧
+      (U γ).val = ∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • c j
   have hout' : (b : ENNReal) / (Fintype.card F : ENNReal) ≤
       (E.card : ENNReal) / (Fintype.card F : ENNReal) := by
     rw [SampleableType.prEvent_uniformSample] at hout
@@ -388,16 +388,16 @@ private theorem exists_relHammingDist_gt_of_isCurveDecodable (C : ModuleCode ι 
       exact hall _ (C.smul_mem _ hvC))
     (by simpa using haq)
   have hroot : ∀ γ ∈ E, ∑ j : Fin (ℓ + 1 + 1), γ ^ (j : ℕ) •
-      (Fin.snoc (α := fun _ => ι → A) (fun j : Fin (ℓ + 1) => -(c j).1) v j) = 0 := by
+      (Fin.snoc (α := fun _ => ι → A) (fun j : Fin (ℓ + 1) => -(c j).val) v j) = 0 := by
     intro γ hγ
     obtain ⟨-, hγeq⟩ := hEc γ hγ
-    have hγeq' : γ ^ (ℓ + 1) • v = ∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • (c j).1 := hγeq
+    have hγeq' : γ ^ (ℓ + 1) • v = ∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • (c j).val := hγeq
     rw [Fin.sum_univ_castSucc]
     simp only [Fin.snoc_castSucc, Fin.snoc_last, Fin.val_castSucc, Fin.val_last, smul_neg,
       Finset.sum_neg_distrib]
     rw [hγeq', neg_add_cancel]
   have hroots := card_le_of_curve_roots (A := ι → A) E (ℓ + 1)
-    (Fin.snoc (α := fun _ => ι → A) (fun j : Fin (ℓ + 1) => -(c j).1) v)
+    (Fin.snoc (α := fun _ => ι → A) (fun j : Fin (ℓ + 1) => -(c j).val) v)
     ⟨Fin.last _, by rw [Fin.snoc_last]; exact hv0⟩ hroot
   omega
 
@@ -411,12 +411,12 @@ private theorem exists_far_codeword
     (hbe : ℓ * (Nat.floor (δ * Fintype.card ι) + 1) + 1 ≤ b)
     (hcd : IsCurveDecodable (F := F) ℓ ((C : Set (ι → A))) δ a b)
     (haq : a ≤ Fintype.card F) (y : ι → A) :
-    ∃ d : C, ¬ δᵣ(y, d.1) ≤ δ := by
+    ∃ d : C, ¬ δᵣ(y, d.val) ≤ δ := by
   by_cases he0 : Nat.floor (δ * Fintype.card ι) = 0
   · obtain ⟨d₀, hd₀⟩ := exists_ne (0 : C)
     by_contra hall
     push Not at hall
-    have heq : ∀ d : C, y = d.1 := by
+    have heq : ∀ d : C, y = d.val := by
       intro d
       have h := hall d
       rw [Code.pairRelDist_le_iff_pairDist_le, he0, Nat.le_zero, hammingDist_eq_zero] at h
@@ -440,13 +440,13 @@ private theorem curve_nontrivial_bad_set_card_le_a
     (hbe : ℓ * (Nat.floor (δ * Fintype.card ι) + 1) + 1 ≤ b)
     (hcd : IsCurveDecodable (F := F) ℓ ((C : Set (ι → A))) δ a b)
     (u : Fin (ℓ + 1) → ι → A) (B : Finset F)
-    (w : ∀ γ : {γ : F // γ ∈ B}, CurveMCABadWitness C δ ℓ γ.1 u) :
+    (w : ∀ γ : {γ : F // γ ∈ B}, CurveMCABadWitness C δ ℓ γ.val u) :
     B.card ≤ a := by
   classical
   by_contra hle
   have haB : a < B.card := Nat.lt_of_not_ge hle
   have haq : a ≤ Fintype.card F := haB.le.trans (Finset.card_le_univ B)
-  have hfar : ∀ y : ι → A, ∃ d : C, ¬ δᵣ(y, d.1) ≤ δ :=
+  have hfar : ∀ y : ι → A, ∃ d : C, ¬ δᵣ(y, d.val) ≤ δ :=
     exists_far_codeword C δ ℓ hℓ a b hbe hcd haq
   let U : F → C := fun γ =>
     if hγ : γ ∈ B then (w ⟨γ, hγ⟩).codeword
@@ -454,7 +454,7 @@ private theorem curve_nontrivial_bad_set_card_le_a
   have hUbad : ∀ γ (hγ : γ ∈ B), U γ = (w ⟨γ, hγ⟩).codeword := by
     intro γ hγ
     simp only [U, hγ, ↓reduceDIte]
-  have hUclose : ∀ γ ∈ B, δᵣ(∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • u j, (U γ).1) ≤ δ := by
+  have hUclose : ∀ γ ∈ B, δᵣ(∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • u j, (U γ).val) ≤ δ := by
     intro γ hγ
     rw [hUbad γ hγ, Code.relCloseToWord_iff_exists_agreementCols]
     refine ⟨(w ⟨γ, hγ⟩).cols, (w ⟨γ, hγ⟩).card_bound, ?_⟩
@@ -466,7 +466,7 @@ private theorem curve_nontrivial_bad_set_card_le_a
     · intro hne hi
       rw [curve_apply] at hne
       exact hne ((w ⟨γ, hγ⟩).fold_agree i hi)
-  have hUfar : ∀ γ, γ ∉ B → ¬ δᵣ(∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • u j, (U γ).1) ≤ δ := by
+  have hUfar : ∀ γ, γ ∉ B → ¬ δᵣ(∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • u j, (U γ).val) ≤ δ := by
     intro γ hγ
     have hU : U γ = Classical.choose (hfar (∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • u j)) := by
       simp only [U, hγ, ↓reduceDIte]
@@ -475,7 +475,7 @@ private theorem curve_nontrivial_bad_set_card_le_a
   obtain ⟨c, E, hEcard, hE⟩ :=
     curve_decodable_cardinality_form C δ ℓ a b hcd u U B hUclose haB.le
   let G : F → Finset ι := fun γ ↦ Finset.univ.filter fun i : ι ↦
-    ∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • u j i = ∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • (c j).1 i
+    ∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • u j i = ∑ j : Fin (ℓ + 1), γ ^ (j : ℕ) • (c j).val i
   have hG : ∀ γ ∈ E, Fintype.card ι - Nat.floor (δ * Fintype.card ι) ≤ (G γ).card := by
     intro γ hγ
     have hdata := hE γ hγ
@@ -487,7 +487,7 @@ private theorem curve_nontrivial_bad_set_card_le_a
     have hi := (hSagree i).1 hiS
     rw [hdata.2, curve_apply, curve_apply] at hi
     exact hi
-  have hmis : ∀ γ ∈ E, ∃ i ∈ G γ, ∃ j, u j i ≠ (c j).1 i := by
+  have hmis : ∀ γ ∈ E, ∃ i ∈ G γ, ∃ j, u j i ≠ (c j).val i := by
     intro γ hγ
     have hdata := hE γ hγ
     have hγB : γ ∈ B := by
@@ -500,7 +500,7 @@ private theorem curve_nontrivial_bad_set_card_le_a
     obtain ⟨i, _hi, hroot, hm⟩ := curve_bad_witness_exists_collision_mismatch C δ ℓ γ u
       (w ⟨γ, hγB⟩) c ((hUbad γ hγB).symm.trans halign)
     exact ⟨i, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hroot⟩, hm⟩
-  have hcount := card_le_mul_add_one_of_curve_mismatch ℓ E u (fun j => (c j).1)
+  have hcount := card_le_mul_add_one_of_curve_mismatch ℓ E u (fun j => (c j).val)
     (Nat.floor (δ * Fintype.card ι)) G hG
     (fun γ _ i hi ↦ (Finset.mem_filter.mp hi).2) hmis
   omega
@@ -607,20 +607,20 @@ private theorem exists_curve_zero_set_eq (ℓ : ℕ) (hℓ : 0 < ℓ) (e : ℕ)
     obtain ⟨t, -, hβt⟩ := Finset.mem_map.mp hβ
     have htlt : (t : ℕ) / ℓ < Q.card := by
       rw [hQcard, Nat.div_lt_iff_lt_mul hℓ]
-      calc (t : ℕ) < ℓ * (e + 1) := lt_of_lt_of_le t.2 hs
+      calc (t : ℕ) < ℓ * (e + 1) := lt_of_lt_of_le t.isLt hs
         _ = (e + 1) * ℓ := Nat.mul_comm _ _
     let q : {i // i ∈ Q} := τ.symm ⟨(t : ℕ) / ℓ, htlt⟩
-    have hqZero : q.1 ∈ Zero := by
+    have hqZero : q.val ∈ Zero := by
       refine Finset.mem_filter.mpr ⟨Finset.mem_univ _, ?_⟩
-      rw [hvQ β q.1 q.2]
-      have hτ : τ ⟨q.1, q.2⟩ = ⟨(t : ℕ) / ℓ, htlt⟩ := by
+      rw [hvQ β q.val q.property]
+      have hτ : τ ⟨q.val, q.property⟩ = ⟨(t : ℕ) / ℓ, htlt⟩ := by
         simp only [q, Subtype.coe_eta, Equiv.apply_symm_apply]
       rw [hτ]
       have hroot : (p ((t : ℕ) / ℓ)).eval β = 0 :=
         (hpeval _ _).mpr ⟨t, Finset.mem_filter.mpr ⟨Finset.mem_univ _, rfl⟩, hβt.symm⟩
       simp only [hroot, zero_smul]
-    have hqP : q.1 ∉ P := Finset.mem_compl.mp q.2
-    have hins : insert q.1 P ⊆ Zero := by
+    have hqP : q.val ∉ P := Finset.mem_compl.mp q.property
+    have hins : insert q.val P ⊆ Zero := by
       intro i hi
       rw [Finset.mem_insert] at hi
       rcases hi with rfl | hiP
@@ -639,7 +639,7 @@ private theorem curve_subsingleton_bad_set_card_le_a
     (a b : ℕ) (hbe : ℓ * (Nat.floor (δ * Fintype.card ι) + 1) + 1 ≤ b)
     (hcd : IsCurveDecodable (F := F) ℓ ((C : Set (ι → A))) δ a b)
     (u : Fin (ℓ + 1) → ι → A) (B : Finset F)
-    (w : ∀ γ : {γ : F // γ ∈ B}, CurveMCABadWitness C δ ℓ γ.1 u) :
+    (w : ∀ γ : {γ : F // γ ∈ B}, CurveMCABadWitness C δ ℓ γ.val u) :
     B.card ≤ a := by
   classical
   set e := Nat.floor (δ * Fintype.card ι) with he
@@ -730,10 +730,10 @@ private theorem curve_fixed_stack_bad_set_card_le_a
       IsMCA (univariatePowersGenerator F ℓ) C γ u (δ : ℝ)).card ≤ a := by
   let B := Finset.univ.filter fun γ : F =>
     IsMCA (univariatePowersGenerator F ℓ) C γ u (δ : ℝ)
-  let w : ∀ γ : {γ : F // γ ∈ B}, CurveMCABadWitness C δ ℓ γ.1 u :=
+  let w : ∀ γ : {γ : F // γ ∈ B}, CurveMCABadWitness C δ ℓ γ.val u :=
     fun γ => Classical.choice
-      (is_mca_curve_bad_witness_nonempty C δ hδlt.le ℓ γ.1 u
-        (Finset.mem_filter.mp γ.2).2)
+      (is_mca_curve_bad_witness_nonempty C δ hδlt.le ℓ γ.val u
+        (Finset.mem_filter.mp γ.property).2)
   change B.card ≤ a
   cases subsingleton_or_nontrivial C with
   | inl hsub =>

@@ -22,6 +22,8 @@ These are the instances of `rbrSoundnessUsing_insertMessages` and
 `rbrKnowledgeSoundnessUsing_insertMessages` (`ArkLib.Interactive.Security.RoundByRound.Insert`)
 with the identity on challenges and the gate that always passes.
 
+The verifier theorems preserve both relations as sets of statement–witness pairs.
+
 ## Main statements
 
 * `rbrSoundness_salt`, `rbrKnowledgeSoundness_salt`: round-by-round soundness and
@@ -93,33 +95,28 @@ theorem rbrKnowledgeSoundness_salt {StmtIn : Type} {WitIn : StmtIn → Type}
   exact rbrKnowledgeSoundnessUsing_insertMessages h _ _
     ProtocolSpec.InsertBound.salt
 
-variable {ι σ : Type} [Nonempty σ] {ambient : OracleSpec ι} {StmtIn StmtOut : Type}
-  {V : Verifier ambient p StmtIn StmtOut} {impl : QueryImpl ambient (StateT σ ProbComp)}
+variable {ι : Type} {ambient : OracleSpec ι} {StmtIn StmtOut : Type}
+  {V : Verifier ambient p StmtIn StmtOut}
+  {world : StatefulOracle unifSpec ambient} [Nonempty world.State]
 
 /-- **Round-by-round soundness of the verifier that ignores the salts.** If `V` is round-by-round
 sound with uniform challenges and error `ε c` at each challenge node `c`, then `V.ignoreSalt S` is
 round-by-round sound with error `ε c.unsalt` at each challenge node `c` of `p.salt S`. -/
 theorem Verifier.rbrSoundness_ignoreSalt {inputLanguage : Set StmtIn}
     {outputLanguage : Set StmtOut}
-    (h : V.rbrSoundness impl inputLanguage outputLanguage ε) :
-    (V.ignoreSalt S).rbrSoundness impl inputLanguage outputLanguage
+    (h : V.rbrSoundness world inputLanguage outputLanguage ε) :
+    (V.ignoreSalt S).rbrSoundness world inputLanguage outputLanguage
       fun c => ε c.unsalt :=
   V.rbrSoundnessUsing_ofInserted h _ _ ProtocolSpec.InsertBound.salt
 
-/-- **Round-by-round knowledge soundness of the verifier that ignores the salts.** If `V` is
-round-by-round knowledge sound from `relIn` to `relOut` with uniform challenges and error `ε c` at
-each challenge node `c`, then `V.ignoreSalt S` is round-by-round knowledge sound from `relIn` to
-`relOut` on the transcript without salts, with error `ε c.unsalt` at each challenge node `c`. The
-knowledge state function and the extractor are those of `V`, run without the salts: the
-construction is `KnowledgeStateFunction.ofInserted`, and
-`KnowledgeStateFunction.extractAlong_ofInserted` computes its extractor. -/
-theorem Verifier.rbrKnowledgeSoundness_ignoreSalt {WitIn : StmtIn → Type}
-    {W : StmtIn → Transcript p → Type} {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
-    {relOut : (stmt : StmtIn) → (tr : Transcript p) → StmtOut → W stmt tr → Prop}
-    (h : V.rbrKnowledgeSoundness impl relIn relOut ε) :
-    (V.ignoreSalt S).rbrKnowledgeSoundness impl
-      (W := fun stmt tr => W stmt (Transcript.unsalt tr))
-      relIn (fun stmt tr stmtOut w => relOut stmt (Transcript.unsalt tr) stmtOut w)
+/-- If `V` is round-by-round knowledge sound with uniform challenges and node errors `ε`,
+then `V.ignoreSalt S` is round-by-round knowledge sound between the same relations with error
+`ε c.unsalt` at each challenge node `c`. The extractor runs on the transcript without salts
+(`KnowledgeStateFunction.extractAlong_ofInserted`). -/
+theorem Verifier.rbrKnowledgeSoundness_ignoreSalt {WitIn WitOut : Type}
+    {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × WitOut)}
+    (h : V.rbrKnowledgeSoundness world inputRelation outputRelation ε) :
+    (V.ignoreSalt S).rbrKnowledgeSoundness world inputRelation outputRelation
       fun c => ε c.unsalt :=
   V.rbrKnowledgeSoundnessUsing_ofInserted h _ _
     ProtocolSpec.InsertBound.salt

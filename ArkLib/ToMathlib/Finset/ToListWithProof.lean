@@ -61,7 +61,7 @@ private lemma list_reduceOption_helper
 @[simp]
 lemma toListWithProof_eq_toList.{u} {α : Type u} [DecidableEq α]
     {s : Finset α} :
-  (toListWithProof s).map (fun x ↦ x.1) =
+  (toListWithProof s).map (fun x ↦ x.val) =
     s.toList := by
   simp only [toListWithProof]
   exact list_reduceOption_helper (fun x hx ↦ Finset.mem_toList.mp hx)

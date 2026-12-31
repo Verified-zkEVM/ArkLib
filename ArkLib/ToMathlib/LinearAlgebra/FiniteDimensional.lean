@@ -72,7 +72,7 @@ lemma LinearMap.finrank_eq_of_map_eq {F M N : Type*} [Field F]
     rw [← LinearMap.ker_eq_bot]
     ext p
     simp only [LinearMap.mem_ker, LinearMap.domRestrict_apply, Submodule.mem_bot]
-    exact ⟨fun h => Subtype.ext (hinj p.1 p.2 h), fun h => by rw [h]; simp⟩
+    exact ⟨fun h => Subtype.ext (hinj p.val p.property h), fun h => by rw [h]; simp⟩
   rw [← LinearMap.finrank_range_of_inj hg, LinearMap.range_domRestrict, hmap]
 
 /-- A finite-dimensional space of dimension `n` has a basis indexed by `Fin n` whose first
@@ -101,7 +101,7 @@ lemma Submodule.exists_adapted_basis {F M : Type*} [Field F] [AddCommGroup M]
   rw [Submodule.coe_prodEquivOfIsCompl', Module.Basis.prod_apply_inl_snd]
   simp only [ZeroMemClass.coe_zero, add_zero]
   rw [Module.Basis.prod_apply_inl_fst]
-  exact ((Module.finBasis F N) ⟨(j : ℕ), hj⟩).2
+  exact ((Module.finBasis F N) ⟨(j : ℕ), hj⟩).property
 
 /-- Rank–nullity with an exhibited part of the kernel. If `K` maps injectively into `ker f`, then
 `f` loses at least `finrank K` dimensions. The injection need not span the kernel, so the result
@@ -144,7 +144,7 @@ theorem LinearMap.rangeCoordinates_eq_zero_iff {K V W : Type*} [DivisionRing K]
     [AddCommGroup V] [Module K V] [AddCommGroup W] [Module K W] (f : V →ₗ[K] W)
     [Module.Finite K (LinearMap.range f)] (v : V) :
     f.rangeCoordinates v = 0 ↔ f v = 0 := by
-  rw [rangeCoordinates, LinearMap.comp_apply, LinearEquiv.coe_coe,
+  rw [rangeCoordinates, LinearMap.comp_apply, LinearEquiv.coe_toLinearMap,
     LinearEquiv.map_eq_zero_iff, ← Subtype.coe_inj]
   rfl
 

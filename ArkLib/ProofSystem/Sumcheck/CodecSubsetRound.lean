@@ -204,7 +204,7 @@ stateless: the reduction is complete with error `0` (`roundWithSubset_perfectlyC
 theorem roundWithSubset_completeness (hC : C.Lawful (Rule.grid D)) (k : ℕ) {W : Type}
     (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariantOn ι inv)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (C.subsetRoundProtocolSpec Ch))) :
-    (Choreo.oracleReduction (S.roundWithSubset D C ι k W)).completeness oracle
+    (Choreo.oracleReduction (S.roundWithSubset D C ι k W)).completenessWithOracle oracle
       (S.relation D inv (k + 1)) (S.relation D inv k) 0 :=
   (S.roundWithSubset_perfectlyComplete D C ι hC k inv hinv).completeness oracle
 

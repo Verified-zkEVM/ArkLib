@@ -69,7 +69,7 @@ example : Pr{let f ← $ᵗ (Fin 2 ↪ ZMod 3)}[(0 : ZMod 3) ∈ univ.map f] = (
   refine (ProbabilityTheory.prEvent_uniformSample_finsetCard_eq_embedding
     fun T ↦ (0 : ZMod 3) ∈ T).symm.trans ?_
   rw [SampleableType.prEvent_uniformSample]
-  have h₁ : #{S : {S : Finset (ZMod 3) // #S = 2} | (0 : ZMod 3) ∈ S.1} = 2 := by decide
+  have h₁ : #{S : {S : Finset (ZMod 3) // #S = 2} | (0 : ZMod 3) ∈ S.val} = 2 := by decide
   have h₂ : Fintype.card {S : Finset (ZMod 3) // #S = 2} = 3 := by decide
   rw [h₁, h₂]
   norm_num

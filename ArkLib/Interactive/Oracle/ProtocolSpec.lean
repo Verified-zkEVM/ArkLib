@@ -316,39 +316,6 @@ theorem toView_path (protocol : OracleProtocolSpec) (tr : OracleTranscript proto
     (toView protocol tr).path = tr.path :=
   Generic.Transcript.path_mapMoves eraseOracle tr
 
-universe u in
-/-- A function of view transcripts, read at the path of a full transcript `tr`. Its value is
-`g (toView protocol tr)` (`atView_eq`), but its type is indexed by `tr.path` instead of by the
-path of the view. It is defined by recursion on the protocol, so the two paths never need to be
-identified. -/
-def atView : (protocol : OracleProtocolSpec) → {F : Path protocol → Sort u} →
-    ((v : ViewTranscript protocol) → F v.path) → (tr : OracleTranscript protocol) → F tr.path
-  | .pure _, _, g, ⟨⟩ => g ⟨⟩
-  | .liftBind (.message _) next, F, g, ⟨x, tr⟩ =>
-    atView (next x) (F := fun path => F ⟨x, path⟩) (fun v => g ⟨x, v⟩) tr
-  | .liftBind (.challenge _) next, F, g, ⟨x, tr⟩ =>
-    atView (next ⟨⟩) (F := fun path => F ⟨⟨⟩, path⟩) (fun v => g ⟨x, v⟩) tr
-  | .liftBind (.oracle _ _) next, F, g, ⟨_, tr⟩ =>
-    atView (next ⟨⟩) (F := fun path => F ⟨⟨⟩, path⟩) (fun v => g ⟨⟨⟩, v⟩) tr
-
-universe u in
-/-- `atView protocol g tr` is `g` at the view of `tr`. The two sides are paired with their paths
-because the paths agree only propositionally (`toView_path`). -/
-theorem atView_eq : (protocol : OracleProtocolSpec) → {F : Path protocol → Sort u} →
-    (g : (v : ViewTranscript protocol) → F v.path) → (tr : OracleTranscript protocol) →
-    (⟨tr.path, atView protocol g tr⟩ : PSigma F) =
-      ⟨(toView protocol tr).path, g (toView protocol tr)⟩
-  | .pure _, _, _, ⟨⟩ => rfl
-  | .liftBind (.message _) next, F, g, ⟨x, tr⟩ =>
-    congrArg (fun z : PSigma fun path => F ⟨x, path⟩ => (⟨⟨x, z.1⟩, z.2⟩ : PSigma F))
-      (atView_eq (next x) (F := fun path => F ⟨x, path⟩) (fun v => g ⟨x, v⟩) tr)
-  | .liftBind (.challenge _) next, F, g, ⟨x, tr⟩ =>
-    congrArg (fun z : PSigma fun path => F ⟨⟨⟩, path⟩ => (⟨⟨⟨⟩, z.1⟩, z.2⟩ : PSigma F))
-      (atView_eq (next ⟨⟩) (F := fun path => F ⟨⟨⟩, path⟩) (fun v => g ⟨x, v⟩) tr)
-  | .liftBind (.oracle _ _) next, F, g, ⟨_, tr⟩ =>
-    congrArg (fun z : PSigma fun path => F ⟨⟨⟩, path⟩ => (⟨⟨⟨⟩, z.1⟩, z.2⟩ : PSigma F))
-      (atView_eq (next ⟨⟩) (F := fun path => F ⟨⟨⟩, path⟩) (fun v => g ⟨⟨⟩, v⟩) tr)
-
 /-- The value of an oracle message does not change the path of the protocol spec: two transcripts
 that differ only in the oracle message at the first node have the same path. -/
 theorem oracle_payload_shape (X : Type) (I : OracleInterface X)

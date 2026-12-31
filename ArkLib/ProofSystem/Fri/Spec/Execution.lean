@@ -31,8 +31,7 @@ variable {n k : ℕ} {ω : SmoothCosetFftDomain n F} (s : Fin (k + 1) → ℕ+)
 def committedWord (o : ∀ j, FinalOracleStatement s ω j) (i : Fin (k + 1)) :
     (ω.subdomain (∑ j ∈ finRangeTo (k + 1) i.val, (s j).val)).toFinset → F :=
   cast (by
-    simp [FinalOracleStatement, show i.val ≠ k + 1 by omega]
-    rfl) (o i.castSucc)
+    simp [FinalOracleStatement, show i.val ≠ k + 1 by omega]) (o i.castSucc)
 
 /-- The words and the final polynomial determine the retained commitment history. -/
 theorem oracleHistory_ext {o o' : ∀ j, FinalOracleStatement s ω j}
@@ -94,11 +93,8 @@ theorem queryBlock_pow (hs : (∑ j, (s j).val) ≤ n) (i : Fin (k + 1))
   have hroot : r.val ^ (2 ^ (s i).val) = 1 := by
     rw [← hj]
     have hn : (2 ^ (s i).val) • j = 0 := by
-      have hcard := card_nsmul_eq_zero (x := j)
-      simp only [Fintype.card_fin] at hcard
-      change 2 ^ (n - (n - (s i).val)) • j = 0 at hcard
-      rw [Nat.sub_sub_self hi] at hcard
-      exact hcard
+      rw [show 2 ^ (s i).val = 2 ^ (n - (n - (s i).val)) by rw [Nat.sub_sub_self hi]]
+      simpa only [Fintype.card_fin] using card_nsmul_eq_zero (x := j)
     rw [← FftDomainClass.apply_nsmul, hn, FftDomainClass.apply_zero_eq_one]
   change (r.val * (queryPoint s i x).val) ^ _ = _
   rw [mul_pow, hroot, one_mul]

@@ -344,7 +344,8 @@ def tagCompat :
       exact hout ▸ of_decide_eq_true hcheck)
 
 /-- Even when `outputMap` depends on the intermediate statement, the verifier of `Choreo.bind`
-agrees with `OracleVerifier.append`, so `OracleVerifier.nonAdaptiveSoundness` transfers. -/
+agrees with `OracleVerifier.append`. Thus `OracleVerifier.nonAdaptiveSoundnessWithOracle` transfers
+for every stateful oracle, including the uniform instance `OracleVerifier.nonAdaptiveSoundness`. -/
 theorem tagBind_nonAdaptiveSoundness_iff
     (oracle : StatefulOracle unifSpec
       (challengeSpec oracleRoles
@@ -354,10 +355,11 @@ theorem tagBind_nonAdaptiveSoundness_iff
     (outLang : Set (OracleVerifier.Output (ZMod 17) (mvSlot (ZMod 17) 1).bundle))
     (ε : ℝ≥0∞) :
     (Interactive.Choreo.oracleVerifier
-        (fun st => (tagPrefix st).bind tagSuffix)).nonAdaptiveSoundness
+        (fun st => (tagPrefix st).bind tagSuffix)).nonAdaptiveSoundnessWithOracle
         oracle inLang outLang ε ↔
       ((Interactive.Choreo.oracleVerifier tagPrefix).append
-          (fun _ => Interactive.Choreo.oracleVerifier tagSuffix) tagCompat).nonAdaptiveSoundness
+          (fun _ => Interactive.Choreo.oracleVerifier tagSuffix)
+          tagCompat).nonAdaptiveSoundnessWithOracle
         oracle inLang outLang ε :=
   (Interactive.Choreo.bind_oracleVerifier_agrees_append
     tagPrefix tagSuffix tagCompat).oracleVerifier_nonAdaptiveSoundness_iff oracle inLang outLang ε
@@ -373,10 +375,10 @@ theorem tagBind_rbrSoundnessUsing_iff
       (FreeM.append (OracleProtocolSpec.message Bool fun _ => OracleProtocolSpec.done)
         fun _ => OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done) → ℝ≥0∞) :
     (Interactive.Choreo.oracleVerifier (fun st => (tagPrefix st).bind tagSuffix)).rbrSoundnessUsing
-        inLang outLang draw ε ↔
+        draw inLang outLang ε ↔
       ((Interactive.Choreo.oracleVerifier tagPrefix).append
           (fun _ => Interactive.Choreo.oracleVerifier tagSuffix) tagCompat).rbrSoundnessUsing
-        inLang outLang draw ε :=
+        draw inLang outLang ε :=
   (Interactive.Choreo.bind_oracleVerifier_agrees_append
     tagPrefix tagSuffix tagCompat).rbrSoundnessUsing_iff inLang outLang draw ε
 
@@ -542,7 +544,8 @@ run_cmd do
       ``Interactive.OracleVerifier.Agrees.oracleReduction_completeness_iff,
       ``Interactive.OracleVerifier.Agrees.nonAdaptiveKnowledgeSoundness_iff,
       ``Interactive.OracleVerifier.Agrees.rbrSoundnessUsing_iff,
-      ``Interactive.OracleVerifier.Agrees.rbrKnowledgeSoundnessPrefixDraw_iff,
+      ``Interactive.OracleVerifier.Agrees.rbrKnowledgeSoundnessUsing_iff,
+      ``Interactive.OracleVerifier.rbrKnowledgeSoundnessUsing_cast,
       ``Interactive.OracleVerifier.suffixRoute_viewMessages,
       ``Interactive.ProtocolSpec.toOracle,
       ``Interactive.ProtocolSpec.toPlain_toOracle,

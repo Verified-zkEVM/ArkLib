@@ -218,8 +218,8 @@ def batchLT (w : Fin k → F) (f : Fin k → CPolynomial.DegreeLT F n) : CPolyno
 /-- The batch in the inputs' carrier represents the mathematical weighted batch. The value of a
 sum in `CPolynomial.DegreeLT F n` is the sum of the values, by definition of `+` and `•` there. -/
 theorem batchLT_toPoly (w : Fin k → F) (f : Fin k → CPolynomial.DegreeLT F n) :
-    (batchLT w f).1.toPoly = Polynomial.generatorBatch (fun i => (f i).1.toPoly) w := by
-  have hval : (batchLT w f).1 = ∑ i, w i • (f i).1 :=
+    (batchLT w f).val.toPoly = Polynomial.generatorBatch (fun i => (f i).val.toPoly) w := by
+  have hval : (batchLT w f).val = ∑ i, w i • (f i).val :=
     map_sum (AddMonoidHom.mk' (Subtype.val : CPolynomial.DegreeLT F n → CPolynomial F)
       fun _ _ => rfl) _ _
   rw [hval, CPolynomial.toPoly_sum]

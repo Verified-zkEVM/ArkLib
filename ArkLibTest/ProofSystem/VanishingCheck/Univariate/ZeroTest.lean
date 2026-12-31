@@ -111,13 +111,15 @@ def bad₂ : CPolynomial.DegreeLT F 5 :=
 -- `good₁` and `good₂` vanish on their domains, and `bad₁` and `bad₂` do not.
 /-- info: (true, false, true, false) -/
 #guard_msgs in
-#eval (decide (∀ x ∈ D₁.points, good₁.1.eval x = 0), decide (∀ x ∈ D₁.points, bad₁.1.eval x = 0),
-  decide (∀ x ∈ D₂.points, good₂.1.eval x = 0), decide (∀ x ∈ D₂.points, bad₂.1.eval x = 0))
+#eval (decide (∀ x ∈ D₁.points, good₁.val.eval x = 0),
+  decide (∀ x ∈ D₁.points, bad₁.val.eval x = 0),
+  decide (∀ x ∈ D₂.points, good₂.val.eval x = 0),
+  decide (∀ x ∈ D₂.points, bad₂.val.eval x = 0))
 
 -- The honest quotient of `good₂ = 8 (X ^ 4 - 1)` is the constant `8`.
 /-- info: true -/
 #guard_msgs in
-#eval (List.finRange 13).all fun i => (P.quotient D₂ () good₂).1.eval (i.val : F) == 8
+#eval (List.finRange 13).all fun i => (P.quotient D₂ () good₂).val.eval (i.val : F) == 8
 
 /-! ### Honest runs -/
 
@@ -192,7 +194,7 @@ theorem error_eq : ((4 : ℕ) : ℝ≥0∞) / Fintype.card F = 4 / 13 := by
   rw [ZMod.card]
   norm_num
 
-example : Choreo.PerfectlyComplete (zeroTest P D₁) {x | x.1 ∈ P.language D₁.points} Set.univ :=
+example : Choreo.PerfectlyComplete (zeroTest P D₁) (P.language D₁.points).unitRelation Set.univ :=
   zeroTest_perfectlyComplete P D₁
 
 example : (Choreo.oracleVerifier (zeroTest P D₂)).rbrSoundness (P.language D₂.points) Set.univ
@@ -201,9 +203,8 @@ example : (Choreo.oracleVerifier (zeroTest P D₂)).rbrSoundness (P.language D�
   exact zeroTest_rbrSoundness P D₂ card₂
 
 example : (Choreo.oracleVerifier (zeroTest P D₁)).nonAdaptiveKnowledgeSoundness
-    (.ofStateless ⟨Choreo.uniformDraw _⟩)
-    {q : (Unit × CPolynomial.DegreeLT F 5) × Unit | q.1 ∈ P.language D₁.points} Set.univ
-    (zeroTestDecoder P D₁) (4 / 13) := by
+    (P.language D₁.points).unitRelation Set.univ
+    (Extractor.OutputDecoder.unit (ProverOut := fun _ => Unit)) (4 / 13) := by
   rw [← error_eq]
   exact zeroTest_nonAdaptiveKnowledgeSoundness P D₁ card₁
 
@@ -212,7 +213,7 @@ run_cmd do
   for decl in [``VanishingCheck.Univariate.zeroTest_perfectlyComplete,
       ``VanishingCheck.Univariate.zeroTest_rbrSoundness,
       ``VanishingCheck.Univariate.zeroTest_rbrKnowledgeSoundness,
-      ``VanishingCheck.Univariate.zeroTest_nonAdaptiveKnowledgeSoundnessWith,
+      ``VanishingCheck.Univariate.zeroTest_nonAdaptiveKnowledgeSoundnessWithExtractor,
       ``VanishingCheck.Univariate.zeroTest_nonAdaptiveKnowledgeSoundness] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

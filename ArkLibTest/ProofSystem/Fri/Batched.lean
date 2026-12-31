@@ -41,7 +41,7 @@ evaluations of `X ^ 3 + 2 * X + 5` and of `X ^ 2 + 1`, with the generator `x ↦
 7. Knowledge soundness. Axiom guards on the knowledge theorems. At every radius the honest words
    satisfy the input relation `batchedProximityRelation` with the honest polynomials, and
    `batchedFri_rbrKnowledgeSoundness` instantiates on the fixture at `θ = δ = 1 / 16` with eight
-   queries and the output relation `True`.
+   queries and the universal relation with unit witnesses.
 8. The radius of the input relation at `1 / 8`. Change both words by `1` at the same domain point:
    the joint distance is `1 / 8`, and the honest polynomials witness `batchedProximityRelation`.
    Change them at two different points: each word is at distance `1 / 8` from its honest word,
@@ -284,9 +284,9 @@ private theorem single_not_mem_initialCode (j : Fin (2 ^ 3)) {e : ZMod 17} (he :
     by_contra hne
     rw [initialDegree, ← Polynomial.natDegree_lt_iff_degree_lt hne] at hp
     refine hne (Polynomial.eq_zero_of_natDegree_lt_card_of_eval_eq_zero p
-      (ι := {z : Fin (2 ^ 3) // z ≠ j}) (f := fun z ↦ domain z.1)
+      (ι := {z : Fin (2 ^ 3) // z ≠ j}) (f := fun z ↦ domain z.val)
       (fun a b hab ↦ Subtype.ext (CosetFftDomain.injective hab)) (fun z ↦ ?_) ?_)
-    · exact (hev z.1).trans (by simp [z.2])
+    · exact (hev z.val).trans (by simp [z.property])
     · rw [Fintype.card_subtype_compl, Fintype.card_fin, Fintype.card_unique]
       omega
   have := hev j
@@ -490,7 +490,6 @@ applies to the changed words. At these radii every agreement test needs full agr
 domain, and the reviewer's calculation outside Lean bounds the error by
 `3 / 17 + (15 / 16) ^ 8 < 1`. No Lean theorem here certifies that number. -/
 example : (Choreo.oracleVerifier (bfri 8)).nonAdaptiveSoundness
-    (.ofStateless ⟨uniformDraw (bfriProtocolSpec 8)⟩)
     (batchedProximityLanguage domain schedule 1 (1 / 16)) Set.univ
     (ProximityGap.caError gen
         ((ReedSolomon.code domain (2 ^ (∑ j, (schedule j : ℕ)) * 1) :
@@ -506,7 +505,7 @@ example : (Choreo.oracleVerifier (bfri 8)).nonAdaptiveSoundness
 `δ`, the honest polynomials witness `batchedProximityRelation` for the honest words. Each has
 degree less than `4`, and the stack of their evaluations is the stack of the honest words. -/
 private theorem honest_batchedProximityRelation (δ : ℝ≥0) :
-    batchedProximityRelation domain schedule 1 δ ((), words polys) polys :=
+    (((), words polys), polys) ∈ batchedProximityRelation domain schedule 1 δ :=
   ⟨fun i ↦ by
     rw [initialDegree]
     exact polys_natDegree_lt i,
@@ -514,10 +513,11 @@ private theorem honest_batchedProximityRelation (δ : ℝ≥0) :
 
 open scoped ENNReal NNReal in
 /-- Round-by-round knowledge soundness of the verifier of `batchedFri` on the fixture with eight
-queries, radii `θ = δ = 1 / 16` and the output relation `True`. The errors are those of
-`batchedFri_rbrSoundness`. -/
+queries, radii `θ = δ = 1 / 16` and the universal relation with unit witnesses. The errors are those
+of `batchedFri_rbrSoundness`. -/
 example : (Choreo.oracleVerifier (bfri 8)).rbrKnowledgeSoundness
-    (batchedProximityRelation domain schedule 1 (1 / 16)) (fun _ _ _ (_ : Unit) ↦ True)
+    (batchedProximityRelation domain schedule 1 (1 / 16))
+    (Set.univ : Set (_ × Unit))
     (batchedFriRbrError domain schedule 1 8 gen (1 / 16) (1 / 16)) :=
   batchedFri_rbrKnowledgeSoundness domain schedule scheduleFits 1 8 gen (1 / 16) (1 / 16) _
 
@@ -563,9 +563,9 @@ private theorem eq_zero_of_vanish_off_two {u : Fin (2 ^ 3) → ZMod 17} (hu : u 
     by_contra hne
     rw [initialDegree, ← Polynomial.natDegree_lt_iff_degree_lt hne] at hp
     refine hne (Polynomial.eq_zero_of_natDegree_lt_card_of_eval_eq_zero p
-      (ι := {z : Fin (2 ^ 3) // z ≠ j ∧ z ≠ c}) (f := fun z ↦ domain z.1)
+      (ι := {z : Fin (2 ^ 3) // z ≠ j ∧ z ≠ c}) (f := fun z ↦ domain z.val)
       (fun a b hab ↦ Subtype.ext (CosetFftDomain.injective hab))
-      (fun z ↦ (hev z.1).trans (h z.1 z.2.1 z.2.2)) ?_)
+      (fun z ↦ (hev z.val).trans (h z.val z.property.1 z.property.2)) ?_)
     have hfilter : (Finset.univ.filter fun z : Fin (2 ^ 3) ↦ z ≠ j ∧ z ≠ c) = ({j, c})ᶜ := by
       ext z
       simp
@@ -611,7 +611,7 @@ private theorem corruptedWords_not_mem_language_eighth :
 
 -- Both words changed at the point `3`: the joint distance is `1 / 8`, and the honest polynomials
 -- witness the input relation at the closed radius `1 / 8`.
-example : batchedProximityRelation domain schedule 1 (1 / 8) ((), corruptedWords 3 3) polys :=
+example : (((), corruptedWords 3 3), polys) ∈ batchedProximityRelation domain schedule 1 (1 / 8) :=
   ⟨fun i ↦ by
     rw [initialDegree]
     exact polys_natDegree_lt i,
@@ -625,8 +625,9 @@ example : batchedProximityRelation domain schedule 1 (1 / 8) ((), corruptedWords
 -- Word `0` changed at the point `2` and word `1` at the point `3`: each word is at distance
 -- `1 / 8` from its honest word, but the joint distance is `2 / 8`. No family of polynomials
 -- witnesses the input relation at `1 / 8`. The proof goes through `batchedProximityLanguage_eq`.
-example : ¬ ∃ ps, batchedProximityRelation domain schedule 1 (1 / 8) ((), corruptedWords 2 3) ps :=
-  fun hex ↦ corruptedWords_not_mem_language_eighth
-    ((batchedProximityLanguage_eq domain schedule 1 (1 / 8)).symm ▸ hex)
+example : ¬ ∃ ps,
+    (((), corruptedWords 2 3), ps) ∈ batchedProximityRelation domain schedule 1 (1 / 8) := by
+  rw [← Set.mem_language_iff, ← batchedProximityLanguage_eq]
+  exact corruptedWords_not_mem_language_eighth
 
 end Fri.BatchedTest

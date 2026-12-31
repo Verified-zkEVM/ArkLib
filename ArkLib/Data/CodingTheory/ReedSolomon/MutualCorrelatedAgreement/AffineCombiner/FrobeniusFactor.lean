@@ -51,7 +51,7 @@ private theorem multiplierEval_variablePowerSubstitution (p r : ℕ) [ExpChar E 
         (MvPolynomial.variablePowerSubstitution (fun v : AffineVar ↦ v.elim 1 fun _ ↦ p ^ r) Q) =
       expand E (p ^ r) (multiplierEval L P Q) := by
   rw [multiplierEval, multiplierEval, MvPolynomial.variablePowerSubstitution,
-    MvPolynomial.aeval_bind₁, ← AlgHom.comp_apply, MvPolynomial.comp_aeval]
+    MvPolynomial.comp_aeval_apply, ← AlgHom.comp_apply, MvPolynomial.comp_aeval]
   congr 2
   funext v
   rcases v with _ | i

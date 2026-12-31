@@ -79,6 +79,8 @@ defined on the public part, so they do not depend on the honest prover.
 * `Choreo.oracleVerifier_verifyWith_eq`, `Choreo.oracleVerifier_decisionOn_eq`,
   `Choreo.oracleVerifier_verifyWith_eq_some_iff`, `Choreo.oracleVerifier_validAcceptance_iff`:
   the same characterization for the oracle verifier, with the output oracle data.
+* `Choreo.oracleAccepts_claim`: the claim of the acceptance certificate is the output of
+  `eval`.
 
 ## Implementation notes
 
@@ -441,7 +443,7 @@ theorem verifier_validAcceptance_iff {σ : Type} [Nonempty σ]
     (s : StmtIn → PlainChoreo P Q StmtOut p)
     (impl : QueryImpl ([]ₒ : OracleSpec PEmpty.{1}) (StateT σ ProbComp))
     (stmt : StmtIn) (tr : Transcript p) (outputLanguage : Set StmtOut) :
-    (verifier s).validAcceptance impl stmt tr outputLanguage ↔
+    (verifier s).validAcceptanceWithImpl impl stmt tr outputLanguage ↔
       (∀ chk ∈ ((s stmt).eval () tr).1, chk.holds = true) ∧
       ((s stmt).eval () tr).2.1 ∈ outputLanguage := by
   rw [← eval_toPublic]
@@ -522,6 +524,17 @@ theorem oracleVerifier_validAcceptance_iff
   rw [← eval_toPublic]
   exact Public.oracleVerifier_validAcceptance_iff (fun stmt => (s stmt).toPublic) stmt inData tr
     outputLanguage
+
+/-- **The claim of `oracleAccepts s` is the output of `eval`.** On input `x` and a full transcript
+`tr`, the claimed statement and output oracle data are those of `(s x.1).eval x.2 tr`, whether or
+not the checks hold. -/
+theorem oracleAccepts_claim
+    {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocolSpec}
+    (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p)
+    (x : StmtIn × In.Data) (tr : OracleTranscript p) :
+    (oracleAccepts s).claim x tr = (((s x.1).eval x.2 tr).2.1, ((s x.1).eval x.2 tr).2.2) := by
+  rw [← eval_toPublic]
+  exact Public.oracleAccepts_claim (fun stmt => (s stmt).toPublic) x tr
 
 end Choreo
 

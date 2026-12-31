@@ -106,17 +106,21 @@ def elements : List F := (List.finRange 17).map fun a => (a.val : F)
 /-- Perfect completeness of the batched block on the family of `f` and `h`. -/
 example (oracle : StatefulOracle unifSpec
     (challengeSpec oracleRoles (batchedSumcheckProtocolSpec F 1 F 2))) :
-    (Choreo.oracleReduction (batchedSumcheck members D (powerBatchGenerator F 2) 2)).completeness
+    (Choreo.oracleReduction
+      (batchedSumcheck members D (powerBatchGenerator F 2) 2)).completenessWithOracle
       oracle {q | q.1 ∈ Batching.claimsLanguage (gridSum members D 2)}
       {q | q.1 ∈ (sumOf members).language D 0} 0 :=
   batchedSumcheck_completeness members D _ 2 oracle
+
+/-- The uniform sampler covers the batching seed and both rounds of the loop. -/
+local instance : Choreo.HasUniformChallenges (batchedSumcheckProtocolSpec F 1 F 2) :=
+  inferInstance
 
 /-- Soundness of the batched block with the powers generator: the zero-evasion error
 `(2 - 1) / 17` of the powers at the seed, capped at one, and `1 / 17` at each of the two rounds. -/
 example :
     (Choreo.oracleVerifier
       (batchedSumcheck members D (powerBatchGenerator F 2) 2)).nonAdaptiveSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (batchedSumcheckProtocolSpec F 1 F 2)⟩)
       (Batching.claimsLanguage (gridSum members D 2)) ((sumOf members).language D 0)
       (ENNReal.ofReal (cappedError ((2 - 1 : ℕ) / Fintype.card F : ℝ≥0)) +
         (2 : ℝ≥0∞) * (((1 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by

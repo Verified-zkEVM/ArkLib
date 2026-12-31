@@ -88,11 +88,7 @@ private theorem two_row_list (f : Fin 1 → Fin 2 → Fin 1 → ZMod 5) :
       apply hne
       funext i
       simpa only [Subsingleton.elim i (0 : Fin 1)] using heq.symm
-    have hfilter : (Finset.univ.filter (fun i : Fin 1 ↦ f i ≠ c i)) = {0} := by
-      ext i
-      fin_cases i
-      simp [h0]
-    norm_num [Code.relHammingDist, hammingDist, hfilter] at hd
+    norm_num [Code.relHammingDist, hammingDist, Finset.filter_singleton, h0] at hd
   · rintro rfl
     refine ⟨fun j ↦ mem_irs_code _, ?_⟩
     norm_num [Code.relHammingDist, hammingDist]

@@ -183,8 +183,8 @@ with bounds `(b, c)` with the pairs `(v, x)` with `v ≤ c` and `x ≤ b - v`, v
 def cappedDegreeExponentsFinTwoEquiv (b c : ℕ) (hcb : c ≤ b) :
     cappedDegreeExponents (Fin 2) 1 b c ≃ Σ v : Fin (c + 1), Fin (b - v + 1) where
   toFun e :=
-    ⟨⟨e.1 1, Nat.lt_succ_of_le e.2.2⟩, ⟨e.1 0, by
-      have h := e.2.1
+    ⟨⟨e.val 1, Nat.lt_succ_of_le e.property.2⟩, ⟨e.val 0, by
+      have h := e.property.1
       rw [degree_fin_two] at h
       simp only
       omega⟩⟩
@@ -192,7 +192,7 @@ def cappedDegreeExponentsFinTwoEquiv (b c : ℕ) (hcb : c ≤ b) :
     ⟨Finsupp.single 0 p.2.val + Finsupp.single 1 p.1.val, by
       have h1 := p.1.isLt
       have h2 := p.2.isLt
-      simp only [mem_cappedDegreeExponents, degree_fin_two, Finsupp.coe_add, Pi.add_apply,
+      simp only [mem_cappedDegreeExponents, degree_fin_two, FunLike.coe_add, Pi.add_apply,
         Finsupp.single_eq_same, ne_eq, zero_ne_one, not_false_eq_true, Finsupp.single_eq_of_ne,
         add_zero, one_ne_zero, zero_add]
       omega⟩

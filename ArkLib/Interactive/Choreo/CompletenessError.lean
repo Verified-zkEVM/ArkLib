@@ -205,7 +205,7 @@ theorem completeness {p : OracleProtocolSpec}
     {ε : ChallengeNode oracleRoles p → ℝ≥0∞}
     (h : CompleteOutside s relIn relOut bad)
     (hb : ∀ stmt w, (stmt, w) ∈ relIn → (bad stmt).Bounded draw ε) :
-    (oracleReduction s).completeness (.ofStateless draw) relIn relOut
+    (oracleReduction s).completenessUsing draw relIn relOut
       (⨆ path, ∑ c ∈ challengeNodesOn oracleRoles p path, ε c) := by
   let : MeasurableSpace (Outcome oracleRoles p (fun _ => OracleVerifier.Output StmtOut Out × Q)
     (OracleVerifier.Output StmtOut Out)) := ⊤

@@ -36,7 +36,7 @@ def appendPrefix (P : Prover oSpec Stmt₁ Wit₁ Stmt₃ Wit₃ (pSpec₁ ++ₚ
   input sw := (default, P.input sw)
   sendMessage i st := do
     let z ← P.sendMessage (MessageIdx.inl i) st.2
-    let msg := cast (append_Type_castAdd i.1) z.1
+    let msg := cast (append_Type_castAdd i.val) z.1
     return (msg, st.1.concat msg, z.2)
   receiveChallenge i st := do
     let f ← P.receiveChallenge (ChallengeIdx.inl i) st.2
@@ -57,7 +57,7 @@ def appendSuffix (P : Prover oSpec Stmt₁ Wit₁ Stmt₃ Wit₃ (pSpec₁ ++ₚ
   input sw := sw.2
   sendMessage i st := do
     let z ← P.sendMessage (MessageIdx.inr i) st
-    return (cast (append_Type_natAdd i.1) z.1, z.2)
+    return (cast (append_Type_natAdd i.val) z.1, z.2)
   receiveChallenge i st := do
     let f ← P.receiveChallenge (ChallengeIdx.inr i) st
     return fun c => f (cast (challenge_append_inr i).symm c)

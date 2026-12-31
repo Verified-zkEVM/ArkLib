@@ -127,20 +127,20 @@ theorem exponent_ofExponent (u : JetVariable d →₀ ℕ) :
   · induction j using Fin.cases with
     | zero => simp [SourceColumn.ofExponent, SourceColumn.exponent]
     | succ j =>
-      simp only [SourceColumn.ofExponent, SourceColumn.exponent, Finsupp.add_apply,
+      simp only [SourceColumn.ofExponent, SourceColumn.exponent, add_apply,
         Finsupp.single_apply, Option.some.injEq, reduceCtorEq,
         ite_false, zero_add]
       rw [ite_eq_right (by
         intro h
         have := congrArg Fin.val h
         simp at this), zero_add]
-      change Finsupp.applyAddHom (some j.succ)
+      change FunLike.evalAddMonoidHom (Option (Fin (d + 1)) →₀ ℕ) (some j.succ)
         (∑ k : Fin d, Finsupp.single (some k.succ) (u (some k.succ))) = _
       rw [map_sum]
       calc
-        ∑ k : Fin d, Finsupp.applyAddHom (some j.succ)
+        ∑ k : Fin d, FunLike.evalAddMonoidHom (Option (Fin (d + 1)) →₀ ℕ) (some j.succ)
             (Finsupp.single (some k.succ) (u (some k.succ))) =
-            Finsupp.applyAddHom (some j.succ)
+            FunLike.evalAddMonoidHom (Option (Fin (d + 1)) →₀ ℕ) (some j.succ)
               (Finsupp.single (some j.succ) (u (some j.succ))) := by
           apply Fintype.sum_eq_single j
           intro k hkj
@@ -150,13 +150,13 @@ theorem exponent_ofExponent (u : JetVariable d →₀ ℕ) :
 /-- Enumerate a finite set of exponent vectors as source columns. -/
 def enumerate (s : Finset (JetVariable d →₀ ℕ)) :
     Fin (Fintype.card (↑s)) → SourceColumn d :=
-  fun i => SourceColumn.ofExponent ((Fintype.equivFin (↑s)).symm i).1
+  fun i => SourceColumn.ofExponent ((Fintype.equivFin (↑s)).symm i).val
 
 /-- The exponent of an enumerated source column is its indexed exponent vector. -/
 @[simp]
 theorem exponent_enumerate (s : Finset (JetVariable d →₀ ℕ))
     (i : Fin (Fintype.card (↑s))) :
-    (enumerate s i).exponent = ((Fintype.equivFin (↑s)).symm i).1 := by
+    (enumerate s i).exponent = ((Fintype.equivFin (↑s)).symm i).val := by
   simp [enumerate]
 
 /-- Distinct indices enumerate distinct source columns. -/
@@ -173,7 +173,7 @@ theorem exponent_enumerate_mem (s : Finset (JetVariable d →₀ ℕ))
     (i : Fin (Fintype.card (↑s))) :
     (enumerate s i).exponent ∈ s := by
   rw [exponent_enumerate]
-  exact ((Fintype.equivFin (↑s)).symm i).2
+  exact ((Fintype.equivFin (↑s)).symm i).property
 
 variable {R : Type*} [CommSemiring R]
 
@@ -211,7 +211,7 @@ theorem coeff_interpolant {columns : κ → SourceColumn d} (hcolumns : Function
   · simp
   · intro k _ hkj
     rw [coeff_monomial, ite_eq_right_iff]
-    exact fun h => absurd (hcolumns (exponent_injective h)) hkj
+    exact fun h => absurd (hcolumns (exponent_injective h)).symm hkj
   · simp
 
 /-- Source columns preserve coefficient height at every derivative order. -/

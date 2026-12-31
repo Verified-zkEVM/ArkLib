@@ -96,12 +96,12 @@ theorem firstOrder_rowTotal_mul_height_lt_columnSlotCount
 /-- The dimension-coordinate sum counts the same height slots as `firstOrderHeightSlotCount`. -/
 theorem sum_firstOrderDimensionCoordinates_height (D A m M μ h : ℕ) :
     (Finset.univ.sum fun q : ↑(firstOrderDimensionCoordinates D A m M μ) ↦
-      h + 1 - (q.1.1.1 - q.1.1.2)) = firstOrderHeightSlotCount D A m M μ h := by
+      h + 1 - (q.val.1.1 - q.val.1.2)) = firstOrderHeightSlotCount D A m M μ h := by
   classical
   let f : (Σ _ : (Σ _ : ℕ, ℕ), ℕ) → ℕ :=
     fun q ↦ h + 1 - (q.1.1 - q.1.2)
   have hsum : (Finset.univ.sum fun q : ↑(firstOrderDimensionCoordinates D A m M μ) ↦
-      f q.1) = (firstOrderDimensionCoordinates D A m M μ).sum f := by
+      f q.val) = (firstOrderDimensionCoordinates D A m M μ).sum f := by
     rw [Finset.sum_coe_sort_eq_attach, Finset.sum_attach]
   rw [hsum, firstOrderDimensionCoordinates, Finset.sum_sigma, Finset.sum_sigma]
   simp [firstOrderHeightSlotCount, Finset.sum_const, Finset.card_range]
@@ -112,9 +112,9 @@ theorem firstOrderColumnSlotCount_eq_heightSlotCount (hD : 0 < D) :
   rw [firstOrderColumnSlotCount, ← Finset.sum_attach]
   let e := firstOrderCoordinatesEquiv (D := D) (A := A) (m := m) (M := M) (μ := μ) hD
   calc
-    (Finset.univ.sum fun u : ↑(firstOrderExponents D A m M μ) ↦ h + 1 - u.1 (some 0)) =
+    (Finset.univ.sum fun u : ↑(firstOrderExponents D A m M μ) ↦ h + 1 - u.val (some 0)) =
         Finset.univ.sum fun q : ↑(firstOrderDimensionCoordinates D A m M μ) ↦
-          h + 1 - (q.1.1.1 - q.1.1.2) := by
+          h + 1 - (q.val.1.1 - q.val.1.2) := by
       rw [← e.sum_comp]
       apply Finset.sum_congr rfl
       intro u _
@@ -165,7 +165,7 @@ def firstOrderColumns :
 theorem firstOrderColumns_exponent
     (j : Fin (Fintype.card ↑(firstOrderExponents D A m M μ))) :
     (firstOrderColumns (D := D) (A := A) (m := m) (M := M) (μ := μ) j).exponent =
-      ((Fintype.equivFin ↑(firstOrderExponents D A m M μ)).symm j).1 := by
+      ((Fintype.equivFin ↑(firstOrderExponents D A m M μ)).symm j).val := by
   exact SourceColumn.exponent_enumerate _ _
 
 /-- Distinct indices enumerate distinct first-order source columns. -/

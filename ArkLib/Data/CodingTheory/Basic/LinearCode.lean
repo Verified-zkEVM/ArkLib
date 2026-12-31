@@ -99,7 +99,7 @@ theorem projection_injective
   have hdisjoint : D ∩ S = ∅ := by
     by_contra hinter
     have hinter' : (D ∩ S).Nonempty := by
-      exact Set.nonempty_iff_ne_empty.mpr hinter
+      exact Set.ne_empty_iff_nonempty.mp hinter
     apply Set.inter_nonempty.1 at hinter'
     obtain ⟨x, hx_in_D, hx_in_S⟩ := hinter'
     apply hagree at hx_in_S
@@ -343,8 +343,8 @@ lemma projectedCode_linearCombination [Semiring F] [Module F A] (MC : ModuleCode
       fun t ht => by simp [show ∀ j, U j t = w j t from
         fun j => congr_fun (hw j |>.2) ⟨t, ht⟩]⟩
   exact ⟨w, hw.1, funext fun t => by
-    change (∑ j, c j • U j t.1) = w t.1
-    exact Eq.symm (hw.2 t t.2)⟩
+    change (∑ j, c j • U j t.val) = w t.val
+    exact Eq.symm (hw.2 t t.property)⟩
 
 omit [Fintype ι] in
 /-- A coordinate set `T` is a **maximal agreement domain** between a word `u` and a module code
@@ -426,9 +426,9 @@ lemma IsMaxCADomain.eq_of_card_compl_inter_lt_minDist [Semiring F] [Module F A] 
       hcard
   have hunion : ∀ j, projectedWord (U j) (A₁ ∪ A₂) ∈ projectedCodeSubmod MC (A₁ ∪ A₂) := fun j =>
     (mem_projectedCodeSubmod_iff MC _ _).mpr ⟨c₁ j, hc₁ j, funext fun i => by
-      rcases Finset.mem_union.mp i.2 with h | h
-      · exact hU₁ j i.1 h
-      · exact (hU₂ j i.1 h).trans (congrFun (hc j) i.1).symm⟩
+      rcases Finset.mem_union.mp i.property with h | h
+      · exact hU₁ j i.val h
+      · exact (hU₂ j i.val h).trans (congrFun (hc j) i.val).symm⟩
   exact (Maximal.eq_of_le h₁ hunion Finset.subset_union_left).trans
     (Maximal.eq_of_le h₂ hunion Finset.subset_union_right).symm
 
@@ -477,7 +477,8 @@ lemma gen_matrix_exists [Finite ι] [Field F] (LC : LinearCode ι F) :
   constructor
   · intros h
     use LC_basis.equivFun ⟨x, h⟩
-    have x_to_lin_comb : (⟨x, h⟩ : LC).1 = ∑ i, LC_basis.equivFun ⟨x, h⟩ i • (LC_basis i).1 := by
+    have x_to_lin_comb : (⟨x, h⟩ : LC).val =
+        ∑ i, LC_basis.equivFun ⟨x, h⟩ i • (LC_basis i).val := by
       rw (occs := .pos [1]) [←Module.Basis.sum_equivFun LC_basis ⟨x, h⟩, @Submodule.coe_sum]
       congr
     simp only [Module.Basis.equivFun_apply] at x_to_lin_comb ⊢
@@ -502,8 +503,8 @@ lemma eq_span_rows [Field F] (LC : LinearCode ι F) :
   constructor
   · intros h
     use (Module.finBasis F LC).equivFun ⟨x, h⟩
-    have x_to_lin_comb : (⟨x, h⟩ : LC).1 =
-      ∑ i, (Module.finBasis F LC).equivFun ⟨x, h⟩ i • ((Module.finBasis F LC) i).1 := by
+    have x_to_lin_comb : (⟨x, h⟩ : LC).val =
+      ∑ i, (Module.finBasis F LC).equivFun ⟨x, h⟩ i • ((Module.finBasis F LC) i).val := by
       rw (occs := .pos [1]) [←Module.Basis.sum_equivFun (Module.finBasis F LC) ⟨x, h⟩,
        @Submodule.coe_sum]
       congr
@@ -528,18 +529,14 @@ lemma eq_fromRowGenMat_matrixFromBasis [Field F] (LC : LinearCode ι F) :
 /-- The rank of the generator matrix equals the dimension of the linear code. -/
 lemma rank_genMatrix_eq_dim [Field F] (LC : LinearCode ι F) :
     dim LC = (matrixFromBasis LC).rank := by
-  unfold dim
-  have h := Matrix.rank_eq_finrank_span_row (matrixFromBasis LC)
-  symm
-  erw [h]
-  have := congrArg (fun K : Submodule F (ι → F) => Module.finrank F ↥K) (eq_span_rows LC)
-  exact this.symm
+  rw [← Matrix.finrank_span_range_row]
+  exact congrArg (fun K : Submodule F (ι → F) => Module.finrank F ↥K) (eq_span_rows LC)
 
 /-- The dimension of the linear code given by a generator matrix is the rank of the matrix. -/
 lemma dim_fromRowGenMat {k n : ℕ} [Field F] {G : Matrix (Fin k) (Fin n) F} :
     dim (fromRowGenMat G) = G.rank := by
   unfold dim fromRowGenMat
-  rw [range_vecMulLinear, Matrix.rank_eq_finrank_span_row]
+  rw [range_vecMulLinear, Matrix.finrank_span_range_row]
 
 /-- Given a linear code of length `ι` and dimension `dim` over a field `F`, we define its `ι × dim`
 generator matrix as a matrix whose columns are an `F`-basis of the code. -/
@@ -550,7 +547,8 @@ omit [Fintype κ] in
 /-- The dimension of a linear code equals the rank of its associated generator matrix.
 -/
 lemma rank_eq_dim_fromColGenMat [CommRing F] {G : Matrix κ ι F} :
-    G.rank = dim (fromColGenMat G) := rfl
+    G.rank = dim (fromColGenMat G) :=
+  (Matrix.finrank_range_mulVecLin G).symm
 
 end
 
@@ -620,7 +618,7 @@ lemma dist_UB [Ring F] {A : Type*} [DecidableEq A] [AddCommGroup A] [Module F A]
 -- Restriction to a finite set of coordinates as a linear map
 noncomputable def restrictLinear [Semiring F] [Module F A] (S : Finset ι) :
   (ι → A) →ₗ[F] (S → A) :=
-{ toFun := fun f i => f i.1,
+{ toFun := fun f i => f i.val,
   map_add' := by intro f g; ext i; simp,
   map_smul' := by intro a f; ext i; simp }
 
@@ -805,7 +803,7 @@ section Computable
 def moduleCodeDist' {F A} {ι} [Fintype ι] [Semiring F] [Fintype A] [DecidableEq ι] [DecidableEq A]
     [AddCommMonoid A] [Module F A]
  (MC : ModuleCode ι F A) [DecidablePred (· ∈ MC)] : ℕ∞ :=
-  Finset.min <| ((Finset.univ (α := MC)).filter (fun v => v ≠ 0)).image (fun v => hammingNorm v.1)
+  Finset.min <| ((Finset.univ (α := MC)).filter (fun v => v ≠ 0)).image (fun v => hammingNorm v.val)
 
 end Computable
 

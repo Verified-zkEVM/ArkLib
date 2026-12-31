@@ -198,7 +198,7 @@ theorem twoPart_completeness (m k : ℕ)
     (challenges : QueryImpl (challengeSpec oracleRoles (twoPart S D m k).chain.protocolSpec)
       ProbComp) :
     (((headProvers S D m k).append (chainProvers S D m)).reduction
-        (twoPart S D m k).compatibility).completeness (.ofStateless challenges)
+        (twoPart S D m k).compatibility).completenessUsing challenges
       {q | q.1 ∈ S.language D (m + k)} {q | q.1 ∈ S.language D 0} 0 :=
   OracleReduction.completeness_mono
     (StageChain.Provers.completeness_append (headProvers S D m k) (chainProvers S D m)
@@ -211,7 +211,7 @@ theorem twoPartQueried_completeness (m k : ℕ)
     (challenges : QueryImpl (challengeSpec oracleRoles (twoPartQueried S D m k).chain.protocolSpec)
       ProbComp) :
     (((headProvers S D m k).append (chainProvers S D m)).reduction
-        (twoPartQueried S D m k).compatibility).completeness (.ofStateless challenges)
+        (twoPartQueried S D m k).compatibility).completenessUsing challenges
       {q | q.1 ∈ S.language D (m + k)} {q | q.1 ∈ S.language D 0} 0 :=
   OracleReduction.completeness_mono
     (StageChain.Provers.completeness_append (headProvers S D m k) (chainProvers S D m)
@@ -231,7 +231,7 @@ theorem threePart_completeness (m k₂ k₁ : ℕ)
     (challenges : QueryImpl (challengeSpec oracleRoles (threePart S D m k₂ k₁).chain.protocolSpec)
       ProbComp) :
     ((threePartProvers S D m k₂ k₁).reduction
-        (threePart S D m k₂ k₁).compatibility).completeness (.ofStateless challenges)
+        (threePart S D m k₂ k₁).compatibility).completenessUsing challenges
       {q | q.1 ∈ S.language D (m + k₂ + k₁)} {q | q.1 ∈ S.language D 0} 0 := by
   have hcomplete : (threePartProvers S D m k₂ k₁).Complete (0 + (0 + 0)) :=
     StageChain.Provers.complete_append _ _ (headProvers_complete S D (m + k₂) k₁)
@@ -294,8 +294,8 @@ theorem chainStages_errorsLE (m : ℕ) :
 /-- **Round-by-round soundness of `twoPart`**, where every challenge keeps the error of its round
 (`StageChain.RbrSoundnessStages.error_append`). -/
 theorem twoPart_rbrSoundnessUsing (m k : ℕ) :
-    (twoPart S D m k).verifier.rbrSoundnessUsing (S.language D (m + k)) (S.language D 0)
-      ⟨(twoPart S D m k).chain.draw⟩
+    (twoPart S D m k).verifier.rbrSoundnessUsing
+      ⟨(twoPart S D m k).chain.draw⟩ (S.language D (m + k)) (S.language D 0)
       ((headStages S D m k).append (chainStages S D m)).error :=
   StageChain.RbrSoundnessStages.rbrSoundnessUsing_append (headStages S D m k) (chainStages S D m)
     (twoPart S D m k).compatibility
@@ -303,7 +303,7 @@ theorem twoPart_rbrSoundnessUsing (m k : ℕ) :
 /-- **Soundness of `twoPart`** with error `(k + m) • (deg / |R|)`, from the stages, error bounds
 and challenge counts of its two parts. -/
 theorem twoPart_nonAdaptiveSoundness (m k : ℕ) :
-    (twoPart S D m k).verifier.nonAdaptiveSoundness (.ofStateless ⟨(twoPart S D m k).chain.draw⟩)
+    (twoPart S D m k).verifier.nonAdaptiveSoundnessUsing ⟨(twoPart S D m k).chain.draw⟩
       (S.language D (m + k)) (S.language D 0)
       ((k + m) • (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   StageChain.RbrSoundnessStages.nonAdaptiveSoundness_append (headStages S D m k) (chainStages S D m)
@@ -315,8 +315,8 @@ theorem twoPart_nonAdaptiveSoundness (m k : ℕ) :
 error bounds and the challenge counts are appended part by part, and
 `StageChain.RbrSoundnessStages.nonAdaptiveSoundness` applies once. -/
 theorem threePart_nonAdaptiveSoundness (m k₂ k₁ : ℕ) :
-    (threePart S D m k₂ k₁).verifier.nonAdaptiveSoundness
-      (.ofStateless ⟨(threePart S D m k₂ k₁).chain.draw⟩) (S.language D (m + k₂ + k₁))
+    (threePart S D m k₂ k₁).verifier.nonAdaptiveSoundnessUsing
+      ⟨(threePart S D m k₂ k₁).chain.draw⟩ (S.language D (m + k₂ + k₁))
       (S.language D 0)
       ((k₁ + (k₂ + m)) • (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   StageChain.RbrSoundnessStages.nonAdaptiveSoundness (threePart S D m k₂ k₁)
@@ -542,18 +542,21 @@ def taggedGuessChain (R : Type) [DecidableEq R] [SampleableType R] :
 
 /-- The input relation, with witnesses in `Bool × ℕ`: the flag is set and the witness is the tag
 with `1`. -/
-abbrev guessRelIn : OracleVerifier.Output (Bool × Bool) OracleBundle.empty → Bool × ℕ → Prop :=
-  fun stmt w => stmt.1.1 = true ∧ w = (stmt.1.2, 1)
+abbrev guessRelIn : Set (OracleVerifier.Output (Bool × Bool) OracleBundle.empty ×
+    (Bool × ℕ)) :=
+  {p | p.1.1.1 = true ∧ p.2 = (p.1.1.2, 1)}
 
 /-- The intermediate relation, with witnesses in `Option Bool`: the flag is set and the witness is
 `some` of the tag. -/
-abbrev guessRelMid : OracleVerifier.Output (Bool × Bool) OracleBundle.empty → Option Bool → Prop :=
-  fun out w => out.1.1 = true ∧ w = some out.1.2
+abbrev guessRelMid : Set (OracleVerifier.Output (Bool × Bool) OracleBundle.empty ×
+    (Option Bool)) :=
+  {p | p.1.1.1 = true ∧ p.2 = some p.1.1.2}
 
 /-- The output relation, with witnesses in `Bool × Unit`: the flag is set and the witness is the
 tag with `()`. -/
-abbrev guessRelOut : OracleVerifier.Output (Bool × Bool) OracleBundle.empty → Bool × Unit → Prop :=
-  fun out w => out.1.1 = true ∧ w = (out.1.2, ())
+abbrev guessRelOut : Set (OracleVerifier.Output (Bool × Bool) OracleBundle.empty ×
+    (Bool × Unit)) :=
+  {p | p.1.1.1 = true ∧ p.2 = (p.1.1.2, ())}
 
 /-- The knowledge stages of the `Fin 2` game, from `guessRelIn` to `guessRelMid`, with error
 `1 / |Fin 2|` at its challenge. -/
@@ -587,9 +590,8 @@ by `StageChain.RbrKnowledgeStages.rbrKnowledgeSoundnessUsing_append`. The witnes
 `Bool × ℕ` to `Option Bool` at the seam and to `Bool × Unit` at the end. -/
 theorem guessFin2Fin3_rbrKnowledgeSoundnessUsing :
     guessFin2Fin3.verifier.rbrKnowledgeSoundnessUsing
-      (WitIn := fun _ => Bool × ℕ) (W := fun _ _ => Bool × Unit)
-      (fun stmt w => guessRelIn stmt w) (fun _ _ out w => guessRelOut out w)
-      ⟨guessFin2Fin3.chain.draw⟩ (guessFin2Stages.append guessFin3Stages).error :=
+      ⟨guessFin2Fin3.chain.draw⟩
+      guessRelIn guessRelOut (guessFin2Stages.append guessFin3Stages).error :=
   StageChain.RbrKnowledgeStages.rbrKnowledgeSoundnessUsing_append guessFin2Stages guessFin3Stages
     guessFin2Fin3.compatibility
 

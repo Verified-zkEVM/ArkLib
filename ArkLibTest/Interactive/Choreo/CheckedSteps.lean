@@ -90,8 +90,7 @@ example (draw : QueryImpl (challengeSpec oracleRoles
       (OracleProtocolSpec.message ℕ fun _ => OracleProtocolSpec.done)) ProbComp)
     (ε : ChallengeNode oracleRoles (OracleProtocolSpec.message ℕ fun _ => OracleProtocolSpec.done) →
       ℝ≥0∞) :
-    (oracleVerifier sqrtStep).rbrKnowledgeSoundnessUsing (fun x w => (x, w) ∈ sqrtRel)
-      (fun _ _ o w => (o, w) ∈ eqRel) draw ε :=
+    (oracleVerifier sqrtStep).rbrKnowledgeSoundnessUsing draw sqrtRel eqRel ε :=
   sendChecked_rbrKnowledgeSoundnessUsing sqrt_reflect draw ε
 
 /-- The extractor of the checked square root returns the output witness, here `3` along the
@@ -118,14 +117,13 @@ example (draw : QueryImpl (challengeSpec oracleRoles
     (ε : ChallengeNode oracleRoles (OracleProtocolSpec.message ℕ fun _ => OracleProtocolSpec.done) →
       ℝ≥0∞) :
     ¬ (oracleVerifier openStep).rbrKnowledgeSoundnessUsing
-      (fun x w => (x, w) ∈ (∅ : Set ((ℕ × OracleBundle.empty.Data) × ℕ)))
-      (fun _ _ o w => (o, w) ∈ eqRel) draw ε :=
+      draw (∅ : Set ((ℕ × OracleBundle.empty.Data) × ℕ))
+      eqRel ε :=
   sendChecked_not_rbrKnowledgeSoundnessUsing 0 () (fun _ h => h) 0 rfl 0 rfl
 
 /-- Every knowledge state function of `sqrtStep` reflects a passing message: the square root `3`
 of `9` with the output witness `3` gives a witness of the claim `9`. -/
-example (F : (oracleVerifier sqrtStep).KnowledgeStateFunction (fun x w => (x, w) ∈ sqrtRel)
-      (fun _ _ o (w : ℕ) => (o, w) ∈ eqRel)) :
+example (F : (oracleVerifier sqrtStep).KnowledgeStateFunction sqrtRel eqRel) :
     ∃ w', ((9, ()), w') ∈ sqrtRel :=
   sendChecked_reflect F 9 () 3 rfl 3 rfl
 
@@ -172,8 +170,7 @@ example (s : Bool) :
       simp [trueRel, Bool.eq_false_iff.2 hs]
 
 /-- **Knowledge soundness at error `1 / 2`.** -/
-example : (oracleVerifier orStep).rbrKnowledgeSoundness (fun x w => (x, w) ∈ trueRel)
-    (fun _ _ o w => (o, w) ∈ trueRel)
+example : (oracleVerifier orStep).rbrKnowledgeSoundness trueRel trueRel
     (fun _ => (1 : ℝ≥0∞) / (Nat.card Bool : ℝ≥0∞)) :=
   sampleChallenge_rbrKnowledgeSoundness 1 fun s d _ => by
     cases s <;> simp [sampleBadChallenge, trueRel]
@@ -195,8 +192,7 @@ uniform challenge reaches the language with probability `1 / 2`, so every error 
 is at least `1 / 2`. -/
 example {ε : ChallengeNode oracleRoles (OracleProtocolSpec.challenge Bool OracleProtocolSpec.done) →
       ℝ≥0∞}
-    (h : (oracleVerifier orStep).rbrKnowledgeSoundness (fun x w => (x, w) ∈ trueRel)
-      (fun _ _ o w => (o, w) ∈ trueRel) ε) :
+    (h : (oracleVerifier orStep).rbrKnowledgeSoundness trueRel trueRel ε) :
     1 / 2 ≤ ε ⟨.inl ⟨⟩, rfl⟩ := by
   have := sampleChallenge_prEvent_escape_le h false () (fun _ h => by simp [trueRel] at h) rfl
   refine le_trans ?_ this
@@ -220,16 +216,16 @@ example {draw : QueryImpl (challengeSpec oracleRoles
     {ε : ChallengeNode oracleRoles (OracleProtocolSpec.challenge Bool OracleProtocolSpec.done) →
       ℝ≥0∞}
     (h : (oracleVerifier echoStep).rbrKnowledgeSoundnessUsing
-      (fun x w => (x, w) ∈ (∅ : Set ((Bool × OracleBundle.empty.Data) × Unit)))
-      (fun _ _ o w => (o, w) ∈ (Set.univ : Set ((Bool × OracleBundle.empty.Data) × Unit)))
-      draw ε) :
+      draw
+      (∅ : Set ((Bool × OracleBundle.empty.Data) × Unit))
+      (Set.univ : Set ((Bool × OracleBundle.empty.Data) × Unit)) ε) :
     1 ≤ ε ⟨.inl ⟨⟩, rfl⟩ :=
   sampleChallenge_one_le h false () (fun _ h => h) rfl fun _ => ⟨(), trivial⟩
 
 /-- The bound `N / |C|` with `N = |C| = 2` attains error one for `echoStep`. -/
 example : (oracleVerifier echoStep).rbrKnowledgeSoundness
-    (fun x w => (x, w) ∈ (∅ : Set ((Bool × OracleBundle.empty.Data) × Unit)))
-    (fun _ _ o w => (o, w) ∈ (Set.univ : Set ((Bool × OracleBundle.empty.Data) × Unit)))
+    (∅ : Set ((Bool × OracleBundle.empty.Data) × Unit))
+    (Set.univ : Set ((Bool × OracleBundle.empty.Data) × Unit))
     (fun _ => (2 : ℕ) / (Nat.card Bool : ℝ≥0∞)) :=
   sampleChallenge_rbrKnowledgeSoundness 2 fun _ _ _ => by
     refine (Finite.card_subtype_le _).trans ?_
@@ -286,8 +282,8 @@ example : PerfectlyComplete wireStep Set.univ trueRel :=
 
 /-- The decoded script is knowledge sound at the original's errors, though `decBit` is not
 injective. The protocol has no challenge, so the draws below every message agree. -/
-example {relIn : Unit × OracleBundle.empty.Data → Unit → Prop}
-    {relOut : OracleVerifier.Output Bool OracleBundle.empty → Unit → Prop}
+example {relIn : Set ((Unit × OracleBundle.empty.Data) × Unit)}
+    {relOut : Set (OracleVerifier.Output Bool OracleBundle.empty × Unit)}
     {draw : QueryImpl (challengeSpec oracleRoles
       (OracleProtocolSpec.message Bool fun _ => OracleProtocolSpec.done)) ProbComp}
     {ε : ChallengeNode oracleRoles
@@ -296,9 +292,9 @@ example {relIn : Unit × OracleBundle.empty.Data → Unit → Prop}
       (OracleProtocolSpec.message ℕ fun _ => OracleProtocolSpec.done)) ProbComp}
     {ε' : ChallengeNode oracleRoles
       (OracleProtocolSpec.message ℕ fun _ => OracleProtocolSpec.done) → ℝ≥0∞}
-    (h : (oracleVerifier (sendFirst Bool sendTrue afterBit)).rbrKnowledgeSoundnessUsing relIn
-      (fun _ _ => relOut) draw ε) :
-    (oracleVerifier wireStep).rbrKnowledgeSoundnessUsing relIn (fun _ _ => relOut) draw' ε' :=
+    (h : (oracleVerifier (sendFirst Bool sendTrue afterBit)).rbrKnowledgeSoundnessUsing draw relIn
+      relOut ε) :
+    (oracleVerifier wireStep).rbrKnowledgeSoundnessUsing draw' relIn relOut ε' :=
   sendDecoded_rbrKnowledgeSoundnessUsing
     (fun _ _ => QueryImpl.ext fun q => PEmpty.elim q.val)
     (fun _ _ => funext fun q => PEmpty.elim q.val) h
@@ -308,7 +304,7 @@ and relations that accept both witnesses. Its leaf map is `leaf`, and every othe
 keeps the witness. -/
 def bitKnowledgeStateFunction (leaf : Bool → Bool) :
     (oracleVerifier (sendFirst Bool sendTrue afterBit)).KnowledgeStateFunction
-      (fun _ (_ : Bool) => True) (fun _ _ _ (_ : Bool) => True) :=
+      (Set.univ : Set (_ × Bool)) (Set.univ : Set (_ × Bool)) :=
   RBRKnowledgeCert.toKnowledgeStateFunction
     (draw := ⟨uniformDraw (OracleProtocolSpec.message Bool fun _ => OracleProtocolSpec.done)⟩)
     (ε := 0) _ _ fun _ => .ofTree <| .messageKeep fun _ => .done leaf fun _ _ => trivial
@@ -317,7 +313,7 @@ def bitKnowledgeStateFunction (leaf : Bool → Bool) :
 `bitKnowledgeStateFunction leaf`. -/
 abbrev wireKnowledgeStateFunction (leaf : Bool → Bool) :
     (oracleVerifier wireStep).KnowledgeStateFunction
-      (fun _ (_ : Bool) => True) (fun _ _ _ (_ : Bool) => True) :=
+      (Set.univ : Set (_ × Bool)) (Set.univ : Set (_ × Bool)) :=
   sendDecodedKnowledgeStateFunction (bitKnowledgeStateFunction leaf)
 
 /-- **The decoded extractor keeps distinct witnesses apart.** On the wire message `2`, which decodes
@@ -355,7 +351,7 @@ example : (wireKnowledgeStateFunction not).extractAlong ((), ()) ⟨(2 : ℕ), �
 the bit: it keeps the witness after `true` and negates it after `false`. -/
 def branchKnowledgeStateFunction :
     (oracleVerifier (sendFirst Bool sendTrue afterBit)).KnowledgeStateFunction
-      (fun _ (_ : Bool) => True) (fun _ _ _ (_ : Bool) => True) :=
+      (Set.univ : Set (_ × Bool)) (Set.univ : Set (_ × Bool)) :=
   RBRKnowledgeCert.toKnowledgeStateFunction
     (draw := ⟨uniformDraw (OracleProtocolSpec.message Bool fun _ => OracleProtocolSpec.done)⟩)
     (ε := 0) _ _ fun _ =>
@@ -395,7 +391,7 @@ def wireAndStep : OracleScript Unit OracleBundle.empty Bool OracleBundle.empty (
 the uniform challenge `c` is `true`, so the script that sends its bit as it is has error `1 / 2`. -/
 theorem andFirst_rbrKnowledgeSoundness :
     (oracleVerifier (sendFirst Bool sendTrue andAfter)).rbrKnowledgeSoundness
-      (fun _ (_ : Unit) => False) (fun _ _ o w => (o, w) ∈ trueRel)
+      (∅ : Set (_ × Unit)) trueRel
       (fun _ => 1 / 2) := by
   refine RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _ ?_
   rintro ⟨s, d⟩
@@ -419,7 +415,7 @@ theorem andFirst_rbrKnowledgeSoundness :
 challenge: the draws and errors below every wire message and every bit are those of the
 challenge bit. -/
 example : (oracleVerifier wireAndStep).rbrKnowledgeSoundness
-    (fun _ (_ : Unit) => False) (fun _ _ o w => (o, w) ∈ trueRel)
+    (∅ : Set (_ × Unit)) trueRel
     (fun _ => 1 / 2) :=
   sendDecoded_rbrKnowledgeSoundnessUsing (fun _ _ => rfl) (fun _ _ => rfl)
     andFirst_rbrKnowledgeSoundness

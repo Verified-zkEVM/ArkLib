@@ -85,10 +85,8 @@ def plainFoldChoreo (stmt : (Fin (d + 1) → F) × (Fin n → F)) :
 def plainFoldRelIn (stmt : (Fin (d + 1) → F) × (Fin n → F)) (p₁ : Fin (d + 1) → F) : Prop :=
   ∀ i, evalCoeffs p₁ (dom i) = stmt.2 i
 
-/-- The output relation: the output witness is the polynomial the prover sent. -/
-def plainFoldRelOut (_stmt : (Fin (d + 1) → F) × (Fin n → F))
-    (tr : Transcript (plainFoldProtocolSpec F d)) (_r : F) (q : Fin (d + 1) → F) : Prop :=
-  q = tr.2.1
+/-- The verifier checks the sent polynomial, so extraction works for every output witness. -/
+def plainFoldRelOut : Set (F × (Fin (d + 1) → F)) := Set.univ
 
 /-- The uniform draw at the single challenge node of `plainFoldProtocolSpec`. -/
 def plainFoldDraw [SampleableType F] (d : ℕ) :
@@ -102,13 +100,17 @@ def plainFoldDraw [SampleableType F] (d : ℕ) :
 `r = 0`, since for `r ≠ 0` the extracted `r⁻¹ • (q - p₀)` takes the values `v₁`. -/
 theorem plainFold_rbrKnowledgeSoundnessUsing [Fintype F] [SampleableType F] :
     (Choreo.verifier (plainFoldChoreo F dom (d := d))).rbrKnowledgeSoundnessUsing
-      (σ := Unit) QueryImpl.empty (plainFoldRelIn F dom) (plainFoldRelOut F)
-      (plainFoldDraw F d) (fun _ => (Fintype.card F : ℝ≥0∞)⁻¹) := by
-  refine RBRKnowledgeCert.verifier_rbrKnowledgeSoundnessUsing _ _ _ _ _ _ ?_
+      ⟨Unit, pure (), QueryImpl.empty⟩ (plainFoldDraw F d)
+      {q | plainFoldRelIn F dom q.1 q.2} (plainFoldRelOut F (d := d))
+      (fun _ => (Fintype.card F : ℝ≥0∞)⁻¹) := by
+  refine RBRKnowledgeCert.verifier_rbrKnowledgeSoundnessUsing
+    (Choreo.verifier (plainFoldChoreo F dom (d := d)))
+    ⟨Unit, pure (), QueryImpl.empty⟩ _ _ _ _ ?_
   rintro ⟨p₀, v₁⟩
   refine .ofTree <| .plainChallenge (fun _ => Fin (d + 1) → F)
     (fun r q => ∀ i, evalCoeffs q (dom i) = evalCoeffs p₀ (dom i) + r * v₁ i)
-    (fun r q => r⁻¹ • (q - p₀)) ?_ fun r => .plainMessageKeep fun q => .done id fun w hacc => ?_
+    (fun r q => r⁻¹ • (q - p₀)) ?_ fun r =>
+      .plainMessageKeep fun q => .done (fun _ => q) fun _ hacc => ?_
   · refine prEvent_le_inv_card _ fun a b ha hb => ?_
     suffices h : ∀ c, (∃ w, ¬ plainFoldRelIn F dom (p₀, v₁) (c⁻¹ • (w - p₀)) ∧
         ∀ i, evalCoeffs w (dom i) = evalCoeffs p₀ (dom i) + c * v₁ i) → c = 0 by
@@ -116,7 +118,8 @@ theorem plainFold_rbrKnowledgeSoundnessUsing [Fintype F] [SampleableType F] :
     rintro c ⟨w, hnot, hw⟩
     by_contra hc
     exact hnot fun i => evalCoeffs_extract hc (hw i)
-  · obtain ⟨hchecks, rfl⟩ := (Choreo.verifier_validAcceptance_iff _ _ _ _ _).mp hacc
+  · obtain ⟨hchecks, _⟩ :=
+      (Choreo.verifier_validAcceptance_iff (σ := Unit) _ QueryImpl.empty _ _ _).mp hacc
     exact of_decide_eq_true (hchecks _ (List.mem_cons_self ..))
 
 end PlainFold
@@ -184,10 +187,9 @@ def friRelIn (d : ℕ) (stmt : Unit × ((F → F) × (F → F)))
   (∀ x, stmt.2.1 x = evalCoeffs wit.1 x) ∧ ∀ x, stmt.2.2 x = evalCoeffs wit.2 x
 
 /-- The output relation: the forwarded oracle is the evaluation of `q`. -/
-def friRelOut (d : ℕ) (_stmt : Unit × ((F → F) × (F → F)))
-    (_tr : OracleTranscript (friFoldProtocolSpec F))
-    (out : OracleVerifier.Output (F × F) (friOutSlot F).bundle) (q : Fin (d + 1) → F) : Prop :=
-  ∀ x, out.2 x = evalCoeffs q x
+def friRelOut (d : ℕ) :
+    Set (OracleVerifier.Output (F × F) (friOutSlot F).bundle × (Fin (d + 1) → F)) :=
+  {p | ∀ x, p.1.2 x = evalCoeffs p.2 x}
 
 /-- Uniform draws at both challenge nodes of `friFoldProtocolSpec`. -/
 def friFoldDraw [SampleableType F] :
@@ -274,7 +276,7 @@ def friFoldCert [Fintype F] [SampleableType F] (d : ℕ) (enumF : List F)
     RBRKnowledgeCert oracleRoles (friFoldProtocolSpec F) ((Fin (d + 1) → F) × (Fin (d + 1) → F))
       (friRelIn F d stmt) (fun _ => Fin (d + 1) → F)
       (fun tr q => (Choreo.oracleVerifier (friFoldChoreo F)).validAcceptance stmt tr
-        {out | friRelOut F d stmt tr out q})
+        {out | (out, q) ∈ friRelOut F d})
       (friFoldDraw F) ε :=
   let ⟨⟨⟩, f₀, f₁⟩ := stmt
   .ofTree <| .oracleChallenge (fun _ => Fin (d + 1) → F)
@@ -303,7 +305,7 @@ def friFoldCert [Fintype F] [SampleableType F] (d : ℕ) (enumF : List F)
 theorem friFold_rbrKnowledgeSoundnessUsing [Fintype F] [SampleableType F] (d : ℕ) (enumF : List F)
     (hEnum : ∀ x, x ∈ enumF) :
     (Choreo.oracleVerifier (friFoldChoreo F)).rbrKnowledgeSoundnessUsing
-      (friRelIn F d) (friRelOut F d) (friFoldDraw F) (friFoldErr F) :=
+      (friFoldDraw F) {q | friRelIn F d q.1 q.2} (friRelOut F d) (friFoldErr F) :=
   RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _
     (friFoldCert d enumF hEnum (friFoldErr F) le_rfl fun _ _ => le_rfl)
 
@@ -382,7 +384,7 @@ private instance : Fact (Nat.Prime 5) := ⟨by decide⟩
     (fun _ _ => (ENNReal.div_le_of_le_mul (by rw [one_mul]; exact_mod_cast Nat.sub_le _ _) :
       _ ≤ (1 : ℝ≥0∞)))
   let ksf := RBRKnowledgeCert.toKnowledgeStateFunction (friRelIn (ZMod 5) 1)
-    (fun stmt tr q => V.validAcceptance stmt tr {out | friRelOut (ZMod 5) 1 stmt tr out q}) cert
+    (fun stmt tr q => V.validAcceptance stmt tr {out | (out, q) ∈ friRelOut (ZMod 5) 1}) cert
   let extracts := match ksf.extractAlong ((), (f₀, f₁)) ⟨α, ⟨g, ⟨z, ⟨⟩⟩⟩⟩ ![2, 4] with
     | some (p₀, p₁) => p₀ 0 == 1 && p₀ 1 == 2 && p₁ 0 == 3 && p₁ 1 == 1
     | none => false

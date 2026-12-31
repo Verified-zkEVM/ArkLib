@@ -457,7 +457,7 @@ ArkLib revision a5aa2677fee4e3a79d6bb05136631cce4a08587d.
   arbitrary, the generator statement is `unscaledLocalImage_isWeightedHomogeneous`, and the
   monomial and polynomial statements are `unscaledLocalSubstitution_isWeightedHomogeneous` and
   `localConstraintAt_isWeightedHomogeneous`, instances of the generic
-  `MvPolynomial.IsWeightedHomogeneous.bind₁` and
+  `MvPolynomial.IsWeightedHomogeneous.aeval` and
   `MvPolynomial.IsWeightedHomogeneous.weightedTruncation`. The source-monomial forms are derived
   in the acceptance tests.
 * `sourceJetGrade` and `localJetGrade` are unchanged; `gradedLocalConstraintAtZero` is
@@ -624,7 +624,7 @@ Ported from
 ArkLib revision a5aa2677fee4e3a79d6bb05136631cce4a08587d: `globalPointTranslation` with its
 three generator lemmas, `globalPointTranslation_support_weight_le` (here the submodule form
 `globalPointTranslation_mem_restrictWeightAtMost`, proved by
-`MvPolynomial.bind₁_mem_restrictWeightAtMost` instead of the source's private support-weight
+`MvPolynomial.aeval_mem_restrictWeightAtMost` instead of the source's private support-weight
 lemmas), `globalPointTranslation_neg_comp`,
 `unscaledLocalSubstitution_zero_comp_globalPointTranslation`, and
 `localConstraintAt_eq_zero_comp_globalPointTranslation` (here
