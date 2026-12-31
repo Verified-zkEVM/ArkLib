@@ -397,6 +397,16 @@ home_page/            site assets and assembled website root
   `OutOfDomSmpl`, `ProximityBound` and `ProximityGap`. `MainThm.lean` records the Section 5
   parameters and relations; its module docstring states the construction and soundness targets
   that are not yet formalized.
+- `ProofSystem/Whir/Spec/` holds the WHIR protocol of Construction 5.1 of [ACFY24] with general
+  weight polynomials, in the interaction layer. It is separate from the WHIR for linear claims in
+  the files directly under `ProofSystem/Whir/` (`Whir.whir`), and shares no code with it. The files
+  directly under `Spec/` state the protocol
+  on Mathlib polynomials: the statements and the folding parameters (`Data`, `FoldingParams`,
+  `RoundTypes`), the fold by index (`Folding`), the statement after a code switch (`Transition`)
+  and the probability bounds of the rounds (`SumcheckRound`, `Soundness`). `Spec/Interaction/` has
+  the computable scripts on CompPoly carriers (`Carrier`, `Rounds`, `Protocol`), their languages
+  and relations (`Languages`, `Honest` and the `Carrier*` files), round-by-round soundness
+  (`Soundness.lean`) and perfect completeness (`Completeness.lean`).
 
 - `ArkLib.lean` is a generated umbrella import file, not a hand-maintained module index.
 - `DuplexSponge/Defs.lean` defines the legacy proof payload and imports the shared sponge

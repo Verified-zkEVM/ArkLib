@@ -165,6 +165,12 @@ entry says so, the specification is not claimed to be executable.
 - **STIR components** ([`ProofSystem/Stir/`](ArkLib/ProofSystem/Stir/)): the proximity gap
   (`STIR.proximity_gap`, Theorem 4.1 of [ACFY24stir]), out-of-domain sampling, quotienting and
   combination. The STIR protocol and its round-by-round soundness theorem are not yet formalized.
+- **WHIR protocol** ([`ProofSystem/Whir/Spec/`](ArkLib/ProofSystem/Whir/Spec/)): Construction 5.1
+  of [ACFY24] in the interaction layer, with general weight polynomials and a family of evaluation
+  domains. The script `Whir.Spec.whir` is computable on CompPoly carriers. Round-by-round
+  soundness (`Whir.Spec.whir_rbrSoundness`, Theorem 5.2) and perfect completeness
+  (`Whir.Spec.whir_perfectlyComplete`) are proved. The list sizes and the mutual correlated
+  agreement errors are hypotheses.
 
 ### Framework
 
