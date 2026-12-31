@@ -18,14 +18,20 @@ linter.style.header = false
 # Every package that requires ArkLib resolves every `require` here. Documentation tools
 # (doc-gen4, checkdecls) are therefore required by the separate package in `docbuild/`.
 [[require]]
+name = "VCVioFoxglove"
+git = "https://github.com/Verified-zkEVM/VCVio"
+subDir = "VCVioFoxglove"
+rev = "1a8548541ff65589ba6ce12d478630a97cbd4d7f"
+
+[[require]]
 name = "VCVio"
 git = "https://github.com/Verified-zkEVM/VCVio"
-rev = "f245a817ec6f5b1ad38ac024786bdaedcb8cdfac"
+rev = "1a8548541ff65589ba6ce12d478630a97cbd4d7f"
 
 [[require]]
 name = "CompPoly"
 git = "https://github.com/Verified-zkEVM/CompPoly"
-rev = "565d0759ea4a8e6541f833fa170937f22390bf00"
+rev = "41eebc7804161b16f29fa2b1f0ae09d87f5b7cef"
 
 [[lean_lib]]
 name = "ArkLibLintPlugin"

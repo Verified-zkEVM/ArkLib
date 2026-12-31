@@ -136,8 +136,8 @@ theorem evalMle_bindTop {n : ℕ} (t : CMlPolynomialEval R (n + 1)) (r : R) (z :
 /-- **The value of a table with its lowest coordinate set to `r`** at `z` is the value of the table
 at `z` preceded by `r`. -/
 theorem evalMle_bindBot {n : ℕ} (t : CMlPolynomialEval R (n + 1)) (r : R) (z : Vector R n) :
-    evalMle (bindBot t r) z = evalMle t (Vector.cons r z) := by
-  rw [evalMle_succ t, Vector.head_cons, Vector.tail_cons]
+    evalMle (bindBot t r) z = evalMle t (Vector.pushFront r z) := by
+  rw [evalMle_succ t, Vector.head_pushFront, Vector.tail_pushFront]
 
 omit [CommRing R] in
 /-- The recursive restriction step consumes the first challenge and keeps the rest in order. -/
@@ -182,7 +182,7 @@ theorem evalMle_restrictBot {k : ℕ} (j : ℕ) (t : CMlPolynomialEval R (k + j)
     rw [restrictBot, ih, evalMle_bindBot]
     congr 1
     apply Vector.toList_inj.mp
-    rw [Vector.cons_toList_eq_List_cons, Vector.toList_cast, Vector.toList_cast,
+    rw [Vector.pushFront_toList_eq_List_cons, Vector.toList_cast, Vector.toList_cast,
       Vector.toList_append, Vector.toList_append, challenges_toList c, List.cons_append]
 
 end CompPoly.CMlPolynomialEval
