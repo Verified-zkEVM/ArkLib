@@ -321,24 +321,34 @@ def publishSelected (b : Backend ambient) : {p : OracleProtocolSpec} → (s : Sc
     publishSelected b (p := next ()) s.2 (fun i => m (.inr i)) (fun r => k ⟨(), r⟩)
       ⟨fun c => draw ⟨.inr ⟨cm, c.val⟩, c.property⟩⟩ tail (fun v => f ⟨(), v⟩)
 
+/-- Submit a selected batch only if the verifier can reproduce the decision on the
+claimed answers and the claimed domains match the logged reads. -/
+def terminalPlan (b : Backend ambient) (s : Schemes ambient p) (m : SlotSelection s b)
+    (V : OracleVerifier p S T B .empty) (input : S × B.Data) (v : ViewTranscript p)
+    (draw : Draw (terminal s v.path)) (P : OpeningStrategy ambient (terminal s v.path)) :
+    OracleComp (unifSpec + ambient) b.slot.fc.sequentialBatch.OnlineOpenings := do
+  let ⟨c, more⟩ ← P
+  let draws : Draw (openings s v.path c) :=
+    ⟨fun i => draw ⟨.inr ⟨c, i.val⟩, i.property⟩⟩
+  match replay s V input v c with
+  | some _ => selectBatch b s m v.path c draws more
+  | none => pure ⟨0, Fin.elim0, runRemainder draws more⟩
+
 variable (V : OracleVerifier p S T B .empty)
   [∀ c, SampleableType (challengeSpec plainRoles (protocol s) c)]
   (adv : AdaptiveProver ambient (S × B.Data) (protocol s) O)
 
-/-- Simulate the chooser, publish one selected commitment and delegate its opening only
-after successful replay. A failed replay still runs the prover suffix but submits no claims. -/
+/-- Simulate the chooser and publish every marked commitment. After successful replay,
+delegate the first marked batch. Failed replay still runs the suffix but submits no claims.
+For a cover selector `C.mark j`, `C.unique` guarantees at most one publication per path.
+An arbitrary selector need not satisfy this restriction. -/
 def adversary (b : Backend ambient) (m : SlotSelection s b) :
     b.slot.fc.sequentialBatch.OnlineAdversary :=
   fun _ => do
     let (input, state) ← liftCompLeft adv.choose
     publishSelected b s m (terminal s) (challengeQueryImpl plainRoles (protocol s))
-      (Strategy.mapOutput (fun _ _ => PUnit.unit) (adv.prover input state)) fun v draw P => do
-        let ⟨c, more⟩ ← P
-        let draws : Draw (openings s v.path c) :=
-          ⟨fun i => draw ⟨.inr ⟨c, i.val⟩, i.property⟩⟩
-        match replay s V input v c with
-        | some _ => selectBatch b s m v.path c draws more
-        | none => pure ⟨0, Fin.elim0, runRemainder draws more⟩
+      (Strategy.mapOutput (fun _ _ => PUnit.unit) (adv.prover input state))
+      (terminalPlan b s m V input)
 
 /-- A completed compiled run retains the chooser cut separately from the interaction. -/
 structure Trace (ambient : OracleSpec.{0, 0} ι) (q : ProtocolSpec)

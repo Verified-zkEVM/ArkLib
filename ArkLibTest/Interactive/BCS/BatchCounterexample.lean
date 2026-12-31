@@ -38,7 +38,11 @@ to sequential batches therefore fails for general stateful worlds.
 
 The opening protocol is empty. This example concerns extraction alone and assumes no correctness
 hypothesis. The test runs the actual online extraction game with a deterministic interpreter
-for each initial state.
+for each initial state. Lean bounds independent random lists, proves `Bounded 0 3 1`
+and proves probability one for the batch game mixed over the initial bit. The reduction
+from a zero-query adversary to an independent list and the resulting single-opening
+`OnlineExtractability` bound are paper arguments. We also identify the mixture with the
+stateful `onlineExtractionAdvantage` only in prose.
 
 ## References
 

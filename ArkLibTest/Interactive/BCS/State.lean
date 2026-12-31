@@ -16,13 +16,35 @@ import ArkLib.Interactive.BCS.Reduction
 
 ## Main statements
 
+* `isolated` rules out a single wrong answer in the states allowed by the isolated game.
 * `unstable` rules out the stability certificate for the second check.
 
 ## Implementation notes
 
 Two distinct positions must contain the same bit. The source requires them to differ, so
-an accepting record always represents a false statement. The prover makes no world calls.
-The first verifier changes the state seen by the second.
+an accepting record always represents a false statement.
+
+### Paper argument for isolated online extractability
+
+Use the published commitment as the extractor in both games. It ignores the log, so
+extraction cannot drift. Fix any verification and publication budgets and any adversary
+with prover budget `t = 0`. Setup is pure. Private coins and publications leave memory
+unchanged, and the budget excludes world calls through the final opening action. Thus
+verification starts at false, whatever claims and targets the adversary chooses.
+
+In the reader game every check preserves false. In the writer game equality is required
+in every state. These invariants persist across attempts, including when a batch stops
+at its first rejection. An invalid target rejects without a check. For a valid target,
+acceptance requires equality at every position of the batch, so the answer vector agrees
+with the extracted bit even for repeated queries or an empty list. Neither winning event
+can occur. This gives the `OnlineExtractability` rate zero at `t = 0` and one otherwise.
+With one call a prover can set the bit, publish false and open a singleton as true in
+the reader game.
+
+The compiled prover sends the fixed `wire` without world queries. With one label per slot,
+`Cover.error 0 = 0`. Yet the compiled verifier accepts the false claim with probability one.
+Its first check writes the bit before the second check reads it. Lean checks this verdict
+and the sum for the stated rates. The game-level bound above is a paper argument.
 
 ## References
 
@@ -136,5 +158,23 @@ theorem unstable : ¬ Stable world ⟨Bool, bit, slot false⟩ := by
   change Pr{let z ← (pure (some PUnit.unit) : ProbComp (Option PUnit))}[z.isSome] =
     Pr{let z ← (pure none : ProbComp (Option PUnit))}[z.isSome] at heq
   simp at heq
+
+private def budgets : Budgets sequential
+  | .inl _ => ⟨⟨fun _ cm _ => cm⟩, 1, 1⟩
+  | .inr (.inl _) => ⟨⟨fun _ cm _ => cm⟩, 2, 1⟩
+  | .inr (.inr i) => nomatch i
+
+local instance : DecidableEq (Address source) :=
+  inferInstanceAs (DecidableEq (Unit ⊕ (Unit ⊕ Empty)))
+
+/-- One game per slot charges zero total error at prover budget zero. -/
+example : (Cover.ofSlots sequential budgets
+    (fun _ t _ _ => if t = 0 then 0 else 1)).error 0 = 0 := by
+  simp [Cover.error_ofSlots]
+
+/-- In the shared world, the compiled verifier accepts the false claim with certainty. -/
+example : Pr{let z ← (simulateQ world.impl together).run' false}[z.isSome] = 1 := by
+  change Pr{let z ← (pure (some ()) : ProbComp (Option Unit))}[z.isSome] = 1
+  simp
 
 end Interactive.BCS.Tests.Mutable

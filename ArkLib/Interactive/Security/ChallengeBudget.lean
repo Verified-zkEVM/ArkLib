@@ -39,16 +39,6 @@ open Interaction Interaction.TwoParty.Lens OracleComp OracleSpec
 variable {ι : Type} {ambient : OracleSpec ι} {q : ProtocolSpec} {X A : Type}
   {O : Transcript q → Type} {counts : ι → Prop} [DecidablePred counts] {t : ℕ}
 
-/-- A challenge sampled with private coins spends no world queries. -/
-theorem private_draw_bound (draw : ProbComp X) :
-    IsQueryBoundP (liftCompLeft (extraSpec := ambient) draw) (publicQuerySelector counts) 0 := by
-  unfold liftCompLeft
-  rw [liftComp_def]
-  apply isQueryBoundP_simulateQ_zero
-  intro i
-  exact (isQueryBoundP_query_iff (spec := unifSpec + ambient)
-    _ (.inl i) _).mpr fun h => h.elim
-
 /-- Replace a challenge by any private draw with smaller support. The original draw
 need not be uniform. -/
 theorem run_private_bound_of_support
@@ -77,7 +67,8 @@ theorem run_private_bound_of_support
     | challenge C =>
       rw [run_sampler_receiver (roles := plainRoles) rfl] at h ⊢
       refine h.bind_mono_right fun more _ n hn => ?_
-      refine isQueryBoundP_bind_le (private_draw_bound _) ?_ (Nat.zero_add n).le
+      refine isQueryBoundP_bind_le (isQueryBoundP_lift_private counts _) ?_
+        (Nat.zero_add n).le
       intro x hx
       refine ih () (more x)
         ⟨fun c => draw ⟨.inr ⟨(), c.val⟩, c.property⟩⟩
@@ -114,7 +105,7 @@ theorem AdaptiveProver.program_private_bound
           _ (.inl i) _).mpr fun h => h.elim
       · exact (isQueryBoundP_query_iff (spec := unifSpec + ambient) _ (.inr i) _).mpr
           fun h => (hi h).elim
-      · exact private_draw_bound _
+      · exact isQueryBoundP_lift_private counts _
   have hp : (⟨fun i => simulateQ (drawChallenges draw)
       (QueryImpl.proverWithCoins (ambient := ambient) i)⟩ :
         QueryImpl (unifSpec + ambient) (OracleComp (unifSpec + ambient))) =

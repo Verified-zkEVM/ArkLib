@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
 import ArkLib.Interactive.BCS.Clear
+import VCVio.OracleComp.SimSemantics.SimulateQ.FinMOfFn
 
 /-!
 # Adaptive selection of a commitment scheme
@@ -30,6 +31,11 @@ Two queries to a single bit can never disagree in the source IOP.
 Each verification query reads the original hidden bit. The extraction game allows any
 number of publications and verification queries, even though the attack uses just one
 publication and two verification queries.
+
+Lean proves the per-key batch bound for all budgets, constructs `Secure` and proves
+probability one for the compiled decision `result id`. Two steps remain informal. A
+one-query adaptive prover reads the bit and sends the resulting challenge-free wire.
+Pointwise rejection of all source transcripts gives source soundness error zero.
 
 ## References
 
@@ -191,15 +197,6 @@ private theorem correctOnMismatch (key b : Bool) (hne : b ≠ key)
       refine Fin.cases head.symm (fun i => ?_) i
       exact congrFun rest i
     · contradiction
-/-- The interpreted game checks the claims in their original order. -/
-private theorem simulatedChecks (b : Bool) (n : ℕ)
-    (f : Fin n → OracleComp (unifSpec + shared) Bool) :
-    simulateQ (unifFwdAnswerImpl (table b)) (Fin.mOfFn n f) =
-      Fin.mOfFn n (fun i => simulateQ (unifFwdAnswerImpl (table b)) (f i)) := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    simp only [Fin.mOfFn_succ, simulateQ_bind, simulateQ_pure, ih]
 
 open OnlineAdversary
 
@@ -213,7 +210,7 @@ private theorem noWin (key b : Bool) (hne : b ≠ key) (chal : (batch key).Chall
     (hz : z ∈ support (simulateQ (unifFwdAnswerImpl (table b))
       ((batch key).onlineExtractionGame chal A))) : ¬ Wins (ext key) z := by
   simp only [onlineExtractionGame, afterSetup, simulateQ_bind, simulateQ_pure,
-    mem_support_bind_iff, mem_support_pure_iff, simulatedChecks] at hz
+    mem_support_bind_iff, mem_support_pure_iff, simulateQ_fin_mOfFn] at hz
   obtain ⟨pp, _, ⟨claims, log⟩, _, verdicts, hv, rfl⟩ := hz
   rintro (⟨attempt, hmem, haccept, point, htarget, hwrong⟩ | ⟨_, _, hd⟩)
   · change attempt ∈ attempts _ claims verdicts at hmem

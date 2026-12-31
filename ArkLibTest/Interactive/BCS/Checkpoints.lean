@@ -227,15 +227,20 @@ example : AcceptedFault layout budgets (fun i => i = .inl ()) record.1 := by
   change first true ≠ first false
   decide
 
-local instance (c : ChallengeNode plainRoles (protocol layout)) :
-    SampleableType (challengeSpec plainRoles (protocol layout) c) := by
-  rcases c with ⟨_ | ⟨_, _ | ⟨_, _ | ⟨_, _ | ⟨c, i⟩⟩⟩⟩, h⟩
+local instance sourceSamples (c : ChallengeNode oracleRoles source) :
+    SampleableType (challengeSpec oracleRoles source c) := by
+  rcases c with ⟨_ | ⟨_, _ | ⟨_, _ | ⟨_, i⟩⟩⟩, h⟩
   · contradiction
   · exact inferInstanceAs (SampleableType Bool)
   · contradiction
-  · contradiction
-  · rw [no_more] at i
-    exact i.elim
+  · exact i.elim
+
+local instance (c : ChallengeNode plainRoles (protocol layout)) :
+    SampleableType (challengeSpec plainRoles (protocol layout) c) :=
+  protocolSamples layout sourceSamples (fun
+    | .inl _ => fun _ i => i.val.elim
+    | .inr (.inl _) => fun _ i => i.val.elim
+    | .inr (.inr i) => nomatch i) c
 
 /-- Delegate the second commitment to the actual online game. -/
 def submitted (oversize : Bool) : List (List ℕ) × List Bool × List ℕ :=
