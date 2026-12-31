@@ -37,12 +37,16 @@ The verifier computes the public weights by multilinear extension (MLE).
   extracting a witness, deriving the public row, fusing norm checks and opening
   the final claim against a commitment are outside this file.
 
+The soundness proof uses `sampleTree` to track the masked residual. Its error
+bound uses noncomputable division on `ℝ≥0∞`. The prover and verifier run
+without constructing this tree.
+
 ## References
 
 * [Dao, Q., Bodaghi, O., Khajehpour, A., Vitto, G., Badakhshan, M., Georghiades, M.,
   Liu, F., Zhang, J., and Thaler, J., *Akita: A High-Performance Lattice-Based
-  Polynomial Commitment Scheme*][DBKVBGLZT26], Remark 6.2, §7.4, equation (125)
-  and Lemma 10.37(ii).
+  Polynomial Commitment Scheme*][DBKVBGLZT26], Remark 6.2, §7.4 (125), Lemma 10.37(ii)
+  and the binary constraint in the proof of Lemma 10.42 (p. 98).
 
 Parts of this file were produced with OpenAI Codex.
 -/

@@ -209,9 +209,10 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   `combined_perfectlyComplete` and `pr_combined_valid_le` cover the range tree
   followed by fusion. Fix a table that violates a range, row or binary constraint.
   The sum of the two numerators divided by the field size bounds the probability
-  of acceptance with a true output. A bad
-  binary digit costs at most `k / |F|` at the last range point. This fits
-  within the range bound because the proof splits on the fixed table.
+  of acceptance with a true output. As in the proof of Lemma 10.42 (p. 98),
+  the binary check reuses the last range point. If a selected digit is nonbinary,
+  the masked residual vanishes there with probability at most `k / |F|`.
+  Splitting on the fixed table keeps this cost within the range bound.
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean)
   relates a block to VCVio's block finder: a family of `1 + ∑ u, (k u - 1)` points is a star
   exactly when its image is a block star (`isBlockSpecialSoundFamily_iff_isBlockSpecialSound`),
