@@ -121,6 +121,12 @@ example :
       Fri.foldingDegree s 1 (Fin.last 1) := by
   exact Fri.Spec.witness_natDegree_lt s 1 _ ⟨0, CompPoly.CPolynomial.zero_mem_degreeLT _⟩
 
+-- The linear polynomial is exactly at the cutoff and fails the strict guard.
+example : CompPoly.CPolynomial.X ∉ Fri.Spec.Witness F s 1 (Fin.last 1) := by
+  simp only [Fri.Spec.mem_witness_iff_natDegree_lt, Fri.foldingDegree_last s 1,
+    CompPoly.CPolynomial.natDegree_X]
+  exact Nat.lt_irrefl 1
+
 end SingleFold
 
 section Clipping

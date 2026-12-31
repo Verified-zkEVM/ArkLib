@@ -127,13 +127,8 @@ def foldCompletenessRelation (δ : ℝ≥0) :
 omit [DecidableEq F] in
 /-- Every polynomial witness satisfies its executable natural-degree bound. -/
 theorem witness_natDegree_lt (i : Fin (k + 2)) (p : Witness F s d i) :
-    p.val.natDegree < foldingDegree s d i := by
-  classical
-  rw [CompPoly.CPolynomial.natDegree_toPoly]
-  by_cases hp : p.val.toPoly = 0
-  · simpa [hp] using foldingDegree_pos s d i
-  · apply (Polynomial.natDegree_lt_iff_degree_lt hp).mpr
-    exact (Polynomial.mem_degreeLT.mp (CompPoly.CPolynomial.degreeLT_toPoly.mp p.property))
+    p.val.natDegree < foldingDegree s d i :=
+  (mem_witness_iff_natDegree_lt s d i p.val).mp p.property
 
 /-- The final honest polynomial satisfies the final verifier's degree guard. -/
 theorem honestPolynomial_last_natDegree_lt (p₀ : Witness F s d 0)

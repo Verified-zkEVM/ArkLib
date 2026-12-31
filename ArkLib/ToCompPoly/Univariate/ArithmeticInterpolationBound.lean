@@ -7,7 +7,7 @@ module
 
 public import ArkLib.ToCompPoly.Univariate.ArithmeticInterpolationCost
 public import ArkLib.ToCompPoly.Univariate.ArithmeticConvolutionCost
-public import ArkLib.ToCompPoly.Univariate.Size
+public import CompPoly.Univariate.Size
 
 import all CompPoly.Univariate.Lagrange
 public import Mathlib.Tactic.Linarith
@@ -27,14 +27,9 @@ variable {F : Type} [Field F] [DecidableEq F]
 
 private theorem basisDivisor_size_le (x y : F) :
     (CPolynomial.CLagrange.basisDivisor x y).val.size ≤ 2 := by
-  rw [← CPolynomial.mem_degreeLT_iff_size_le, CPolynomial.degreeLT_toPoly,
-    Polynomial.mem_degreeLT, CPolynomial.CLagrange.cbasisDivisor_eq_basisDivisor]
-  by_cases h : x = y
-  · subst y
-    rw [Lagrange.degree_basisDivisor_self]
-    exact WithBot.bot_lt_coe 2
-  · rw [Lagrange.degree_basisDivisor_of_ne h]
-    norm_num
+  unfold CPolynomial.CLagrange.basisDivisor
+  exact (CPolynomial.size_mul_le _ _).trans (Nat.sub_le_sub_right
+    (Nat.add_le_add (CPolynomial.size_C_le _) (CPolynomial.size_X_sub_C_le _)) 1)
 
 private theorem basisListRaw_size_le {m : ℕ} (nodes : Array F)
     (i : Fin m) (l : List (Fin m)) :

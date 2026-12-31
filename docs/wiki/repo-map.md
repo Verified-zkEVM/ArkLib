@@ -348,9 +348,9 @@ home_page/            site assets and assembled website root
   `Spec/Extraction/` owns the immutable access backend, generated domain points, driver, and
   resource proofs. `Spec/Extraction/DomainCost.lean` bounds the extractor's count of each instruction kind
   by a polynomial of degree at most four in the initial domain size. Reusable measured polynomial operations
-  live in `ToCompPoly/Univariate/Arithmetic*.lean`. Raw coefficient-array
-  size facts come from `CompPoly.Univariate.Raw.Size`; canonical-polynomial bounds remain in
-  `ToCompPoly/Univariate/Size.lean`. These size facts count stored coefficients, not execution cost.
+  live in `ToCompPoly/Univariate/Arithmetic*.lean`. CompPoly supplies the stored coefficient bounds in
+  `CompPoly.Univariate.Raw.Size` and `CompPoly.Univariate.Size`. Trimming can shorten a
+  polynomial. These bounds count storage slots and exclude the work of computing them.
   Compiled small cases run
   with `lake exe fri-extractor-runtime`; classic trust checks live in
   `ArkLibTest/ProofSystem/Fri/Extraction.lean`.
