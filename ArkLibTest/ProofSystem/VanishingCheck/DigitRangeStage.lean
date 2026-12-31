@@ -23,6 +23,10 @@ For the invalid one-variable table `(0, 2)`, the product is `6X(6X − 2)`. At
 agrees with the product only at `0` and `-1`. Thus the false aggregate reaches a
 true output on exactly two of the seventeen challenges for each nonzero `τ`.
 
+For a digit table over `ZMod q` and a ring homomorphism into a challenge field `E`,
+the root language characterizes the original balanced digits. Their centered bounds
+use `ZMod q`, while the probability bound for an invalid digit uses the size of `E`.
+
 Parts of this file were produced with OpenAI Codex.
 -/
 
@@ -220,5 +224,44 @@ example {P : OracleTranscript (C.sumcheckProtocolSpec 1) → Type}
   refine le_trans (pr_stage_valid_le 2 (fun _ : Fin 1 ↦ (1 : F)) .leaf bad (fun _ ↦ 0)
     τ 0 h prover) ?_
   simp [F, ZMod.card]
+
+section ExtensionField
+
+variable {q n : ℕ} [Fact (Nat.Prime q)] {E : Type} [Field E] [DecidableEq E]
+    (φ : ZMod q →+* E) (b : Base) (table : (Fin n → Fin 2) → ZMod q)
+
+private theorem root_iff_balanced_map :
+    ((fun _ : Fin 1 ↦ ()), childOracles b.rootArity b.rootChild (φ ∘ table) (fun _ ↦ 0)) ∈
+      (batchSummand b.rootArity (fun _ : Fin 1 ↦ (1 : E))).zeroCheckLanguage n ↔
+      ∀ x, Balanced b (table x) := by
+  rw [mem_root_zeroCheckLanguage]
+  exact forall_congr' fun x ↦ Balanced.map_iff b φ φ.injective (table x)
+
+example
+    (h : ((fun _ : Fin 1 ↦ ()), childOracles b.rootArity b.rootChild (φ ∘ table) (fun _ ↦ 0)) ∈
+      (batchSummand b.rootArity (fun _ : Fin 1 ↦ (1 : E))).zeroCheckLanguage n) :
+    ∀ x, (table x).valMinAbs.natAbs ≤ b.size / 2 :=
+  fun x ↦ ((root_iff_balanced_map φ b table).mp h x).valMinAbs_natAbs_le
+
+example [Fintype E] [SampleableType E]
+    (hw : ∃ x, ¬ Balanced b (table x))
+    {P : OracleTranscript
+      ((Codec.omitCoeff 0 : Codec E b.rootArity).gruenZeroCheckReductionProtocolSpec n) → Type}
+    (prover : OracleProverStrategy unifSpec _ P) :
+    let G := batchSummand b.rootArity (fun _ : Fin 1 ↦ (1 : E))
+    let C := (Codec.omitCoeff 0 : Codec E b.rootArity)
+    let V := Choreo.oracleVerifier (G.gruenZeroCheckReduction C n)
+    let oracle := StatefulOracle.fresh (challengeSpec oracleRoles
+      (C.gruenZeroCheckReductionProtocolSpec n))
+    Pr{let ⟨_, _, decision⟩ ← oracle.experiment (V.run (fun _ : Fin 1 ↦ ())
+        (childOracles b.rootArity b.rootChild (φ ∘ table) (fun _ ↦ 0)) prover)}[
+      ∃ out, decision = some out ∧ out ∈ G.eqFactored.language 0] ≤
+      (((n : ℝ≥0) / Fintype.card E : ℝ≥0) : ℝ≥0∞) +
+        (n : ℝ≥0∞) * (((b.rootArity : ℝ≥0) / Fintype.card E : ℝ≥0) : ℝ≥0∞) := by
+  obtain ⟨x, hx⟩ := hw
+  exact pr_root_valid_le b (φ ∘ table)
+    ⟨x, mt (Balanced.map_iff b φ φ.injective (table x)).mp hx⟩ prover
+
+end ExtensionField
 
 end DigitRangeStageTest
