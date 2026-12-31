@@ -28,7 +28,6 @@ ArkLib/Interactive/Legacy/SRRoute.lean
 ArkLib/Interactive/Legacy/Security.lean
 ArkLib/Interactive/Legacy/SpecAppend.lean
 ArkLib/Interactive/Security/LegacyZeroKnowledge.lean
-ArkLib/NonInteractiveArgument/Serialization/Legacy.lean
 ArkLib/ProofSystem/BatchedFri/EndToEnd.lean
 ArkLib/ProofSystem/BatchedFri/Security.lean
 ArkLib/ProofSystem/BatchedFri/Spec/General.lean
