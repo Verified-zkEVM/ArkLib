@@ -140,7 +140,7 @@ theorem encode_mem_constrainedCode
     encode domain f_hat ∈ ReedSolomon.constrainedCode domain num_vars w σ := by
   have h_deg : (powAlgHom f_hat.val).degree < (2 ^ num_vars : ℕ) :=
     Polynomial.degree_le_natDegree.trans_lt (WithBot.coe_lt_coe.mpr
-      ((natDegree_powAlgHom_le f_hat.2).trans_lt (Nat.sub_lt (by positivity) (by decide))))
+      ((natDegree_powAlgHom_le f_hat.property).trans_lt (Nat.sub_lt (by positivity) (by decide))))
   have h_code : encode domain f_hat ∈
       ReedSolomon.code (domain : Fin (2 ^ log_order) ↪ F) (2 ^ num_vars) :=
     ReedSolomon.evalOnPoints_mem_code_of_degree_lt h_deg
@@ -148,7 +148,7 @@ theorem encode_mem_constrainedCode
       linearMvExtension (ReedSolomon.toPolynomialLT ⟨encode domain f_hat, h_code⟩) = f_hat.val := by
     refine powAlgHom_injOn
       ((mem_restrictDegree_iff_degreeOf_le _ _).mpr fun _ ↦ degreeOf_linearMvExtension_le)
-      f_hat.2 ?_
+      f_hat.property ?_
     rw [powAlgHom_linearMvExtension]
     exact ReedSolomon.toPolynomial_evalWord_of_degree_lt h_deg
       (by rw [Fintype.card_fin]; exact Nat.pow_le_pow_right (by decide) h_domain)
@@ -203,7 +203,7 @@ theorem finalCheck_mass
         (encode_mem_constrainedCode domain h_domain f_hat weight.val target h_w)).trans h)
   refine (uniformMass_mono h_sub).trans ?_
   rw [uniformMass_forall_mem, finalError, ENNReal.coe_pow]
-  refine pow_le_pow_left' ?_ t
+  refine pow_le_pow_left ?_ t
   have h_card : good.card + hammingDist f (encode domain f_hat) =
       Fintype.card (Fin (2 ^ log_order)) := by
     rw [hammingDist, ← Finset.card_univ]
@@ -456,22 +456,15 @@ variable [Fintype F]
 candidates for `g` agree at the out-of-domain point, then `g` is `δ'`-close to the constrained code
 of the next statement with probability at most `(1 - δ) ^ t + ℓ · (t + 1) / |F|` over the shift
 queries and the combination randomness. -/
-theorem shift_mass
-    [NeZero degZ] [NeZero degX]
-    (domain : Domain.SmoothCosetFftDomain log_order F)
-    {log_order' : ℕ}
-    (domain' : Domain.SmoothCosetFftDomain log_order' F)
-    (t : ℕ)
-    (δ δ' ℓ : ℝ≥0)
+theorem shift_mass [NeZero degZ] [NeZero degX]
+    (domain : Domain.SmoothCosetFftDomain log_order F) {log_order' : ℕ}
+    (domain' : Domain.SmoothCosetFftDomain log_order' F) (t : ℕ) (δ δ' ℓ : ℝ≥0)
     (h_domain : m ≤ log_order)
     (h_list : Code.IsListDecodable
       (ReedSolomon.code (domain' : Fin (2 ^ log_order') ↪ F) (2 ^ m) :
         Set (Fin (2 ^ log_order') → F)) δ' ℓ)
-    (weight : WeightPolynomial F m degZ degX)
-    (target : F)
-    (f : Fin (2 ^ log_order) → F)
-    (g : Fin (2 ^ log_order') → F)
-    (z0 y0 : F)
+    (weight : WeightPolynomial F m degZ degX) (target : F)
+    (f : Fin (2 ^ log_order) → F) (g : Fin (2 ^ log_order') → F) (z0 y0 : F)
     (h_state : ¬ δᵣ(f, ReedSolomon.constrainedCode domain m weight.val target) ≤ δ)
     (h_ood : ¬ OodCollision domain' m g δ' z0) :
     uniformMass (α := (Fin t → Fin (2 ^ log_order)) × F)
@@ -516,7 +509,7 @@ theorem shift_mass
       (weight.val + X 0 * ∑ i : Fin (t + 1), C γ ^ (i.val + 1) *
         rename Fin.succ (eqPolynomial (powPoint m
           ((Fin.cases z0 (domain ∘ zs) : Fin (t + 1) → F) i))))
-      (target + γ * y0 + ∑ j : Fin t, γ ^ (j.1 + 2) * f (zs j)) at h_w
+      (target + γ * y0 + ∑ j : Fin t, γ ^ (j.val + 2) * f (zs j)) at h_w
     rw [← h_dec, weightConstraint_add_iff _ (h_dec_mem u)] at h_w
     rw [Fin.sum_univ_succ] at h_w
     simp only [Fin.cases_zero, Fin.cases_succ, Fin.val_zero, Fin.val_succ, Function.comp_apply,
@@ -551,8 +544,8 @@ theorem shift_mass
           (ReedSolomon.toPolynomialLT ⟨v, h_v⟩).val = v :=
       funext fun i ↦ ReedSolomon.toPolynomial_eval_at_domain (c := ⟨v, h_v⟩)
     refine h_ood ⟨(ReedSolomon.toPolynomialLT ⟨u, h_c⟩).val,
-      (ReedSolomon.toPolynomialLT ⟨u, h_c⟩).2,
-      (ReedSolomon.toPolynomialLT ⟨u', h_c'⟩).val, (ReedSolomon.toPolynomialLT ⟨u', h_c'⟩).2,
+      (ReedSolomon.toPolynomialLT ⟨u, h_c⟩).property,
+      (ReedSolomon.toPolynomialLT ⟨u', h_c'⟩).val, (ReedSolomon.toPolynomialLT ⟨u', h_c'⟩).property,
       fun h ↦ h_ne ?_, ?_, ?_, ?_⟩
     · rw [← h_ev u h_c, ← h_ev u' h_c', h]
     · rw [h_ev u h_c]
@@ -654,7 +647,7 @@ theorem shift_mass
   refine add_le_add ?_ ?_
   · rw [Nat.cast_pow, div_eq_mul_inv, ENNReal.inv_pow, ← mul_pow, ← div_eq_mul_inv,
       ENNReal.coe_pow]
-    refine pow_le_pow_left' ?_ t
+    refine pow_le_pow_left ?_ t
     rwa [Fintype.card_fin] at h_good
   · have h_T' : (T.card : ℝ≥0) ≤ ℓ := by exact_mod_cast h_T
     rw [← ENNReal.coe_natCast, ← ENNReal.coe_natCast,

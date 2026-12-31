@@ -109,8 +109,8 @@ noncomputable def foldZeroTest :
 /-- On the transcript `(α, g, z)`, the script checks `g(z) = f₀(z) + α f₁(z)` and `g(z) = 0`. -/
 theorem eval_foldZeroTest (f₀ f₁ g : R⦃≤ d⦄[X]) (α z : R) :
     ((foldZeroTest R d ()).eval (f₀, f₁) ⟨α, ⟨g, ⟨z, ⟨⟩⟩⟩⟩).1 =
-      [⟨"fold", decide (g.1.eval z = f₀.1.eval z + α * f₁.1.eval z)⟩,
-        ⟨"zero", decide (g.1.eval z = 0)⟩] :=
+      [⟨"fold", decide (g.val.eval z = f₀.val.eval z + α * f₁.val.eval z)⟩,
+        ⟨"zero", decide (g.val.eval z = 0)⟩] :=
   rfl
 
 variable [Fintype R] [SampleableType R]
@@ -142,7 +142,7 @@ def foldZeroBad (x : Unit × (zeroSlot R d).bundle.Data) :
     BadEventTree oracleRoles (foldZeroProtocolSpec R d) :=
   .oracleChallenge (fun α : R => x.2.1 + α • x.2.2 = 0) fun α =>
   .oracle fun _ =>
-  .oracleChallenge (fun z : R => (x.2.1 + α • x.2.2).1.eval z = 0) fun _ =>
+  .oracleChallenge (fun z : R => (x.2.1 + α • x.2.2).val.eval z = 0) fun _ =>
   .done
 
 variable {R d}
@@ -160,7 +160,7 @@ theorem prob_fold_eq_zero_le (f₀ f₁ : R⦃≤ d⦄[X]) (h : ¬ (f₀ = 0 ∧
     have ha' := congrArg Subtype.val ha
     have hb' := congrArg Subtype.val hb
     simp only [Submodule.coe_add, Submodule.coe_smul, Submodule.coe_zero] at ha' hb'
-    have hdiff : (a - b) • f₁.1 = 0 := by
+    have hdiff : (a - b) • f₁.val = 0 := by
       rw [sub_smul, sub_eq_zero]
       exact add_left_cancel (ha'.trans hb'.symm)
     rcases smul_eq_zero.mp hdiff with hab | hf₁
@@ -173,15 +173,15 @@ omit [DecidableEq R] in
 /-- A nonzero polynomial of degree at most `d` vanishes at a uniform point with probability at most
 `d / |R|`. -/
 theorem prob_eval_eq_zero_le (q : R⦃≤ d⦄[X]) (hq : q ≠ 0) :
-    Pr{let z ← $ᵗ R}[q.1.eval z = 0] ≤ (d : ℝ≥0∞) / Fintype.card R := by
+    Pr{let z ← $ᵗ R}[q.val.eval z = 0] ≤ (d : ℝ≥0∞) / Fintype.card R := by
   classical
-  have hq' : q.1 ≠ 0 := fun h => hq (Subtype.ext h)
-  have hsub : (Finset.univ.filter fun z : R => q.1.eval z = 0) ⊆ q.1.roots.toFinset := by
+  have hq' : q.val ≠ 0 := fun h => hq (Subtype.ext h)
+  have hsub : (Finset.univ.filter fun z : R => q.val.eval z = 0) ⊆ q.val.roots.toFinset := by
     intro z hz
     simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hz
     simpa [Multiset.mem_toFinset, Polynomial.mem_roots hq'] using hz
-  have hdeg : q.1.natDegree ≤ d :=
-    Polynomial.natDegree_le_of_degree_le (Polynomial.mem_degreeLE.mp q.2)
+  have hdeg : q.val.natDegree ≤ d :=
+    Polynomial.natDegree_le_of_degree_le (Polynomial.mem_degreeLE.mp q.property)
   rw [SampleableType.prEvent_uniformSample]
   gcongr
   exact_mod_cast (Finset.card_le_card hsub).trans
@@ -198,7 +198,7 @@ theorem foldZeroBad_bounded (x : Unit × (zeroSlot R d).bundle.Data)
   · change Pr{let α ← $ᵗ R}[f₀ + α • f₁ = 0] ≤ (Fintype.card R : ℝ≥0∞)⁻¹
     refine prob_fold_eq_zero_le f₀ f₁ fun h => hx ?_
     simp only [zeroLanguage, Set.mem_ofPred_eq, h.1, h.2]
-  · change Pr{let z ← $ᵗ R}[(f₀ + α • f₁).1.eval z = 0] ≤ (d : ℝ≥0∞) / Fintype.card R
+  · change Pr{let z ← $ᵗ R}[(f₀ + α • f₁).val.eval z = 0] ≤ (d : ℝ≥0∞) / Fintype.card R
     exact prob_eval_eq_zero_le _ hα
 
 omit [Fintype R] [SampleableType R] in
@@ -225,8 +225,8 @@ theorem foldZeroBad_occurs (x : Unit × (zeroSlot R d).bundle.Data)
 challenge and `d / |R|` at the query challenge, through
 `Choreo.oracleVerifier_rbrSoundnessUsing_of_badEvents`. -/
 theorem foldZeroTest_rbrSoundnessUsing :
-    (Choreo.oracleVerifier (foldZeroTest R d)).rbrSoundnessUsing (zeroLanguage R d) Set.univ
-      (foldZeroDraw R d) (foldZeroErr R d) :=
+    (Choreo.oracleVerifier (foldZeroTest R d)).rbrSoundnessUsing
+      (foldZeroDraw R d) (zeroLanguage R d) Set.univ (foldZeroErr R d) :=
   Choreo.oracleVerifier_rbrSoundnessUsing_of_badEvents _ _ _ _ _ (foldZeroBad R d)
     foldZeroBad_bounded fun x _ tr hchecks _ => foldZeroBad_occurs x tr hchecks
 
@@ -246,16 +246,14 @@ theorem iSup_sum_foldZeroErr_le :
 /-- **Soundness of the batched zero test** with error `(1 + d) / |R|`, through
 `Choreo.oracleVerifier_nonAdaptiveSoundness_of_badEvents`. -/
 theorem foldZeroTest_nonAdaptiveSoundness :
-    (Choreo.oracleVerifier (foldZeroTest R d)).nonAdaptiveSoundness
-      (.ofStateless (foldZeroDraw R d))
+    (Choreo.oracleVerifier (foldZeroTest R d)).nonAdaptiveSoundnessUsing
+      (foldZeroDraw R d)
       (zeroLanguage R d) Set.univ ((1 + d : ℝ≥0∞) / Fintype.card R) := by
   have hs := Choreo.oracleVerifier_nonAdaptiveSoundness_of_badEvents (foldZeroTest R d)
     (zeroLanguage R d)
     Set.univ (foldZeroDraw R d) (foldZeroErr R d) (foldZeroBad R d) foldZeroBad_bounded
     fun x _ tr hchecks _ => foldZeroBad_occurs x tr hchecks
-  rw [OracleVerifier.nonAdaptiveSoundness_iff] at hs ⊢
-  intro ProverOut stmt hlang p
-  exact (hs ProverOut stmt hlang p).trans iSup_sum_foldZeroErr_le
+  exact OracleVerifier.nonAdaptiveSoundnessWithOracle_mono hs iSup_sum_foldZeroErr_le
 
 /-! ### Over `ZMod 5` -/
 
@@ -263,8 +261,8 @@ private instance : Fact (Nat.Prime 5) := ⟨by decide⟩
 
 /-- Over `ZMod 5` with linear inputs, the batched zero test is sound with error `2 / 5`. -/
 theorem foldZeroTest_nonAdaptiveSoundness_zmod5 :
-    (Choreo.oracleVerifier (foldZeroTest (ZMod 5) 1)).nonAdaptiveSoundness
-      (.ofStateless (foldZeroDraw (ZMod 5) 1)) (zeroLanguage (ZMod 5) 1) Set.univ (2 / 5) := by
+    (Choreo.oracleVerifier (foldZeroTest (ZMod 5) 1)).nonAdaptiveSoundnessUsing
+      (foldZeroDraw (ZMod 5) 1) (zeroLanguage (ZMod 5) 1) Set.univ (2 / 5) := by
   have hs := foldZeroTest_nonAdaptiveSoundness (R := ZMod 5) (d := 1)
   norm_num [ZMod.card] at hs
   exact hs
@@ -369,10 +367,11 @@ example (r₁ r₂ : Bool) : (agreeBad ()).Occurs ⟨r₁, ⟨r₂, ⟨⟩⟩⟩
 /-- **Round-by-round soundness of the agreement test** for the output language `{true}`, with error
 `1 / 2` at the first challenge and `0` at the second, through
 `Choreo.verifier_rbrSoundnessUsing_of_badEvents`. -/
-theorem agreeTest_rbrSoundnessUsing {σ : Type} [Nonempty σ]
-    (impl : QueryImpl ([]ₒ : OracleSpec PEmpty.{1}) (StateT σ ProbComp)) :
-    (Choreo.verifier agreeTest).rbrSoundnessUsing impl ∅ {true} agreeDraw agreeErr :=
-  Choreo.verifier_rbrSoundnessUsing_of_badEvents agreeTest impl ∅ {true} agreeDraw agreeErr agreeBad
+theorem agreeTest_rbrSoundnessUsing
+    (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State] :
+    (Choreo.verifier agreeTest).rbrSoundnessUsing world agreeDraw ∅ {true} agreeErr :=
+  Choreo.verifier_rbrSoundnessUsing_of_badEvents agreeTest world ∅ {true} agreeDraw agreeErr
+    agreeBad
     (fun x _ => agreeBad_bounded x) fun x _ tr hchecks hout => agreeBad_occurs x tr hchecks hout
 
 /-- Every path of `agreeProtocolSpec` meets both challenges, and their errors sum to `1 / 2 + 0`. -/
@@ -390,15 +389,13 @@ through `Choreo.verifier_nonAdaptiveSoundness_of_badEvents`. -/
 theorem agreeTest_nonAdaptiveSoundness
     (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1}))
     [Nonempty world.State] :
-    (Choreo.verifier agreeTest).nonAdaptiveSoundness (world.prod (.ofStateless agreeDraw)) ∅ {true}
+    (Choreo.verifier agreeTest).nonAdaptiveSoundnessUsing world agreeDraw ∅ {true}
       2⁻¹ := by
   have hs := Choreo.verifier_nonAdaptiveSoundness_of_badEvents agreeTest world ∅ {true} agreeDraw
     agreeErr
     agreeBad (fun x _ => agreeBad_bounded x)
     fun x _ tr hchecks hout => agreeBad_occurs x tr hchecks hout
-  rw [Verifier.nonAdaptiveSoundness_iff] at hs ⊢
-  intro ProverOut stmt hlang p
-  exact (hs ProverOut stmt hlang p).trans iSup_sum_agreeErr_le
+  exact Verifier.nonAdaptiveSoundnessWithOracle_mono hs iSup_sum_agreeErr_le
 
 end Agree
 

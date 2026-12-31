@@ -283,7 +283,7 @@ claim at `σ` is in the output relation at `w`. Every extraction map keeps the s
 extractor is the identity (`Batching.combineClaims_extractAlong`). -/
 def combineClaimsKnowledgeStateFunction :
     (oracleVerifier (combineClaims (Stmt := Stmt) (B := B) G W)).KnowledgeStateFunction
-      (fun x w => (x, w) ∈ relIn) (fun _ _ o (w : W) => (o, w) ∈ relOut) :=
+      relIn relOut :=
   RBRKnowledgeCert.toKnowledgeStateFunction _ _ fun stmt =>
     .ofTree <| combineClaimsTree G relIn relOut ⟨uniformDraw _⟩ (fun _ => ⊤) stmt.1 stmt.2
       le_top
@@ -344,7 +344,7 @@ theorem combineClaims_rbrKnowledgeSoundness
     (h : HasReferenceVector G relIn relOut) {ε : ℝ≥0∞}
     (hG : ∀ v : ℓ → F, v ≠ 0 → Pr{let σ ← $ᵗ S}[G σ ⬝ᵥ v = 0] ≤ ε) :
     (oracleVerifier (combineClaims (Stmt := Stmt) (B := B) G W)).rbrKnowledgeSoundness
-      (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut)
+      relIn relOut
       (fun _ => ε) := by
   exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded _ _ _ _ _).mpr
     ⟨_, combineClaimsKnowledgeStateFunction_locallyBounded h hG⟩
@@ -358,7 +358,7 @@ theorem combineClaims_rbrKnowledgeSoundness_of_isZeroEvading {F : Type} [Field F
     {relOut : Set ((((F × (ℓ → F) × ((i : ℓ) → Stmt i))) × B.Data) × W)}
     (h : HasReferenceVector G relIn relOut) {ε : unitInterval} (hG : IsZeroEvadingGenerator G ε) :
     (oracleVerifier (combineClaims (Stmt := Stmt) (B := B) G W)).rbrKnowledgeSoundness
-      (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut)
+      relIn relOut
       (fun _ => ENNReal.ofReal ε) := by
   exact combineClaims_rbrKnowledgeSoundness h hG.prob_le
 
@@ -420,7 +420,7 @@ relation at `w`. Every extraction map keeps the state, so its extractor is the i
 def batchKnowledgeStateFunction (value : StmtIn → Fin k → F)
     (out : StmtIn → F → F → StmtOut) [SampleableType F] :
     (oracleVerifier (batch B F k value out W)).KnowledgeStateFunction
-      (fun x w => (x, w) ∈ relIn) (fun _ _ o (w : W) => (o, w) ∈ relOut) :=
+      relIn relOut :=
   sampleChallengeKnowledgeStateFunction (C := F) (check := fun _ => true)
     (f := fun s ρ => out s ρ (powerBatchGenerator F k ρ ⬝ᵥ value s))
 
@@ -477,7 +477,7 @@ whose extractor keeps the state. -/
 theorem batch_rbrKnowledgeSoundness [SampleableType F]
     (h : ∀ s o, HasReferenceVectorAt relIn relOut value out s o) :
     (oracleVerifier (batch B F k value out W)).rbrKnowledgeSoundness
-      (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut)
+      relIn relOut
       (fun _ => ((k - 1 : ℕ) : ℝ≥0∞) / (Nat.card F : ℝ≥0∞)) := by
   exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded _ _ _ _ _).mpr
     ⟨_, batchKnowledgeStateFunction_locallyBounded h⟩
@@ -546,7 +546,7 @@ verifier of `combineByPowers F k W` is round-by-round knowledge sound with the e
 theorem combineByPowers_rbrKnowledgeSoundness [SampleableType F]
     (h : HasReferenceVector (powerBatchGenerator F k) relIn relOut) :
     (oracleVerifier (combineByPowers (Stmt := Stmt) (B := B) F k W)).rbrKnowledgeSoundness
-      (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut)
+      relIn relOut
       (fun _ => ((k - 1 : ℕ) : ℝ≥0∞) / (Nat.card F : ℝ≥0∞)) := by
   let := Fintype.ofFinite F
   apply combineClaims_rbrKnowledgeSoundness h
@@ -561,8 +561,8 @@ state. -/
 theorem combineByPowers_rbrKnowledgeSoundness_claimsLanguage [SampleableType F]
     (value : (i : Fin k) → Stmt i → B.Data → F) :
     (oracleVerifier (combineByPowers (Stmt := Stmt) (B := B) F k W)).rbrKnowledgeSoundness
-      (fun x (_ : W) => x ∈ claimsLanguage value)
-      (fun _ _ o (_ : W) => o ∈ combinedLanguage value)
+      {q : _ × W | q.1 ∈ claimsLanguage value}
+      {q : _ × W | q.1 ∈ combinedLanguage value}
       (fun _ => ((k - 1 : ℕ) : ℝ≥0∞) / (Nat.card F : ℝ≥0∞)) := by
   exact combineByPowers_rbrKnowledgeSoundness (hasReferenceVector_claimsLanguage value _)
 

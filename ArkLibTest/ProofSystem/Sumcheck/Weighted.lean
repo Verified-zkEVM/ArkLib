@@ -342,15 +342,18 @@ def decoded : OracleTranscript (sumcheckProtocolSpec F 2 2) :=
 /-- **Completeness of the zero-check with `omitCoeff 0`** over `G` with two variables. -/
 example (oracle : StatefulOracle unifSpec
       (challengeSpec oracleRoles (omit0.gruenZeroCheckProtocolSpec 2))) :
-    (Choreo.oracleReduction (G.gruenZeroCheck omit0 E 2)).completeness oracle
+    (Choreo.oracleReduction (G.gruenZeroCheck omit0 E 2)).completenessWithOracle oracle
       {q | q.1 ∈ G.zeroCheckLanguage 2} Set.univ 0 :=
   G.gruenZeroCheck_omitCoeff_zero_completeness E 2 oracle
+
+/-- Naming the uniform sampler keeps the instance term small for the zero-check. -/
+local instance : Choreo.HasUniformChallenges (omit0.gruenZeroCheckProtocolSpec 2) :=
+  inferInstance
 
 /-- **Soundness of the zero-check with `omitCoeff 0`** over `G` with two variables, with error
 `2 / 7 + 2 · 2 / 7`: `2 / 7` for the draw of `τ` and `2 / 7` for each round. -/
 example :
     (Choreo.oracleVerifier (G.gruenZeroCheck omit0 E 2)).nonAdaptiveSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (omit0.gruenZeroCheckProtocolSpec 2)⟩)
       (G.zeroCheckLanguage 2) Set.univ
       ((((2 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) +
         (2 : ℝ≥0∞) * (((2 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
@@ -359,7 +362,7 @@ example :
 /-- **Completeness of a weighted round of the Gruen summand with `omitCoeff 0`**: the codec is
 lawful for the rule of every round (`eqFactored_omitCoeff_zero_lawful`). -/
 example (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles omit0.roundProtocolSpec)) :
-    (Choreo.oracleReduction (G.eqFactored.roundWith omit0 1)).completeness oracle
+    (Choreo.oracleReduction (G.eqFactored.roundWith omit0 1)).completenessWithOracle oracle
       (G.eqFactored.relation (W := Unit) ⊤ 2) (G.eqFactored.relation ⊤ 1) 0 :=
   G.eqFactored.roundWith_completeness omit0 1 G.eqFactored_omitCoeff_zero_lawful ⊤
     IsFixInvariant.top oracle

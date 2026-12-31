@@ -58,7 +58,7 @@ theorem greedy_separated_extraction :
       simp only [separated]
       intro x hx
       simp at hx
-    · obtain ⟨c, hcu⟩ := Finset.nonempty_iff_ne_empty.mpr hu
+    · obtain ⟨c, hcu⟩ := Finset.ne_empty_iff_nonempty.mp hu
       let N : Finset (ι → A) := u.filter fun x => hammingDist c x ≤ d
       let r : Finset (ι → A) := u \ N
       have hcN : c ∈ N := by
@@ -157,11 +157,11 @@ theorem hamming_center_from_disjoint_blocks
     simpa only [U, Finset.mem_biUnion, Finset.mem_univ, true_and] using hi
   let owner : {i : ι // i ∈ U} → Fin ℓ := fun i =>
     Classical.choose (hUexists i i.property)
-  have howner_mem : ∀ i : {i : ι // i ∈ U}, i.1 ∈ blocks (owner i) := by
+  have howner_mem : ∀ i : {i : ι // i ∈ U}, i.val ∈ blocks (owner i) := by
     intro i
     exact Classical.choose_spec (hUexists i i.property)
   have howner_eq : ∀ (i : {i : ι // i ∈ U}) (j : Fin ℓ),
-      i.1 ∈ blocks j → owner i = j := by
+      i.val ∈ blocks j → owner i = j := by
     intro i j hij
     by_contra hne
     exact (Finset.disjoint_left.mp
@@ -331,7 +331,7 @@ theorem alternative_fiber_bound
     exact (Finset.mem_filter.mp (hTsub hST)).1
   have hlarge := family.large_union T hTsets hTcard
   have hTne : T.Nonempty := by
-    rw [Finset.nonempty_iff_ne_empty]
+    rw [← Finset.ne_empty_iff_nonempty]
     intro hTempty
     rw [hTempty] at hTcard
     simp only [Finset.card_empty] at hTcard
@@ -385,11 +385,11 @@ theorem barrier_center_from_blocks
   let owner : {i : ι // i ∈ U} → Fin ℓ := fun i =>
     Classical.choose (hUexists i i.property)
   have howner_mem : ∀ i : {i : ι // i ∈ U},
-      i.1 ∈ blocks.other (owner i) := by
+      i.val ∈ blocks.other (owner i) := by
     intro i
     exact Classical.choose_spec (hUexists i i.property)
   have howner_eq : ∀ (i : {i : ι // i ∈ U}) (j : Fin ℓ),
-      i.1 ∈ blocks.other j → owner i = j := by
+      i.val ∈ blocks.other j → owner i = j := by
     intro i j hij
     by_contra hne
     exact (Finset.disjoint_left.mp
@@ -639,7 +639,7 @@ theorem injective_family_of_ncard_diff
   have htcard : t.card = M := by
     rw [← Set.ncard_coe_finset, htcoe, hTcard]
   let e : Fin M ≃ t := (Finset.equivFinOfCardEq htcard).symm
-  let v : Fin M → α := fun j => (e j).1
+  let v : Fin M → α := fun j => (e j).val
   refine ⟨v, ?_, ?_⟩
   · intro i j hij
     apply e.injective
@@ -648,7 +648,7 @@ theorem injective_family_of_ncard_diff
   · intro j
     apply hTsub
     rw [← htcoe]
-    exact (e j).2
+    exact (e j).property
 
 open _root_.Code in
 theorem lambda_contradiction_of_injective_center
@@ -917,7 +917,7 @@ theorem rate_loss_to_cardinality
     calc
       2 * B ≤ 2 * 2 ^ B := Nat.mul_le_mul_left 2 hBpow
       _ = 2 ^ (B + 1) := by rw [pow_succ]; ring
-      _ ≤ q ^ (B + 1) := pow_le_pow_left' hq (B + 1)
+      _ ≤ q ^ (B + 1) := pow_le_pow_left hq (B + 1)
   have hnat : B * (2 * q ^ a) ≤ q ^ (a + (B + 1)) := by
     calc
       B * (2 * q ^ a) = (2 * B) * q ^ a := by ring

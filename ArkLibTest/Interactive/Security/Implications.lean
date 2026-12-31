@@ -23,12 +23,8 @@ open scoped ENNReal
 
 
 -- These ordinary imports expose both non-adaptive specialization lemmas for plain verifiers.
-#check Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessUsing
-#check Verifier.validAcceptance_iff_validAcceptanceUsing
-
-#check runPrefixChallenges_eq_run
-#check prEvent_runPrefixChallenges_le
-#check prEvent_runPrefixChallenges_soundness
+#check Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessWithRun
+#check Verifier.validAcceptance_iff_validAcceptanceWithRun
 
 namespace Interactive.ImplicationsTests
 
@@ -46,10 +42,10 @@ example {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protoc
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞)
-    (h : V.rbrSoundnessUsing world.impl inputLanguage outputLanguage draw ε) :
-    V.nonAdaptiveSoundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage
+    (h : V.rbrSoundnessUsing world draw inputLanguage outputLanguage ε) :
+    V.nonAdaptiveSoundnessUsing world draw inputLanguage outputLanguage
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) ∧
-    V.nonAdaptiveSoundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage
+    V.nonAdaptiveSoundnessUsing world draw inputLanguage outputLanguage
       (∑' c, ε c) :=
   ⟨Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing h,
     Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_tsum h⟩
@@ -62,8 +58,8 @@ example {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protoc
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp) (e : ℝ≥0∞) (k : ℕ)
     (hcount : ∀ path, (challengeNodesOn plainRoles protocol path).card ≤ k)
-    (h : V.rbrSoundnessUsing world.impl inputLanguage outputLanguage draw fun _ => e) :
-    V.nonAdaptiveSoundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage (k • e) :=
+    (h : V.rbrSoundnessUsing world draw inputLanguage outputLanguage fun _ => e) :
+    V.nonAdaptiveSoundnessUsing world draw inputLanguage outputLanguage (k • e) :=
   Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform h (fun _ => le_rfl) hcount
 
 -- Disposition S2, oracle form: soundness-implication-disposition.md#soundnesslean.
@@ -76,10 +72,10 @@ example {I : Type} {StmtIn : Type}
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞)
-    (h : V.rbrSoundnessUsing inputLanguage outputLanguage draw ε) :
-    V.nonAdaptiveSoundness (.ofStateless draw) inputLanguage outputLanguage
+    (h : V.rbrSoundnessUsing draw inputLanguage outputLanguage ε) :
+    V.nonAdaptiveSoundnessUsing draw inputLanguage outputLanguage
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c) ∧
-    V.nonAdaptiveSoundness (.ofStateless draw) inputLanguage outputLanguage (∑' c, ε c) :=
+    V.nonAdaptiveSoundnessUsing draw inputLanguage outputLanguage (∑' c, ε c) :=
   ⟨OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing h,
     OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_tsum h⟩
 
@@ -93,8 +89,8 @@ example {I : Type} {StmtIn : Type}
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp) (e : ℝ≥0∞) (k : ℕ)
     (hcount : ∀ path, (challengeNodesOn oracleRoles protocol path).card ≤ k)
-    (h : V.rbrSoundnessUsing inputLanguage outputLanguage draw fun _ => e) :
-    V.nonAdaptiveSoundness (.ofStateless draw) inputLanguage outputLanguage (k • e) :=
+    (h : V.rbrSoundnessUsing draw inputLanguage outputLanguage fun _ => e) :
+    V.nonAdaptiveSoundnessUsing draw inputLanguage outputLanguage (k • e) :=
   OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform h (fun _ => le_rfl) hcount
 
 -- The oracle implication takes any input bundle, as `OracleVerifier.run` does; the examples above
@@ -108,8 +104,8 @@ example {StmtIn : Type}
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞)
-    (h : V.rbrSoundnessUsing inputLanguage outputLanguage draw ε) :
-    V.nonAdaptiveSoundness (.ofStateless draw) inputLanguage outputLanguage (∑' c, ε c) :=
+    (h : V.rbrSoundnessUsing draw inputLanguage outputLanguage ε) :
+    V.nonAdaptiveSoundnessUsing draw inputLanguage outputLanguage (∑' c, ε c) :=
   OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_tsum h
 
 -- The oracle conclusion is the model soundness of the non-adaptive oracle model, with acceptance
@@ -123,7 +119,7 @@ example {I : Type} {StmtIn : Type}
     (inputLanguage : Set (StmtIn × (∀ i, A i)))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (ε : ℝ≥0∞) :
-    V.nonAdaptiveSoundness oracle inputLanguage outputLanguage ε ↔
+    V.nonAdaptiveSoundnessWithOracle oracle inputLanguage outputLanguage ε ↔
       ∀ ProverOut : OracleTranscript protocol → Type,
         (V.nonAdaptiveModel (ProverOut := ProverOut) oracle).soundness inputLanguage outputLanguage
           (fun obs => obs.2.2) ε :=
@@ -251,7 +247,7 @@ theorem coin_card (path : Path SecurityTests.coin) :
   rfl
 
 example (init : ProbComp Nat) :
-    coinVerifier.nonAdaptiveSoundness ((StatefulOracle.mk _ init tick).prod (.ofStateless draw))
+    coinVerifier.nonAdaptiveSoundnessUsing (StatefulOracle.mk _ init tick) draw
       boolRelation.language anyOutput.language (1 / 2) := by
   simpa only [one_nsmul] using
     Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform
@@ -307,18 +303,18 @@ example (init : ProbComp Nat) (Q : ℕ) :
       boolRelation anyOutput
       (fun obs : SROutcome counter Bool SecurityTests.coin (fun _ _ => Option Nat) Nat =>
         obs.verdict)
-      (fun _ _ _ _ out => out) (fun _ _ _ _ => ()) Q ((Q + 1) * (1 / 2)) := by
+      (fun _ _ _ _ out => out) Q ((Q + 1) * (1 / 2)) := by
   have hrbr := coin_rbrKnowledgeSoundnessUsing
   rw [coin_draw_eq_uniform] at hrbr
   simpa only [Nat.cast_add, Nat.cast_one] using
     Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform
       (V := coinVerifier) (world := ⟨_, init, tick⟩) (inputRelation := boolRelation)
         (outputRelation := anyOutput)
-      (counts := coinCounts) (Q := Q) (k := 1) (WitOut := fun _ _ => Unit)
+      (counts := coinCounts) (Q := Q) (k := 1)
       (statement := fun obs : SROutcome counter Bool SecurityTests.coin
         (fun _ _ => Option Nat) Nat => obs.verdict)
-      (witness := fun _ _ _ _ out => out) (readWitness := fun _ _ _ _ => ())
-      hrbr (fun _ _ w => some w) (fun _ _ _ _ _ _ => ⟨(), rfl, trivial⟩) (fun _ => trivial)
+      (witness := fun _ _ _ _ out => out)
+      hrbr (fun _ => trivial)
       (fun _ => le_rfl) coin_card
 
 private def challengeVerdict : Verifier counter SecurityTests.coin Bool Bool where
@@ -328,14 +324,19 @@ private def unitRelation : Set (Bool × Unit) := Set.univ
 
 private def challengeOutput : Set (Bool × Unit) := unitRelation
 
-private def challengeRel (_ : Bool) (tr : Transcript SecurityTests.coin)
-    (verdict : Bool) (_ : Unit) : Prop :=
-  verdict = tr.1
+-- The verifier accepts only the challenge it received.
+example (stmt : Bool) (tr : Transcript SecurityTests.coin)
+    (t : Bool) (h : challengeVerdict.validAcceptanceWithImpl tick stmt tr {y | y = t}) :
+    t = tr.1 := by
+  obtain ⟨st, verdict, final, hrun, rfl⟩ :=
+    (challengeVerdict.validAcceptance_iff_support tick stmt tr _).mp h
+  change (some verdict, final) ∈ support (pure (some tr.1, st) : ProbComp _) at hrun
+  rw [support_pure, Set.mem_singleton_iff] at hrun
+  exact Option.some.inj (congrArg Prod.fst hrun)
 
 private theorem challengeVerdict_rbrKnowledgeSoundness :
-    challengeVerdict.rbrKnowledgeSoundness tick
-      (fun stmt wit => (stmt, wit) ∈ unitRelation)
-      challengeRel (fun _ => 0) := by
+    challengeVerdict.rbrKnowledgeSoundness counterWorld unitRelation challengeOutput
+      (fun _ => 0) := by
   refine ⟨{
     Witness := fun _ {_} _ _ => Unit
     toFun := fun _ {_} _ _ _ => True
@@ -349,71 +350,35 @@ private theorem challengeVerdict_rbrKnowledgeSoundness :
   simp
 
 /-- The coin verifier that returns its Boolean challenge has zero SR knowledge error.
-The SR output relation permits either Boolean, while the RBR relation requires the verdict to
-equal the challenge in the completed transcript. -/
+Both games permit either Boolean as output. The verifier returns the completed challenge. -/
 example (init : ProbComp Nat) (Q : ℕ) :
     challengeVerdict.srKnowledgeSoundness (StatefulOracle.mk _ init tick) coinCounts
       unitRelation challengeOutput
       (fun obs : SROutcome counter Bool SecurityTests.coin (fun _ _ => Unit) Bool =>
         obs.verdict)
-      (fun _ _ _ _ _ => some ()) (fun _ _ _ _ => ()) Q 0 := by
+      (fun _ _ _ _ _ => some ()) Q 0 := by
   simpa only [mul_zero] using
     Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform
       (world := ⟨_, init, tick⟩) (counts := coinCounts) (inputRelation := unitRelation)
       (outputRelation := challengeOutput) (Out := fun _ _ => Unit)
-      (WitOut := fun _ _ => Unit) (Q := Q) (k := 1)
+      (Q := Q) (k := 1)
       (statement := SROutcome.verdict) (witness := fun _ _ _ _ _ => some ())
-      (readWitness := fun _ _ _ _ => ()) challengeVerdict_rbrKnowledgeSoundness
-      (fun _ _ w => some w) (by
-        intro stmt tr t w h _
-        obtain ⟨st, verdict, final, hrun, rfl⟩ :=
-          (challengeVerdict.validAcceptance_iff_support tick stmt tr _).mp h
-        change (some verdict, final) ∈ support (pure (some tr.1, st) : ProbComp _) at hrun
-        rw [support_pure, Set.mem_singleton_iff] at hrun
-        exact ⟨(), rfl, Option.some.inj (congrArg Prod.fst hrun)⟩) (fun _ => trivial)
+      challengeVerdict_rbrKnowledgeSoundness
+      (fun _ => trivial)
       (fun _ => le_rfl) coin_card
 
 /-! ### Measured state restoration for `challengeVerdict`
 
-The state function of `challengeVerdict_rbrKnowledgeSoundness` with uncharged stages, and a
-decoder that charges one instruction, instantiate
-`Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_uniform`: one extractor has
-error `0` at every query budget, and every path of its program costs one instruction.
+The root program charges one instruction. The same extractor has error `0` at every query
+budget, and every path of its program costs one instruction. Evaluating the per-kind counts
+at the one kind maps the form to `ℕ`.
 -/
-
-/-- The state function of `challengeVerdict_rbrKnowledgeSoundness`, with uncharged stages. -/
-private def challengeVerdictState :
-    MeasuredKnowledgeStateFunction Unit plainRoles SecurityTests.coin Bool (fun _ _ => Unit)
-      (fun _ => Unit) (fun stmt wit => (stmt, wit) ∈ unitRelation)
-      (fun stmt tr wit => challengeVerdict.validAcceptance tick stmt tr
-        (Set.ofPred fun t => challengeRel stmt tr t wit)) :=
-  let F : KnowledgeStateFunction plainRoles SecurityTests.coin Bool (fun _ _ => Unit)
-      (fun _ => Unit) (fun stmt wit => (stmt, wit) ∈ unitRelation)
-      (fun stmt tr wit => challengeVerdict.validAcceptance tick stmt tr
-        (Set.ofPred fun t => challengeRel stmt tr t wit)) := {
-    Witness := fun _ {_} _ _ => Unit
-    toFun := fun _ {_} _ _ _ => True
-    extractRoot := fun _ _ => some ()
-    extractStep := fun _ {_ _} _ _ _ _ => ()
-    extractLeaf := fun _ _ _ _ => ()
-    emptyTranscript := fun _ _ _ => ⟨(), rfl, trivial⟩
-    proverMove := fun {_ _} _ _ _ _ _ _ _ => trivial
-    fullTranscript := fun _ _ _ _ _ => trivial }
-  { F with stages := KnowledgeStateFunction.MeasuredStages.zero F }
-
-private theorem challengeVerdictState_bounded :
-    challengeVerdictState.LocallyBounded
-      (challengeQueryImpl plainRoles SecurityTests.coin) (fun _ => 0) := by
-  intro _ _ _ _ _ _
-  simp only [challengeVerdictState, KnowledgeStateFunction.badChallenge, not_true_eq_false,
-    false_and, exists_false, Set.ofPred_false]
-  exact (prEvent_eq_zero_of_forall_mem_support _ _ fun _ _ h => h).trans_le zero_le
 
 /-- One charged instruction with a trivial response. -/
 private def tickSpec (_ : Unit) : OracleSpec Unit := fun _ => Unit
 
-/-- Decoding that returns the witness after one charged instruction. -/
-private def tickDecode : MeasuredProgram Unit (Option Unit) (Unit → ℕ) where
+/-- The root map returns the witness after one charged instruction. -/
+private def tickRoot : MeasuredProgram Unit (Option Unit) (Unit → ℕ) where
   View := Unit
   view := id
   Op := Unit
@@ -424,38 +389,78 @@ private def tickDecode : MeasuredProgram Unit (Option Unit) (Unit → ℕ) where
   answer _ := fun _ => ()
   cost := fun _ _ => 1
 
-/-- The decoder as a budgeted program with a budget of one instruction. -/
-private def tickDecodeBudgeted : BudgetedProgram (fun w : Unit => some w) (Unit → ℕ) :=
-  ⟨tickDecode, 1, fun _ => rfl,
+/-- The root map as a budgeted program with a budget of one instruction. -/
+private def tickRootBudgeted : BudgetedProgram (fun w : Unit => some w) (Unit → ℕ) :=
+  ⟨tickRoot, 1, fun _ => rfl,
     MeasuredProgram.costAtMost_of_runAdd_le _ 1 (fun _ _ _ => rfl) (fun _ _ => le_rfl)⟩
+
+/-- The root map charges one instruction. The other stages cost nothing. -/
+private def challengeVerdictState :
+    MeasuredKnowledgeStateFunction Unit plainRoles SecurityTests.coin Bool (fun _ _ => Unit)
+      (fun _ => Unit) (fun stmt wit => (stmt, wit) ∈ unitRelation)
+      (fun stmt tr wit => challengeVerdict.validAcceptanceWithImpl tick stmt tr
+        {t | (t, wit) ∈ challengeOutput}) :=
+  let F : KnowledgeStateFunction plainRoles SecurityTests.coin Bool (fun _ _ => Unit)
+      (fun _ => Unit) (fun stmt wit => (stmt, wit) ∈ unitRelation)
+      (fun stmt tr wit => challengeVerdict.validAcceptanceWithImpl tick stmt tr
+        {t | (t, wit) ∈ challengeOutput}) := {
+    Witness := fun _ {_} _ _ => Unit
+    toFun := fun _ {_} _ _ _ => True
+    extractRoot := fun _ _ => some ()
+    extractStep := fun _ {_ _} _ _ _ _ => ()
+    extractLeaf := fun _ _ _ _ => ()
+    emptyTranscript := fun _ _ _ => ⟨(), rfl, trivial⟩
+    proverMove := fun {_ _} _ _ _ _ _ _ _ => trivial
+    fullTranscript := fun _ _ _ _ _ => trivial }
+  { F with stages := { KnowledgeStateFunction.MeasuredStages.zero F with
+      root := fun _ => tickRootBudgeted } }
+
+private theorem challengeVerdictState_bounded :
+    challengeVerdictState.LocallyBounded
+      (challengeQueryImpl plainRoles SecurityTests.coin) (fun _ => 0) := by
+  intro _ _ _ _ _ _
+  simp only [challengeVerdictState, KnowledgeStateFunction.badChallenge, not_true_eq_false,
+    false_and, exists_false, Set.ofPred_false]
+  exact (prEvent_eq_zero_of_forall_mem_support _ _ fun _ _ h => h).trans_le zero_le
 
 /-- The extractor of `challengeVerdictState` is measured SR knowledge sound for
 `challengeVerdict` with error `0` at every query budget, and every completed path of its program
-costs at most one instruction: the decoder's. -/
-example (init : ProbComp Nat) :
+costs at most one instruction at the root. -/
+private theorem challengeVerdict_srKnowledgeSoundnessWithResources (init : ProbComp Nat) :
     challengeVerdict.srKnowledgeSoundnessWithResources (StatefulOracle.mk _ init tick)
       coinCounts unitRelation challengeOutput (Out := fun _ _ => Unit) SROutcome.verdict
-      (fun _ _ _ _ _ => some ()) (fun _ _ _ _ => ())
-      (challengeVerdictState.srExtractor fun _ _ w => some w) (fun _ => 0)
-      (challengeVerdictState.srProgram fun _ _ => tickDecodeBudgeted) (fun _ _ => 1) := by
+      (fun _ _ _ _ _ => some ())
+      challengeVerdictState.srExtractor (fun _ => 0)
+      challengeVerdictState.srProgram (fun _ _ => 1) := by
   simpa only [mul_zero, smul_zero, add_zero, zero_add] using
     Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_uniform
       (world := ⟨_, init, tick⟩) (counts := coinCounts) (inputRelation := unitRelation)
       (outputRelation := challengeOutput) (Out := fun _ _ => Unit)
-      (WitOut := fun _ _ => Unit) (k := 1) (e := 0) (moves := 1)
-      (decodeBound := fun _ => 1)
+      (k := 1) (e := 0) (moves := 1)
+      (rootBound := 1) (stepBound := 0) (leafBound := 0)
       (statement := SROutcome.verdict) (witness := fun _ _ _ _ _ => some ())
-      (readWitness := fun _ _ _ _ => ()) challengeVerdictState challengeVerdictState_bounded
-      (KnowledgeStateFunction.MeasuredStages.zero_budgetAtMost _) (fun _ _ w => some w)
-      (fun _ _ => tickDecodeBudgeted) (fun _ _ => le_rfl)
-      (by rintro ⟨_, ⟨⟩⟩; exact le_rfl) (by
-        intro stmt tr t w h _
-        obtain ⟨st, verdict, final, hrun, rfl⟩ :=
-          (challengeVerdict.validAcceptance_iff_support tick stmt tr _).mp h
-        change (some verdict, final) ∈ support (pure (some tr.1, st) : ProbComp _) at hrun
-        rw [support_pure, Set.mem_singleton_iff] at hrun
-        exact ⟨(), rfl, Option.some.inj (congrArg Prod.fst hrun)⟩) (fun _ => trivial)
+      challengeVerdictState challengeVerdictState_bounded
+      ⟨fun _ => le_rfl, fun _ _ _ _ _ => le_rfl, fun _ _ _ => le_rfl⟩
+      (by rintro ⟨_, ⟨⟩⟩; exact le_rfl) (fun _ => trivial)
       (fun _ => le_rfl) coin_card
+
+/-- The evaluation of the per-kind counts at the one kind maps the measured form to `ℕ`, the
+total number of instructions. With the same extractor, every completed path of the mapped program
+costs at most one instruction. -/
+example (init : ProbComp Nat) :
+    challengeVerdict.srKnowledgeSoundnessWithResources (StatefulOracle.mk _ init tick)
+      coinCounts unitRelation challengeOutput (Out := fun _ _ => Unit) SROutcome.verdict
+      (fun _ _ _ _ _ => some ())
+      challengeVerdictState.srExtractor (fun _ => 0)
+      (fun stmt path view => (challengeVerdictState.srProgram
+        stmt path view).mapCost (Pi.evalAddMonoidHom (fun _ : Unit => ℕ) ()))
+      (fun _ _ => 1) :=
+  (challengeVerdict_srKnowledgeSoundnessWithResources init).mapCost _ fun _ _ h => h ()
+
+/-- info: 'Interactive.Verifier.srKnowledgeSoundnessWithResources.mapCost' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Verifier.srKnowledgeSoundnessWithResources.mapCost
 
 /-! ### A two-challenge protocol
 
@@ -488,7 +493,7 @@ def twoOutput : Set (Nat × Unit) := Set.univ
 
 /-- The two-challenge verifier accepts exactly a true statement or a zero challenge. -/
 theorem twoVerifier_validAcceptance_iff (stmt : Bool) (tr : Transcript twoChallenges) :
-    twoVerifier.validAcceptance tick stmt tr
+    twoVerifier.validAcceptanceWithImpl tick stmt tr
       twoOutput.language ↔
       (stmt || isZero tr.1 || isZero tr.2.1) = true := by
   rcases tr with ⟨x, y, ⟨⟩⟩
@@ -496,7 +501,7 @@ theorem twoVerifier_validAcceptance_iff (stmt : Bool) (tr : Transcript twoChalle
       ⟨x, y, ⟨⟩⟩).run).run' st =
         pure (if (stmt || isZero x || isZero y) = true then some st else none) :=
     fun _ => rfl
-  simp only [Verifier.validAcceptance, key, evalDist_pure]
+  simp only [Verifier.validAcceptanceWithImpl, key, evalDist_pure]
   by_cases hb : (stmt || isZero x || isZero y) = true
   · simp [hb, twoOutput]
   · simp [hb]
@@ -504,13 +509,13 @@ theorem twoVerifier_validAcceptance_iff (stmt : Bool) (tr : Transcript twoChalle
 /-- The state records whether the statement or a challenge drawn so far makes acceptance
 certain. -/
 def twoState : StateFunction plainRoles twoChallenges Bool
-    (boolRelation.language) (fun stmt tr => twoVerifier.validAcceptance tick stmt tr
+    (boolRelation.language) (fun stmt tr => twoVerifier.validAcceptanceWithImpl tick stmt tr
       twoOutput.language) where
   toFun {_} pathPrefix history stmt := match pathPrefix, history with
     | .root _, _ => stmt = true
-    | .down _ (.root _), history => (stmt || isZero history.1.1) = true
-    | .down _ (.down _ _), history => (stmt || isZero history.1.1 ||
-      isZero history.2.1.1) = true
+    | .down _ (.root _), history => (stmt || isZero history.1.val) = true
+    | .down _ (.down _ _), history => (stmt || isZero history.1.val ||
+      isZero history.2.1.val) = true
   emptyTranscript _ h := (Set.mem_language_iff _ _).mpr ⟨(), h⟩
   proverMove pathPrefix _ _ h := by
     cases pathPrefix with
@@ -536,7 +541,7 @@ theorem uniform_zero : 𝒟[($ᵗ Fin 4 : ProbComp (Fin 4))] {0} = 1 / 4 := by
 
 /-- The two-challenge verifier is round-by-round sound with error one quarter at each node. -/
 theorem two_rbrSoundnessUsing :
-    twoVerifier.rbrSoundnessUsing tick boolRelation.language twoOutput.language drawTwo
+    twoVerifier.rbrSoundnessUsing counterWorld drawTwo boolRelation.language twoOutput.language
       (fun _ => 1 / 4) := by
   refine ⟨twoState, ?_⟩
   intro stmt _ a next pathPrefix h history
@@ -577,10 +582,10 @@ theorem two_card (path : Path twoChallenges) :
   rfl
 
 example (init : ProbComp Nat) :
-    twoVerifier.nonAdaptiveSoundness ((StatefulOracle.mk _ init tick).prod (.ofStateless drawTwo))
+    twoVerifier.nonAdaptiveSoundnessUsing (StatefulOracle.mk _ init tick) drawTwo
       boolRelation.language twoOutput.language (2 • (1 / 4)) :=
-  Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform two_rbrSoundnessUsing (fun _ => le_rfl)
-    two_card
+  Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform (world := ⟨_, init, tick⟩)
+    two_rbrSoundnessUsing (fun _ => le_rfl) two_card
 
 private local instance : DecidableEq (ChallengeNode plainRoles twoChallenges) := by
   rintro ⟨(_ | ⟨_, _ | ⟨_, tail⟩⟩), _⟩ ⟨(_ | ⟨_, _ | ⟨_, other⟩⟩), _⟩
@@ -669,127 +674,14 @@ example {P : PFunctor.{1, 0}} {roles : PFunctor.Lens P rolePoly} {protocol : Fre
       hinj (fun path c hc => Finset.mem_Ico.mpr ⟨Nat.zero_le _, hrange path c hc⟩)
       (fun _ => le_rfl)
 
-/-! ### Prefix-dependent challenge samplers -/
+/-! ### Oracle messages and the verifier view -/
 
-namespace AdaptiveChallenges
-
-/-- Two erased Boolean challenges have one fixed path of the protocol spec. -/
-abbrev protocolSpec : ProtocolSpec := .liftBind (.challenge Bool) (fun _ =>
-  .liftBind (.challenge Bool) (fun _ => .pure ⟨⟩))
-
-/-- The first challenge comes from the ambient service. -/
-abbrev ambient : OracleSpec Unit := Unit →ₒ Bool
-
-/-- The second challenge is the negation of the first, without changing the protocol spec. -/
-def draws : PrefixChallengePrograms plainRoles ambient protocolSpec
-  | _, _, .root _, _, _ => ambient.query ()
-  | _, _, .down _ (.root _), _, history => pure (!history.1.1)
-  | _, _, .down _ (.down _ tail), _, _ => nomatch tail
-
-/-- A focal strategy that observes both challenges and returns a unit output. -/
-def prover : ProverStrategy ambient protocolSpec (fun _ => Unit) :=
-  pure (fun _ => pure (fun _ => pure ()))
-
-/-- The actual executor retains the first challenge when choosing the second sampler. -/
-theorem execution : runPrefixChallenges plainRoles protocolSpec prover draws =
-    (do let x ← ambient.query ()
-        pure ⟨⟨x, !x, ⟨⟩⟩, (), ⟨⟩⟩) := by
-  rfl
-
-/-- The ambient service answers with a uniform bit. -/
-def uniformBit : QueryImpl ambient ProbComp where
-  toFun _ := $ᵗ Bool
-
-/-- Whether two challenges are equal. -/
-def same (x y : Bool) : Bool := x == y
-
-/-- Accept a true statement or two equal challenges. -/
-def agree (stmt : Bool) (tr : Transcript protocolSpec) : Bool :=
-  stmt || same tr.1 tr.2.1
-
-/-- The state is true at a true statement, and at a leaf whose two challenges are equal. -/
-def state : StateFunction plainRoles protocolSpec Bool {b | b = true}
-    (fun stmt tr => agree stmt tr = true) where
-  toFun {_} pathPrefix history stmt := match pathPrefix, history with
-    | .root _, _ => stmt = true
-    | .down _ (.root _), _ => stmt = true
-    | .down _ (.down _ _), history => (stmt || same history.1.1 history.2.1.1) = true
-  emptyTranscript _ h := h
-  proverMove pathPrefix _ _ h := by
-    cases pathPrefix with
-    | root => exact nomatch h
-    | down _ tail =>
-      cases tail with
-      | root => exact nomatch h
-      | down _ tail => cases tail
-  fullTranscript pathPrefix history stmt h := by
-    cases pathPrefix with
-    | down _ tail =>
-      cases tail with
-      | down _ tail =>
-        cases tail
-        rcases history with ⟨⟨x, _⟩, ⟨y, _⟩, ⟨⟩⟩
-        exact h
-
-/-- The adaptive experiment accepts the false statement with probability zero. The second
-challenge always differs from the first. -/
-theorem soundness :
-    Pr{let y ← simulateQ uniformBit (runPrefixChallenges plainRoles protocolSpec prover draws >>=
-      fun r => pure (agree false r.1))}[y = true] = 0 := by
-  refine le_antisymm ((prEvent_runPrefixChallenges_soundness plainRoles state uniformBit
-    (fun y : Bool => y = true) (fun _ => 0) draws (fun tr _ => pure (agree false tr)) false
-    Bool.false_ne_true ?_ ?_ prover).trans (by simp)) zero_le
-  · intro a next pathPrefix h history
-    refine le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun x hx hflip => ?_)
-    cases pathPrefix with
-    | root => exact hflip.1 hflip.2
-    | down b tail =>
-      cases tail with
-      | root =>
-        rcases history with ⟨⟨y, _⟩, ⟨⟩⟩
-        have hx' : x ∈ support (simulateQ uniformBit (pure (!y) : OracleComp ambient Bool)) := hx
-        simp only [simulateQ_pure, support_pure, Set.mem_singleton_iff] at hx'
-        subst hx'
-        cases y <;> exact Bool.false_ne_true hflip.2
-      | down _ tail => cases tail
-  · intro tr _ hpos
-    by_contra hne
-    simp [hne] at hpos
-
-end AdaptiveChallenges
-
-/-! ### A full-prefix draw reads oracle messages
-
-The generic prefix runner passes each sender move, an oracle message included, to later draws.
-Two executions whose prefixes have the same `viewRoles` projection can therefore receive different
-challenges. An oracle-verifier API that exposes a prefix draw restricts it to the view.
--/
-
-namespace OracleMessageDraw
+namespace OracleMessageView
 
 /-- A Boolean oracle message, then a Boolean challenge. -/
 abbrev protocolSpec : OracleProtocolSpec :=
   .liftBind (.oracle Bool OracleInterface.instDefault) fun _ =>
     .liftBind (.challenge Bool) fun _ => .pure ⟨⟩
-
-/-- The draw makes no queries; the specification is only the draw's query interface. -/
-abbrev spec : OracleSpec Unit := Unit →ₒ Bool
-
-/-- The full-prefix draw sends the oracle bit as the challenge. -/
-def copyOracle : PrefixChallengePrograms oracleRoles spec protocolSpec
-  | _, _, .root _, h, _ => nomatch h
-  | _, _, .down _ (.root _), _, history => pure history.1.1
-  | _, _, .down _ (.down _ tail), _, _ => nomatch tail
-
-/-- The prover sends the oracle bit `b`, then observes the challenge. -/
-def prover (b : Bool) : OracleProverStrategy spec protocolSpec (fun _ => Unit) :=
-  pure ⟨b, pure fun _ => pure ()⟩
-
-/-- The generic run returns the oracle bit as the challenge. -/
-theorem execution (b : Bool) :
-    runPrefixChallenges oracleRoles protocolSpec (prover b) copyOracle =
-      pure ⟨⟨b, b, ⟨⟩⟩, (), ⟨⟩⟩ :=
-  rfl
 
 /-- The verifier's view erases the oracle bit, so runs with the same challenge have equal views.
 -/
@@ -797,7 +689,7 @@ theorem view_eq (x : Bool) :
     toView protocolSpec ⟨true, x, ⟨⟩⟩ = toView protocolSpec ⟨false, x, ⟨⟩⟩ :=
   rfl
 
-end OracleMessageDraw
+end OracleMessageView
 
 -- Disposition S4: models and their result types may vary with the authored prefix.
 example {α : Type} (author : OptionT ProbComp α) {Result : α → Type}
@@ -830,10 +722,10 @@ example {m : Type → Type 1} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) (fresh : FreshChallenges H draw)
     (h : rbrSoundnessUsing plainRoles protocol inputLanguage
-      (V.validAcceptanceWith ⟨fun q => H (.inl q)⟩ outputLanguage)
+      (V.validAcceptanceWithHandler ⟨fun q => H (.inl q)⟩ outputLanguage)
         draw ε) :
-    V.nonAdaptiveSoundnessWith H inputLanguage outputLanguage (∑' c, ε c) :=
-  Verifier.nonAdaptiveSoundnessWith_of_rbrSoundnessUsing_tsum fresh h
+    V.nonAdaptiveSoundnessWithHandler H inputLanguage outputLanguage (∑' c, ε c) :=
+  Verifier.nonAdaptiveSoundnessWithHandler_of_rbrSoundnessUsing_tsum fresh h
 
 /-- The optional handler keeps the challenge draw separate from ambient failure. -/
 def optionalHandler : QueryImpl (counter + challengeSpec plainRoles coin) (OptionT ProbComp) :=
@@ -853,9 +745,9 @@ def optionalVerifier : Verifier counter coin Bool Nat where
 
 /-- The optional verifier has the same acceptance condition as the counter verifier. -/
 theorem optionalAcceptance (stmt : Bool) (tr : Transcript coin) :
-    optionalVerifier.validAcceptanceWith optionalAmbient anyOutput.language
+    optionalVerifier.validAcceptanceWithHandler optionalAmbient anyOutput.language
       stmt tr ↔
-      coinVerifier.validAcceptance tick stmt tr
+      coinVerifier.validAcceptanceWithImpl tick stmt tr
         anyOutput.language := by
   classical
   rw [validAcceptance_iff mem_anyOutput]
@@ -863,14 +755,14 @@ theorem optionalAcceptance (stmt : Bool) (tr : Transcript coin) :
   have key : simulateQ optionalAmbient (optionalVerifier.verify stmt
       ⟨x, ⟨⟩⟩).run =
         (pure (if (stmt || x) = true then some 0 else none) : OptionT ProbComp (Option Nat)) := rfl
-  rw [Verifier.validAcceptanceWith, Verifier.validAcceptanceUsing, key, prEvent_pure]
+  rw [Verifier.validAcceptanceWithHandler, Verifier.validAcceptanceWithRun, key, prEvent_pure]
   cases stmt <;> cases x <;>
     simp [anyOutput]
 
 /-- The one-challenge certificate applies to the optional handler without a state encoding. -/
 theorem optional_rbrSoundnessUsing :
     rbrSoundnessUsing plainRoles coin (boolRelation.language)
-      (optionalVerifier.validAcceptanceWith optionalAmbient anyOutput.language) draw
+      (optionalVerifier.validAcceptanceWithHandler optionalAmbient anyOutput.language) draw
       (fun _ => 1 / 2) := by
   obtain ⟨F, hF⟩ := coin_rbrSoundnessUsing
   refine ⟨{
@@ -883,10 +775,10 @@ theorem optional_rbrSoundnessUsing :
 
 /-- Generic soundness applies in `OptionT ProbComp`, where ambient queries lose mass. -/
 theorem optional_nonAdaptiveSoundness :
-    optionalVerifier.nonAdaptiveSoundnessWith optionalHandler
+    optionalVerifier.nonAdaptiveSoundnessWithHandler optionalHandler
       boolRelation.language anyOutput.language (1 / 2) := by
   simpa only [one_nsmul] using
-    Verifier.nonAdaptiveSoundnessWith_of_rbrSoundnessUsing_uniform optionalHandler_fresh
+    Verifier.nonAdaptiveSoundnessWithHandler_of_rbrSoundnessUsing_uniform optionalHandler_fresh
       optional_rbrSoundnessUsing
       (fun _ => le_rfl) coin_card
 
@@ -986,14 +878,8 @@ run_cmd do
       ``Interactive.OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing,
       ``Interactive.OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_tsum,
       ``Interactive.OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform,
-      ``Interactive.runPrefixChallenges_eq_run,
-      ``Interactive.prEvent_runPrefixChallenges_le,
-      ``Interactive.prEvent_runPrefixChallenges_soundness,
       ``Interactive.flip_random_model_le,
-      ``Interactive.ImplicationsTests.AdaptiveChallenges.execution,
-      ``Interactive.ImplicationsTests.AdaptiveChallenges.soundness,
-      ``Interactive.ImplicationsTests.OracleMessageDraw.execution,
-      ``Interactive.ImplicationsTests.OracleMessageDraw.view_eq,
+      ``Interactive.ImplicationsTests.OracleMessageView.view_eq,
       ``Interactive.ImplicationsTests.optional_counting_run,
       ``Interactive.ImplicationsTests.optional_counting_bound,
       ``Interactive.prEvent_run_le,
@@ -1004,10 +890,10 @@ run_cmd do
       ``Interactive.Verifier.prEvent_run_le_of_local,
       ``Interactive.Verifier.prEvent_run_le_of_escape,
       ``Interactive.OracleVerifier.prEvent_run_le_of_escape,
-      ``Interactive.Verifier.nonAdaptiveSoundnessUsing_of_localSoundness,
-      ``Interactive.Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessUsing,
-      ``Interactive.Verifier.validAcceptance_iff_validAcceptanceUsing,
-      ``Interactive.Verifier.nonAdaptiveSoundnessWith_of_rbrSoundnessUsing,
+      ``Interactive.Verifier.nonAdaptiveSoundnessWithRun_of_localSoundness,
+      ``Interactive.Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessWithRun,
+      ``Interactive.Verifier.validAcceptance_iff_validAcceptanceWithRun,
+      ``Interactive.Verifier.nonAdaptiveSoundnessWithHandler_of_rbrSoundnessUsing,
       ``Interactive.ImplicationsTests.optional_nonAdaptiveSoundness,
       ``Interactive.ImplicationsTests.optionalAmbient_mass,
       ``Interactive.ImplicationsTests.EmptyResponse.interpreted_action,

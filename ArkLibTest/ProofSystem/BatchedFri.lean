@@ -84,21 +84,21 @@ example : ((), badWords) ∉ (BatchingRound.inputRelation schedule 1 0 0).langua
   have hScard : (Finset.univ : Finset (Fin 4)).card ≤ S.card := by
     exact_mod_cast (show (4 : ℝ≥0) ≤ S.card by simpa using hS)
   have hSuniv : S = Finset.univ := Finset.eq_of_subset_of_card_le (Finset.subset_univ S) hScard
-  have heval (z : Fin 4) : (ps 0).1.toPoly.eval (domain z) =
+  have heval (z : Fin 4) : (ps 0).val.toPoly.eval (domain z) =
       if domain z = 3 then 1 else 0 := by
     have hz := hagree 0 z (by rw [hSuniv]; exact Finset.mem_univ _)
     rw [CompPoly.CPolynomial.eval_toPoly] at hz
     exact hz.symm
   have h₁ : domain 1 = 12 := by decide
   have h₂ : domain 2 = 14 := by decide
-  have hd : (ps 0).1.toPoly.degree < 2 := by
-    have hd : (ps 0).1.toPoly ∈ Polynomial.degreeLT (ZMod 17)
+  have hd : (ps 0).val.toPoly.degree < 2 := by
+    have hd : (ps 0).val.toPoly ∈ Polynomial.degreeLT (ZMod 17)
         (2 ^ (∑ i : Fin 1, (schedule i).val) * (1 : ℕ+).val) :=
-      CompPoly.CPolynomial.degreeLT_toPoly.mp (ps 0).2
-    rw [show 2 ^ (∑ i : Fin 1, (schedule i).val) * (1 : ℕ+).val = 2 by decide] at hd
-    exact Polynomial.mem_degreeLT.mp hd
-  have hpzero : (ps 0).1.toPoly = 0 := by
-    by_cases hp : (ps 0).1.toPoly = 0
+      CompPoly.CPolynomial.degreeLT_toPoly.mp (ps 0).property
+    refine (Polynomial.mem_degreeLT.mp hd).trans_le ?_
+    exact_mod_cast (show 2 ^ (∑ i : Fin 1, (schedule i).val) * (1 : ℕ+).val ≤ 2 by decide)
+  have hpzero : (ps 0).val.toPoly = 0 := by
+    by_cases hp : (ps 0).val.toPoly = 0
     · exact hp
     apply Polynomial.eq_zero_of_natDegree_lt_card_of_eval_eq_zero'
       _ ({12, 14} : Finset (ZMod 17))

@@ -94,7 +94,7 @@ lemma foldAtPoint_eq_foldWord [DecidableEq F]
     have h_pow := CosetFftDomainClass.pow_eq_subdomain_sqFoldMapGen (ω := domain) (i := 1) i
     have h_idx : CosetFftDomainClass.sqFoldMapGen (i := 1) i = j := by
       ext
-      simp [CosetFftDomainClass.sqFoldMapGen, i, Nat.mod_eq_of_lt j.2]
+      simp [CosetFftDomainClass.sqFoldMapGen, i, Nat.mod_eq_of_lt j.isLt]
     rw [h_root, ← h_idx]
     simp [h_pow]
   have h₁ : domain i₁ = r := CosetFftDomainClass.log_right_inverse'

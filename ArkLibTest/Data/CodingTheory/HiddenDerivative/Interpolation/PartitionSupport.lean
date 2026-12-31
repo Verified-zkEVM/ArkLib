@@ -459,7 +459,7 @@ private theorem finiteCertificateRatio_gt_two :
         norm_num at h ⊢
         linarith) (by norm_num) (by norm_num)
     have hexp9 : Real.exp 9 = Real.exp 1 ^ 9 := by
-      rw [← Real.exp_nat_mul]
+      rw [← Real.exp_natCast_mul]
       norm_num
     rw [hexp9]
     exact (by norm_num : (3000 : ℝ) < (27 / 10 : ℝ) ^ 9).trans hpow

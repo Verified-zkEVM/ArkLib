@@ -241,7 +241,7 @@ theorem coeffWeight_one : (Rule.grid D).coeffWeight (deg := 1) 1 = 1 :=
 (`Codec.omitCoeff_lawful_iff`). -/
 example (n : ℕ)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (C.sumcheckProtocolSpec n))) :
-    (Choreo.oracleReduction (S.sumcheckWith D C n)).completeness oracle
+    (Choreo.oracleReduction (S.sumcheckWith D C n)).completenessWithOracle oracle
       (S.relation D (W := Unit) ⊤ n) (S.relation D ⊤ 0) 0 :=
   S.sumcheckWith_completeness D C ((Codec.omitCoeff_lawful_iff 1 _).mpr coeffWeight_one) n ⊤
     IsFixInvariant.top oracle
@@ -250,7 +250,7 @@ example (n : ℕ)
 the codec. -/
 example (n : ℕ) :
     (Choreo.oracleVerifier (S.sumcheckWith D C n)).nonAdaptiveSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩) (S.language D n)
+      (S.language D n)
       (S.language D 0) ((n : ℝ≥0∞) * (((1 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
   exact_mod_cast S.sumcheckWith_nonAdaptiveSoundness D C n
 

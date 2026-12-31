@@ -13,7 +13,7 @@ public import ArkLib.Data.MvPolynomial.RestrictDegree
 # Algebra of a structured sum-check round
 
 The facts a structured sum-check round argument needs about prefix fixing and round polynomials.
-The prefix-fixing algebra itself (`MvPolynomial.fixFirstVariablesOfMQP_eq_bind₁`,
+The prefix-fixing algebra itself (`MvPolynomial.fixFirstVariablesOfMQP_eq_aeval`,
 `MvPolynomial.eval_fixFirstVariablesOfMQP`, `MvPolynomial.fixFirstVariablesOfMQP_succ`) lives with
 `fixFirstVariablesOfMQP` in `ArkLib/Data/MvPolynomial/RestrictDegree.lean`.
 
@@ -125,7 +125,7 @@ theorem coe_fixPrefix_initial (t m : MultilinearPoly L ℓ) (i : Fin (ℓ + 1))
     (fixPrefix ℓ i (computeInitialSumcheckPoly ℓ t m) challenges).val =
       fixFirstVariablesOfMQP ℓ i m.val challenges *
         fixFirstVariablesOfMQP ℓ i t.val challenges := by
-  simp only [fixPrefix, coe_computeInitialSumcheckPoly, fixFirstVariablesOfMQP_eq_bind₁,
+  simp only [fixPrefix, coe_computeInitialSumcheckPoly, fixFirstVariablesOfMQP_eq_aeval,
     map_mul]
 
 /-- With every variable fixed, the identity-combinator projection evaluates to the product of the

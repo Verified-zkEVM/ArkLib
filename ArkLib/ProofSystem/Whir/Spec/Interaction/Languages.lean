@@ -155,7 +155,7 @@ theorem sumcheck_challenge_spec
     (le_trans (uniformMass_mono fun a h_a ↦ ?_)
       (sumcheckRound_mass (domain.subdomain j) (num_vars - j) δ ℓ err (by omega) (by omega)
         h_list h_mca h_rate (Utils.foldWeight statement.weightPolynomial.val α)
-        (Utils.foldWeight_degreeOf_le statement.weightPolynomial.2 α) statement.target
+        (Utils.foldWeight_degreeOf_le statement.weightPolynomial.property α) statement.target
         (ProximityGap.iteratedFoldWord domain f j α) h_state h))
   obtain ⟨h_sum, h_a⟩ := h_a
   refine ⟨h_sum, ?_⟩

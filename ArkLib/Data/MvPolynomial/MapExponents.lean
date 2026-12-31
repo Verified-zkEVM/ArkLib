@@ -13,7 +13,7 @@ public import ArkLib.Data.MvPolynomial.WeightedOrder
 An additive map `f : (σ →₀ ℕ) →+ (τ →₀ ℕ)` on exponent vectors induces the algebra homomorphism
 `mapExponents f : MvPolynomial σ R →ₐ[R] MvPolynomial τ R` sending `monomial e c` to
 `monomial (f e) c`. It is the substitution sending each variable `X i` to the monomial
-`X^(f (single i 1))` (`mapExponents_eq_bind₁`), so a substitution of variables by monomials with
+`X^(f (single i 1))` (`mapExponents_eq_aeval`), so a substitution of variables by monomials with
 coefficient one can be studied through its action on exponents.
 
 When `f` is injective, `mapExponents f` is injective over every coefficient semiring. Support
@@ -23,7 +23,7 @@ filters commute with the relabelling: filtering the image by `p` is the image of
 
 ## Main statements
 
-* `MvPolynomial.mapExponents_monomial`, `MvPolynomial.mapExponents_eq_bind₁`
+* `MvPolynomial.mapExponents_monomial`, `MvPolynomial.mapExponents_eq_aeval`
 * `MvPolynomial.mapExponents_injective`
 * `MvPolynomial.filterSupport_mapExponents`,
   `MvPolynomial.weightedTruncation_mapExponents`
@@ -50,10 +50,10 @@ theorem mapExponents_monomial (f : (σ →₀ ℕ) →+ (τ →₀ ℕ)) (e : σ
 
 /-- The relabelling is the substitution sending `X i` to the monomial of exponent
 `f (single i 1)`. -/
-theorem mapExponents_eq_bind₁ (f : (σ →₀ ℕ) →+ (τ →₀ ℕ)) :
-    mapExponents (R := R) f = bind₁ fun i => monomial (f (Finsupp.single i 1)) 1 := by
+theorem mapExponents_eq_aeval (f : (σ →₀ ℕ) →+ (τ →₀ ℕ)) :
+    mapExponents (R := R) f = aeval fun i => monomial (f (Finsupp.single i 1)) 1 := by
   refine algHom_ext fun i => ?_
-  rw [bind₁_X_right, X, mapExponents_monomial]
+  rw [aeval_X, X, mapExponents_monomial]
 
 /-- An injective relabelling of exponents is injective on polynomials, over every coefficient
 semiring. -/
@@ -70,7 +70,8 @@ theorem filterSupport_monomial (p : (σ →₀ ℕ) → Prop) [DecidablePred p] 
   by_cases hue : e = u
   · subst hue
     split_ifs <;> simp
-  · have hu : (monomial e c : MvPolynomial σ R).coeff u = 0 := by simp [coeff_monomial, hue]
+  · have hu : (monomial e c : MvPolynomial σ R).coeff u = 0 := by
+      simp [coeff_monomial, Ne.symm hue]
     split_ifs <;> simp [hu]
 
 /-- Filtering after relabelling is relabelling after filtering by the pulled-back predicate. No

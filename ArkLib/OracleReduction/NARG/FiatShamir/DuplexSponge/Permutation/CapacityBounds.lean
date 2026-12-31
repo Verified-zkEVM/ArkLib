@@ -68,8 +68,8 @@ theorem probEvent_uniform_capacity_eq [SampleableType State]
   let _ := Fintype.ofFinite Rate
   let _ := Fintype.ofEquiv (Rate × Capacity) split.symm
   have he : {s : State // (split s).2 ∈ exposed} ≃ Rate × ↥exposed :=
-    { toFun := fun s => ((split s.1).1, ⟨(split s.1).2, s.2⟩)
-      invFun := fun z => ⟨split.symm (z.1, z.2.1), by simp⟩
+    { toFun := fun s => ((split s.val).1, ⟨(split s.val).2, s.property⟩)
+      invFun := fun z => ⟨split.symm (z.1, z.2.val), by simp⟩
       left_inv := fun s => by apply Subtype.ext; simp
       right_inv := fun z => by simp }
   have hcard : Fintype.card State = Fintype.card Rate * Fintype.card Capacity := by
@@ -84,14 +84,14 @@ theorem probEvent_uniformUnusedOutputs_capacity_le (split : State ≃ Rate × Ca
     (trace : List (State × State)) (x : UnusedInputs trace)
     (htrace : Nonempty (Extensions trace)) (exposed : Finset Capacity)
     (hexposed : ∀ e ∈ trace, (split e.2).2 ∈ exposed) :
-    Pr{let y ← uniformUnusedOutputs trace x htrace}[(split y.1).2 ∈ exposed] ≤
+    Pr{let y ← uniformUnusedOutputs trace x htrace}[(split y.val).2 ∈ exposed] ≤
       (exposed.card : ENNReal) / Fintype.card Capacity := by
   classical
-  let _ : Nonempty State := ⟨x.1⟩
+  let _ : Nonempty State := ⟨x.val⟩
   let _ := SampleableType.ofFintype State
   let _ := unusedOutputs_nonempty trace x htrace
   let _ := SampleableType.ofFintype (UnusedOutputs trace)
-  change Pr{let y ← $ᵗ (UnusedOutputs trace)}[(split y.1).2 ∈ exposed] ≤ _
+  change Pr{let y ← $ᵗ (UnusedOutputs trace)}[(split y.val).2 ∈ exposed] ≤ _
   refine (OracleComp.UniformRestriction.prEvent_uniformSubtype_le_of_contains_complement
     (fun y => ∀ e ∈ trace, y ≠ e.2) (fun y => (split y).2 ∈ exposed) ?_).trans_eq
       (probEvent_uniform_capacity_eq split exposed)
@@ -104,7 +104,7 @@ theorem probEvent_uniformUnusedOutputs_capacity_le (split : State ≃ Rate × Ca
 theorem probEvent_uniformUnusedInputs_capacity_le (split : State ≃ Rate × Capacity)
     (t : Trace State) (y : UnusedOutputs t.edges) (exposed : Finset Capacity)
     (hexposed : ∀ e ∈ t.edges, (split e.1).2 ∈ exposed) :
-    Pr{let x ← uniformUnusedInputs t y}[(split x.1).2 ∈ exposed] ≤
+    Pr{let x ← uniformUnusedInputs t y}[(split x.val).2 ∈ exposed] ≤
       (exposed.card : ENNReal) / Fintype.card Capacity := by
   let ht := t.compatible.map (inverseExtensionsEquiv t.edges)
   let _ := unusedOutputs_nonempty (t.edges.map Prod.swap) (reversedInput t y) ht
@@ -112,8 +112,8 @@ theorem probEvent_uniformUnusedInputs_capacity_le (split : State ≃ Rate × Cap
   let _ := t.compatible.map (inverseAnswer t y)
   let _ := SampleableType.ofFintype (UnusedInputs t.edges)
   have hm := SampleableType.prEvent_uniformSample_equiv (reversedUnusedEquiv t.edges)
-    (fun x => (split x.1).2 ∈ exposed)
-  change Pr{let x ← $ᵗ (UnusedInputs t.edges)}[(split x.1).2 ∈ exposed] ≤ _
+    (fun x => (split x.val).2 ∈ exposed)
+  change Pr{let x ← $ᵗ (UnusedInputs t.edges)}[(split x.val).2 ∈ exposed] ≤ _
   rw [← hm]
   exact probEvent_uniformUnusedOutputs_capacity_le split (t.edges.map Prod.swap)
     (reversedInput t y) ht exposed (by
@@ -409,7 +409,7 @@ theorem probEvent_hybridImpl_badStep_le [Nonempty Rate]
         let fresh : UnusedInputs t.original := ⟨x, by
           intro e he hx
           exact hknown ⟨e.2, by simpa only [edge, hx, Prod.mk.eta] using he⟩⟩
-        change Pr{let a ← answerLaw t.original ht (.inl fresh.1)}[
+        change Pr{let a ← answerLaw t.original ht (.inl fresh.val)}[
             (split a).2 ∈ forbiddenCapacities t.combined (fun s => (split s).2) x] ≤ _
         rw [fresh_forward_answerLaw t.original ht fresh]
         refine (probEvent_uniformUnusedOutputs_capacity_le split t.original fresh ht
@@ -427,11 +427,11 @@ theorem probEvent_hybridImpl_badStep_le [Nonempty Rate]
         let trace : Trace State := ⟨t.original, ht⟩
         have hAnswer := ((evalDistEq_iff_evalDist_eq.mpr
           (map_inverseAnswer_uniformExtensions trace fresh)).prEvent_eq
-          (fun a => (split a.1).2 ∈ forbiddenCapacities t.combined (fun s => (split s).2) y))
+          (fun a => (split a.val).2 ∈ forbiddenCapacities t.combined (fun s => (split s).2) y))
         rw [prEvent_map] at hAnswer
         rw [answerLaw_eq_uniformExtensions, prEvent_map]
         change Pr{let p ← uniformExtensions t.original ht}[
-            (split (inverseAnswer trace fresh p).1).2 ∈
+            (split (inverseAnswer trace fresh p).val).2 ∈
               forbiddenCapacities t.combined (fun s => (split s).2) y] ≤ _
         rw [hAnswer]
         refine (probEvent_uniformUnusedInputs_capacity_le split ⟨t.original, ht⟩ fresh
@@ -503,7 +503,7 @@ theorem hybridImpl_support_invariants (t : Tables State)
     rw [answerLaw_eq_uniformExtensions, support_map] at ha
     obtain ⟨p, _, rfl⟩ := ha
     refine ⟨⟨DualTable.recordExtension t.original p _
-      ((permutationOracleImpl_eq_iff p.1 q _).mp rfl)⟩, ?_⟩
+      ((permutationOracleImpl_eq_iff p.val q _).mp rfl)⟩, ?_⟩
     simp only [Tables.recordNormal, Tables.combined, List.length_append,
       List.length_singleton]
     omega

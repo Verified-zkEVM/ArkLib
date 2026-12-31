@@ -91,7 +91,7 @@ end Statement
 
 /-- The Boolean domain `{0, 1}`, over which the WHIR sumcheck is performed. -/
 def booleanDomain (F : Type) [Field F] : Fin 2 ↪ F :=
-  ⟨fun i ↦ i.1, by
+  ⟨fun i ↦ i.val, by
     intros i i' h
     fin_cases i, i' <;> grind⟩
 

@@ -558,8 +558,7 @@ private theorem incidenceJetDegree : jetTotalDegree incidenceEquation ≤ 1 := b
         MvPolynomial (Option (Fin 1)) (Polynomial PairCountingField)).support :=
     MvPolynomial.support_add hm
   rcases Finset.mem_union.mp hm' with hmC | hmX
-  · have hm0 : 0 = m := by simpa using hmC
-    have hm0 := hm0.symm
+  · have hm0 : m = 0 := by simpa using hmC
     subst m
     simp
   · rw [MvPolynomial.support_X] at hmX

@@ -96,7 +96,7 @@ the honest verifier's view and `simulator stmt` is at most `error stmt`. The hon
 tagged with `some`, so simulator failure counts towards the distance. Each honest experiment
 starts with a freshly initialized world. The distance condition of [CO25, §7.1, Definition 7.3]
 and [ChiesaYogev2024, Definitions 13.1.6–13.1.7] applies here to an unrestricted simulator. -/
-def hvzkWith (inputRelation : Set (StmtIn × WitIn))
+def hvzkWithSimulator (inputRelation : Set (StmtIn × WitIn))
     (simulator : HonestVerifierSimulator ambient StmtIn protocol) (error : StmtIn → ℝ≥0∞) :
     Prop :=
   ∀ stmt w, (stmt, w) ∈ inputRelation →
@@ -107,15 +107,15 @@ def hvzkWith (inputRelation : Set (StmtIn × WitIn))
 the stated error on every related statement and witness. The simulator receives only the
 statement. -/
 def hvzk (inputRelation : Set (StmtIn × WitIn)) (error : StmtIn → ℝ≥0∞) : Prop :=
-  ∃ simulator, R.hvzkWith world inputRelation simulator error
+  ∃ simulator, R.hvzkWithSimulator world inputRelation simulator error
 
 variable {R world} {inputRelation : Set (StmtIn × WitIn)}
 
 /-- A simulator that achieves one error bound also achieves any larger pointwise bound. -/
-theorem hvzkWith_mono {simulator : HonestVerifierSimulator ambient StmtIn protocol}
+theorem hvzkWithSimulator_mono {simulator : HonestVerifierSimulator ambient StmtIn protocol}
     {ε δ : StmtIn → ℝ≥0∞}
-    (h : R.hvzkWith world inputRelation simulator ε) (hle : ε ≤ δ) :
-    R.hvzkWith world inputRelation simulator δ :=
+    (h : R.hvzkWithSimulator world inputRelation simulator ε) (hle : ε ≤ δ) :
+    R.hvzkWithSimulator world inputRelation simulator δ :=
   fun stmt w hw => (h stmt w hw).trans (hle stmt)
 
 /-- If each statement has the same view distribution for all of its related witnesses, there exists
@@ -152,9 +152,9 @@ noncomputable def honestVerifierErrorEnvelope (inputRelation : Set (StmtIn × Wi
   ⨆ (stmt ∈ inputRelation.language) (_ : size stmt ≤ n), error stmt
 
 /-- A size envelope bounds the simulator's error on each related input within the size limit. -/
-theorem hvzkWith_le_envelope {simulator : HonestVerifierSimulator ambient StmtIn protocol}
+theorem hvzkWithSimulator_le_envelope {simulator : HonestVerifierSimulator ambient StmtIn protocol}
     {ε : StmtIn → ℝ≥0∞}
-    (h : R.hvzkWith world inputRelation simulator ε) (size : StmtIn → ℕ) {n : ℕ}
+    (h : R.hvzkWithSimulator world inputRelation simulator ε) (size : StmtIn → ℕ) {n : ℕ}
     {stmt : StmtIn} {w : WitIn} (hw : (stmt, w) ∈ inputRelation) (hs : size stmt ≤ n) :
     ENNReal.ofReal (discreteTVDist (some <$> R.honestVerifierView world stmt w)
       (simulator stmt)) ≤ honestVerifierErrorEnvelope inputRelation size ε n :=

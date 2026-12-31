@@ -308,7 +308,7 @@ theorem even_runOutcome (stmt : ℕ) (data : noOracles.Data) (h : stmt % 2 = 0) 
 
 /-- The even stage is complete with error `0` from `isEven` to `isEven`. -/
 theorem even_completeness (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles zero)) :
-    (StageChain.Provers.stage evenVerifier evenProver).completeness oracle
+    (StageChain.Provers.stage evenVerifier evenProver).completenessWithOracle oracle
       isEven isEven 0 := by
   let : MeasurableSpace (Outcome oracleRoles zero
     (fun _ => OracleVerifier.Output ℕ noOracles × Unit)
@@ -349,8 +349,8 @@ theorem evensProvers_spec (n : ℕ) :
 /-- Perfect completeness of `n` even stages, at symbolic `n`, for every challenge sampler. -/
 example (n : ℕ)
     (challenges : QueryImpl (challengeSpec oracleRoles (evens n).chain.protocolSpec) ProbComp) :
-    ((evensProvers n).reduction (evens n).compatibility).completeness
-      (.ofStateless challenges) isEven (evensProvers n).output 0 :=
+    ((evensProvers n).reduction (evens n).compatibility).completenessUsing
+      challenges isEven (evensProvers n).output 0 :=
   StageChain.Provers.completeness (evensProvers n) (evens n).compatibility
     (evensProvers_spec n).1 challenges
 

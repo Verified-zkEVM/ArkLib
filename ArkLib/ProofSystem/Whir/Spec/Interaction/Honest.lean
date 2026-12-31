@@ -165,7 +165,7 @@ theorem honest_foldOracle
           MvPolynomial.C (α ⟨i.val, h⟩) else MvPolynomial.X
             (⟨i.val - (k + 1), by have := i.isLt; omega⟩ : Fin (num_vars - (k + 1))))
           w.f_hat.val :=
-      fixFirstVariablesOfMQP_eq_bind₁ _ _ _
+      fixFirstVariablesOfMQP_eq_aeval _ _ _
     rw [h_fix]
 
 omit [DecidableEq F] in
@@ -200,9 +200,9 @@ theorem honest_codeSwitch
       rename Fin.succ (eqPolynomial (powPoint num_vars
         ((Fin.cases z0 (domain ∘ c.1) : Fin (t + 1) → F) i))))
     (statement.target + c.2 * (LinearMvExtension.powAlgHom w.f_hat.val).eval z0 +
-      ∑ j : Fin t, c.2 ^ (j.1 + 2) * encode domain w.f_hat (c.1 j))
+      ∑ j : Fin t, c.2 ^ (j.val + 2) * encode domain w.f_hat (c.1 j))
   unfold ReedSolomon.weightConstraint at h_w
-  rw [weightConstraint_add_iff _ w.f_hat.2, h_w, Fin.sum_univ_succ, add_assoc]
+  rw [weightConstraint_add_iff _ w.f_hat.property, h_w, Fin.sum_univ_succ, add_assoc]
   congr 1
   simp only [Fin.cases_zero, Fin.cases_succ, Function.comp_apply, Fin.val_zero, Fin.val_succ,
     zero_add, pow_one, encode, ReedSolomon.evalOnPoints, LinearMap.coe_mk, AddHom.coe_mk,

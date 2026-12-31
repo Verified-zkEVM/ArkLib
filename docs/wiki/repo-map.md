@@ -53,8 +53,10 @@ home_page/            site assets and assembled website root
   `Completeness.lean` states completeness of a reduction or an oracle reduction, and
   `Soundness.lean` states non-adaptive soundness of a verifier. `Extractor.lean` defines the
   extraction interfaces, and `KnowledgeSoundness.lean` states non-adaptive knowledge soundness of a
-  verifier with an extractor. `RoundByRound/` holds the prefix draws (`Prefix.lean`),
-  round-by-round soundness and knowledge soundness, step-by-step inductive round-by-round soundness trees (`Tree.lean`,
+  verifier with an extractor. `UnboundedExtraction.lean` shows that the existence of such an
+  extractor, without a cost bound, is equivalent to relation soundness. `RoundByRound/` holds
+  partial transcripts, challenge nodes and node draws (`Prefix.lean`), round-by-round soundness
+  and knowledge soundness, step-by-step inductive round-by-round soundness trees (`Tree.lean`,
   `RBRSoundnessTree`), their knowledge counterparts (`KnowledgeTree.lean`, `RBRKnowledgeTree` and
   `RBRKnowledgeCert`), backward extraction and local bounds (`Extraction.lean`), and measured
   extraction.
@@ -94,6 +96,17 @@ home_page/            site assets and assembled website root
   `FiatShamir/DuplexSponge/` compiles general protocol specifications into salted non-interactive
   reductions. `Completeness.lean` covers fixed salt and sponge oracles. See the
   [interaction-layer DSFS compiler](fiat-shamir.md#interaction-layer-duplex-sponge-compiler).
+  The zero-knowledge simulator lives in `Simulator.lean` and `Programming.lean`, with the
+  hybrid proofs under `ZeroKnowledge/`. The public theorems are in `ZeroKnowledge.lean`.
+  Their branchwise round and decoder conditions live in `Nondegeneracy.lean` and
+  `DecoderBias.lean`. The auxiliary soundness hybrids and protocol-dependent DSFS query
+  and trace transformations live in `Soundness/`. `StaticCodec.lean` describes the fixed
+  schedules used by the soundness analysis. `SaltedVerifier.lean` prepends the salt to
+  the source verifier. `Soundness.lean` and `KnowledgeSoundness.lean` state the adaptive
+  guarantees for static codecs. `KeyLemma.lean` contains the joint logged hybrid comparison.
+  Extraction proofs live in `KnowledgeSoundness/`. The first zero-knowledge hybrid uses
+  the lazy permutation trace in
+  `ArkLib/Security/PermutationProgramming/PermutationTrace.lean` (built on `Conditioning.lean`).
 - `ProofSystem/Sumcheck/` contains the interaction-layer Sumcheck, which states
   Sumcheck as one `Choreo` round per variable at CompPoly carriers, over any summand.
   `Summand.lean` presents the summand by a public statement and oracles (`Summand`, with plain
@@ -145,7 +158,8 @@ home_page/            site assets and assembled website root
   target when both handlers need lifting into a third monad. The lemmas `QueryImpl.add_lift_right`
   and `QueryImpl.add_lift_left` normalize the inferred lifts for existing sum lemmas.
   `DuplexSponge/` holds the ideal overwrite-duplex sponge and the hash and permutation oracles
-  shared by both DSFS compilers.
+  shared by both DSFS compilers. It also owns the protocol-independent trace index, BackTrack
+  and LookAhead scans, and pending rate cache.
   These modules import neither interaction layer. The `NARG.lean` and `ZeroKnowledge.lean` tests
   in `ArkLibTest/NonInteractiveArgument/` exercise this boundary, and
   `ArkLibTest/OracleReduction/NARG/Adapter.lean` tests the adapters.
@@ -299,13 +313,14 @@ home_page/            site assets and assembled website root
   wire oracle, the copy fingerprint, the grand product, the power batch and the zero test on the
   `N`-th roots of unity. It proves the read-back theorems `Plonk.eval_plonk` (the decision in
   terms of the evaluations at `ζ`) and `Plonk.eval_plonk_residuals` (the decision in terms of the
-  residual polynomials). `Security.lean` proves round-by-round soundness
-  (`Plonk.plonk_rbrSoundness`), soundness with error `(7N - 3) / |F|` (`Plonk.plonk_nonAdaptiveSoundness`),
+  residual polynomials). The PLONK verifier and reduction draw fresh uniform challenges.
+  `Security.lean` proves round-by-round soundness (`Plonk.plonk_rbrSoundness`), soundness with
+  error `(7N - 3) / |F|` (`Plonk.plonk_nonAdaptiveSoundness`),
   round-by-round knowledge soundness (`Plonk.plonk_rbrKnowledgeSoundness`) and knowledge
   soundness with the straight-line extractor `Plonk.plonkExtractor`
-  (`Plonk.plonk_nonAdaptiveKnowledgeSoundnessWith`) by composing the theorems of the stages.
-  `Completeness.lean` proves completeness with error `3N / |F|` (`Plonk.plonk_completeness`) by
-  composing the completeness of the stages outside the bad fingerprint challenges.
+  (`Plonk.plonk_nonAdaptiveKnowledgeSoundnessWithExtractor`) by composing the theorems of the
+  stages. `Completeness.lean` proves completeness with error `3N / |F|` (`Plonk.plonk_completeness`)
+  by composing the completeness of the stages outside the bad fingerprint challenges.
   `Circuit.lean` defines the reduction `Plonk.plonkCircuit`, whose prover computes the wire table
   from the private assignment. It proves completeness, soundness and knowledge soundness of
   `Plonk.plonkCircuit` for the circuit relation `Plonk.circuitRelation`. Its extractor

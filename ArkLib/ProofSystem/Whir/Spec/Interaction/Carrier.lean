@@ -145,8 +145,8 @@ theorem fromCMvPolynomial_cFixPrefixPoly {m : ℕ} (k : Fin (m + 1)) (f : CMvPol
     fromCMvPolynomial (cFixPrefixPoly k f α) =
       MvPolynomial.fixFirstVariablesOfMQP m k (fromCMvPolynomial f) α := by
   unfold cFixPrefixPoly
-  rw [CPoly.CMvPolynomial.fromCMvPolynomial_bind₁, MvPolynomial.fixFirstVariablesOfMQP_eq_bind₁,
-    MvPolynomial.bind₁, MvPolynomial.aeval_def, MvPolynomial.algebraMap_eq]
+  rw [CPoly.CMvPolynomial.fromCMvPolynomial_bind₁, MvPolynomial.fixFirstVariablesOfMQP_eq_aeval,
+    MvPolynomial.aeval_def, MvPolynomial.algebraMap_eq]
   refine congrArg (fun g => MvPolynomial.eval₂ MvPolynomial.C g (fromCMvPolynomial f))
     (funext fun j => ?_)
   unfold MvPolynomial.fixFirstVariablesSubst
@@ -358,7 +358,7 @@ def cNextStatement [NeZero degZ] [NeZero degX]
     (weight : CWeightPolynomial F m degZ degX) (target z0 y0 : F)
     (shiftPoints : Fin t → Fin (2 ^ log_order)) (γ : F) (vals : Fin t → F) :
     CStatement F m degZ degX where
-  target := target + γ * y0 + ∑ j : Fin t, γ ^ (j.1 + 2) * vals j
+  target := target + γ * y0 + ∑ j : Fin t, γ ^ (j.val + 2) * vals j
   weightPolynomial :=
     ⟨cNextWeight weight.val γ
         (fun i => powPoint m ((Fin.cases z0 (domain ∘ shiftPoints) : Fin (t + 1) → F) i)),

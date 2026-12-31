@@ -423,7 +423,7 @@ lemma dist_eq_minDist {ι : Type*} [Fintype ι] {F : Type*} [DecidableEq F] (C :
     · -- Case: S_le is empty
       -- If S_le is empty, sInf S_le = 0
       -- ⊢ minDist C ≤ ‖C‖₀
-      simp only [Set.nonempty_iff_ne_empty, ne_eq, not_not, S_le] at hS_le_nonempty
+      simp only [Set.not_nonempty_iff_eq_empty, S_le] at hS_le_nonempty
       rw [dist, hS_le_nonempty, Nat.sInf_empty]
       -- Goal: ⊢ minDist C ≤ 0
       -- Since minDist C is a Nat, this implies minDist C = 0
@@ -777,7 +777,7 @@ lemma closeToCode_iff_closeToCodeword_of_minDist {ι : Type*} [Fintype ι] {F : 
       -- `⊤ ≤ ↑e` is only true if `↑e = ⊤`, so this is a contradiction.
       simp only [top_le_iff, ENat.natCast_ne_top] at h_dist_le_e
     · -- Case 2: C is non-empty
-      have hC_nonempty : Set.Nonempty C := Set.nonempty_iff_ne_empty.mpr hC_empty
+      have hC_nonempty : Set.Nonempty C := Set.ne_empty_iff_nonempty.mp hC_empty
       have hC_nonempty_instance : Nonempty C := Set.Nonempty.to_subtype hC_nonempty
       let v := pickClosestCodeword_of_Nonempty_Code C u
       use v; constructor
@@ -808,7 +808,7 @@ section Computable
 The return type is `ℕ∞` since we use `Finset.min`. -/
 def dist' (C : Set (n → R)) [Fintype C] : ℕ∞ :=
   Finset.min <| ((@Finset.univ (C × C) _).filter (fun p => p.1 ≠ p.2)).image
-    (fun ⟨u, v⟩ => hammingDist u.1 v.1)
+    (fun ⟨u, v⟩ => hammingDist u.val v.val)
 
 notation "‖" C "‖₀'" => dist' C
 
@@ -842,11 +842,11 @@ theorem dist'_eq_dist : ‖C‖₀'.toNat = ‖C‖₀ := by
     set pairs : Finset (C × C) :=
       ((@Finset.univ (C × C) _).filter (fun p => p.1 ≠ p.2)) with hpairs
     set vals : Finset ℕ :=
-      pairs.image (fun ⟨u, v⟩ => hammingDist u.1 v.1) with hvals
+      pairs.image (fun ⟨u, v⟩ => hammingDist u.val v.val) with hvals
     have hVals_nonempty : vals.Nonempty := by
       rcases hPairs_nonempty with ⟨p, hp⟩
       rcases p with ⟨u', v'⟩
-      exact ⟨hammingDist u'.1 v'.1, Finset.mem_image.mpr ⟨(u', v'), hp, rfl⟩⟩
+      exact ⟨hammingDist u'.val v'.val, Finset.mem_image.mpr ⟨(u', v'), hp, rfl⟩⟩
     -- Let d* be the minimum realized distance among distinct pairs
     set dStar : ℕ := vals.min' (by simpa [hvals] using hVals_nonempty) with hdstar
     -- Show the computable distance's toNat equals this minimum
@@ -898,11 +898,11 @@ theorem dist'_eq_dist : ‖C‖₀'.toNat = ‖C‖₀ := by
         apply hneq_sub
         exact Subtype.ext (by simpa using h)
       -- Show dStar ∈ S using the minimizing pair
-      have hdist_le_dstar : hammingDist u'.1 v'.1 ≤ dStar := by
+      have hdist_le_dstar : hammingDist u'.val v'.val ≤ dStar := by
         simp only [hp_eq, le_refl]
       have hmemS : dStar ∈ S := by
         change ∃ u ∈ C, ∃ v ∈ C, u ≠ v ∧ hammingDist u v ≤ dStar
-        exact ⟨u'.1, u'.2, v'.1, v'.2, hneq, hdist_le_dstar⟩
+        exact ⟨u'.val, u'.property, v'.val, v'.property, hneq, hdist_le_dstar⟩
       -- Therefore sInf S ≤ dStar
       exact Nat.sInf_le (s := S) hmemS
     -- Second inequality: dStar ≤ dist C using lower-bound argument
@@ -1007,7 +1007,7 @@ lemma distToCode_of_nonempty {α : Type*} [LinearOrder α]
 
 /-- Computable version of the distance from a vector `u` to a finite code `C`. -/
 def distFromCode' (C : Set (n → R)) [Fintype C] (u : n → R) : ℕ∞ :=
-  Finset.min <| (@Finset.univ C _).image (fun v => hammingDist u v.1)
+  Finset.min <| (@Finset.univ C _).image (fun v => hammingDist u v.val)
 
 notation "Δ₀'(" u ", " C ")" => distFromCode' C u
 
@@ -1023,7 +1023,7 @@ lemma distFromCode'_eq_distFromCode (C : Set (n → R)) [Fintype C] (u : n → R
   · have hC_nonempty : Nonempty C := Set.nonempty_iff_ne_empty'.mpr hC_empty
     unfold distFromCode distFromCode'
     -- The minimum equals the infimum for finite sets
-    have h_nonempty : (@Finset.univ C _).image (fun v => hammingDist u v.1) |>.Nonempty := by
+    have h_nonempty : (@Finset.univ C _).image (fun v => hammingDist u v.val) |>.Nonempty := by
       apply Finset.Nonempty.image
       exact Finset.univ_nonempty
     apply le_antisymm
@@ -1049,7 +1049,7 @@ lemma distFromCode'_eq_distFromCode (C : Set (n → R)) [Fintype C] (u : n → R
       · -- min is in the set of upper bounds
         obtain ⟨min_val, hmin⟩ := Finset.min_of_nonempty h_nonempty
         -- 1. The minimum value must belong to the set
-        have h_in_set : min_val ∈ (@Finset.univ C _).image (fun v => hammingDist u v.1) :=
+        have h_in_set : min_val ∈ (@Finset.univ C _).image (fun v => hammingDist u v.val) :=
           Finset.mem_of_min hmin
         -- 2. Unwrap the image definition to find the specific codeword `c`
         -- "There exists a c in C such that hammingDist(u, c) = min_val"

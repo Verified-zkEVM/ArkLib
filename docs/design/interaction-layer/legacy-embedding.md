@@ -62,12 +62,13 @@ form is `plainChallengeImpl chImpl`.
 ## Security transfers
 
 Legacy relations and languages are sets, and the interaction-layer notions take sets, so the
-bridge passes them unchanged. The embedded games below use
-`oracle := world.prod (.ofStateless (plainChallengeImpl challengeQueryImpl))`.
+bridge passes them unchanged. The embedded games take the ambient oracle `world` and the draw
+`draw := plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))`.
+The completeness and non-adaptive experiments run over `world.prod (.ofStateless draw)`.
 
 **Completeness** (`completeness_iff`). For a legacy reduction `R`, the following are equivalent:
 
-- `(embedReduction R).completeness oracle relIn relOut ε`
+- `(embedReduction R).completenessUsing world draw relIn relOut ε`
 - `R.completeness world.init world.impl relIn relOut ε`
 
 The interaction-layer completeness takes the prover's output statement and witness directly,
@@ -76,7 +77,7 @@ and requires the verifier's statement to equal the prover's. This matches the le
 
 **Soundness** (`nonAdaptiveSoundness_iff`). For a legacy verifier `V`, the following are equivalent:
 
-- `(embedVerifier V).nonAdaptiveSoundness oracle langIn (fun _ => langOut) ε`
+- `(embedVerifier V).nonAdaptiveSoundnessUsing world draw langIn langOut ε`
 - Legacy soundness for `V` lifted into the shared-oracle and private-coin interface, with
   `world.init`, `world.withImports.impl`, the original languages and error `ε`.
 
@@ -91,11 +92,12 @@ Each direction translates every adversary of one layer into the other.
 
 Neither transfer needs `PureChallengeSlots`, because both use the distributional correspondence.
 
-**Knowledge soundness** (`nonAdaptiveKnowledgeSoundnessWith_iff`, `nonAdaptiveKnowledgeSoundness_iff`). For a legacy
-verifier `V` and a legacy straight-line extractor `E`, the following are equivalent:
+**Knowledge soundness** (`nonAdaptiveKnowledgeSoundnessWithExtractor_iff`,
+`nonAdaptiveKnowledgeSoundness_iff`). For a legacy verifier `V` and a legacy straight-line extractor
+`E`, the following are equivalent:
 
-- `(embedVerifier V).nonAdaptiveKnowledgeSoundnessWith oracle relIn relOut knowledgeOutputDecoder
-  (liftExtractor E) ε`
+- `(embedVerifier V).nonAdaptiveKnowledgeSoundnessWithExtractorUsing world draw
+  relIn relOut knowledgeOutputDecoder (liftExtractor E) ε`
 - Legacy knowledge soundness for the lifted verifier and `combinedExtractor E`, with
   `world.init`, `world.withImports.impl`, the original relations and error `ε`.
 
@@ -103,8 +105,8 @@ The non-adaptive definitions put the measurable structure `⊤` on the whole ext
 `StmtIn × Outcome × Option WitIn`. The prover's output family is `fun _ => StmtOut × WitOut`.
 The judgement from `knowledgeOutputDecoder` checks the verifier's statement with the prover's
 output witness, as the legacy bad event does, and the extractor reads that witness.
-`liftExtractor E` runs `E` on the decoded transcript, at the constant output witness family
-`fun _ => WitOut`, and `lowerExtractor` is its inverse, so the existential notions are also
+`liftExtractor E` runs `E` on the decoded transcript and passes it the decoded output witness of
+type `WitOut`, and `lowerExtractor` is its inverse, so the existential notions are also
 equivalent.
 
 Both layers' games end with the same phase, `knowledgeTail`: the logged verifier run, then the
@@ -139,16 +141,18 @@ that a full prefix decodes to. Its lemmas carry the correspondence:
   `plainChallengeImpl challengeQueryImpl` is the legacy draw `$ᵗ pSpec.Challenge ⟨j, _⟩`,
   transported along the move type (`sampleAt_plainChallengeImpl`).
 
-Each transfer reads the interaction-layer error at challenge node `c` as
-`ε (challengeRound 0 n (Nat.zero_add n) c)`, the legacy error of that node's round.
+Both round-by-round transfers take `world := StatefulOracle.mk σ init impl` with
+`[Nonempty σ]` and the draw above. On the interaction side, the terminal condition uses
+`impl` at every possible state, independently of `init`. At node `c`, both transfers use the
+legacy error of that node's round, `ε (challengeRound 0 n (Nat.zero_add n) c)`.
 
 **Round-by-round soundness** (`embedVerifier_rbrSoundnessUsing`, `rbrSoundness_of_embedVerifier`,
 `rbrSoundness_iff`). For a legacy verifier `V` and `ε : pSpec.ChallengeIdx → ℝ≥0`:
 
 - `V.rbrSoundness init impl langIn langOut ε` and
   `hcert : ∀ S : V.StateFunction init impl langIn langOut, StateTerminalCertificate S` give
-  `(embedVerifier V).rbrSoundnessUsing impl langIn (fun _ => langOut)
-  (plainChallengeImpl challengeQueryImpl) (fun c => ε (challengeRound 0 n _ c))`.
+  `(embedVerifier V).rbrSoundnessUsing world draw langIn langOut
+  (fun c => ε (challengeRound 0 n _ c))`.
 - The converse holds for every `init`, without a certificate.
 
 `embedStateFunction S hS` sends a legacy state function `S` with an all-state terminal
@@ -160,15 +164,14 @@ challenge draw.
 
 **Round-by-round knowledge soundness** (`embedVerifier_rbrKnowledgeSoundnessUsing`,
 `rbrKnowledgeSoundness_of_embedVerifier`, `rbrKnowledgeSoundness_iff`). The interaction-layer
-instance has input relation `fun stmt w => (stmt, w) ∈ relIn`, and output
-relation `fun _ _ t w => (t, w) ∈ relOut`, at the constant output witness family `fun _ => WitOut`.
+verifier and the legacy verifier use the same sets of pairs, `relIn : Set (StmtIn × WitIn)`
+and `relOut : Set (StmtOut × WitOut)`.
 
 - `V.rbrKnowledgeSoundness init impl relIn relOut ε` and a `KnowledgeTerminalCertificate` for
   every legacy knowledge state function give
-  `(embedVerifier V).rbrKnowledgeSoundnessUsing impl (fun stmt w => (stmt, w) ∈ relIn)
-  (fun _ _ t w => (t, w) ∈ relOut) (plainChallengeImpl challengeQueryImpl)
-  (fun c => ε (challengeRound 0 n _ c))`, for a nonempty state type `σ`. `embedKnowledgeStateFunction` uses
-  `WitMid (legacyPrefix sp hist).1` as the witness at a full prefix, and reindexes the legacy
+  `(embedVerifier V).rbrKnowledgeSoundnessUsing world draw relIn relOut
+  (fun c => ε (challengeRound 0 n _ c))`. The function `embedKnowledgeStateFunction` uses
+  `WitMid (legacyPrefix sp hist).1` as the witness at a full prefix and reindexes the legacy
   extractor `E` to give the interaction-layer extraction functions.
 - With `[Nonempty WitIn]`, the converse holds for every `init`. It does not transport extractors
   (departure 16).
@@ -274,9 +277,9 @@ notions are defined through `V.toVerifier`.
 ### Straight-line knowledge soundness
 
 `OracleKnowledge` states the straight-line transfers for `embedOracleVerifier V` (with the legacy
-spec specialized to `[]ₒ`). Its proofs restate non-adaptive knowledge soundness of the oracle verifier
-with `OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_iff` in the non-adaptive straight-line oracle
-interface `OracleVerifier.nonAdaptiveStraightLine`, with the judgement
+spec specialized to `[]ₒ`). Its proofs restate non-adaptive knowledge soundness of the oracle
+verifier with `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff` in the non-adaptive
+straight-line oracle interface `OracleVerifier.nonAdaptiveStraightLine`, with the judgement
 `(knowledgeOutputDecoderOn (oracleProtocol pSpec)).judgement`: the verifier's output statement and
 output oracle data, with the prover's output witness. Because `OracleVerifier` has no ambient
 oracle, the oracle extractor takes no world-query logs (`liftOracleExtractor` passes empty logs and
@@ -292,8 +295,8 @@ answers coins through `coinsOfPlain`).
   proof uses `embedOracleVerifier_verifyWith` and `queryLog_emptySpec0_eq_nil`.
 - `liftOracleExtractor` decodes the oracle transcript with `oracleDecode`; `lowerOracleExtractor`
   reads a legacy transcript back with `(oracleTranscriptEquiv pSpec).symm`.
-- `oracleNonAdaptiveKnowledgeSoundnessWith_iff`: a legacy straight-line extractor `E` certifies knowledge
-  soundness of `embedOracleVerifier V` exactly when it certifies legacy
+- `oracleNonAdaptiveKnowledgeSoundnessWithExtractor_iff`: a legacy straight-line extractor `E`
+  certifies knowledge soundness of `embedOracleVerifier V` exactly when it certifies legacy
   `V.knowledgeSoundnessWith`, with the same relations and error. A rejected run yields no witness
   and an explicit extraction failure stays in the bad event, in both layers.
   `oracleNonAdaptiveKnowledgeSoundness_iff` is the existential form.
@@ -330,14 +333,14 @@ because both layers hand the extractor only `QueryLog.fst` of the prover's log: 
 shared-oracle log in the experiment state (`logImpl`), so the challenge-moving argument of the
 unlogged correspondence applies unchanged (`runEq_ambientLogged_prover`).
 
-`nonAdaptiveKnowledgeSoundnessWith_iff` and `nonAdaptiveKnowledgeSoundness_iff` therefore have the legacy statement's
-hypotheses only. They fix an instantiation of the core notion: the prover's output family is
-`fun _ => StmtOut × WitOut`, the judgement is `(knowledgeOutputDecoder).judgement` (the verifier's
-statement with the prover's output witness), the extractor reads that witness, and the
-non-adaptive definitions put the measurable structure `⊤` on the whole extraction product. The
-access budget is `0`, which the non-adaptive straight-line interface meets. The qualification of
-entry 6 does not arise, because `nonAdaptiveStraightLine_marginal` gives marginal preservation for
-every extractor.
+`nonAdaptiveKnowledgeSoundnessWithExtractor_iff` and `nonAdaptiveKnowledgeSoundness_iff` therefore
+have the legacy statement's hypotheses only. They fix an instantiation of the core notion: the
+prover's output family is `fun _ => StmtOut × WitOut`, the judgement is
+`(knowledgeOutputDecoder).judgement` (the verifier's statement with the prover's output witness),
+the extractor reads that witness, and the non-adaptive definitions put the measurable structure
+`⊤` on the whole extraction product. The access budget is `0`, which the non-adaptive straight-line
+interface meets. The qualification of entry 6 does not arise, because
+`nonAdaptiveStraightLine_marginal` gives marginal preservation for every extractor.
 
 ### 15. Round-by-round transfers into the interaction layer assume all-state terminal certificates
 

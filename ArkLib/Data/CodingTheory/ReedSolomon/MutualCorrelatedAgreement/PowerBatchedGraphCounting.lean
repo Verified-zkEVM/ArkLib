@@ -289,7 +289,7 @@ theorem admissibleChartTupleFamilyAtExponent_card_le [DecidableEq F] [IsAlgClose
   by_cases hempty : admissibleChartTupleFamilyAtExponent domain w iota center Q K k L τ = ∅
   · rw [hempty, Finset.card_empty, Nat.cast_zero]
     positivity
-  obtain ⟨P, hP⟩ := Finset.nonempty_iff_ne_empty.mpr hempty
+  obtain ⟨P, hP⟩ := Finset.ne_empty_iff_nonempty.mp hempty
   have hcommon := ((mem_admissibleChartTupleFamilyAtExponent_iff
     domain w iota center Q K k L τ hkL P).mp hP).common
   have hLn : L ≤ n := hcommon.trans (by

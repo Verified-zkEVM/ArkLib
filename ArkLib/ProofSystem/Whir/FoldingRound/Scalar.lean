@@ -6,6 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.ProofSystem.Whir.FoldingRound
+public import ArkLib.ProofSystem.Sumcheck.Codec
 public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.Interleaved
 import ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.FullAgreement
@@ -25,8 +26,16 @@ folded claim is `⟨W_r, m_r⟩`, where `W_r = (1 - r) W₀ + r W₁` and `m_r =
 It is a quadratic in `r` with coefficients `a = ⟨W₀, m₀⟩`, `b = ⟨W₀, m₁⟩ + ⟨W₁, m₀⟩` and
 `σ - a = ⟨W₁, m₁⟩`:
 `(1 - r)² a + r (1 - r) b + r² (σ - a)`.
-The round message is the pair `(a, b)`, the two free coefficients of a Sum-check round
-polynomial of degree two.
+WHIR sends the pair `(a, b)`. In the monomial basis the round polynomial is
+`a + (b - 2a) X + (σ - b) X²`. The Boolean Sum-check codec `Codec.omitCoeff 1` of D21 sends
+the constant and quadratic coefficients `(a, σ - b)`. For the codec design, see
+`docs/design/interaction-rebuild/D21-sumcheck-codecs.md`.
+
+Folding by a history of challenges `α`, oldest first, is folding by `α` in the data layer:
+`foldList` is `Whir.foldColumn α` and `foldMsgs` is `Whir.foldRows α`. The consistency of the
+interleaved word then follows from `EvaluableCode.foldColumn_interleavedWord`, for every message
+and every evaluable code. Challenge `i` of the history folds row bit `i`, the bit of weight `2 ^ i`,
+so the oldest challenge folds the lowest bit.
 
 The mutual correlated agreement of the scalar fold is the one of ACFY24 for the interleaved
 Reed–Solomon code: at loss zero, if the folded word agrees with a degree-`d` polynomial tuple on
@@ -38,6 +47,8 @@ on those positions. At an exceptional challenge the implication can fail. For on
 ## Main definitions
 
 * `Whir.scalarFoldValue`: the claim value after a scalar fold.
+* `Whir.scalarMsgEquivOmitCoeffOne` maps WHIR wire pairs `(a, b)` bijectively to
+  `omitCoeff 1` messages `(a, σ - b)` for each claim `σ`.
 * `Whir.IsInterleavedScalarExceptional`: an exceptional challenge of the interleaved scalar
   combiner, in the style of the affine combiner's exceptional predicate.
 * `Whir.interleavedScalarMcaError`: the worst-case probability of an exceptional scalar challenge.
@@ -45,6 +56,8 @@ on those positions. At an exceptional challenge the implication can fail. For on
 
 ## Main statements
 
+* `Whir.scalarFoldValue_eq_omitCoeff_one` shows that evaluating the polynomial decoded from
+  `(a, σ - b)` at the challenge gives the scalar fold value for `(a, b)`.
 * `Whir.FoldingRound.scalar_complete`: the completeness identity, with headroom and claims.
 * `Whir.FoldingRound.scalar_claimSoundness`: the claim-root bound at degree two.
 * `Whir.FoldingRound.scalar_mcaBound`: the mutual-correlated-agreement bound with the interleaved
@@ -57,6 +70,13 @@ on those positions. At an exceptional challenge the implication can fail. For on
   challenges, with loss zero.
 * `Whir.FoldingRound.scalar_securityProperties`: the security properties together.
 * `Whir.interleavedScalarMcaError_one`: one row is the scalar error of the affine combiner module.
+* `Whir.FoldingRound.scalar_foldList` and `Whir.FoldingRound.scalar_foldMsgs`: folding by a
+  history of challenges is `Whir.foldColumn` on columns and `Whir.foldRows` on messages.
+* `Whir.FoldingRound.scalar_consistent_interleavedWord`: the interleaved word of every message is
+  consistent with the folded message, under every evaluable code.
+* `Whir.FoldingRound.scalar_foldList_bitsOf` and `Whir.FoldingRound.scalar_foldMsgs_bitsOf`: the
+  bit order. With the bits of `u` as challenges, oldest first, the fold of a column is its entry
+  at `u`, and the fold of a message is its row `u`.
 
 ## References
 
@@ -81,6 +101,32 @@ variable {F : Type u} [Field F] {ι : Type*} {c : ℕ}
 `(a, b)`: `(1 - r)² a + r (1 - r) b + r² (σ - a)`. -/
 def scalarFoldValue (σ r a b : F) : F :=
   (1 - r) ^ 2 * a + r * (1 - r) * b + r ^ 2 * (σ - a)
+
+section OmitCoeff
+
+open Sumcheck Sumcheck.Impl.Representation
+
+/-- For a fixed claim `σ`, the WHIR wire pair `(a, b)` corresponds bijectively to the
+`omitCoeff 1` message `![a, σ - b]`. The inverse sends `![a, c]` to `(a, σ - c)`. -/
+def scalarMsgEquivOmitCoeffOne (σ : F) : F × F ≃ (Fin 2 → F) :=
+  (Equiv.prodCongr (Equiv.refl F) (Equiv.subLeft σ)).trans (finTwoArrowEquiv F).symm
+
+/-- At every challenge `r`, the polynomial that D21's Boolean `omitCoeff 1` decoder reads from
+`![a, σ - b]` evaluates to the scalar fold value for the WHIR wire pair `(a, b)`.
+`scalarMsgEquivOmitCoeffOne` gives the bijection between these message formats. -/
+theorem scalarFoldValue_eq_omitCoeff_one [DecidableEq F] (σ r a b : F) :
+    evaluate F 2
+        ((Codec.omitCoeff (1 : Fin 3)).decode (Rule.grid ![(0 : F), 1]) σ ![a, σ - b]) r =
+      scalarFoldValue σ r a b := by
+  have e0 (x : F) : Fin.insertNth (α := fun _ : Fin 3 => F) 1 x ![a, σ - b] 0 = a := rfl
+  have e1 (x : F) : Fin.insertNth (α := fun _ : Fin 3 => F) 1 x ![a, σ - b] 1 = x := by
+    simp
+  have e2 (x : F) : Fin.insertNth (α := fun _ : Fin 3 => F) 1 x ![a, σ - b] 2 = σ - b := rfl
+  rw [Codec.omitCoeff_decode, evaluate_ofFn, Fin.sum_univ_three, e0, e1, e2]
+  simp [Rule.coeffWeight_grid, Fin.sum_univ_two, scalarFoldValue, Fin.succAbove]
+  ring
+
+end OmitCoeff
 
 /-- The challenge `α` is exceptional for the interleaved scalar combiner at loss `s` because of
 `P`.
@@ -386,5 +432,69 @@ theorem FoldingRound.scalar_securityProperties (E : ProductEncoding F c ι) :
       (fun j d A => interleavedScalarMcaError E.dom (2 ^ j) d A 0) :=
   ⟨scalar_complete E, scalar_claimSoundness, fun j d A => scalar_mcaBound E.dom j d A,
     fun j d A => scalar_nonExceptionalWitnessLift E.dom j d A⟩
+
+/-! ### Folding by a history of challenges -/
+
+/-- **The scalar fold of a column by a history is `Whir.foldColumn`.** Take the challenges `α`
+as a history with trivial pre-challenges, oldest first. Folding a column by the history gives
+the column folded by `α` in the data layer, its multilinear extension at `α`. -/
+theorem FoldingRound.scalar_foldList {k : ℕ} (z : F) (α : Fin k → F) (col : Fin (2 ^ k) → F) :
+    (scalar F ι c).foldList z (List.ofFn fun i => (PUnit.unit, α i)) col =
+      Whir.foldColumn α col := by
+  induction k with
+  | zero => simp [FoldingRound.foldList, Whir.foldColumn, tableEval, eqKernel]
+  | succ k ih =>
+    rw [List.ofFn_succ, FoldingRound.foldList]
+    refine (ih (Fin.tail α) (partialEvalLow (α 0) col)).trans ?_
+    exact (tableEval_partialEvalLow (α 0) col (Fin.tail α)).trans
+      (congrArg (tableEval col) (Fin.cons_self_tail α))
+
+/-- **The scalar fold of a message by a history is `Whir.foldRows`.** Take the challenges `α`
+as a history with trivial pre-challenges, oldest first. Folding a message with `k` row bits by
+the history gives its rows combined by the multilinear weights at `α`. -/
+theorem FoldingRound.scalar_foldMsgs {k : ℕ} (α : Fin k → F) (m : Fin (2 ^ (k + c)) → F) :
+    (scalar F ι c).foldMsgs (List.ofFn fun i => (PUnit.unit, α i)) m = Whir.foldRows α m := by
+  induction k with
+  | zero =>
+    funext w
+    have hα : α = bitsOf ⟨0, Nat.two_pow_pos 0⟩ := funext fun i => i.elim0
+    change _ = tableEval (fun u => rows 0 m u w) α
+    rw [hα, tableEval_bitsOf]
+    simp [FoldingRound.foldMsgs, rows]
+  | succ k ih =>
+    rw [List.ofFn_succ, FoldingRound.foldMsgs, foldRows_succ]
+    exact ih (Fin.tail α) (partialEvalLow (α 0) (m ∘ Fin.cast (two_pow_succ_add_comm k c)))
+
+/-- **The scalar case of `FoldingRound.consistent_interleavedWord`**, from the identity
+`EvaluableCode.foldColumn_interleavedWord` of the data layer. For the scalar fold, the interleaved
+word of every message is consistent with the folded message, under every evaluable code and every
+field value of the positions. Unlike the general case, it needs no row bound. -/
+theorem FoldingRound.scalar_consistent_interleavedWord {k : ℕ} (dom : ι → F)
+    (C : EvaluableCode F c ι) (α : Fin k → F) (m : Fin (2 ^ (k + c)) → F) :
+    (scalar F ι c).Consistent dom C (List.ofFn fun i => (PUnit.unit, α i))
+      (C.interleavedWord k m)
+      ((scalar F ι c).foldMsgs (List.ofFn fun i => (PUnit.unit, α i)) m) := by
+  intro x
+  rw [scalar_foldList, scalar_foldMsgs, EvaluableCode.foldColumn_interleavedWord]
+
+/-- **The bit order of the scalar fold on columns: the oldest challenge folds the lowest bit.**
+If challenge `i` of the history, counted from the oldest, is bit `i` of the index `u`, the bit of
+weight `2 ^ i`, then the fold of a column is its entry at `u`. -/
+theorem FoldingRound.scalar_foldList_bitsOf {k : ℕ} (z : F) (u : Fin (2 ^ k))
+    (col : Fin (2 ^ k) → F) :
+    (scalar F ι c).foldList z (List.ofFn fun i => (PUnit.unit, bitsOf (F := F) u i)) col =
+      col u := by
+  rw [scalar_foldList, Whir.foldColumn, tableEval_bitsOf]
+
+/-- **The bit order of the scalar fold on messages: the oldest challenge folds the lowest row
+bit.** If challenge `i` of the history, counted from the oldest, is bit `i` of the row index `u`,
+then the fold of a message with `k` row bits is its row `u`. -/
+theorem FoldingRound.scalar_foldMsgs_bitsOf {k : ℕ} (u : Fin (2 ^ k))
+    (m : Fin (2 ^ (k + c)) → F) :
+    (scalar F ι c).foldMsgs (List.ofFn fun i => (PUnit.unit, bitsOf (F := F) u i)) m =
+      rows k m u := by
+  rw [scalar_foldMsgs]
+  funext w
+  exact tableEval_bitsOf (fun v => rows k m v w) u
 
 end Whir

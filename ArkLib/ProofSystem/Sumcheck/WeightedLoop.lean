@@ -291,7 +291,7 @@ theorem sumcheckWith_completeness (n : ℕ)
     (hC : ∀ (k : Fin n) (x : S.Stmt (k.val + 1)), C.Lawful (S.rule x)) {W : Type}
     (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariant inv)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (C.sumcheckProtocolSpec n))) :
-    (Choreo.oracleReduction (S.sumcheckWith C n W)).completeness oracle
+    (Choreo.oracleReduction (S.sumcheckWith C n W)).completenessWithOracle oracle
       (S.relation inv n) (S.relation inv 0) 0 :=
   (S.sumcheckWith_perfectlyComplete C n hC inv hinv).completeness oracle
 
@@ -333,7 +333,7 @@ final claim with probability at most `n * deg / |R|`. The errors of `sumcheckWit
 sum to this bound along every path (`Codec.sum_challengeNodesOn_sumcheckRbrError_le`). -/
 theorem sumcheckWith_nonAdaptiveSoundness (n : ℕ) :
     (Choreo.oracleVerifier (S.sumcheckWith C n)).nonAdaptiveSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩) (S.language n)
+      (S.language n)
       (S.language 0) ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le (S.sumcheckWith_rbrSoundness C n)
     (C.sum_challengeNodesOn_sumcheckRbrError_le n)
@@ -344,11 +344,11 @@ knowledge sound by `Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`, and
 `Choreo.rbrKnowledgeSoundness_repeatDown` composes the rounds. -/
 theorem sumcheckWith_rbrKnowledgeSoundness (n : ℕ) :
     (Choreo.oracleVerifier (S.sumcheckWith C n)).rbrKnowledgeSoundness
-      (fun c (_ : Unit) => c ∈ S.language n) (fun _ _ out (_ : Unit) => out ∈ S.language 0)
+      (S.language n).unitRelation (S.language 0).unitRelation
       (C.sumcheckRbrError n) :=
   Choreo.rbrKnowledgeSoundness_repeatDown (T := fun k => R × S.Stmt k) (B := S.Oracle)
     (W := fun _ => Unit) (p := fun _ => C.roundProtocolSpec) (Wit := fun _ => Unit) n
-    (fun k => S.roundWith C k) (S.sumcheckWith C 0) (fun k c _ => c ∈ S.language k) _
+    (fun k => S.roundWith C k) (S.sumcheckWith C 0) (fun k => (S.language k).unitRelation) _
     (fun k => Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing (S.roundWith_rbrSoundness C k))
     (Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing (S.sumcheckWith_zero_rbrSoundness C))
 

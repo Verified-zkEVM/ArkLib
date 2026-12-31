@@ -101,15 +101,15 @@ theorem exists_isRigid_of_isWeaklyPartitionConnected (K : Type*) [Field K] [Infi
   have h' : IsWeaklyPartitionConnected (fun i : {i // (H i).Nonempty} ↦ H i) k :=
     (isWeaklyPartitionConnected_restrict_edges_iff fun i hi ↦ by
       simp [Finset.not_nonempty_iff_eq_empty.1 hi]).2 h
-  obtain ⟨v, hv⟩ := h'.exists_isGenericZeroPattern fun i ↦ i.2
+  obtain ⟨v, hv⟩ := h'.exists_isGenericZeroPattern fun i ↦ i.property
   obtain ⟨a, g, hgdeg, hgv, hgli⟩ :=
     Polynomial.exists_embedding_linearIndependent_of_isGenericZeroPattern (K := K) hv
   refine ⟨fun i ↦ if hi : (H i).Nonempty then a ⟨i, hi⟩ else 0, fun f hdeg hlast hagree ↦ ?_⟩
-  set y : {i // (H i).Nonempty} → K := fun i ↦ (f ((H i).min' i.2)).eval (a i)
+  set y : {i // (H i).Nonempty} → K := fun i ↦ (f ((H i).min' i.property)).eval (a i)
   have hy (i : {i // (H i).Nonempty}) (j : Fin (s + 1)) (hj : j ∈ H i) :
       (f j).eval (a i) = y i := by
-    have := hagree i j hj _ ((H i).min'_mem i.2)
-    simpa only [i.2, ↓reduceDIte, Subtype.coe_eta] using this
+    have := hagree i j hj _ ((H i).min'_mem i.property)
+    simpa only [i.property, ↓reduceDIte, Subtype.coe_eta] using this
   have hycode : y ∈ code a k := by
     rw [← orthogonal_grsCode, grsCode, ← span_range_eq_degreeLT hgdeg hgli, Submodule.map_span,
       LinearMap.BilinForm.orthogonal, Submodule.mem_orthogonalBilin_span]
@@ -156,15 +156,15 @@ avoid a given set `D` of at most `b` edges, and whose determinant is a nonzero p
 theorem exists_det_submatrix_ne_zero_of_card_le (F : Type*) [Field F]
     {H : ι → Finset (Fin (s + 1))} {b : ℝ} (h : IsWeaklyPartitionConnected H (k + b))
     {D : Finset ι} (hD : (#D : ℝ) ≤ b) :
-    ∃ ρ : Fin s × Fin k → IntersectionRow H, (∀ c, (ρ c).1.1 ∉ D) ∧
+    ∃ ρ : Fin s × Fin k → IntersectionRow H, (∀ c, (ρ c).val.1 ∉ D) ∧
       ((intersectionMatrix F H k).submatrix ρ id).det ≠ 0 := by
   classical
   obtain ⟨ρ, hρ⟩ := exists_det_submatrix_ne_zero_of_isWeaklyPartitionConnected F (h.delete hD)
-  have hD' (r : IntersectionRow fun i ↦ if i ∈ D then ∅ else H i) : r.1.1 ∉ D := fun hr ↦ by
-    simpa [hr] using r.2.1
+  have hD' (r : IntersectionRow fun i ↦ if i ∈ D then ∅ else H i) : r.val.1 ∉ D := fun hr ↦ by
+    simpa [hr] using r.property.1
   have hH (r : IntersectionRow fun i ↦ if i ∈ D then ∅ else H i) :
-      (if r.1.1 ∈ D then ∅ else H r.1.1) = H r.1.1 := by simp [hD' r]
-  refine ⟨fun c ↦ ⟨(ρ c).1, hH (ρ c) ▸ (ρ c).2⟩, fun c ↦ hD' (ρ c), ?_⟩
+      (if r.val.1 ∈ D then ∅ else H r.val.1) = H r.val.1 := by simp [hD' r]
+  refine ⟨fun c ↦ ⟨(ρ c).val, hH (ρ c) ▸ (ρ c).property⟩, fun c ↦ hD' (ρ c), ?_⟩
   convert hρ using 2
   exact Matrix.ext fun c c' ↦ (intersectionMatrix_apply_of_eq (ρ c) (hH (ρ c)) c').symm
 
@@ -177,8 +177,8 @@ private theorem exists_ne_zero_forall_isRigid (F : Type*) [Field F] (k ℓ : ℕ
   classical
   let T := Σ s : Fin (ℓ + 1), {H : ι → Finset (Fin (s + 1)) // IsWeaklyPartitionConnected H k}
   choose ρ hρ using fun t : T ↦
-    exists_det_submatrix_ne_zero_of_isWeaklyPartitionConnected F t.2.2
-  refine ⟨∏ t : T, ((intersectionMatrix F t.2.1 k).submatrix (ρ t) id).det,
+    exists_det_submatrix_ne_zero_of_isWeaklyPartitionConnected F t.2.property
+  refine ⟨∏ t : T, ((intersectionMatrix F t.2.val k).submatrix (ρ t) id).det,
     Finset.prod_ne_zero_iff.2 fun t _ ↦ hρ t, fun α hα s hs H hH ↦ ?_⟩
   rw [isRigid_iff_exists_aeval_det_ne_zero (R := F)]
   refine ⟨ρ ⟨⟨s, by omega⟩, H, hH⟩, ?_⟩

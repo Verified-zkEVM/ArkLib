@@ -76,7 +76,7 @@ noncomputable def WeightPolynomial.fold
     (weight : WeightPolynomial F num_vars degZ degX)
     (challenges : Fin k → F) :
     WeightPolynomial F (num_vars - k) degZ degX :=
-  ⟨Utils.foldWeight weight.val challenges, Utils.foldWeight_degreeOf_le weight.2 challenges⟩
+  ⟨Utils.foldWeight weight.val challenges, Utils.foldWeight_degreeOf_le weight.property challenges⟩
 
 /-- The statement after a code switch: `ŵ + Z · ∑ⱼ γ^(j+1) · eq(zⱼ, X)` with target
 `σ + γ · y₀ + ∑ⱼ γ^(j+2) · valsⱼ`. -/
@@ -93,13 +93,13 @@ noncomputable def nextStatement
     Statement F num_vars degZ degX :=
   let zs : Fin (t + 1) → F := Fin.cases z0 (domain ∘ shiftPoints)
   {
-    target := target + γ * y0 + ∑ j : Fin t, γ ^ (j.1 + 2) * vals j
+    target := target + γ * y0 + ∑ j : Fin t, γ ^ (j.val + 2) * vals j
     weightPolynomial :=
       ⟨
         weight.val +
         X 0 * ∑ i : Fin (t + 1), C γ ^ (i.val + 1) *
           rename Fin.succ (eqPolynomial (powPoint num_vars (zs i))),
-        Utils.whirWeightPolynomial_mem_restrictDegree weight.2
+        Utils.whirWeightPolynomial_mem_restrictDegree weight.property
           (fun i ↦ powPoint num_vars (zs i)) γ
       ⟩
   }

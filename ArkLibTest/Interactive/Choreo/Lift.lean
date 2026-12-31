@@ -218,7 +218,7 @@ theorem outer_perfectlyComplete : PerfectlyComplete outer carried carried := by
 
 /-- The oracle reduction of the outer script is complete with error `0`. -/
 example (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles outerProtocolSpec)) :
-    (oracleReduction outer).completeness oracle carried carried 0 :=
+    (oracleReduction outer).completenessWithOracle oracle carried carried 0 :=
   outer_perfectlyComplete.completeness oracle
 
 /-! ### 5. Round-by-round soundness -/
@@ -234,11 +234,12 @@ example {innerLang : Set (ℕ × OracleBundle.empty.Data)}
     {draw : QueryImpl (challengeSpec oracleRoles msgProtocolSpec) ProbComp}
     {ε : ChallengeNode oracleRoles msgProtocolSpec → ℝ≥0∞}
     {ε₂ : ChallengeNode oracleRoles OracleProtocolSpec.done → ℝ≥0∞}
-    (h₁ : (oracleVerifier inner).rbrSoundnessUsing innerLang innerOut draw ε)
-    (h₂ : (oracleVerifier tail).rbrSoundnessUsing {o | (o.1.1, o.2) ∈ innerOut} outLang draw₂ ε₂) :
-    (oracleVerifier outer).rbrSoundnessUsing {z | (z.1.1, z.2) ∈ innerLang} outLang
+    (h₁ : (oracleVerifier inner).rbrSoundnessUsing draw innerLang innerOut ε)
+    (h₂ : (oracleVerifier tail).rbrSoundnessUsing
+      draw₂ {o | (o.1.1, o.2) ∈ innerOut} outLang ε₂) :
+    (oracleVerifier outer).rbrSoundnessUsing
       ⟨combineDraw oracleRoles msgProtocolSpec (fun _ => OracleProtocolSpec.done) draw fun _ =>
-        draw₂⟩
+        draw₂⟩ {z | (z.1.1, z.2) ∈ innerLang} outLang
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles msgProtocolSpec
         (fun _ => OracleProtocolSpec.done) ε
         fun _ => ε₂) := by
@@ -293,7 +294,10 @@ run_cmd do
       ``Interactive.Choreo.oracleReduction_liftContext_runOutcome,
       ``Interactive.Choreo.liftContext_nonAdaptiveSoundness,
       ``Interactive.Choreo.liftContext_rbrSoundnessUsing,
-      ``Interactive.Choreo.liftContext_rbrKnowledgeSoundnessPrefixDraw,
+      ``Interactive.rbrKnowledgeSoundnessUsing_liftContext,
+      ``Interactive.Verifier.liftContext_rbrKnowledgeSoundnessUsing,
+      ``Interactive.OracleVerifier.liftContext_rbrKnowledgeSoundnessUsing,
+      ``Interactive.Choreo.liftContext_rbrKnowledgeSoundnessUsing,
       ``Interactive.Choreo.liftContext_completeness,
       ``Interactive.Choreo.PerfectlyComplete.liftState,
       ``Interactive.Choreo.PerfectlyComplete.liftContext,

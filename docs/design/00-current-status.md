@@ -43,13 +43,14 @@ knowledge state function (`Fri.friMeasuredKnowledgeStateFunction`), whose compos
 extraction program fits the budget `extractCostBound n s d d`, and the verifier of `fri` is
 straight-line knowledge sound with that extractor and budget
 (`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources`).
-Two forms of one implication derive plain (not round-by-round) knowledge soundness from the
-round-by-round theorems. A test applies `Choreo.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness`
-to two rounds of Sum-check. `Spartan.spartan_nonAdaptiveKnowledgeSoundness` applies
-`OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing`, the form with a
-named extractor, to the whole protocol. What remains open: no protocol under `ArkLib/ProofSystem/`
-instantiates the state-restoration certificates, and no protocol other than FRI
-(`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources`) proves measured straight-line knowledge
+The round-by-round theorems imply non-adaptive knowledge soundness. A test applies
+`Choreo.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness` to two rounds of Sum-check.
+`Spartan.spartan_nonAdaptiveKnowledgeSoundness` applies
+`OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness_le` to the whole protocol.
+`Spartan.spartan_nonAdaptiveKnowledgeSoundnessWithExtractor` also identifies the extractor.
+What remains open: no protocol under
+`ArkLib/ProofSystem/` instantiates the state-restoration certificates, and no protocol other than
+FRI (`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources`) proves measured straight-line knowledge
 soundness. There is no interaction-layer rewinding extractor. The state-restoration and
 Fiat–Shamir knowledge theorems have measured forms ([below](#interaction-layer-security)), which no
 protocol instantiates yet. The interaction-layer state-restoration game adds no salt of its own,
@@ -72,7 +73,7 @@ No declaration under `ArkLib/` depends on `sorryAx`; `lake exe axiomsweep --chec
 ## Supported baseline
 
 The exact dependency revisions are in [`lake-manifest.json`](../../lake-manifest.json) and the
-toolchain in [`lean-toolchain`](../../lean-toolchain); the supported Lean version is `v4.36.0`.
+toolchain in [`lean-toolchain`](../../lean-toolchain); the supported Lean version is `v4.37.0`.
 
 | Repository | Role |
 |---|---|
@@ -121,7 +122,7 @@ commutativity assumption). It must not restore the legacy unrestricted compositi
 |---|---|---|
 | Handler construction and composition | available | build source interpreters and substitution from `QueryImpl` and handler laws |
 | Tracing, logging, caching, and cost instrumentation | available | reuse `withTrace*`, `withLogging`, and existing erasure/failure bridges |
-| Query and resource accounting | available | reuse query bounds, `ResourceProfile`, `QueryCost`, and `CostModel` |
+| Query and resource accounting | available | reuse query bounds, `ResourceProfile`, `QueryCost`, and charge functions `spec.Domain → ω` |
 | Stateless weighted handler substitution | available | `WorstCaseCostBound.simulateQ` in `VCVio.OracleComp.QueryTracking.CostModel.Simulation`; transfers bounds through stateless handlers with per-query completed-run budgets; availability and termination are separate |
 | Named measured programs and composition | available | `MeasuredProgram`, `BudgetedProgram`, and `MeasuredProgram.comp` in PolyFun's `PolyFun.PFunctor.Free.Cost.Measured`, with the oracle-cost lemmas in `VCVio.OracleComp.QueryTracking.MeasuredProgram`. Both instruction traces run and weighted budgets add. Views, answers and pure work remain uncharged |
 | Cost-aware reductions | available, cost-only | reuse `SecurityGame.ReductionWithCost`; add no parallel cost hierarchy |
@@ -264,23 +265,30 @@ whole protocol is one `protocol` block, `Spartan.spartan`, with seven lines: the
 witness as an oracle (`Choreo.attachWitness`), then the zero-check round, the first Sum-check, the
 row values, the batching challenge, the second Sum-check and the final check run in order.
 `eval_spartan` lists the verifier's checks for a full transcript in the paper's order.
-`spartan_perfectlyComplete` proves perfect completeness from `r1csRelation`.
-`spartan_rbrKnowledgeSoundness` proves round-by-round knowledge soundness from `r1csRelation`.
+`r1csRelation` is the set of pairs `((x, M), w)` where `w` satisfies the instance encoded by
+the public input `x` and the matrix tables `M`. For this relation, `spartan_perfectlyComplete`
+proves perfect completeness and `spartan_rbrKnowledgeSoundness` proves round-by-round knowledge
+soundness.
 `spartan_extractAlong` certifies the extractor: its knowledge state function returns
 `spartanExtract tr`, the witness table of the oracle message, along every full transcript `tr`.
 `spartan_rbrKnowledgeSoundness` forgets this extractor. `spartan_rbrSoundness` and
 `spartan_nonAdaptiveSoundness` prove round-by-round soundness and soundness for instances with no satisfying
 witness, with error `(4 ℓ_m + 2 ℓ_n + 1) / |R|` over a finite field with uniform challenges
-(`sum_spartanError_le`). The proofs compose the theorems of the stages, and no result transfers
+(`sum_spartanError_le`).
+`spartan_nonAdaptiveKnowledgeSoundness` gives the same error bound with the unit decoder.
+It bounds the probability that the verifier accepts but extraction fails to produce a
+satisfying witness. `spartan_nonAdaptiveKnowledgeSoundnessWithExtractor` allows any output
+decoder and names the extractor `spartanStraightLineExtractor`. On acceptance, if the decoder
+returns a witness, the extractor ignores it and returns `spartanExtract tr`. The proof applies
+`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness_le` to the
+state function of `spartan_extractAlong` with its output witness pulled back to the decoder's
+witness type.
+
+The proofs compose the theorems of the stages, and no result transfers
 from the legacy layer. ArkLib deleted the legacy Spartan reductions on the
 `ArkLib.OracleReduction` layer, with the legacy Sum-check modules that only they used. Their last
 version is at commit
 [`2799d53bc6`](https://github.com/Verified-zkEVM/ArkLib/tree/2799d53bc6c119c3f3749283495fe8c396c39be3/ArkLib/ProofSystem/Spartan/).
-`spartan_nonAdaptiveKnowledgeSoundness` proves non-adaptive knowledge soundness of the new Spartan with the
-same error and fresh uniform challenges. Its extractor `spartanStraightLineExtractor` returns
-`spartanExtract tr`. The proof applies
-`OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing` to the state function
-of `spartan_extractAlong`.
 
 Sumcheck on the interaction layer is the Sumcheck in
 [`ArkLib/ProofSystem/Sumcheck/`](../../ArkLib/ProofSystem/Sumcheck/), which
@@ -380,15 +388,28 @@ old-layer security modules to these modules.
 | Result | Modules and principal declarations | Landed in |
 |---|---|---|
 | Completeness, soundness and round-by-round definitions | `Completeness`, `Soundness`, `RoundByRound` (`rbrSoundness`, `KnowledgeStateFunction`, `rbrKnowledgeSoundness`) | #1473 |
-| Round-by-round soundness implies soundness | `Implications` (`prEvent_runPrefixChallenges_soundness`, `Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform`, `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform`) | #1486 |
-| Round-by-round knowledge soundness implies straight-line knowledge soundness | `Implications/KnowledgeSoundness` (`Verifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`, `OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`, their `With` and `_uniform` forms, `KnowledgeStateFunction.straightLineExtractor`, `KnowledgeStateFunction.oracleStraightLineExtractor`); the acceptance client is `ArkLibTest/Interactive/Choreo/Extraction.lean` | this branch |
+| Round-by-round soundness implies soundness | `Implications/RoundByRound` (`prEvent_run_state_le_of_local`, `Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform`, `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform`) | #1486 |
+| Round-by-round knowledge soundness implies straight-line knowledge soundness | `Implications/KnowledgeSoundness` (`Verifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`, `OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`, their `WithExtractor` and `_uniform` forms, `KnowledgeStateFunction.straightLineExtractor`, `KnowledgeStateFunction.oracleStraightLineExtractor`); the acceptance client is `ArkLibTest/Interactive/Choreo/Extraction.lean` | this branch |
 | Composition soundness | `CompositionSoundness` (`Verifier.append_soundness`, `OracleVerifier.append_soundness_ae`, weighted and runtime forms) | #1485 |
-| Knowledge composition | `KnowledgeComposition` (`rbrKnowledgeSoundnessPrefixDraw_append_prefix`, `Verifier.rbrKnowledgeSoundnessPrefixDraw_append_prefix`, `OracleVerifier.validAcceptance_append`); `KnowledgeComposition/Extraction` (`KnowledgeStateFunction.LocallyBounded`) | #1482 |
+| Knowledge composition | `Composition/RoundByRoundKnowledge` (`rbrKnowledgeSoundnessUsing_append`, `Verifier.rbrKnowledgeSoundnessUsing_append`, `KnowledgeStateFunction.LocallyBounded.append`) and `Composition/RoundByRoundSoundness` (`OracleVerifier.rbrKnowledgeSoundnessUsing_append`) | #1482 |
 | Measured extraction stages | `MeasuredExtraction` (`KnowledgeStateFunction.MeasuredStages`, `MeasuredStages.programAlong`, `MeasuredKnowledgeStateFunction`) | #1482 |
 | Measured straight-line extraction | `MeasuredKnowledgeSoundness` (`Verifier.nonAdaptiveKnowledgeSoundnessWithResources`, `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources`); `Implications/MeasuredKnowledgeSoundness` (`MeasuredKnowledgeStateFunction.straightLineProgram`, `Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing`, `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing`, their `_uniform` forms); `Choreo.nonAdaptiveKnowledgeSoundnessWithResources_of_locallyBounded` | this branch |
 | State-restoration soundness and knowledge soundness | see below the table | #1647, #1648 |
 | Measured state-restoration and Fiat–Shamir extraction | `StateRestoration/Measured` (`Verifier.srKnowledgeSoundnessWithResources`, `srGame_countedQueries_le`); `StateRestoration/MeasuredOfRoundByRound` (`MeasuredKnowledgeStateFunction.srProgram`, `Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` and its `_uniform` form); `FiatShamir/MeasuredKnowledgeSoundness` (`FiatShamir.extractorProgram`, `Verifier.fiatShamir_knowledgeSoundnessWithResources_of_sr`, `Verifier.fiatShamir_knowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`) | this branch |
 | Agreeing oracle verifiers | `Agreement` | #1484 |
+
+**Challenge sampling.** Completeness, non-adaptive security and round-by-round security draw
+fresh uniform challenges by default. Their `Using` forms take a draw before the languages or
+relations. For a plain verifier, the soundness implication takes
+`V.rbrSoundnessUsing world draw L M err` to `V.nonAdaptiveSoundnessUsing world draw L M ε`.
+The round-by-round premise requires `[Nonempty world.State]`. The conclusion runs the game
+over `world.prod (.ofStateless draw)`. Oracle verifiers take the same arguments except for
+`world`, since they have no ambient queries.
+
+Completeness and non-adaptive security also have `WithOracle` forms. A plain verifier or
+reduction takes one stateful oracle for both ambient and challenge queries. An oracle verifier
+or reduction takes one for challenges alone. Both `Summand.sumcheck_completeness` and
+`Fri.fri_completeness` prove `OracleReduction.completenessWithOracle` for every such oracle.
 
 The state-restoration row covers `StateRestoration/Notions` (`Verifier.srSoundness`,
 `Verifier.srKnowledgeSoundness`) and `StateRestoration/OfRoundByRound`
@@ -401,31 +422,46 @@ the supremum, over paths of the protocol spec, of the sum of the node errors alo
 any lawful monad with distribution semantics, and the run may lose mass in a subprobability monad.
 `Sumcheck.Summand.sumcheck_nonAdaptiveSoundness` applies `Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le`.
 
-**Knowledge state functions.** A `KnowledgeStateFunction` carries intermediate witnesses and names,
-at every move, a backward map from a witness after the move to a witness before it.
-`rbrKnowledgeSoundness` asks for such a function whose local error at every receiver prefix is
-bounded before the challenge is drawn. The leaf and step maps are total functions, and the root
-map returns an `Option`, which may be `none`. None of them has a computational restriction. `KnowledgeComposition` composes these bounds across a deterministic
-middle claim.
+**Knowledge state functions.** A `KnowledgeStateFunction` assigns a witness type to each
+partial transcript and a backward map to each move. The map takes a witness after the move
+to a witness before it. The leaf and step maps are total, and the root map can return `none`.
+The definition places no computational restriction on these maps.
+
+The generic forms in `Interactive` allow the input witness type to depend on the statement
+and the output witness type to depend on the statement and transcript. Verifiers and scripts
+use fixed witness types and relations `inputRelation : Set (StmtIn × WitIn)` and
+`outputRelation : Set (StmtOut × WitOut)`. For an oracle verifier, each statement includes
+its oracle data. A valid output witness `w` requires acceptance with some statement `t`
+such that `(t, w) ∈ outputRelation`. Sequential stages share one relation `midRelation` at
+their boundary. A language `L` gives the relation `L.unitRelation` with witness type `Unit`.
+
+`rbrKnowledgeSoundnessUsing` requires a state function that bounds the probability of a bad
+challenge at every receiver prefix. The challenge node determines the draw and the error.
+The set of bad challenges can depend on the full partial transcript.
+`rbrKnowledgeSoundness` uses fresh uniform challenges.
+`KnowledgeStateFunction.LocallyBounded.append` combines the bounds of two stages and preserves
+each node's draw and error.
 
 **Straight-line extraction.** `Security/Implications/KnowledgeSoundness.lean` proves that
 round-by-round knowledge soundness implies non-adaptive straight-line knowledge soundness
 (`Verifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`,
-`OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`, and their `With` forms for
-a given state function). The error is the one of `Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing`: the
-supremum, over paths of the protocol spec, of the sum of the node errors along the path. The extractor
-(`KnowledgeStateFunction.straightLineExtractor`, `oracleStraightLineExtractor`) decodes the
-prover's output witness and runs the backward maps of the state function along the transcript,
-with no rewinding, coins or queries. It is computable when the backward maps and the map `decode`
-are. The forms that start from the existential round-by-round statement supply no executable state
-function. Like every non-adaptive straight-line extractor it has cost `0` in the non-adaptive game. The
-measured form below bounds its operation counts for a state function with stage programs. The map `decode` turns the decoded output witness into an output witness of the state
-function. The hypothesis `hrel` asks that the result is valid whenever the verifier accepts the
-output statement, the output decoder reads the witness from the prover's output, and the witness
-is in the output relation.
+`OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`, and their
+`WithExtractor` forms for a given state function). As in
+`Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing`, the error is the supremum over protocol
+paths of the sum of the node errors along each path. For oracle verifiers, the `_le` forms
+accept a bound on every path sum for either a supplied draw or uniform challenges. The extractor
+(`KnowledgeStateFunction.straightLineExtractor`, `oracleStraightLineExtractor`) runs the backward
+maps along the transcript from the witness that the output decoder returns for the accepted
+statement. The state function and the knowledge game use the same output relation and witness
+type. The extractor uses no rewinding, coins or queries. It is computable when the backward
+maps are. The existential round-by-round hypothesis alone supplies no executable state function.
+The non-adaptive game assigns the straight-line extractor cost `0`. The measured form below
+bounds its operation counts given programs for the stages.
 
 **State restoration.** The game (`srGame`, `Security/StateRestoration/Game.lean`) runs on any
-plain protocol spec. A restoration key is an input statement and a challenge node, which fixes the
+plain protocol spec. The security notions take the ambient `world` and the query-counting
+predicate `counts` before the languages or relations. The model and the extraction experiment
+both use `world.prod (.cached _)`. A key is an input statement and a challenge node, which fixes the
 position and the preceding prover messages but no challenge (`keyedChallengeSpec`). One cached
 random oracle answers every key. The adversary queries private coins, the world and the keyed
 oracle in any order, then selects an input, a path of prover messages and an output. Completion
@@ -435,10 +471,9 @@ completed view. `Verifier.srSoundness_of_rbrSoundness` and
 supremum of the node errors plus the supremum over paths of the sum of the node errors along the
 path, when the budget `Q` counts every keyed query. Their `_uniform` forms give `(Q + k) * e` for
 node errors at most `e` and at most `k` challenges per path. The knowledge extractor
-(`KnowledgeStateFunction.srExtractor`) decodes the output witness and runs the named backward
-maps along the completed transcript. The knowledge theorems also need the decoder premise
-`hrel`: every external witness related to an accepted output must decode to a witness that
-satisfies the terminal relation. The game adds no salt of its own. A protocol can carry salt in
+(`KnowledgeStateFunction.srExtractor`) runs the backward maps along the completed transcript
+from the witness that the game supplies. The game checks the same output relation as the state
+function. The game adds no salt of its own. A protocol can carry salt in
 its prover messages, and the salt is then part of every later key. The game is an unsalted tree
 variant of the salted games that the [paper page](../kb/papers/ChiesaYogev2024.md) compares it
 with. Those games give each round a separate salt field that the prover chooses. No theorem proves
@@ -471,16 +506,16 @@ these programs charge, and
 `Security/MeasuredKnowledgeSoundness.lean` states non-adaptive knowledge soundness together with a
 cost bound (`Verifier.nonAdaptiveKnowledgeSoundnessWithResources`). The extractor returns the run of
 a named measured program for each input statement and transcript. Every execution path of that
-program costs at most a budget. `Implications/MeasuredKnowledgeSoundness.lean` proves it
-for the straight-line extractor of a locally bounded `MeasuredKnowledgeStateFunction` and a
-budgeted program for `decode`. The program decodes the output witness and runs
-`MeasuredStages.programAlong`, and its budget is the decoding budget plus the leaf bound, the step
-bound once per move and the root bound. The error is the one of the classical theorem. The budget
-does not charge the choice of the program from the statement and transcript, the verifier's run
-or the output decoder `D`.
+program costs at most a budget. `Implications/MeasuredKnowledgeSoundness.lean` proves
+`Verifier.nonAdaptiveKnowledgeSoundnessWithResourcesUsing` for the straight-line extractor
+of a `MeasuredKnowledgeStateFunction` locally bounded under the supplied draw.
+The extractor runs `MeasuredStages.programAlong` directly on the output witness. Its budget
+is the leaf bound plus the step bound once per move and the root bound.
+The classical and measured theorems give the same error. The budget excludes the choice
+of program from the statement and transcript, the verifier's run and the output decoder `D`.
 The [accounting boundary](03a-extractor-efficiency.md#proof-and-accounting-boundary) applies to all
-these certificates. The [native composition priorities](05-roadmap.md#native-resource-composition)
-own the remaining client and resource-closure work.
+these certificates. The [roadmap](05-roadmap.md#native-resource-composition) lists the
+remaining work on clients and resource bounds.
 
 **Scripts.** `ArkLib/Interactive/Choreo/FiatShamir.lean` connects the Choreo knowledge API to
 state restoration and Fiat–Shamir. A script states round-by-round knowledge soundness of its
@@ -490,14 +525,14 @@ soundness of the plain verifier `V.toPlain` over every world for the empty spec,
 `challengeQueryImpl plainRoles p.toPlain`. `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness`
 and `Choreo.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness` then give state-restoration
 and Fiat–Shamir knowledge soundness of `V.toPlain` with error `(Q + k) * e`, where `e` bounds the
-node errors and `k` bounds the challenges on a path. They apply when two conditions hold. The
-decoder must turn every valid decoded output witness of an accepted output into an output witness
-of the oracle statement (`hrel`). Every keyed challenge query must count toward the budget
+node errors and `k` bounds the challenges on a path. Both theorems use the oracle verifier's
+input and output relations. Every keyed challenge query must count toward the budget
 (`hcounts`). The Fiat–Shamir game runs over `world.prod (.cached _)`, the product of the ambient
 world and the cache of the keyed challenge oracle, and the theorem builds that cache itself.
 `ArkLibTest/Interactive/Choreo/FiatShamir.lean` applies both corollaries to a toy `protocol`
 block, and the Fiat–Shamir corollary to two rounds of Sum-check over `ZMod 17`, with error
-`1 / 17` at each challenge. No protocol under `ArkLib/ProofSystem/` applies them yet.
+`1 / 17` at each challenge. WHIR uses the versions with a specified extractor in
+`ArkLib/ProofSystem/Whir/Protocol/MeasuredKnowledge.lean`.
 `Choreo.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness`
 (`ArkLib/Interactive/Choreo/Extraction.lean`) turns the same round-by-round statement into
 non-adaptive straight-line knowledge soundness of the oracle verifier itself, with every challenge
@@ -508,19 +543,20 @@ and runs the extractor of the toy block's first step on concrete transcripts.
 measured state function, and the test instantiates it for the first step with named stage
 programs.
 
+FRI and WHIR both have measured straight-line extractors
+(`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources` and
+`Whir.whir_nonAdaptiveKnowledgeSoundnessWithResources`). WHIR also applies the script theorems
+in `Choreo/MeasuredFiatShamir.lean` to bound the cost of state restoration
+(`whir_srKnowledgeSoundnessWithResources`) and Fiat–Shamir extraction
+(`whir_fiatShamir_knowledgeSoundnessWithResources`).
+
 **Open.** There is no interaction-layer rewinding extractor and no BCS bridge from state
 restoration. Fiat–Shamir knowledge soundness follows from round-by-round knowledge soundness
 through state restoration (`Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness` in
 `ArkLib/Interactive/FiatShamir/KnowledgeSoundness.lean`). Record
 [D12](interaction-rebuild/D12-resources-and-rewinding.md#5-rewinding-design-note) proposes the
 rewinding design. The former state-restoration game with a separate prover-chosen salt field per
-round has no dedicated theorem now. The measured state-restoration form
-(`Verifier.srKnowledgeSoundnessWithResources`) has no protocol instance yet. No protocol under
-`ArkLib/ProofSystem/` instantiates the state-restoration certificates yet, and FRI
-(`Fri.friMeasuredKnowledgeStateFunction`) is the only protocol with measured extraction
-stages; the other clients are the acceptance examples. FRI has an end-to-end measured
-straight-line theorem (`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources`). The Choreo
-state-restoration theorem has no measured form yet. Probability bounds use small moves
+round has no dedicated theorem now. Probability bounds use small moves
 only, an upstream limit of VCVio's `ProbComp` that the module docstring of
 `Security/RoundByRound/Prefix.lean` records. The [design roadmap](05-roadmap.md) lists this work.
 
@@ -539,7 +575,10 @@ ring switching, Hachi and others) use this layer; their status is on the public
   `Nonempty WitIn ∨ IsEmpty (StmtIn × FullTranscript pSpec × WitOut)` (#1396).
 - **Unbounded and measured extraction.** `Security/UnboundedExtraction.lean` proves
   `Verifier.knowledgeSoundness_iff_relationSoundness` through the classical selector
-  `Extractor.Straightline.choose` (#1364). `Security/Resources.lean` adds
+  `Extractor.Straightline.choose` (#1364). In the interaction layer,
+  `Interactive/Security/UnboundedExtraction.lean` proves the same for the non-adaptive
+  straight-line interface, for plain and oracle verifiers. It does not cover the
+  adaptive notion. `Security/Resources.lean` adds
   `Verifier.knowledgeSoundnessWithResources`, and FRI's
   `knowledgeSoundnessWithResources_extract` certifies operation counts for its named extractor
   (#1370).

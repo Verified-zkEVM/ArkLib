@@ -295,7 +295,7 @@ theorem sumcheckRound_mass
       exact Nat.zero_le _
     · refine (card_le_card fun a h_a ↦ mem_filter.mpr ⟨mem_univ _, (mem_filter.mp h_a).2.2⟩).trans
         (card_filter_eval_eq_lt (h_deg u)
-          ((Polynomial.mem_degreeLE.mp h.2).trans_lt
+          ((Polynomial.mem_degreeLE.mp h.property).trans_lt
             (WithBot.coe_lt_coe.mpr (Nat.lt_succ_self _))) h_ne).le
   have h_count := card_filter_exists_le T bad h_bad
   have h_sub : {a | h.val.eval 0 + h.val.eval 1 = σ ∧
@@ -342,7 +342,7 @@ theorem sumcheckRound_mass
         fun _ ↦ degreeOf_linearMvExtension_le) h_fix_mem ?_
       rw [powAlgHom_linearMvExtension]
       refine evalOnPoints_injOn (ω.subdomain 1) (m := d) (by omega)
-        (Polynomial.mem_degreeLT.mp (ReedSolomon.toPolynomialLT ⟨_, h_v_code⟩).2)
+        (Polynomial.mem_degreeLT.mp (ReedSolomon.toPolynomialLT ⟨_, h_v_code⟩).property)
         (Polynomial.degree_le_natDegree.trans_lt (WithBot.coe_lt_coe.mpr
           ((natDegree_powAlgHom_le h_fix_mem).trans_lt (Nat.sub_lt (by positivity) one_pos)))) ?_
       rw [← h_fold]

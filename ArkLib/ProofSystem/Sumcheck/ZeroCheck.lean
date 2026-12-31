@@ -310,7 +310,7 @@ theorem drawEqPoint_perfectlyComplete (k : ℕ) {W : Type}
 theorem drawEqPoint_completeness (k : ℕ) {W : Type}
     (inv : (k : ℕ) → G.Stmt k → (G.Oracle k).Data → W → Prop)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (eqPointProtocolSpec R k))) :
-    (Choreo.oracleReduction (G.drawEqPoint k W)).completeness oracle
+    (Choreo.oracleReduction (G.drawEqPoint k W)).completenessWithOracle oracle
       (G.zeroCheckRelation inv k)
       (G.eqWeighted.relation ![0, 1] (fun k x o w => inv k x.1 o w) k) 0 :=
   (G.drawEqPoint_perfectlyComplete k inv).completeness oracle
@@ -371,8 +371,9 @@ The Schwartz–Zippel bound of the eq generator
 (`CoreDefinitions.prob_dotProduct_eqGenerator_eq_zero_le`) bounds this probability by `k / |R|`,
 and `Batching.IsGeneratorBatch.rbrSoundness` makes it the error of the challenge. -/
 theorem drawEqPoint_rbrSoundnessUsing (k : ℕ) :
-    (Choreo.oracleVerifier (G.drawEqPoint k)).rbrSoundnessUsing (G.zeroCheckLanguage k)
-      (G.eqWeighted.language ![0, 1] k) ⟨eqPointDraw R k⟩
+    (Choreo.oracleVerifier (G.drawEqPoint k)).rbrSoundnessUsing ⟨eqPointDraw R k⟩
+      (G.zeroCheckLanguage k)
+      (G.eqWeighted.language ![0, 1] k)
       (fun _ => (((k : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   rw [← uniformDraw_eqPointProtocolSpec]
   refine (G.isGeneratorBatch_drawEqPoint k).rbrSoundness fun v hv => ?_
@@ -429,7 +430,7 @@ invariant `⊤` (`zeroCheckRelation_top`, `relation_top`). -/
 theorem zeroCheckReduction_completeness (n : ℕ)
     (oracle : StatefulOracle unifSpec
       (challengeSpec oracleRoles (zeroCheckReductionProtocolSpec R degG n))) :
-    (Choreo.oracleReduction (G.zeroCheckReduction n)).completeness oracle
+    (Choreo.oracleReduction (G.zeroCheckReduction n)).completenessWithOracle oracle
       {q | q.1 ∈ G.zeroCheckLanguage n} {q | q.1 ∈ G.eqWeighted.language ![0, 1] 0} 0 := by
   have h := (G.zeroCheckReduction_perfectlyComplete n (W := Unit) ⊤
     IsFixInvariant.top).completeness oracle
@@ -467,7 +468,6 @@ does not vanish on the cube, every prover makes the verifier output a true final
 to this bound along every path (`sum_challengeNodesOn_zeroCheckReductionRbrError_le`). -/
 theorem zeroCheckReduction_nonAdaptiveSoundness (n : ℕ) :
     (Choreo.oracleVerifier (G.zeroCheckReduction n)).nonAdaptiveSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (zeroCheckReductionProtocolSpec R degG n)⟩)
       (G.zeroCheckLanguage n) (G.eqWeighted.language ![0, 1] 0)
       ((((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) +
         (n : ℝ≥0∞) * ((((degG + 1 : ℕ) : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
@@ -482,8 +482,8 @@ vanishes on the cube for the claim `g`, and a valid output is a true final claim
 `G.eqWeighted` with `Choreo.rbrKnowledgeSoundnessUsing_bind`. -/
 theorem zeroCheckReduction_rbrKnowledgeSoundness (n : ℕ) :
     (Choreo.oracleVerifier (G.zeroCheckReduction n)).rbrKnowledgeSoundness
-      (fun g (_ : Unit) => g ∈ G.zeroCheckLanguage n)
-      (fun _ _ out (_ : Unit) => out ∈ G.eqWeighted.language ![0, 1] 0)
+      (G.zeroCheckLanguage n).unitRelation
+      (G.eqWeighted.language ![0, 1] 0).unitRelation
       (zeroCheckReductionRbrError R degG n) := by
   have h := Choreo.rbrKnowledgeSoundnessUsing_bind (G.drawEqPoint n)
     (G.eqWeighted.sumcheck ![0, 1] n)

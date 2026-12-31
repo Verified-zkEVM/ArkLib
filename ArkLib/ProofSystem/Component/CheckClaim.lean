@@ -150,7 +150,7 @@ theorem verifier_rbrKnowledgeSoundness :
       (relIn Statement pred) (relOut Statement) 0 := by
   refine ⟨_, _, knowledgeStateFunction oSpec Statement pred (init := init) (impl := impl), ?_⟩
   intro stmtIn i
-  exact Fin.elim0 i.1
+  exact Fin.elim0 i.val
 
 end Reduction
 

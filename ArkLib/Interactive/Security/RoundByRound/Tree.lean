@@ -534,17 +534,17 @@ theorem toRbrSoundnessUsing {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P role
 
 /-- A plain verifier is round-by-round sound when every statement outside `inputLanguage` has a
 tree from the false state for the predicate "the verifier accepts validly". -/
-theorem verifier_rbrSoundnessUsing {ι σ : Type} [Nonempty σ] {StmtIn : Type}
+theorem verifier_rbrSoundnessUsing {ι : Type} {StmtIn : Type}
     {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (world : StatefulOracle unifSpec ambient) [Nonempty world.State]
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞)
     (build : ∀ stmt ∉ inputLanguage,
       RBRSoundnessTree plainRoles protocol False
-        (fun tr => V.validAcceptance impl stmt tr outputLanguage) draw ε) :
-    V.rbrSoundnessUsing impl inputLanguage outputLanguage draw ε :=
+        (fun tr => V.validAcceptance world stmt tr outputLanguage) draw ε) :
+    V.rbrSoundnessUsing world draw inputLanguage outputLanguage ε :=
   toRbrSoundnessUsing plainRoles inputLanguage _ draw ε build
 
 /-- An oracle verifier is round-by-round sound when every statement outside `inputLanguage` has a
@@ -559,7 +559,7 @@ theorem oracleVerifier_rbrSoundnessUsing {protocol : OracleProtocolSpec} {StmtIn
     (build : ∀ x ∉ inputLanguage,
       RBRSoundnessTree oracleRoles protocol False
         (fun tr => V.validAcceptance x tr outputLanguage) draw ε) :
-    V.rbrSoundnessUsing inputLanguage outputLanguage draw ε := by
+    V.rbrSoundnessUsing draw inputLanguage outputLanguage ε := by
   rw [OracleVerifier.rbrSoundnessUsing_iff]
   exact toRbrSoundnessUsing oracleRoles inputLanguage _ draw ε build
 

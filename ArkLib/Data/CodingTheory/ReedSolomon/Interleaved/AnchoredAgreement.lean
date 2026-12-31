@@ -292,11 +292,11 @@ theorem prob_not_injOn_candidateSet_offDiag_le (domain : ι ↪ F) (received : �
       (1 - (a : ℝ) / Fintype.card ι) ≤ L)
     [Nonempty ((Finset.univ.map domain)ᶜ.offDiag)] :
     Pr{let p ← $ᵗ ((Finset.univ.map domain)ᶜ.offDiag)}[
-        ¬ Set.InjOn (evalTuple ![p.1.1, p.1.2]) (candidateSet domain received K a)] ≤
+        ¬ Set.InjOn (evalTuple ![p.val.1, p.val.2]) (candidateSet domain received K a)] ≤
       ENNReal.ofReal ((L.choose 2 * (K - 1) ^ 2 : ℕ) /
         ((Fintype.card F - Fintype.card ι) * (Fintype.card F - Fintype.card ι - 1) : ℕ)) := by
   have hpt : Function.Injective
-      fun p : ((Finset.univ.map domain)ᶜ.offDiag) ↦ ![p.1.1, p.1.2] := by
+      fun p : ((Finset.univ.map domain)ᶜ.offDiag) ↦ ![p.val.1, p.val.2] := by
     intro p p' h
     exact Subtype.ext (Prod.ext (congrFun h 0) (congrFun h 1))
   have h := prob_not_injOn_candidateSet_le hpt domain received hK hΛ

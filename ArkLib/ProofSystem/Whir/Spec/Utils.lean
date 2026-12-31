@@ -34,10 +34,10 @@ lemma composePolynomials_degree
   rw [eval₂_eq']
   refine (degreeOf_sum_le v _ _).trans (Finset.sup_le fun d hd => ?_)
   refine (degreeOf_C_mul_le _ v _).trans ?_
-  have hd₀ : d 0 ≤ degZ := (monomial_le_degreeOf 0 hd).trans w.2.1
+  have hd₀ : d 0 ≤ degZ := (monomial_le_degreeOf 0 hd).trans w.property.left
   have hdₛ : ∀ i : Fin num_vars, d i.succ ≤ degX :=
-    fun i => (monomial_le_degreeOf i.succ hd).trans (w.2.2 i)
-  have hf : degreeOf v f.val ≤ 1 := (mem_restrictDegree_iff_degreeOf_le _ _).mp f.2 v
+    fun i => (monomial_le_degreeOf i.succ hd).trans (w.property.right i)
+  have hf : degreeOf v f.val ≤ 1 := (mem_restrictDegree_iff_degreeOf_le _ _).mp f.property v
   refine (degreeOf_prod_le v _ _).trans ?_
   rw [Fin.sum_univ_succ]
   simp only [Fin.cases_zero, Fin.cases_succ]

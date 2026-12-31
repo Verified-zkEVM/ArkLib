@@ -46,13 +46,13 @@ agree exactly when their plain verifiers are equal, so agreement transfers every
 * `Agrees.nonAdaptiveSoundness_iff`, `Agrees.oracleVerifier_nonAdaptiveSoundness_iff`,
   `Agrees.nonAdaptiveKnowledgeSoundness_iff`, `Agrees.completeness_iff`,
   `Agrees.oracleReduction_completeness_iff`, `Agrees.rbrSoundnessUsing_iff`,
-  `Agrees.rbrKnowledgeSoundnessPrefixDraw_iff`: every security notion of the non-adaptive and
+  `Agrees.rbrKnowledgeSoundnessUsing_iff`: every security notion of the non-adaptive and
   round-by-round models holds for one of two agreeing verifiers exactly when it holds for the other,
   with the same languages or relations, challenge oracle and error.
 * `runWithLog_eq_of_verify_eq`: verifiers whose decisions are equal programs and whose output
   oracle data agree have equal logged runs.
 * `run_cast`, `nonAdaptiveSoundness_cast`, `rbrSoundnessUsing_cast`,
-  `rbrKnowledgeSoundnessPrefixDraw_cast`: transport along an equality of oracle protocols keeps the
+  `rbrKnowledgeSoundnessUsing_cast`: transport along an equality of oracle protocols keeps the
   run and the security notions.
 
 ## Implementation notes
@@ -73,8 +73,6 @@ agree exactly when their plain verifiers are equal, so agreement transfers every
   16 and that of the appended verifier to 1.
 -/
 @[expose] public section
-
-universe vDraw
 
 namespace Interactive.OracleVerifier
 open scoped ENNReal
@@ -223,14 +221,14 @@ theorem Agrees.validAcceptance_iff (h : Agrees V V')
       ↔ V'.validAcceptance stmt tr outputLanguage := by
   simp only [OracleVerifier.validAcceptance, h.decisionOn_eq]
 
-/-- Agreeing verifiers have equal extraction games, for every extractor, prover and family
-of output witnesses. -/
-theorem Agrees.extractionGame_eq (h : Agrees V V') {ProverOut WitOut :
-    OracleTranscript protocol → Type} {WitIn : Type}
+/-- Agreeing verifiers have equal extraction games, for every extractor, prover and
+output witness reader. -/
+theorem Agrees.extractionGame_eq (h : Agrees V V') {ProverOut :
+    OracleTranscript protocol → Type} {WitIn DecodedWit : Type}
     (readOut : Extractor.OutputReader (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut)
+      (DecodedWit := DecodedWit)
       (StmtOut := OracleVerifier.Output StmtOut outputOracles))
-    (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn WitOut)
+    (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn DecodedWit)
     (stmt : StmtIn × inputOracles.Data) (p : OracleProverStrategy unifSpec protocol ProverOut) :
     V.extractionGame readOut E stmt p = V'.extractionGame readOut E stmt p := by
   simp only [OracleVerifier.extractionGame, h.run_eq]
@@ -243,17 +241,17 @@ theorem Agrees.nonAdaptiveModel_eq (h : Agrees V V') {ProverOut : OracleTranscri
   simp only [OracleVerifier.nonAdaptiveModel, h.run_eq]
 
 /-- Agreeing verifiers are knowledge sound together in the non-adaptive straight-line
-interface, for every family of output witnesses. -/
-theorem Agrees.nonAdaptiveKnowledgeSoundness_iff (h : Agrees V V') {ProverOut WitOut :
+interface, for every decoded witness type. -/
+theorem Agrees.nonAdaptiveKnowledgeSoundness_iff (h : Agrees V V') {ProverOut :
     OracleTranscript protocol → Type} {WitIn DecodedWit : Type}
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
     (outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × DecodedWit))
-    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (OracleVerifier.Output StmtOut outputOracles) DecodedWit)
     (ε : ℝ≥0∞) :
-    V.nonAdaptiveKnowledgeSoundness oracle inputRelation outputRelation D ε ↔
-      V'.nonAdaptiveKnowledgeSoundness oracle inputRelation outputRelation D ε := by
+    V.nonAdaptiveKnowledgeSoundnessWithOracle oracle inputRelation outputRelation D ε ↔
+      V'.nonAdaptiveKnowledgeSoundnessWithOracle oracle inputRelation outputRelation D ε := by
   have hV := OracleVerifier.nonAdaptiveKnowledgeSoundness_iff V oracle inputRelation outputRelation
     D ε
   have hV' := OracleVerifier.nonAdaptiveKnowledgeSoundness_iff V' oracle inputRelation
@@ -262,18 +260,19 @@ theorem Agrees.nonAdaptiveKnowledgeSoundness_iff (h : Agrees V V') {ProverOut Wi
   unfold AdversaryModel.knowledgeSoundness
   apply exists_congr
   intro E
-  change Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn WitOut at E
+  change Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn DecodedWit at E
   simp only [OracleVerifier.nonAdaptiveStraightLine, OracleVerifier.nonAdaptiveModel,
-    AdversaryModel.knowledgeSoundnessWith_ofFamily_iff, h.run_eq, h.extractionGame_eq]
+    AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff, h.run_eq, h.extractionGame_eq]
 
-/-- Agreeing verifiers satisfy `OracleVerifier.nonAdaptiveSoundness` together via `toPlain_eq`. -/
+/-- Agreeing verifiers are sound together for each stateful challenge oracle. -/
 theorem Agrees.oracleVerifier_nonAdaptiveSoundness_iff (h : Agrees V V')
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (inputLanguage : Set (StmtIn × inputOracles.Data))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)) (ε : ℝ≥0∞) :
-    V.nonAdaptiveSoundness oracle inputLanguage outputLanguage ε ↔
-      V'.nonAdaptiveSoundness oracle inputLanguage outputLanguage ε := by
-  rw [OracleVerifier.nonAdaptiveSoundness, OracleVerifier.nonAdaptiveSoundness, h.toPlain_eq]
+    V.nonAdaptiveSoundnessWithOracle oracle inputLanguage outputLanguage ε ↔
+      V'.nonAdaptiveSoundnessWithOracle oracle inputLanguage outputLanguage ε := by
+  unfold OracleVerifier.nonAdaptiveSoundnessWithOracle
+  rw [h.toPlain_eq]
 
 /-- Agreeing verifiers are sound together in their non-adaptive models. -/
 theorem Agrees.nonAdaptiveSoundness_iff (h : Agrees V V') {ProverOut : OracleTranscript
@@ -315,8 +314,8 @@ theorem Agrees.completeness_iff (h : Agrees V V') {ProverOut : OracleTranscript
         (V'.run stmt.1 stmt.2 (honestProver stmt w))]) ε := by
   simp only [h.run_eq]
 
-/-- Agreeing verifiers have the same `OracleReduction.completeness` for a shared honest
-prover. -/
+/-- Agreeing verifiers have the same `OracleReduction.completenessWithOracle` for a shared
+honest prover. -/
 theorem Agrees.oracleReduction_completeness_iff (h : Agrees V V')
     {WitIn WitOut : Type}
     (prover : OracleProver protocol StmtIn inputOracles WitIn StmtOut outputOracles WitOut)
@@ -324,9 +323,10 @@ theorem Agrees.oracleReduction_completeness_iff (h : Agrees V V')
     (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
     (outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × WitOut))
     (ε : ℝ≥0∞) :
-    (OracleReduction.mk prover V).completeness oracle inputRelation outputRelation ε ↔
-      (OracleReduction.mk prover V').completeness oracle inputRelation outputRelation ε := by
-  simp only [OracleReduction.completeness, OracleReduction.runOutcome, h.run_eq]
+    (OracleReduction.mk prover V).completenessWithOracle oracle inputRelation outputRelation ε ↔
+      (OracleReduction.mk prover V').completenessWithOracle
+        oracle inputRelation outputRelation ε := by
+  simp only [OracleReduction.completenessWithOracle, OracleReduction.runOutcome, h.run_eq]
 
 /-- Agreeing verifiers have the same valid-acceptance predicate. -/
 theorem Agrees.validAcceptance_eq (h : Agrees V V')
@@ -343,30 +343,30 @@ theorem Agrees.rbrSoundnessUsing_iff (h : Agrees V V')
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
-    V.rbrSoundnessUsing inputLanguage outputLanguage draw ε ↔ V'.rbrSoundnessUsing inputLanguage
-      outputLanguage draw ε := by
+    V.rbrSoundnessUsing draw inputLanguage outputLanguage ε ↔
+      V'.rbrSoundnessUsing draw inputLanguage outputLanguage ε := by
   have eq : (fun stmt tr => V.validAcceptance stmt tr outputLanguage) =
       (fun stmt tr => V'.validAcceptance stmt tr outputLanguage) :=
     funext fun stmt => funext fun tr => propext (h.validAcceptance_iff stmt tr _)
   rw [OracleVerifier.rbrSoundnessUsing_iff, OracleVerifier.rbrSoundnessUsing_iff, eq]
 
-/-- Agreeing verifiers are round-by-round knowledge sound together, for every family of
-output witnesses and every statement-and-transcript-indexed output relation. -/
-theorem Agrees.rbrKnowledgeSoundnessPrefixDraw_iff (h : Agrees V V')
-    {WitIn : (StmtIn × inputOracles.Data) → Type}
-    {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
-    (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
-      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
-    (draw : PrefixDraw viewRoles ProbComp protocol) (ε : PrefixError oracleRoles protocol) :
-    V.rbrKnowledgeSoundnessPrefixDraw relIn relOut draw ε ↔
-      V'.rbrKnowledgeSoundnessPrefixDraw relIn relOut draw ε := by
-  have eq : (fun stmt tr wit => V.validAcceptance stmt tr {t | relOut stmt tr t wit}) =
-      (fun stmt tr wit => V'.validAcceptance stmt tr {t | relOut stmt tr t wit}) := by
+/-- Agreeing verifiers are round-by-round knowledge sound together, for every pair of
+input and output relations. -/
+theorem Agrees.rbrKnowledgeSoundnessUsing_iff (h : Agrees V V')
+    {WitIn : Type}
+    {WitOut : Type}
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × WitOut))
+    (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
+    (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
+    V.rbrKnowledgeSoundnessUsing draw inputRelation outputRelation ε ↔
+      V'.rbrKnowledgeSoundnessUsing draw inputRelation outputRelation ε := by
+  have eq : (fun stmt tr wit => V.validAcceptance stmt tr {t | (t, wit) ∈ outputRelation}) =
+      (fun stmt tr wit => V'.validAcceptance stmt tr {t | (t, wit) ∈ outputRelation}) := by
     funext stmt tr _
     exact propext (h.validAcceptance_iff stmt tr _)
-  rw [OracleVerifier.rbrKnowledgeSoundnessPrefixDraw_iff,
-    OracleVerifier.rbrKnowledgeSoundnessPrefixDraw_iff, eq]
+  rw [OracleVerifier.rbrKnowledgeSoundnessUsing_iff,
+    OracleVerifier.rbrKnowledgeSoundnessUsing_iff, eq]
 
 end Classical
 
@@ -432,32 +432,6 @@ theorem outputMap_cast (e : protocol' = protocol)
 theorem eqRec_const (e : protocol' = protocol) (x : ℝ≥0∞) :
     (e ▸ fun _ : ChallengeNode oracleRoles protocol' => x) = fun _ : ChallengeNode oracleRoles
       protocol => x := by
-  subst e; rfl
-
-/-- Lifting a node-indexed draw to full prefixes commutes with tree transport. -/
-theorem prefixDraw_ofNodes_cast {m : Type → Type vDraw} [Functor m] (e : protocol' = protocol)
-    (draw : QueryImpl (challengeSpec oracleRoles protocol') m) :
-    @Eq (PrefixDraw oracleRoles m protocol)
-      (fun {a next} => e ▸ (@PrefixDraw.ofNodes _ oracleRoles m _ protocol' draw a next))
-      (@PrefixDraw.ofNodes _ oracleRoles m _ protocol (e ▸ draw)) := by
-  subst e; rfl
-
-/-- Reading a node-indexed draw through the verifier's view commutes with tree transport. -/
-theorem prefixDraw_ofNodesView_cast {m : Type → Type vDraw} [Functor m] (e : protocol' = protocol)
-    (draw : QueryImpl (challengeSpec oracleRoles protocol') m) :
-    @Eq (PrefixDraw viewRoles m protocol)
-      (fun {a next} => e ▸ (PrefixDraw.ofNodesView (protocol := protocol') draw (a := a)
-        (next := next)))
-      (PrefixDraw.ofNodesView (protocol := protocol)
-        (e ▸ draw : QueryImpl (challengeSpec oracleRoles protocol) m)) := by
-  subst e; rfl
-
-/-- Lifting a node-indexed error to full prefixes commutes with tree transport. -/
-theorem prefixError_ofNodes_cast (e : protocol' = protocol) (ε : ChallengeNode oracleRoles
-    protocol' → ℝ≥0∞) :
-    @Eq (PrefixError oracleRoles protocol)
-      (fun {a next} => e ▸ (@PrefixError.ofNodes _ oracleRoles protocol' ε a next))
-      (@PrefixError.ofNodes _ oracleRoles protocol (e ▸ ε)) := by
   subst e; rfl
 
 end Cast
@@ -530,27 +504,25 @@ theorem rbrSoundnessUsing_cast (e : protocol' = protocol)
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol') ProbComp)
     (ε : ChallengeNode oracleRoles protocol' → ℝ≥0∞) :
-    (V.cast e).rbrSoundnessUsing inputLanguage outputLanguage (e ▸ draw) (e ▸ ε) ↔
-      V.rbrSoundnessUsing inputLanguage outputLanguage draw ε := by
+    (V.cast e).rbrSoundnessUsing (e ▸ draw) inputLanguage outputLanguage (e ▸ ε) ↔
+      V.rbrSoundnessUsing draw inputLanguage outputLanguage ε := by
   subst e; exact Iff.rfl
 
-/-- Transporting a verifier, its prefix-dependent challenge sampler and its error along a tree
-equality preserves round-by-round knowledge soundness. Input witnesses depend on statements;
-output witnesses and their relations depend on statements and completed transcripts. -/
-theorem rbrKnowledgeSoundnessPrefixDraw_cast (e : protocol' = protocol)
+/-- Transport along a protocol equality preserves round-by-round knowledge soundness with
+the corresponding node draw and error. -/
+theorem rbrKnowledgeSoundnessUsing_cast (e : protocol' = protocol)
     (V : OracleVerifier protocol' StmtIn StmtOut inputOracles
       outputOracles)
-    {WitIn : (StmtIn × inputOracles.Data) → Type}
-    {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
-    (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
-      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
-    (draw : PrefixDraw viewRoles ProbComp protocol') (ε : PrefixError oracleRoles protocol') :
-    (V.cast e).rbrKnowledgeSoundnessPrefixDraw
-        relIn relOut (e ▸ draw) (e ▸ ε) ↔
-      V.rbrKnowledgeSoundnessPrefixDraw
-        relIn (W := fun stmt tr => W stmt (e ▸ tr))
-        (fun stmt tr out wit => relOut stmt (e ▸ tr) out wit) draw ε := by
+    {WitIn : Type}
+    {WitOut : Type}
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × WitOut))
+    (draw : QueryImpl (challengeSpec oracleRoles protocol') ProbComp)
+    (ε : ChallengeNode oracleRoles protocol' → ℝ≥0∞) :
+    (V.cast e).rbrKnowledgeSoundnessUsing
+        (e ▸ draw) inputRelation outputRelation (e ▸ ε) ↔
+      V.rbrKnowledgeSoundnessUsing
+        draw inputRelation outputRelation ε := by
   subst e; rfl
 
 end ClassicalCast

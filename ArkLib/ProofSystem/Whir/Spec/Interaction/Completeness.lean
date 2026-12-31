@@ -179,7 +179,8 @@ theorem whir_completeness [NeZero degZ] [NeZero degX]
     (params : FoldingParams num_vars) (domains : Domains F params)
     (oracle : StatefulOracle unifSpec
       (challengeSpec oracleRoles (whirProtocolSpec degZ degX params domains))) :
-    (Choreo.oracleReduction (whir (degZ := degZ) (degX := degX) params domains)).completeness
+    (Choreo.oracleReduction
+      (whir (degZ := degZ) (degX := degX) params domains)).completenessWithOracle
       oracle (cRoundRelation (domains.domain 0) 0) Set.univ 0 :=
   (whir_perfectlyComplete params domains).completeness oracle
 

@@ -85,8 +85,12 @@ to the final polynomial and to its length is not charged in `ExtractionCost.lean
   (`KnowledgeStateFunction.weakenInput`), which is the same relation.
 * **End to end.** `MeasuredKnowledgeSoundness.lean` proves straight-line knowledge soundness of
   `fri` with the extractor of this state function and this budget
-  (`fri_nonAdaptiveKnowledgeSoundnessWithResources`). A state-restoration knowledge theorem with
-  them is intended, not existing. The Choreo state-restoration theorem has no measured form yet.
+  (`fri_nonAdaptiveKnowledgeSoundnessWithResources`). The measured state-restoration and
+  Fiat–Shamir transfer for oracle verifiers is
+  `Choreo.toPlain_srKnowledgeSoundnessWithResources` and
+  `Choreo.toPlain_fiatShamir_knowledgeSoundnessWithResources`
+  (`ArkLib.Interactive.Choreo.MeasuredFiatShamir`). WHIR instantiates it
+  (`Whir.whir_srKnowledgeSoundnessWithResources`). FRI does not instantiate it yet.
 
 ## References
 
@@ -119,8 +123,8 @@ def guardedExtract (x : FinalStatement F k × (Fin (k + 1) → F → F)) : CPoly
 /-- **The guard does not change `finalRelation`.** If `q` has more than `d` coefficients, its
 degree is at least `d`, and `finalRelation` holds at every polynomial. -/
 theorem finalRelation_guardedExtract_iff (x : FinalStatement F k × (Fin (k + 1) → F → F)) :
-    finalRelation ω s d θ δ x (guardedExtract ω s hs d x) ↔
-      finalRelation ω s d θ δ x (extractPolynomial ω s hs d x.2 x.1.1 x.1.2) := by
+    (x, guardedExtract ω s hs d x) ∈ finalRelation ω s d θ δ ↔
+      (x, extractPolynomial ω s hs d x.2 x.1.1 x.1.2) ∈ finalRelation ω s d θ δ := by
   unfold guardedExtract
   split_ifs with h
   · rfl
@@ -156,9 +160,8 @@ theorem guardedExtractProgram_budget_le (WitOut : Type)
 theorem foldRound_knowledgeTerminalNat (i : Fin k) (x : (Fin i → F) × (Fin (i + 1) → F → F))
     (tr : OracleTranscript (foldProtocolSpec F)) (p : CPolynomial F)
     (_ : ∀ chk ∈ ((foldRound s i x.1).eval x.2 tr).1, chk.holds = true)
-    (hout : boundaryRelationNat ω s d θ δ (i + 1)
-      (((foldRound s i x.1).eval x.2 tr).2.1, ((foldRound s i x.1).eval x.2 tr).2.2) p) :
-    boundaryRelationNat ω s d θ δ i x p ∨ (foldBadEvents ω s d θ i x).Occurs tr := by
+    (hout : (((foldRound s i x.1).eval x.2 tr).2, p) ∈ boundaryRelationNat ω s d θ δ (i + 1)) :
+    (x, p) ∈ boundaryRelationNat ω s d θ δ i ∨ (foldBadEvents ω s d θ i x).Occurs tr := by
   rw [boundaryRelationNat_of_lt ω s d θ δ (i + 1) (by omega)] at hout
   rw [boundaryRelationNat_of_lt ω s d θ δ i (by omega)]
   exact foldRound_knowledgeTerminal ω s d θ δ i x tr p hout
@@ -167,21 +170,19 @@ theorem foldRound_knowledgeTerminalNat (i : Fin k) (x : (Fin i → F) × (Fin (i
 theorem finalFold_knowledgeTerminalNat (x : (Fin k → F) × (Fin (k + 1) → F → F))
     (tr : OracleTranscript (finalProtocolSpec F)) (p : CPolynomial F)
     (hchecks : ∀ chk ∈ ((finalFold s d x.1).eval x.2 tr).1, chk.holds = true)
-    (hout : finalRelation ω s d θ δ
-      (((finalFold s d x.1).eval x.2 tr).2.1, ((finalFold s d x.1).eval x.2 tr).2.2) p) :
-    boundaryRelationNat ω s d θ δ k x p ∨ (finalBadEvents ω s d θ x).Occurs tr := by
+    (hout : (((finalFold s d x.1).eval x.2 tr).2, p) ∈ finalRelation ω s d θ δ) :
+    (x, p) ∈ boundaryRelationNat ω s d θ δ k ∨ (finalBadEvents ω s d θ x).Occurs tr := by
   rw [boundaryRelationNat_of_lt ω s d θ δ k (by omega)]
   exact finalFold_knowledgeTerminal ω s d θ δ x tr p hchecks hout
 
 /-- The terminal condition of the query round with the guarded leaf `guardedExtract`. -/
 theorem queryRound_knowledgeTerminalGuarded {WitOut : Type}
-    (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
-      Prop) (x : FinalStatement F k × (Fin (k + 1) → F → F))
+    (relOut : Set (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle ×
+      WitOut)) (x : FinalStatement F k × (Fin (k + 1) → F → F))
     (tr : OracleTranscript (queryProtocolSpec n l)) (w : WitOut)
     (hchecks : ∀ chk ∈ ((queryRound ω s hs l x.1).eval x.2 tr).1, chk.holds = true)
-    (_ : relOut (((queryRound ω s hs l x.1).eval x.2 tr).2.1,
-      ((queryRound ω s hs l x.1).eval x.2 tr).2.2) w) :
-    finalRelation ω s d θ δ x (guardedExtract ω s hs d x) ∨
+    (_ : (((queryRound ω s hs l x.1).eval x.2 tr).2, w) ∈ relOut) :
+    (x, guardedExtract ω s hs d x) ∈ finalRelation ω s d θ δ ∨
       (queryKnowledgeBadEvents ω s hs d l θ δ x).Occurs tr :=
   (queryRound_knowledgeTerminal ω s hs d l θ δ x tr hchecks).imp_left
     (finalRelation_guardedExtract_iff ω s hs d θ δ x).mpr
@@ -190,39 +191,46 @@ theorem queryRound_knowledgeTerminalGuarded {WitOut : Type}
 `boundaryRelationNat (i + 1)`: the bad-event state function of `foldBadEvents`, whose leaf keeps
 the polynomial. -/
 def foldRoundKnowledgeStateFunction (i : Fin k) :
-    (oracleVerifier (foldRound s i)).KnowledgeStateFunction (W := fun _ _ => CPolynomial F)
-      (boundaryRelationNat ω s d θ δ i) (fun _ _ => boundaryRelationNat ω s d θ δ (i + 1)) :=
-  badEventsKnowledgeStateFunction (foldRound s i) (boundaryRelationNat ω s d θ δ i)
+    (oracleVerifier (foldRound s i)).KnowledgeStateFunction
+      (boundaryRelationNat ω s d θ δ i)
+      (boundaryRelationNat ω s d θ δ (i + 1)) :=
+  badEventsKnowledgeStateFunction (foldRound s i)
+    (boundaryRelationNat ω s d θ δ i)
     (boundaryRelationNat ω s d θ δ (i + 1)) (foldBadEvents ω s d θ i) (fun _ _ p => p)
     (foldRound_knowledgeTerminalNat ω s d θ δ i)
 
 /-- **The state function of the final fold**, from `boundaryRelationNat k` to `finalRelation`: the
 bad-event state function of `finalBadEvents`, whose leaf keeps the polynomial. -/
 def finalFoldKnowledgeStateFunction :
-    (oracleVerifier (finalFold s d)).KnowledgeStateFunction (W := fun _ _ => CPolynomial F)
-      (boundaryRelationNat ω s d θ δ k) (fun _ _ => finalRelation ω s d θ δ) :=
-  badEventsKnowledgeStateFunction (finalFold s d) (boundaryRelationNat ω s d θ δ k)
+    (oracleVerifier (finalFold s d)).KnowledgeStateFunction
+      (boundaryRelationNat ω s d θ δ k)
+      (finalRelation ω s d θ δ) :=
+  badEventsKnowledgeStateFunction (finalFold s d)
+    (boundaryRelationNat ω s d θ δ k)
     (finalRelation ω s d θ δ) (finalBadEvents ω s d θ) (fun _ _ p => p)
     (finalFold_knowledgeTerminalNat ω s d θ δ)
 
 /-- **The state function of the query round**, from `finalRelation` to any output relation: the
 bad-event state function of `queryKnowledgeBadEvents`, whose leaf is `guardedExtract`. -/
 def queryRoundKnowledgeStateFunction {WitOut : Type}
-    (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
-      Prop) :
-    (oracleVerifier (queryRound ω s hs l)).KnowledgeStateFunction (W := fun _ _ => WitOut)
-      (finalRelation ω s d θ δ) (fun _ _ => relOut) :=
-  badEventsKnowledgeStateFunction (queryRound ω s hs l) (finalRelation ω s d θ δ) relOut
+    (relOut : Set (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle ×
+      WitOut)) :
+    (oracleVerifier (queryRound ω s hs l)).KnowledgeStateFunction
+      (finalRelation ω s d θ δ)
+      relOut :=
+  badEventsKnowledgeStateFunction (queryRound ω s hs l)
+    (finalRelation ω s d θ δ)
+    relOut
     (queryKnowledgeBadEvents ω s hs d l θ δ) (fun x _ _ => guardedExtract ω s hs d x)
     (queryRound_knowledgeTerminalGuarded ω s hs d l θ δ relOut)
 
 /-- **The state function of the final fold and the query round**, composed with
 `bindKnowledgeStateFunction`. -/
 def finalQueryKnowledgeStateFunction {WitOut : Type}
-    (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
-      Prop) :
+    (relOut : Set (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle ×
+      WitOut)) :
     (oracleVerifier fun x => (finalFold s d x).bind (queryRound ω s hs l)).KnowledgeStateFunction
-      (W := fun _ _ => WitOut) (boundaryRelationNat ω s d θ δ k) (fun _ _ => relOut) :=
+      (boundaryRelationNat ω s d θ δ k) relOut :=
   bindKnowledgeStateFunction _ _ (finalFoldKnowledgeStateFunction ω s d θ δ)
     (queryRoundKnowledgeStateFunction ω s hs d l θ δ relOut)
 
@@ -231,16 +239,19 @@ def finalQueryKnowledgeStateFunction {WitOut : Type}
 fold and the query round. Its extraction carries the witness back unchanged from the leaf of the
 query round, which is `guardedExtract`. -/
 def friKnowledgeStateFunction {WitOut : Type}
-    (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
-      Prop) :
-    (oracleVerifier (fri ω s hs d l)).KnowledgeStateFunction (W := fun _ _ => WitOut)
-      (proximityRelation ω s d δ) (fun _ _ => relOut) :=
+    (relOut : Set (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle ×
+      WitOut)) :
+    (oracleVerifier (fri ω s hs d l)).KnowledgeStateFunction
+      (proximityRelation ω s d δ)
+      relOut :=
   KnowledgeStateFunction.weakenInput
     (repeatUpKnowledgeStateFunction (T := fun i => Fin i → F)
       (B := fun i => (historySlot F i).bundle) (W := fun _ => CPolynomial F)
-      (p := fun _ => foldProtocolSpec F) (Wit := fun _ => CPolynomial F) (relOut := relOut) k
+      (p := fun _ => foldProtocolSpec F) (Wit := fun _ => CPolynomial F)
+      (outputRelation := relOut) k
       (fun i x => foldRound s i x) (fun x => (finalFold s d x).bind (queryRound ω s hs l))
-      (boundaryRelationNat ω s d θ δ) (fun i => foldRoundKnowledgeStateFunction ω s d θ δ i)
+      (boundaryRelationNat ω s d θ δ)
+      (fun i => foldRoundKnowledgeStateFunction ω s d θ δ i)
       (finalQueryKnowledgeStateFunction ω s hs d l θ δ relOut))
     fun x p h => by
       rw [boundaryRelationNat_of_lt ω s d θ δ 0 (by omega)] at h
@@ -256,8 +267,8 @@ variable [SampleableType F]
 /-- **The state function of `fri` is locally bounded** with the uniform sampler of its protocol and
 the errors `friRbrError` of `fri_rbrKnowledgeSoundness`. -/
 theorem locallyBounded_friKnowledgeStateFunction {WitOut : Type}
-    (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
-      Prop) :
+    (relOut : Set (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle ×
+      WitOut)) :
     KnowledgeStateFunction.LocallyBounded
       (friKnowledgeStateFunction ω s hs d l θ δ relOut) ⟨uniformDraw (friProtocolSpec F n k l)⟩
       (friRbrError ω s d l θ δ) := by
@@ -288,12 +299,14 @@ theorem locallyBounded_friKnowledgeStateFunction {WitOut : Type}
       (finalQueryError ω s d l θ δ) := by
     rw [uniformDraw_append]
     exact locallyBounded_bindKnowledgeStateFunction _ _ hfinal hquery
-  exact fun stmt => KnowledgeStateFunction.BoundedAtPrefixDraw.weakenInput
+  exact fun stmt => KnowledgeStateFunction.BoundedAt.weakenInput
     (locallyBounded_repeatUpKnowledgeStateFunction_uniform (T := fun i => Fin i → F)
       (B := fun i => (historySlot F i).bundle) (W := fun _ => CPolynomial F)
-      (p := fun _ => foldProtocolSpec F) (Wit := fun _ => CPolynomial F) (relOut := relOut) k
+      (p := fun _ => foldProtocolSpec F) (Wit := fun _ => CPolynomial F)
+      (outputRelation := relOut) k
       (fun i x => foldRound s i x) (fun x => (finalFold s d x).bind (queryRound ω s hs l))
-      (boundaryRelationNat ω s d θ δ) (Fbody := foldRoundKnowledgeStateFunction ω s d θ δ)
+      (boundaryRelationNat ω s d θ δ)
+      (Fbody := foldRoundKnowledgeStateFunction ω s d θ δ)
       (Ftail := finalQueryKnowledgeStateFunction ω s hs d l θ δ relOut)
       (fun i _ => foldingError (ω := ω) s d θ i.castSucc) hfold htail stmt)
 
@@ -318,8 +331,8 @@ def finalFoldMeasuredStages :
 /-- **The stage programs of the query round.** The root map and the step maps are free, and the
 leaf is `guardedExtractProgram`. -/
 def queryRoundMeasuredStages {WitOut : Type}
-    (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
-      Prop) :
+    (relOut : Set (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle ×
+      WitOut)) :
     MeasuredStages (queryRoundKnowledgeStateFunction ω s hs d l θ δ relOut) ArithmeticCost :=
   badEventsMeasuredStages (queryRound ω s hs l) _ relOut (queryKnowledgeBadEvents ω s hs d l θ δ)
     (fun x _ _ => guardedExtract ω s hs d x)
@@ -343,8 +356,8 @@ theorem budgetAtMost_finalFoldMeasuredStages :
 /-- The stages of the query round have zero root and step budgets, and the leaf budget
 `extractCostBound n s d d`. -/
 theorem budgetAtMost_queryRoundMeasuredStages {WitOut : Type}
-    (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
-      Prop) :
+    (relOut : Set (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle ×
+      WitOut)) :
     (queryRoundMeasuredStages ω s hs d l θ δ relOut).BudgetAtMost 0 0 (extractCostBound n s d d) :=
   budgetAtMost_badEventsMeasuredStages (queryRound ω s hs l) _ relOut
     (queryKnowledgeBadEvents ω s hs d l θ δ) (fun x _ _ => guardedExtract ω s hs d x)
@@ -355,8 +368,8 @@ theorem budgetAtMost_queryRoundMeasuredStages {WitOut : Type}
 /-- **The stage programs of the final fold and the query round**, composed with
 `bindMeasuredStages` at the free seam. -/
 def finalQueryMeasuredStages {WitOut : Type}
-    (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
-      Prop) :
+    (relOut : Set (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle ×
+      WitOut)) :
     MeasuredStages (finalQueryKnowledgeStateFunction ω s hs d l θ δ relOut) ArithmeticCost :=
   bindMeasuredStages (finalFold s d) (queryRound ω s hs l)
     (F₁ := finalFoldKnowledgeStateFunction ω s d θ δ)
@@ -369,8 +382,8 @@ def finalQueryMeasuredStages {WitOut : Type}
 /-- The composed stages of the final fold and the query round have zero root and step budgets,
 and the leaf budget `extractCostBound n s d d`. -/
 theorem budgetAtMost_finalQueryMeasuredStages {WitOut : Type}
-    (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
-      Prop) :
+    (relOut : Set (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle ×
+      WitOut)) :
     (finalQueryMeasuredStages ω s hs d l θ δ relOut).BudgetAtMost 0 0
       (extractCostBound n s d d) :=
   budgetAtMost_bindMeasuredStages_zero (finalFold s d) (queryRound ω s hs l)
@@ -383,46 +396,53 @@ theorem budgetAtMost_finalQueryMeasuredStages {WitOut : Type}
 the final fold and query round, composed with `repeatUpMeasuredStages`. Only the leaf of the query
 round is charged. -/
 def friMeasuredStages {WitOut : Type}
-    (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
-      Prop) :
+    (relOut : Set (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle ×
+      WitOut)) :
     MeasuredStages (friKnowledgeStateFunction ω s hs d l θ δ relOut) ArithmeticCost :=
   MeasuredStages.weakenInput
     (repeatUpMeasuredStages (T := fun i => Fin i → F) (B := fun i => (historySlot F i).bundle)
       (W := fun _ => CPolynomial F) (p := fun _ => foldProtocolSpec F)
-      (Wit := fun _ => CPolynomial F) (relOut := relOut) k (fun i x => foldRound s i x)
-      (fun x => (finalFold s d x).bind (queryRound ω s hs l)) (boundaryRelationNat ω s d θ δ)
+      (Wit := fun _ => CPolynomial F) (outputRelation := relOut) k (fun i x => foldRound s i x)
+      (fun x => (finalFold s d x).bind (queryRound ω s hs l))
+      (boundaryRelationNat ω s d θ δ)
       (fun i => foldRoundMeasuredStages ω s d θ δ i)
       (finalQueryMeasuredStages ω s hs d l θ δ relOut)
       (budgetAtMost_foldRoundMeasuredStages ω s d θ δ)
       (budgetAtMost_finalQueryMeasuredStages ω s hs d l θ δ relOut)) _
 
+/-- The output language for a fixed witness `w`. The preimage keeps the whole verifier output
+and pairs it with `w` to test membership in `relOut`. -/
+def outputLanguageForWitness {Out WitOut : Type} (relOut : Set (Out × WitOut)) (w : WitOut) :
+    Set Out :=
+  (fun out => (out, w)) ⁻¹' relOut
+
 /-- **The measured knowledge state function of `fri`**: `friKnowledgeStateFunction` with the stage
 programs `friMeasuredStages`, as a `MeasuredKnowledgeStateFunction` over the kinds of arithmetic
 instruction. -/
 def friMeasuredKnowledgeStateFunction {WitOut : Type}
-    (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
-      Prop) :
+    (relOut : Set (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle ×
+      WitOut)) :
     MeasuredKnowledgeStateFunction ArithmeticCostKind oracleRoles (friProtocolSpec F n k l)
       ((Fin 0 → F) × (historySlot F 0).bundle.Data) (fun _ _ => WitOut) (fun _ => CPolynomial F)
-      (proximityRelation ω s d δ)
+      (fun x p => (x, p) ∈ proximityRelation ω s d δ)
       (fun stmt tr w => (oracleVerifier (fri ω s hs d l)).validAcceptance stmt tr
-        {out | relOut out w}) where
+        (outputLanguageForWitness relOut w)) where
   toKnowledgeStateFunction := friKnowledgeStateFunction ω s hs d l θ δ relOut
   stages := friMeasuredStages ω s hs d l θ δ relOut
 
 /-- **The stage bounds of FRI**: zero root and step budgets, and the leaf budget
 `extractCostBound n s d d`. -/
 theorem budgetAtMost_friMeasuredStages {WitOut : Type}
-    (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
-      Prop) :
+    (relOut : Set (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle ×
+      WitOut)) :
     (friMeasuredStages ω s hs d l θ δ relOut).BudgetAtMost 0 0 (extractCostBound n s d d) :=
   MeasuredStages.BudgetAtMost.weakenInput (budgetAtMost_repeatUpMeasuredStages k _ _ _ _ _ _ _)
 
 /-- **The composed program computes the extraction** of `friKnowledgeStateFunction` along the
 transcript. -/
 theorem run_friMeasuredStages {WitOut : Type}
-    (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
-      Prop) (stmt : (Fin 0 → F) × (historySlot F 0).bundle.Data)
+    (relOut : Set (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle ×
+      WitOut)) (stmt : (Fin 0 → F) × (historySlot F 0).bundle.Data)
     (tr : OracleTranscript (friProtocolSpec F n k l)) (w : WitOut) :
     ((friMeasuredStages ω s hs d l θ δ relOut).programAlong stmt tr).program.run w =
       (friKnowledgeStateFunction ω s hs d l θ δ relOut).extractAlong stmt tr w :=
@@ -431,8 +451,8 @@ theorem run_friMeasuredStages {WitOut : Type}
 /-- **The budget of FRI extraction.** Along every transcript, the composed extraction program
 costs at most `extractCostBound n s d d`, for each kind of instruction. -/
 theorem programAlong_budget_friMeasuredStages_le {WitOut : Type}
-    (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
-      Prop) (stmt : (Fin 0 → F) × (historySlot F 0).bundle.Data)
+    (relOut : Set (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle ×
+      WitOut)) (stmt : (Fin 0 → F) × (historySlot F 0).bundle.Data)
     (tr : OracleTranscript (friProtocolSpec F n k l)) :
     ((friMeasuredStages ω s hs d l θ δ relOut).programAlong stmt tr).budget ≤
       extractCostBound n s d d := by
@@ -445,8 +465,8 @@ theorem programAlong_budget_friMeasuredStages_le {WitOut : Type}
 multiplications, inversions and equality tests, where `D = 2 ^ (∑ j, s j) * d`
 (`extractCostBound_le` with `e = d`). -/
 theorem programAlong_budget_friMeasuredStages_le_closedForm {WitOut : Type}
-    (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
-      Prop) (stmt : (Fin 0 → F) × (historySlot F 0).bundle.Data)
+    (relOut : Set (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle ×
+      WitOut)) (stmt : (Fin 0 → F) × (historySlot F 0).bundle.Data)
     (tr : OracleTranscript (friProtocolSpec F n k l)) (M : ℕ) (hM : ∀ j, 2 ^ (s j : ℕ) ≤ M)
     {kind : ArithmeticCostKind} (hkind : kind ∈ [.add, .sub, .mul, .inv, .eq]) :
     ((friMeasuredStages ω s hs d l θ δ relOut).programAlong stmt tr).budget kind ≤

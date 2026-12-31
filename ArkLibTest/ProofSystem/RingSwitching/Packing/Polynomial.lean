@@ -43,7 +43,7 @@ def affine {R : Type} [CommRing R] (a b : R) : R⦃≤ 1⦄[X Fin 1] :=
 /-- Coefficients of an affine multilinear. -/
 theorem affine_coeff {R : Type} [CommRing R] (a b : R) (d : Fin 1 →₀ ℕ) :
     (affine a b).val.coeff d =
-      (if (0 : Fin 1 →₀ ℕ) = d then a else 0) + if Finsupp.single 0 1 = d then b else 0 := by
+      (if d = 0 then a else 0) + if d = Finsupp.single 0 1 then b else 0 := by
   simp [affine, coeff_monomial]
 
 /-- Evaluation of an affine multilinear. -/
@@ -72,14 +72,14 @@ theorem packedMLE_coeff_linear :
     (productData.packedMLE components).val.coeff (Finsupp.single 0 1) = ![3, 2] := by
   rw [productData.packedMLE_val, coeff_sum]
   funext j
-  fin_cases j <;> simp [components, coeff_map, affine_coeff, zero_ne_single, Pi.single_apply]
+  fin_cases j <;> simp [components, coeff_map, affine_coeff, Pi.single_apply]
 
 /-- The constant coefficient of the packed polynomial collects the component intercepts. -/
 theorem packedMLE_coeff_const :
     (productData.packedMLE components).val.coeff 0 = ![1, 4] := by
   rw [productData.packedMLE_val, coeff_sum]
   funext j
-  fin_cases j <;> simp [components, coeff_map, affine_coeff, zero_ne_single.symm, Pi.single_apply]
+  fin_cases j <;> simp [components, coeff_map, affine_coeff, zero_ne_single, Pi.single_apply]
 
 /-- At the zero-divisor point `(2, 3)` both slopes are annihilated: `3 * 2 = 2 * 3 = 0`. -/
 theorem packedMLE_eval_zeroDivisor :
@@ -99,7 +99,7 @@ theorem packedMLE_eval_one :
 theorem unpack_coeff_linear :
     (productData.unpack packed 1).val.coeff (Finsupp.single 0 1) = 2 := by
   rw [productData.unpack_coeff]
-  simp [packed, affine_coeff, zero_ne_single]
+  simp [packed, affine_coeff]
 
 /-- Packing the two components gives the hand-packed polynomial, coefficient by coefficient. -/
 theorem packedMLE_components : productData.packedMLE components = packed := by

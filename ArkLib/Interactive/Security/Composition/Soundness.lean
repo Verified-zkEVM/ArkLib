@@ -1144,7 +1144,7 @@ private theorem reassocRight_suffixQueries {protocol₁ : ProtocolSpec} {protoco
 
 /-! ### Composition in the public soundness predicate
 
-The corollaries below state composition soundness with `Verifier.nonAdaptiveSoundness`. The prefix
+The composition corollaries use `Verifier.nonAdaptiveSoundnessUsing`. The prefix
 premise is the prefix verifier's soundness into the middle language, under the prefix restriction of
 the challenge draws. The suffix premise is each suffix verifier's soundness from every ambient
 state. The reordering premise ranges over statements outside the input language
@@ -1177,16 +1177,17 @@ theorem Verifier.append_nonAdaptiveSoundness_of_nonAdaptiveSoundness {protocol�
               (simulateQ QueryImpl.reassocRight (Verifier.boundaryDecidedRun
                 (V₁.liftWorld (ambient := unifSpec + ambient) inferInstance)
                 (fun path => (V₂ path).liftWorld inferInstance) stmt prover)))
-    (hprefix : V₁.nonAdaptiveSoundness
-      (world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩))
+    (hprefix : V₁.nonAdaptiveSoundnessUsing world
+      ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩
       inputLanguage middleLanguage ε₁)
-    (hsuffix : ∀ path state, (V₂ path).nonAdaptiveSoundness
-      (({ world with init := pure state }).prod
-        (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩)) middleLanguage
-          outputLanguage ε₂) :
-    (V₁.append V₂).nonAdaptiveSoundness (world.prod (.ofStateless challenges)) inputLanguage
+    (hsuffix : ∀ path state, (V₂ path).nonAdaptiveSoundnessUsing
+      { world with init := pure state }
+      ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩
+      middleLanguage outputLanguage ε₂) :
+    (V₁.append V₂).nonAdaptiveSoundnessUsing world challenges inputLanguage
       outputLanguage (ε₁ + ε₂) := by
-  rw [Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessUsing] at hprefix ⊢
+  rw [Verifier.nonAdaptiveSoundnessUsing,
+    Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessWithRun] at hprefix ⊢
   intro ProverOut stmt hfalse prover
   have horder := (hreorder stmt hfalse ProverOut prover).prEvent_eq
     (fun v => ∃ u, v = some u ∧ u ∈ outputLanguage)
@@ -1219,11 +1220,12 @@ theorem Verifier.append_nonAdaptiveSoundness_of_nonAdaptiveSoundness {protocol�
     | some t =>
       rw [Verifier.onAccept_run_some]
       have h := hsuffix tr₁.path state.1
-      rw [Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessUsing] at h
+      rw [Verifier.nonAdaptiveSoundnessUsing,
+        Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessWithRun] at h
       exact h _ t (fun hl => hnot ⟨t, rfl, hl⟩) next
 
 /-- With a prefix decision that makes no ambient query, composition soundness for
-`Verifier.nonAdaptiveSoundness` holds at `ε₁ + ε₂` without a reordering premise. -/
+`Verifier.nonAdaptiveSoundnessUsing` holds at `ε₁ + ε₂` without a reordering premise. -/
 theorem Verifier.append_nonAdaptiveSoundness_of_nonAdaptiveSoundness_of_pure
     {protocol₁ : ProtocolSpec}
     {protocol₂ : Path protocol₁ → ProtocolSpec} {StmtIn : Type} {StmtOut U : Type}
@@ -1234,14 +1236,14 @@ theorem Verifier.append_nonAdaptiveSoundness_of_nonAdaptiveSoundness_of_pure
     (inputLanguage : Set StmtIn) (middleLanguage : Set StmtOut)
       (outputLanguage : Set U) (ε₁ ε₂ : ℝ≥0∞)
     (hpure : ∀ stmt tr, ∃ r, (V₁.verify stmt tr).run = pure r)
-    (hprefix : V₁.nonAdaptiveSoundness
-      (world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩))
+    (hprefix : V₁.nonAdaptiveSoundnessUsing world
+      ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩
       inputLanguage middleLanguage ε₁)
-    (hsuffix : ∀ path state, (V₂ path).nonAdaptiveSoundness
-      (({ world with init := pure state }).prod
-        (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩)) middleLanguage
-          outputLanguage ε₂) :
-    (V₁.append V₂).nonAdaptiveSoundness (world.prod (.ofStateless challenges)) inputLanguage
+    (hsuffix : ∀ path state, (V₂ path).nonAdaptiveSoundnessUsing
+      { world with init := pure state }
+      ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩
+      middleLanguage outputLanguage ε₂) :
+    (V₁.append V₂).nonAdaptiveSoundnessUsing world challenges inputLanguage
       outputLanguage (ε₁ + ε₂) :=
   Verifier.append_nonAdaptiveSoundness_of_nonAdaptiveSoundness V₁ V₂ world challenges inputLanguage
     middleLanguage outputLanguage
@@ -1259,8 +1261,8 @@ theorem Verifier.append_nonAdaptiveSoundness_of_nonAdaptiveSoundness_of_pure
     hprefix hsuffix
 
 /-- Under a stateless ambient implementation, composition soundness for
-`Verifier.nonAdaptiveSoundness` holds at `ε₁ + ε₂` for any prefix verifier, without a reordering
-premise. -/
+`Verifier.nonAdaptiveSoundnessUsing` holds at `ε₁ + ε₂` for any prefix verifier without
+a reordering premise. -/
 theorem Verifier.append_nonAdaptiveSoundness_of_nonAdaptiveSoundness_of_stateless
     {protocol₁ : ProtocolSpec}
     {protocol₂ : Path protocol₁ → ProtocolSpec} {StmtIn : Type} {StmtOut U : Type}
@@ -1270,15 +1272,16 @@ theorem Verifier.append_nonAdaptiveSoundness_of_nonAdaptiveSoundness_of_stateles
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
     (inputLanguage : Set StmtIn) (middleLanguage : Set StmtOut)
       (outputLanguage : Set U) (ε₁ ε₂ : ℝ≥0∞)
-    (hprefix : V₁.nonAdaptiveSoundness ((StatefulOracle.mk σ init (g.liftTarget _)).prod
-      (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩)) inputLanguage
+    (hprefix : V₁.nonAdaptiveSoundnessUsing
+      (StatefulOracle.mk σ init (g.liftTarget _))
+      ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩ inputLanguage
         middleLanguage ε₁)
-    (hsuffix : ∀ path state, (V₂ path).nonAdaptiveSoundness
-      ((StatefulOracle.mk σ (pure state) (g.liftTarget _)).prod
-        (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))
-        middleLanguage
-        outputLanguage ε₂) : (V₁.append V₂).nonAdaptiveSoundness
-      ((StatefulOracle.mk σ init (g.liftTarget _)).prod (.ofStateless challenges)) inputLanguage
+    (hsuffix : ∀ path state, (V₂ path).nonAdaptiveSoundnessUsing
+      (StatefulOracle.mk σ (pure state) (g.liftTarget _))
+      ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩
+      middleLanguage outputLanguage ε₂) :
+    (V₁.append V₂).nonAdaptiveSoundnessUsing
+      (StatefulOracle.mk σ init (g.liftTarget _)) challenges inputLanguage
       outputLanguage (ε₁ + ε₂) :=
   Verifier.append_nonAdaptiveSoundness_of_nonAdaptiveSoundness V₁ V₂
     ⟨σ, init, g.liftTarget (StateT σ ProbComp)⟩
