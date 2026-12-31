@@ -874,6 +874,7 @@ public import ArkLib.Interactive.BCS.Coupling
 public import ArkLib.Interactive.BCS.Execution
 public import ArkLib.Interactive.BCS.Game
 public import ArkLib.Interactive.BCS.Interleaving
+public import ArkLib.Interactive.BCS.KnowledgeSoundness
 public import ArkLib.Interactive.BCS.OpeningCorrectness
 public import ArkLib.Interactive.BCS.OpeningGame
 public import ArkLib.Interactive.BCS.Reduction
@@ -1742,6 +1743,7 @@ public import ArkLib.ToMathlib.RingTheory.Polynomial.GenericZeroPattern
 public import ArkLib.ToMathlib.RingTheory.PowerSeries.SimpleRoot
 public import ArkLib.ToMathlib.RingTheory.Radical.Representative
 public import ArkLib.ToMathlib.Set.Finite
+public import ArkLib.ToVCVio.ExperimentPrivate
 public import ArkLib.ToVCVio.PairingDLog
 public import ArkLib.ToVCVio.QueryBound
 public import ArkLib.ToVCVio.RandomOracleLowerBound
