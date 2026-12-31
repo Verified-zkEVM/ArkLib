@@ -12,9 +12,23 @@ them. Design record [D14](../interaction-rebuild/D14-sumcheck-summands.md) descr
 oracles, the loop `Sumcheck.Summand.sumcheck` runs `k` rounds, and
 `sumcheck_completeness`, `sumcheck_rbrSoundness` and `sumcheck_nonAdaptiveSoundness` give its security.
 
-The native Sum-check uses `Impl/IndexedProjection` and `Impl/Representation`. Binary Basefold
-and ring switching use `Structured`, `Structured/RoundLemmas`, `Structured/SingleRound` and
-`Domain`. The blueprint cites the native round and loop.
+These modules under `ArkLib/ProofSystem/Sumcheck/` stay, because the legacy Binius and
+ring-switching developments or the Sum-check import them, because the blueprint cites
+them (`Spec/General`, which no module except the generated umbrella `ArkLib.lean` imports, and
+`Spec/SingleRound`), or because they prove
+facts about the legacy specification: `Domain`, `Impl/IndexedProjection`, `Impl/Representation`,
+`Spec/General`, `Spec/RoundPolynomial`, `Spec/SingleRound`, `Structured`, `Structured/RoundLemmas`
+and `Structured/SingleRound`. `Impl/OracleProver`, `Impl/Projection` and
+`Spec/PolynomialInterface` stayed at first. The deletion of the legacy Spartan, their only client,
+removed them. The tests `CompositionCertificates`, `LegacyVerifier`,
+`PolynomialOwners`, `Relative` and `Spec/RoundPolynomial` stay, and `Runtime` is new.
+`LegacyVerifier` now builds the legacy two-message transcript locally, since its former source
+`LegacyEquivalence` is removed.
+
+Later, #1900 deleted the legacy specification (`Spec/General`, `Spec/RoundPolynomial`,
+`Spec/SingleRound`) and the tests `CompositionCertificates`, `LegacyVerifier` and
+`Spec/RoundPolynomial`. The two sum facts of `LegacyVerifier` (rows #1 and #2 below) moved to
+`ArkLibTest/ProofSystem/Sumcheck/Round.lean` as `input_sum_fails` and `message_sum_passes`.
 
 Two clients of the removed modules moved to the Sum-check:
 
@@ -102,12 +116,12 @@ relation.
 | `Knowledge` | Straight-line knowledge soundness, transferred, with the same error. |
 | `RoundByRound` | Round-by-round soundness and knowledge soundness, transferred, with error `deg / \|R\|` at every challenge. |
 | `Computable` | The executable instance at CompPoly messages and inputs: protocol, verifier, verdict reader and honest prover. The run correspondence `run_eq_interpret`, perfect completeness and soundness, transported. |
-| `Types` | Interaction layer round statements, polynomial oracle data and prefix/suffix coordinates. |
+| `Types` | Interaction layer round statements, polynomial oracle data and prefix/suffix coordinates. `roundSuffix` is the interaction layer's only suffix definition; `roundSuffix_eq_spec` shows it is the frozen `Spec.SingleRound.roundSuffix`. |
 | `SingleRound`, `MessageTree`, `Tree` | The oracle-message/challenge round, the fixed full-run tree at any message carrier with its uniform challenge sampler, and transcript prepending. `Tree.challengeSampleable` is the sampler at polynomial evaluation. Transcript access uses the `InterpretedPath` helpers. `Tree` owns the decision lift `decisionLift` and its answer law `simulateQ_answer_decisionLift`, which both verifiers use. |
 | `IndexedDomain` | Indexed remaining sums, honest projected polynomials, the successor identity and final evaluation relation. |
 | `Indexed` | The interaction-layer indexed verifier, whose verdict and decision are the interval fold ending at the last round, its actual-run equation, the state function and interaction-layer local-to-global soundness proof. |
 | `Soundness` | `indexedVerifier` full-run, arbitrary-list and injective corollaries; actual-run committed and randomized bounds in probability and measure form. |
-| `DomainEquivalence` | Agreement of the honest projected polynomials and sum relations with the injective-domain representation, full-run verdict and oracle-program equations, and honest interval output correspondence. |
+| `DomainEquivalence` | Agreement of the honest projected polynomials and sum relations with the injective legacy `Spec` representation, full-run verdict and oracle-program equations, and honest interval output correspondence. |
 | `Protocol`, `Fold` | Prover folds over any message carrier, and passive final checks that abbreviate the interpreted checks at polynomial evaluation and use their actual-run and bundle-answer equations. |
 | `Interval`, `IntervalExecution` | Arbitrary endpoints, public midpoint transport, and one-round and empty-run equations. |
 | `IntervalCompleteness`, `IntervalAdaptive` | Support, perfect and measure completeness for every bounded interval and adaptive statement-dependent challenges. |
@@ -122,7 +136,7 @@ relation.
 | `Knowledge`, `RoundByRound` | Compatibility knowledge and round-by-round transfers. |
 
 The interaction-layer import graph is `Soundness → Indexed → Interval → Fold → Interpreted`, and
-`Interval` also imports `IndexedDomain`. It does not import the compatibility execution
+`Interval` also imports `IndexedDomain`. It does not import `Sumcheck.Spec`, the compatibility execution
 or a legacy security transfer. `IntervalSoundness` imports `Indexed`, so the full-run and interval
 verifiers share one interpreted fold. `DomainEquivalence` and `LegacyEquivalence` check agreement
 separately. The compatibility `verifier` keeps its old name; the interaction-layer verifier is
@@ -187,7 +201,7 @@ and its common proofs. `Impl/Projection` specializes it to an injective domain, 
 `Computable.projectedMessage_toMessage` and `Computable.interpret_intervalHonestProver` identify the
 computed honest messages with the interaction-layer interval fold. `Computable.execute_soundness`
 transfers the interaction-layer suffix bound to every computational-message prover, including
-private coins and arbitrary private continuations.
+private coins and arbitrary private continuations. These modules do not import the legacy `Spec`.
 
 The interval proofs retain the parent's full-run statements. `IntervalTest.nonzero_run`,
 `nonzero_rejects`, `zero_count` and `zero_run` instantiate boundary execution at `Nat` with a
@@ -228,8 +242,9 @@ challenge draws, and a comparison of open query traces would need a program law.
 
 The equivalence runs through three correspondences:
 
-- **Tree and transcripts.** `protocol_eq` identifies the two protocol trees, and
-  `oracleDecode_eq_decodeTranscript` identifies the transcript decodings.
+- **Tree and transcripts.** `protocol_eq` identifies `protocol R deg n` with the oracle tree of
+  `Spec.pSpec R deg n`, and `oracleDecode_eq_decodeTranscript` identifies the two transcript
+  decodings.
 - **Decision.** `verify_eq_legacy`: on every completed run, the decision of the compatibility
   `verifier` and that of the embedded legacy verifier `legacyVerifier` are the same `OracleComp` program,
   before any query is answered, so they make the same queries in the same order.
@@ -318,7 +333,8 @@ the individual degree bound. `toOracleStatement` reads an input as the mathemati
   honest run, before any oracle distribution is chosen. `Computable.perfectCompleteness` follows
   for every challenge-only `StatefulOracle` (and every `ProbComp` challenge handler indexed by
   challenge node). `Computable.soundness` holds for uniform challenges, with
-  the error of `indexedVerifier_soundness_nsmul`. The proofs transport the mathematical core
+  the error of `indexedVerifier_soundness_nsmul`. The relations and languages are those of
+  `Spec.relationRound` on the interpreted input; the proofs transport the mathematical core
   results through `run_eq_interpret`.
 
 ### Runtime checks
@@ -370,7 +386,7 @@ two-coordinate indexed sum. Axiom checks permit only `propext`, `Classical.choic
 | `Soundness` | Soundness against any one-round prover; a soundness bound over `ZMod 17`; exact probabilities over `ZMod 5`; the adaptive message's endpoint and hit facts; the exclusion of `X ^ 2` from the degree-one carrier. |
 | `RoundByRound` | Clients of the round-by-round, knowledge and completeness transfers. |
 | `Rounds` | Two- and three-round runs: challenge draws in round order, the accepted claim, a wrong target that still runs every round and rejects. Two honest rounds on the bilinear input `1 + 2 X₀ + 3 X₁ + 4 X₀ X₁` with the challenges `3` and then `5`: exactly two challenge queries, in round order, and the accepted claim `⟨14, ![3, 5]⟩` with the input polynomial as output oracle. The honest messages on that input, `5 + 8 X` and `1 + 2 c + 3 X + 4 c X`, their sums, and the first-round relation transport. |
-| `Computable` | The tests covered CompPoly projection, honest runs, challenge transport, support completeness, and soundness over `ZMod 5`. They checked the suffix bound `1/17` over `ZMod 17` for a false starting claim with challenge-dependent private output. They also checked computability and axiom dependencies. |
+| `Computable` | The honest message is the CompPoly projection; the interpreted honest prover; the run correspondence; the challenge transport round trip and uniformity; support completeness without an oracle distribution, and completeness and soundness over `ZMod 5`; the suffix soundness bound `1/17` over `ZMod 17` from a proved false starting claim, with a private output that depends on the challenge; the equality of `Spec.polynomialFamily` and `Sumcheck.polynomialFamily` by `rfl`; computability of the executable definitions and axiom guards. |
 | `Effects` | A prover with private effects (events) before each message and after the last challenge: the run executes them in protocol order, and a recording handler observes the order. An accepted claim that is not in the final relation. A claim whose first check fails still runs both rounds and rejects, and the decision log holds only the first round's check queries (`verify_log_badFirst` for every completed run whose first message fails its check, at every round count; `runWithLog_wrong` for the logged execution of `sampledAdaptive`). The round message's oracle interface. |
 
 ## Historical full-run limitations
@@ -381,8 +397,10 @@ below retain the parent’s exact statuses.
 
 Previously, the verifier covered rounds `0` to `n`. There is no verifier for an interval of rounds that starts
 at round `i` (departure 18). The following are not ported and are deferred to the remaining
-Sumcheck ports of part D, commit 7. The proposed round would export the projected polynomial
-through an `OracleMap` with a proof that its queries return the projected values.
+Sumcheck ports of part D, commit 7. Open question OQ16 of the part-D decisions settles their
+design: the projection `OracleMap` is the round's output map in `Sumcheck/SingleRound.lean`,
+with `projectedRoundPolynomial` as its data map, `simulateProjectedRoundPolynomial` as its query
+implementation, and the law from `simulateProjectedRoundPolynomial_eq`.
 
 - The projection of the input polynomial to the round polynomial as an `OracleMap`, with its
   answer law.
@@ -394,7 +412,8 @@ through an `OracleMap` with a proof that its queries return the projected values
 - A two-round composition through an exported oracle, with a first-round verifier that exports a
   transformed oracle: acceptance, rejection in either part, and the output-relation implication,
   for an arbitrary hidden component.
-- The evaluation form of the final relation, which the tests prove as `relationLast_iff_eval`.
+- `relationRound_last_iff`, the evaluation form of the final relation, next to `relationRound` in
+  `ArkLib/ProofSystem/Sumcheck/Spec/`. The tests prove it as `relationLast_iff_eval`.
 
 The former migration list deferred the generic implication to part D, commit 6. The parent now
 exports it; see the generic soundness disposition below. The Sumcheck soundness theorems do not need
@@ -608,11 +627,24 @@ outputs under interpretation. This generic interface does not make Mathlib polyn
 computable. Executable coefficient representations remain in `Sumcheck.Impl`. The interaction-layer
 security proofs do not use a legacy fold-to-sequential bridge.
 
-### Output simulation
+### B and the kept legacy regressions
 
 | Rows | Disposition |
 |---|---|
 | Virtual V1 (legacy output simulation as an oracle map) | Already covered on this base: `OracleMap.ofLegacySimulation` and `Legacy.simulateQ_ofLegacySimulation_impl`, instantiated at `ToyProblem.SimplifiedIOR.outputSimulation` in `ArkLibTest/Interactive/Legacy/OracleReduction.lean`. No duplicate lemma or fixture is added. |
+| LegacyVerifier #1, #2 | Keep the legacy tests `input_relation_false`, `message_sum_passes`. |
+| LegacyVerifier #3, #4 (bridge versions through `verifyWith_legacyVerifier`) | `LegacyVerifierBridgeTest.answered_pair` and `sent_target` check both core and embedded decisions; the next target is the message's evaluation one. |
+| LegacyVerifier #5 (bridge version) | `LegacyVerifierBridgeTest.run_false_relation` checks the false output relation on each run's returned verdict, retaining input zero. |
+| LegacyVerifier #6, #7 (bridge versions) | `LegacyVerifierBridgeTest.inconsistent_sum_rejected`, `honest_zero_accepted`, on both verifiers at every challenge. |
+| LegacyVerifier #8, #9 (bridge versions) | `LegacyVerifierBridgeTest.linearMessage` and `linear_sent_target`: both decisions return `r + 1` for message `X + 1` at every `r : ZMod 5`. |
+| LegacyVerifier #10, #11 (bridge versions) | The axiom guard in `Sumcheck/LegacyVerifierBridge.lean` checks `linear_sent_target` and `run_false_relation`, together with all four other bridge facts. |
+| LegacyVerifier #12, #13 | Keep the legacy RBR knowledge guards. Core transfers remain guarded in `Sumcheck/RoundByRound.lean`. |
+
+The original kept `ArkLibTest/ProofSystem/Sumcheck/LegacyVerifier.lean` is outside D7's editable
+paths. The deletion of the frozen Sumcheck layer retargeted it from the frozen `legacyTranscript`
+to `Sumcheck.simpleLegacyTranscript`, which has the same definition. None of the new Core
+tests imports it. #1900 later deleted it and kept rows #1 and #2 in
+`ArkLibTest/ProofSystem/Sumcheck/Round.lean`.
 
 ### Supporting declarations added by D7
 
@@ -621,14 +653,15 @@ above rather than adding independent security claims.
 
 | Module | Declarations and purpose |
 |---|---|
+| `Spec/PolynomialInterface` | `Spec.polynomialFamily`. The deletion of the frozen Sumcheck layer removed the plain alias `Interaction.MultivariateRound.polynomialFamily`. Core and `Impl/Projection` clients use the neutral name. |
 | `LegacyProjection` | `messageFamily`, `projectionMap`, `projectionMap_f`, `simulateQ_projectionMap`: the univariate output interface and lawful projection. |
 | `Interactive/OracleVerifier` | `Interactive.pathLift`, `Interactive.simulateQ_pathLift`: the path-query lift of any decision, for any input family and protocol, and its interpretation equation in any lawful monad. `decisionLift`, `foldLift`, and their equations `simulateQ_answer_decisionLift` and `simulateQ_foldLift` are instances. `OracleVerifier.run_eq` expresses a run through `verifyWith` for any input bundle using `OracleVerifier.simulateQ_liftTarget_verify` (which replaces the deleted `simulateQ_decisionLift`, `simulateQ_decisionLift_monad`, `OracleVerifier.run_eq_verifyWith`, and `OracleVerifier.simulateQ_verifyWith`). |
 | `Interactive/Composition` | The composed decisions split the transcript itself with `Generic.Transcript.split`. The earlier lemma `Interactive.TranscriptAt.split_val` served the split of a path view and was deleted with it. |
 | `Composition`, input route | `inputRoute`: the projection `OracleMap.fst` onto the input oracles. |
 | `Composition`, round | `checkRoute`, `roundChallenges`, `checkVerifier`, `roundChallenges_eq`, `verifyWith_checkVerifier`, `checkVerdict`, `run_checkVerifier`: reuse the legacy per-round check, querying only the round messages. |
 | `Composition`, append | `split_toView_round`, `appendHead`, `appendTail`, `prefixRoute_round`, `suffixRoute_round`, `verifyWith_append_checkVerifier`, `run_append_checkVerifier`: specialize the Core append routing to one Sumcheck round. The generic routing of part D, commit 1 is not duplicated. |
-| `Composition`, fold | `foldLift`, `legacyFoldVerifier`, `verifier_eq_legacyFoldVerifier`, `simulateQ_foldLift`, `verifyWith_legacyFoldVerifier`, `foldHead`, `legacyFoldCompatibility`, `verifyWith_append_legacyFoldVerifier`, `run_append_legacyFoldVerifier`, `run_append_verifier`: reuse `simulateQ_oracleVerifierProgram_succ`, allowing a suffix that starts from a round-1 statement. |
-| `Composition`, projection | `simulate_roundProver`, `projectedVerifier`, `run_projectedVerifier_roundProver`, `projectedVerifier_relation`: run the standalone projected round with the injective-domain compatibility map `projectionMap`, and prove the corresponding relation. `projectedVerifier_relation` assumes a true starting claim and the honest projected polynomial in the transcript. The indexed-domain construction is `projectedMap` in `Projection`. |
+| `Composition`, fold | `foldLift`, `legacyFoldVerifier`, `verifier_eq_legacyFoldVerifier`, `simulateQ_foldLift`, `verifyWith_legacyFoldVerifier`, `foldHead`, `legacyFoldCompatibility`, `verifyWith_append_legacyFoldVerifier`, `run_append_legacyFoldVerifier`, `run_append_verifier`: reuse `Spec.oracleVerifierProgram` and C's `simulateQ_oracleVerifierProgram_succ`, allowing a suffix that starts from a round-1 statement. |
+| `Composition`, projection | `simulate_roundProver`, `projectedVerifier`, `run_projectedVerifier_roundProver`, `projectedVerifier_relation`: run the standalone projected round with the injective-domain compatibility map `projectionMap`, and reuse `projected_sum_of_relationRound` and `relationRound_projected_output` for its mathematical relation. `projectedVerifier_relation` assumes a true starting claim and the honest projected polynomial in the transcript. The indexed-domain construction is `projectedMap` in `Projection`. |
 
 ## Departures
 
@@ -639,7 +672,8 @@ These are the two departures of entry 22 in [`departures.md`](departures.md).
 **Plan.** The implementation plan puts completeness in `Completeness`.
 
 **Code.** `Completeness` keeps the direct proof for the compatibility honest prover.
-`LegacyCompleteness` holds the transferred proof `legacyProver_perfectCompleteness`.
+`LegacyCompleteness` holds `legacyProver_perfectCompleteness`, the transfer of
+`Spec.oracleReduction_perfectCompleteness`.
 
 **Why.** `LegacyEquivalence` imports `Completeness`, so a transfer that needs
 `LegacyEquivalence` cannot live there. The direct theorem accepts every challenge implementation;

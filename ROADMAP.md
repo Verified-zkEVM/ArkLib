@@ -30,8 +30,9 @@ The interaction layer supports execution, composition,
 Native protocols and components include Sum-check, FRI, batched FRI, the
 Binary Basefold block, [Spartan](docs/design/interaction-rebuild/D19-spartan.md),
 [Plonk](docs/design/interaction-rebuild/D20-plonk.md), WHIR, `VanishingCheck` and `Batching`.
-Sum-check, Spartan and Plonk exist only on the interaction layer. KZG also has no legacy
-dependencies.
+Spartan and Plonk exist only on the interaction layer, and so does the standalone Sum-check
+specification. Ring switching and Hachi keep their own Sum-check rounds on the legacy layer. KZG
+also has no legacy dependencies.
 
 Under `ArkLib/Interactive/`, the bridge and `Security/LegacyZeroKnowledge.lean` import legacy
 definitions. The duplex-sponge compiler under `FiatShamir/DuplexSponge/` imports its query and
@@ -167,8 +168,8 @@ batched FRI and Binary Basefold remain in the tree pending removal.
 - **Coordinate-wise special soundness** and transcript trees, with computable tree-based
   extractors ([`CoordinateWiseSpecialSoundness/`](ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/),
   [`TranscriptTree/`](ArkLib/OracleReduction/Security/TranscriptTree/)).
-- **Reusable components** ([`ProofSystem/Component/`](ArkLib/ProofSystem/Component/)), including
-  a witness-sending stage (`SendWitness.lean`) and batched quotient zero tests.
+- **Reusable components** ([`ProofSystem/Component/`](ArkLib/ProofSystem/Component/)): a
+  witness-sending stage (`SendWitness.lean`) and a claim-reduction stage (`ReduceClaim.lean`).
 - **Fiat-Shamir**: the canonical transform, its completeness and security theorems, and the
   duplex-sponge construction with perfect completeness and a completeness-error bound for
   protocols with nonzero completeness error in the

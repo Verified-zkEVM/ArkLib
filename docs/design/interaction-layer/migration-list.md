@@ -17,7 +17,9 @@ The old layer is these files:
 - the 19 modules under `ArkLib/ProofSystem/Sumcheck/Interaction/`;
 - the 32 test files under `ArkLibTest/Interactive/` outside `Core/`;
 - the 12 test files under `ArkLibTest/ProofSystem/Sumcheck/Interaction/`;
-- the external test `ArkLibTest/OracleReduction/MeasuredExtraction.lean`.
+- two test files outside those directories that import the old layer:
+  `ArkLibTest/ProofSystem/Sumcheck/LegacyVerifier.lean` and
+  `ArkLibTest/OracleReduction/MeasuredExtraction.lean`.
 
 The legacy `ArkLib/OracleReduction` layer and `ArkLib/Interactive/Legacy` are not part of the
 old interaction layer. Both stay, and this list does not cover them.
@@ -41,10 +43,14 @@ ledger. Its rows are labelled in its core tests.
 In the Sumcheck rows, `C/` means `ArkLib/ProofSystem/Sumcheck/` and `T/` means
 `ArkLibTest/ProofSystem/Sumcheck/`, as in [sumcheck.md](sumcheck.md).
 
-The rows record the migration at the time. On 2026-12-10, ArkLib removed the Sumcheck
-modules and tests listed as targets here.
-The [native Sumcheck](../../../ArkLib/ProofSystem/Sumcheck)
-replaces them.
+A later PR (2026-12-10) removed every Sumcheck target module and every Sumcheck target test named
+in these rows, among them `T/LegacyVerifierBridge`, together with the rest of the
+interaction-layer Sum-check. The Sum-check in
+[`ArkLib/ProofSystem/Sumcheck/`](../../../ArkLib/ProofSystem/Sumcheck) replaces
+them. The legacy source test `ArkLibTest/ProofSystem/Sumcheck/LegacyVerifier.lean` stays with all
+its assertions and axiom guards. It now builds its two-message transcript locally instead of
+importing `Sumcheck.simpleLegacyTranscript`. The rows still record where the old layer's content
+went at the time of this migration.
 
 ## Status values
 
@@ -216,6 +222,7 @@ targets are links pinned to commit `3470fb8379`:
 | `ArkLibTest/ProofSystem/Sumcheck/Interaction/SingleRound.lean` | ported: 6 ported | `T/IndexedDomain`, `T/SingleRound`; `C/Indexed` | [sumcheck.md](sumcheck.md), Migration disposition |
 | `ArkLibTest/ProofSystem/Sumcheck/Interaction/Soundness.lean` | ported: 28 ported | `T/SingleRound`, `T/Soundness`; `C/Indexed`, `C/Soundness` | [sumcheck.md](sumcheck.md), Migration disposition |
 | `ArkLibTest/ProofSystem/Sumcheck/Interaction/SourceRouting.lean` | premise-required: 5 ported, 1 premise-required, 1 retired | `T/Effects`, `T/Routing`; `C/Tree` | [sumcheck.md](sumcheck.md), Migration disposition |
+| `ArkLibTest/ProofSystem/Sumcheck/LegacyVerifier.lean` | ported (rows #3–#11 have bridge versions). The file stays: rows #1, #2, #12 and #13 test the legacy verifier itself | `T/LegacyVerifierBridge` | [sumcheck.md](sumcheck.md), "B and the kept legacy regressions" |
 | `ArkLibTest/OracleReduction/MeasuredExtraction.lean` | ported (rows ME-086 to ME-194, 11 rows). The file stays: its Search section tests the legacy layer | [`Interactive/Security/MeasuredExtraction.lean`](../../../ArkLibTest/Interactive/Security/MeasuredExtraction.lean) | [knowledge-composition-disposition.md](knowledge-composition-disposition.md), rows ME-* |
 
 The rows for the following state-restoration test files sit outside the table, because their
@@ -369,6 +376,18 @@ disposition.
 
 ### Files that need more than deletion
 
+Two test files outside the old directories import the old layer and must stay.
+
+- `ArkLibTest/ProofSystem/Sumcheck/LegacyVerifier.lean` imports
+  `ArkLib.ProofSystem.Sumcheck.Interaction.Legacy` (line 7) for `legacyTranscript` (opened at
+  line 29, used at lines 56, 63, 72, 80, 87, 103 and 111). Its rows #1, #2, #12 and #13 stay as
+  legacy tests. The deletion PR must replace the helper. `roundFullTranscript` in
+  `ArkLib/ProofSystem/Sumcheck/Execution.lean` (line 64) has the same target type,
+  `FullTranscript (Spec.SingleRound.pSpec R deg)`. Whether its reductions satisfy the test's
+  `rfl` and `simp` steps is not verified; a local two-line definition is the fallback. The core
+  `legacyTranscript` (`Interactive/Execution.lean`, line 70) has a different signature.
+  #1900 later deleted this test with the legacy Sum-check specification. Its two sum facts
+  (rows #1 and #2) moved to `ArkLibTest/ProofSystem/Sumcheck/Round.lean`.
 - `ArkLibTest/OracleReduction/MeasuredExtraction.lean` imports
   `ArkLib.Interactive.Oracle.Security.KnowledgeResources.Composition` (line 7). Lines 24–61
   (section `Search`) test the legacy layer and stay. Lines 63–203 (`MeasuredExtractionTest`, the
@@ -482,8 +501,9 @@ before the deletion. The ledgers then keep their evidence after the files are go
    tests. It must be ported to the core, or closed, before step 4. sumcheck.md notes that the
    LogUp port needs a law about raw decision queries, their order and their charges.
 4. Delete the frozen Sumcheck layer: the 19 modules, the 12 tests, the alias, the Sumcheck
-   blueprint citations and the Sumcheck workflow globs.
-   The PR "chore(sumcheck): delete the frozen Sumcheck interaction layer" completed this step.
+   blueprint citations and the Sumcheck workflow globs. Retarget `LegacyVerifier.lean`.
+   Done: the PR "chore(sumcheck): delete the frozen Sumcheck interaction layer" carries out this
+   step and retargets `LegacyVerifier.lean` to `Sumcheck.simpleLegacyTranscript`.
 5. Delete the generic layer: the 42 modules, the 32 tests, the remaining blueprint citations and
    the old part of `MeasuredExtraction.lean`. Fix the prose and the links listed above.
    Done: the PR "chore(interaction)!: delete the old generic interaction layer" carries out this
