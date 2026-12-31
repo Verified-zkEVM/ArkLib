@@ -299,6 +299,28 @@ theorem sub_lInftyNorm_le {cols : ℕ} (v w : PolyVec (Rq Φ) cols) {bound : ℕ
   unfold subLInftyNormBound
   omega
 
+/-- Every coefficient of `a` below the degree of the modulus is the image of an element of the
+integer alphabet `A`. -/
+def Rq.CoeffsIn (A : Finset ℤ) (a : Rq Φ) : Prop :=
+  ∀ k < Φ.φ.natDegree, ∃ z ∈ A, (z : ZMod q) = a.val.coeff k
+
+omit [NeZero q] in
+/-- **`ℓ∞` bound for a difference over two alphabets.** If every element of `A` and every element
+of `A'` differ by at most `η`, then a vector whose entries have coefficients in `A` and a vector
+whose entries have coefficients in `A'` differ by at most `η` in centered `ℓ∞` norm. With
+`A' = A`, `η` bounds the differences of two elements of one alphabet. The bound needs no condition
+on `q`: the centered representative is the shortest one. -/
+theorem vecLInftyNorm_sub_le_of_coeffsIn {cols η : ℕ} {A A' : Finset ℤ}
+    (hA : ∀ z ∈ A, ∀ z' ∈ A', (z - z').natAbs ≤ η) {x x' : PolyVec (Rq Φ) cols}
+    (hx : ∀ i, Rq.CoeffsIn Φ A (x i)) (hx' : ∀ i, Rq.CoeffsIn Φ A' (x' i)) :
+    vecLInftyNorm Φ (x - x') ≤ η := by
+  unfold vecLInftyNorm Rq.lInftyNorm
+  refine Finset.sup_le fun i _ => Finset.sup_le fun k hk => ?_
+  obtain ⟨z, hz, hzx⟩ := hx i k (Finset.mem_range.mp hk)
+  obtain ⟨z', hz', hzx'⟩ := hx' i k (Finset.mem_range.mp hk)
+  refine (valMinAbs_natAbs_le (z - z') ?_).trans (hA z hz z' hz')
+  rw [Pi.sub_apply, Rq.sub_val, CompPoly.CPolynomial.coeff_sub, Int.cast_sub, hzx, hzx']
+
 /-! ## `ℓ₁` triangle inequality for subtraction -/
 
 omit [NeZero q] in
