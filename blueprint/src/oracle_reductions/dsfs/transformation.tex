@@ -166,13 +166,18 @@ another prover message. It skips the handlers for the omitted verifier messages.
 The interaction-layer compiler runs every handler. With a stateful ambient oracle, a skipped
 handler could set a flag that the verifier requires for acceptance.
 
+The following comparison concerns two message generators for the IP model above. Both start
+from the same sponge, private prover state and ambient state, and neither executes a separate
+terminal computation: the full generator runs every verifier-message handler, and the
+optimized one stops after the last prover message. The interaction-layer compiler differs,
+since it also runs the prover's terminal computation, which may query the ambient oracle.
 Suppose each omitted handler preserves the ambient state for every private prover state.
 This holds if the last message comes from the prover or if the ambient state type is
-\texttt{Unit}. For any fixed sponge answers, the optimized prover and the full prover
-then produce the same joint distribution of prover messages and final ambient state.
+\texttt{Unit}. For any fixed sponge answers, the two generators then produce the same joint
+distribution of prover messages and final ambient state.
 With the same salt sampler, they also produce the same distribution of proof payloads
-and the same acceptance probability. Thus the optimized argument satisfies the perfect
-and quantitative completeness guarantees below under their respective hypotheses.
+and the same acceptance probability. Thus the optimized argument has the same perfect and
+quantitative completeness as the argument built from the full generator.
 \end{remark}
 
 \paragraph{Perfect completeness}
