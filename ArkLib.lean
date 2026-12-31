@@ -1594,7 +1594,6 @@ public import ArkLib.ProofSystem.Zook.Interaction.Sumcheck
 public import ArkLib.ProofSystem.Zook.Interaction.SumcheckKnowledge
 public import ArkLib.ProofSystem.Zook.Interaction.SumcheckRoundKnowledge
 public import ArkLib.ProofSystem.Zook.Interaction.SumcheckSoundness
-public import ArkLib.ProofSystem.Zook.Mask
 public import ArkLib.ProofSystem.Zook.MaskStep
 public import ArkLib.ProofSystem.Zook.MaskSumcheck
 public import ArkLib.ProofSystem.Zook.MaskTranscript
@@ -1603,17 +1602,6 @@ public import ArkLib.ProofSystem.Zook.Polynomial
 public import ArkLib.ProofSystem.Zook.RoundCore
 public import ArkLib.ProofSystem.Zook.RoundCoreKnowledge
 public import ArkLib.ProofSystem.Zook.SoundnessRelations
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Base
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Chain
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.CodeSwitch
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Encoding
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Honest
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Interleave
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Masking
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Protocol
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Stage
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Sumcheck
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.View
 public import ArkLib.Relation.Basic
 public import ArkLib.Relation.OracleBundle
 public import ArkLib.Relation.OracleInterface

@@ -3,8 +3,8 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Julian Sutherland
 -/
+import ArkLib.ProofSystem.Zook.Interaction.Completeness
 import ArkLib.ProofSystem.Zook.Interaction.ProtocolKnowledge
-import ArkLib.ProofSystem.Zook.ZeroKnowledge.Protocol
 import ArkLib.ProofSystem.Zook.CompPoly
 
 /-!
@@ -592,7 +592,7 @@ example : (((2, ()), word₀), (msg₀, rand₀)) ∈
 
 run_cmd do
   for decl in [``Whir.Zook.zook_rbrSoundness, ``Whir.Zook.zook_perfectlyComplete,
-      ``Whir.Zook.zook_rbrKnowledgeSoundness, ``Whir.Zook.zookExecution_hvzk,
+      ``Whir.Zook.zook_rbrKnowledgeSoundness,
       ``Whir.Zook.UniPoly.eval_eq_cpolynomial_eval,
       ``Whir.Zook.UniPoly.eval_eq_polynomial_eval] do
     for ax in ← Lean.collectAxioms decl do
