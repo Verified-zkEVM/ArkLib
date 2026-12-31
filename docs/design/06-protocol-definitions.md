@@ -592,19 +592,11 @@ stated and proved. The order in which protocols move off the legacy layer is sep
 5. Split the interaction layer into its model, its statements and its proofs.
 6. Prove the theorem that connects the main and the Sum-check.
 
-The interaction-layer Sum-check outside `Sumcheck/` was removed in
-[#1752](https://github.com/Verified-zkEVM/ArkLib/pull/1752). Twelve of its
-modules stayed with the legacy specification. The deletion of the legacy Spartan removed three of
-them, `Impl/OracleProver`, `Impl/Projection` and `Spec/PolynomialInterface`, which only the legacy
-Spartan used. The other nine stay for different reasons:
+After [#1752](https://github.com/Verified-zkEVM/ArkLib/pull/1752) and the removal of the
+legacy protocols, six supporting modules remain in use.
 
-- The blueprint's Sum-check chapter cites `Spec/General` and `Spec/SingleRound`. No module
-  imports `Spec/General` except the generated umbrella `ArkLib.lean`. `Spec/SingleRound` is also
-  imported by `Spec/General`, `Spec/RoundPolynomial` and two tests.
 - The Sum-check uses `Impl/IndexedProjection`, which imports `Impl/Representation`. Both
   move under the restructured Sum-check.
 - The legacy Binary Basefold and ring-switching developments use `Structured`,
   `Structured/RoundLemmas` and `Structured/SingleRound`. `Structured` imports `Domain`. These four
   stay until those developments are ported or retired.
-- `Spec/RoundPolynomial` proves round-polynomial lemmas about the legacy specification. Apart
-  from the generated umbrella `ArkLib.lean`, only its test imports it.

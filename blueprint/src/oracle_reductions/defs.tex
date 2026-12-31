@@ -642,9 +642,6 @@ For knowledge soundness, we need to consider different types of extractors that 
         \item A function that runs the extractor with the prover's oracle interface, allowing for calling the prover multiple times
     \end{itemize}
     This allows the extractor to rewind the prover to earlier states and try different challenges.
-    Only the interface is defined; no knowledge-soundness notion uses it yet.
-    \lean{Extractor.Rewinding}
-    \leanok
     \uses{def:prover, def:oracle_interface}
 \end{definition}
 

@@ -19,9 +19,8 @@ public import ArkLib.OracleReduction.Composition.Sequential.Append
   `ProtocolSpec.apply_seqComposeChallengeIdxToSigma_eq_sumElim`. The round-by-round
   knowledge-soundness interface for guarded chains is
   `Sequential/GuardedRoundByRound.lean`.
-  The false fixed-init completeness contracts have been removed. Proved completeness interfaces
-  live in `Sequential/Completeness.lean`, `Sequential/GuardedNary.lean`, and
-  `Sequential/OracleCompleteness.lean`, with explicit shared-state hypotheses.
+  `Sequential/GuardedNary.lean` and `Sequential/OracleCompleteness.lean` prove completeness
+  under explicit shared-state hypotheses.
 -/
 
 @[expose] public section

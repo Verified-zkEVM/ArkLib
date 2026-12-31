@@ -118,18 +118,15 @@ home_page/            site assets and assembled website root
   prove perfect completeness and, over a finite integral domain with uniform challenges,
   round-by-round soundness and soundness `k * deg / |R|` for every summand; see
   [D13](../design/interaction-rebuild/D13-choreo.md) and
-  [D14](../design/interaction-rebuild/D14-sumcheck-summands.md). The rest of the folder serves the
-  legacy layer and the computable carriers: `Spec/` is the legacy Sumcheck specification and its
-  round-polynomial lemmas (`Spec/RoundPolynomial`),
-  `Structured*` the witness-mode Sumcheck that Binary Basefold and ring switching use, `Domain`
-  the evaluation domains, and `Impl/` the CompPoly round messages (`Representation`) and honest
-  round polynomials (`IndexedProjection`). A PR of 2026-12-10 removed the earlier
+  [D14](../design/interaction-rebuild/D14-sumcheck-summands.md).
+  Binary Basefold and ring switching use the witness-mode Sumcheck in `Structured*`.
+  `Domain` defines evaluation domains. `Impl/` supplies CompPoly round messages
+  (`Representation`) and honest round polynomials (`IndexedProjection`).
+  A PR of 2026-12-10 removed the earlier
   interaction-layer Sumcheck core (`indexedVerifier` and its modules);
   [the Sumcheck design page](../design/interaction-layer/sumcheck.md) records what it contained.
-  Tests live in `ArkLibTest/ProofSystem/Sumcheck/`: `Summand.lean`, `Runtime.lean` (the claims
-  that `scripts/SumcheckRuntime.lean` runs), `LegacyVerifier.lean` (regressions of the legacy
-  single-round verifier), `Spec/RoundPolynomial.lean`, `PolynomialOwners.lean` and
-  `CompositionCertificates.lean`.
+  Tests in `ArkLibTest/ProofSystem/Sumcheck/` include `Summand.lean`, `PolynomialOwners.lean`
+  and `Runtime.lean` (the claims that `scripts/SumcheckRuntime.lean` runs).
 - `ArkLib/OracleReduction/` remains the conceptual center of the legacy reduction and security
   layer while protocol clients migrate. Core transcript operations live in `ProtocolSpec/Basic.lean`.
   Message and challenge prefix lemmas live in `ProtocolSpec/PrefixLemmas.lean`. Round and
@@ -173,10 +170,7 @@ home_page/            site assets and assembled website root
   layer keeps its own preliminaries, `Direction` and `acceptRejectOracleRel`, in
   `OracleReduction/Prelude.lean`.
   `Relation/OracleInterface/CPolynomial.lean` lets a computable polynomial of degree less than `d`
-  (`CompPoly.CPolynomial.DegreeLT F d`) answer evaluation queries by Horner's rule. Two legacy
-  components import it: generator batching takes oracles of `DegreeLT F d`
-  (`GeneratorBatch.Poly F d`), and the quotient zero test takes oracles of `DegreeLT F (d + 1)`
-  (`FiniteDomainQuotient.Poly F d`). On the interaction layer, the zero test of
+  (`CompPoly.CPolynomial.DegreeLT F d`) answer evaluation queries by Horner's rule. The zero test in
   `ProofSystem/VanishingCheck/Univariate/` sends its quotient as an oracle of this type.
 - `ArkLib/Data/`, `ArkLib/ToMathlib/`, and `ArkLib/ToCompPoly/` support the
   core with reusable definitions and lemmas.
@@ -335,26 +329,15 @@ home_page/            site assets and assembled website root
   and the sign fixture with the uniform sampler. It does not run `Plonk.plonkCircuit` or the
   extractors.
 
-- `ProofSystem/Component/GeneratorBatch.lean` batches polynomial zero tests with a single
-  seed from a zero-evading generator. It provides the virtual evaluation oracle, extractor,
-  guarded form, perfect completeness, and round-by-round knowledge certificates. Its output
-  relation is the input relation of `Component/QuotientZeroTest.lean`; the quotient stage
-  performs the acceptance check. Power, affine, and multilinear weights are instances of this
-  same component, selected by the generator parameter.
+- `VanishingCheck.Univariate.generatorBatch` batches vanishing claims with one seed.
+  The verifier keeps the input oracles and passes the seed to the batch evaluator that
+  `VanishingCheck.Univariate.zeroTest` uses.
   Weighted polynomial arithmetic and the vanishing-to-dot-product probability bound live in
   `Data/Polynomial/GeneratorBatch.lean`; its “Power weights” section also owns
   `Polynomial.powerBatch` and its algebra lemmas for coding-theory consumers. Generator
   zero-evasion bounds for powers, affine coordinates, and multilinear tensors live in
   `Data/CodingTheory/ProximityGenerator/ZeroEvading.lean`. `MultilinearBasic.lean` owns the
   shared tensor definitions so this theory does not depend on Reed–Solomon agreement results.
-  `Component/GeneratorBatch.lean` and `Component/QuotientZeroTest.lean` are legacy oracle
-  reductions. Their interaction-layer counterparts in `ProofSystem/VanishingCheck/Univariate/`
-  (above) are `VanishingCheck.Univariate.generatorBatch`, with its power case
-  `VanishingCheck.Univariate.powerBatch`, and `VanishingCheck.Univariate.zeroTest`.
-  The blueprint states the zero test on `VanishingCheck.Univariate.zeroTest` and generator
-  batching on `Component/GeneratorBatch.lean`, which alone exports the batch as a virtual output
-  oracle. A follow-up of design record D20, section 10.4, ports that oracle and deletes both
-  components.
 
 - `ProofSystem/Fri/FoldingSoundness.lean` and `QuerySoundness.lean` contain the algebraic
   soundness arguments; `ErrorBounds.lean` instantiates existing numerical MCA bounds.
@@ -734,9 +717,8 @@ home_page/            site assets and assembled website root
     honest side — `honestComputeG`, one round's perfect completeness (axiom-clean), the `m₀`-fold
     honest chain sharing its verifier with `roundsChain`, and
     `bridge ▷ rounds ▷ final evaluation`. `Sumcheck/Basic.lean`
-    re-exports the folder and records why this round layer is *not* built on the generic
-    `ProofSystem/Sumcheck/` modes (their rejection convention is incompatible with tree-based
-    extraction, and neither carries a soundness certificate to inherit). The folded honest
+    re-exports the folder and explains why Hachi pairs two round polynomials under one
+    challenge and proves coordinate-wise special soundness. The folded honest
     completeness statements use proved guarded composition and suffix completeness from every
     shared oracle state; their axiom dependencies are standard only.
   - `EndPiece/` (§4.3, closing) — the **terminal link** of the opening: the prover sends the
@@ -1265,9 +1247,7 @@ home_page/            site assets and assembled website root
   - `Append/Security.lean` — proved guarded ordinary soundness and pure-extractor knowledge
     soundness, with a guarded first verifier and a suffix bound valid from every deterministic
     shared oracle state.
-  - `Append/NoAmbient.lean` — ordinary composition with one initialization and no ambient oracles.
 
-  `Sequential/Completeness.lean` adds finite-chain completeness for pure outputs/verdicts;
   `Sequential/GuardedCompleteness.lean` handles deterministic rejecting verifiers.
   `Sequential/GuardedNary.lean` extends guarded completeness to finite chains;
   `Sequential/GuardedRoundByRound.lean` extends guarded round-by-round knowledge

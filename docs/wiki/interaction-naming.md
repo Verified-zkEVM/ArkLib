@@ -190,21 +190,16 @@ bounds accepted true outputs for a false input sum under a fresh uniform finite-
 `executeRandomCommitment_soundness` also permits randomized, possibly failing message selection
 before that challenge. Neither theorem states multi-round or knowledge soundness.
 
-`legacy_input_iff` and `legacy_output_iff` give both directions of relation correspondence for
-arbitrary concrete claims. `legacy_verifier_correspondence` identifies single-round scalar outputs
-for arbitrary sent polynomials and fixed challenges, including rejection: both verifiers take the
-sent polynomial at the challenge as the next target and keep the input polynomial as the output
-oracle. It does not relate the legacy-layer and interaction-layer security games.
-
-The legacy round-by-round knowledge-soundness statements in `Sumcheck/Spec/` require
-`[IsDomain R]` on top of `[Fintype R]`; without it the error `deg / |R|` fails over rings with zero
-divisors. A finite commutative semiring with `IsDomain` is a finite field or the Boolean semiring,
+The current `Sumcheck.Summand.sumcheck_rbrKnowledgeSoundness` requires a uniform sampler
+and `[IsDomain R]` on top of `[Fintype R]`. Without the domain assumption the error
+`deg / |R|` fails over rings with zero divisors.
+A finite commutative semiring with `IsDomain` is a finite field or the Boolean semiring,
 and two degree-`deg` polynomials that differ somewhere agree on at most `deg` points in both cases.
 Verifier execution and completeness keep the commutative-semiring generality.
 
 ## Consecutive multivariate rounds
 
-`Spec.polynomialFamily` declares the persistent multivariate evaluation interface.
+The earlier executor kept a multivariate evaluation interface across rounds.
 Its `outputOracle` retains the supplied input behavior, while each round's newly sent univariate
 polynomial supplies the sum check and next target. The two-round executor passes the first actual
 closed claim to the second and skips the second after rejection. Sampled equations preserve the

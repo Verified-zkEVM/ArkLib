@@ -22,10 +22,8 @@ public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Bas
   they produce are computable, and they are stated at the path rather than at the transcript, which
   is the granularity a leaf-indexed extraction premise needs.
 
-  This is the reusable bridge that makes the coordinate-wise special soundness of the zero-round /
-  send / check components (`SendClaim`, `SendWitness`, `CheckClaim`, `ReduceClaim`) cheap: each is
-  proved by supplying `e` and discharging the (degenerate, probability-free in the pure-verifier
-  case) acceptance obligation.
+  For components such as `SendWitness` and `ReduceClaim`, the bridge reduces the proof of
+  coordinate-wise special soundness to supplying `e` and proving the acceptance condition.
 
   ## Main results
 

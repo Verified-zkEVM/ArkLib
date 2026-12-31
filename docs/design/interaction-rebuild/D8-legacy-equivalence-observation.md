@@ -70,14 +70,14 @@ common observation:
 - Both sides run the whole interaction first: every round runs, because the interaction never
   rejects.
 - Both then run the same decision program: the legacy fold `oracleVerifierProgram`
-  (`ProofSystem/Sumcheck/Spec/General.lean:229`), whose `none` branch (lines 238–242) skips the
+  (`ProofSystem/Sumcheck/Spec/General.lean`), whose `none` branch skips the
   remaining round checks, and whose single-round check is the `guard (evals.sum = target)` at
-  `Spec/SingleRound.lean:289`. Its agreement with sequential composition is the existing
-  `oracleVerifier_verify_eq_seqCompose` (`General.lean:381`).
-- The legacy Sumcheck provers have pure outputs (`instOutputIsPureProver`, `SingleRound.lean:243`;
-  `instOutputIsPureReduction`, line 958), so the legacy seam hypothesis never binds.
+  `Spec/SingleRound.lean`. Its agreement with sequential composition is the existing
+  `oracleVerifier_verify_eq_seqCompose` (`General.lean`).
+- The legacy Sumcheck provers have pure outputs (`instOutputIsPureProver`, `SingleRound.lean`;
+  `instOutputIsPureReduction`), so the legacy seam hypothesis never binds.
 - The honest Sumcheck prover's challenge-node slots are `pure`: legacy `receiveChallenge` is
-  `pure fun chal => …` (`SingleRound.lean:236–238`), and the new prover keeps the same form. The
+  `pure fun chal => …` (`SingleRound.lean`), and the new prover keeps the same form. The
   exchange lemma of record D4 therefore moves B's counterpart-first correspondence to the default
   `run` as program equality, so the equivalence holds as program equality including the query
   trace.

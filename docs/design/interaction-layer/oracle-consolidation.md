@@ -78,7 +78,7 @@ adoption of `OracleContext`, `OracleBundle.tensor`, `OracleBundle.ofSpec`, `Orac
 
 | Type | Kind and definition site | Files (ArkLib / Test) | Code hits | Current purpose |
 |---|---|---:|---:|---|
-| `OracleContext` (VCVio) | Structure, `.lake/packages/VCVio/VCVio/OracleComp/OracleContext.lean:25` | 1 / 0 | 5 | Bundles `OracleSpec ι` with `QueryImpl spec m`. VCVio itself has 0 callers outside `OracleContext.lean`. In ArkLib only `ArkLib/Relation/OracleInterface.lean:58,61,125` uses it. Five other files matching `OracleContext` (`ArkLib/OracleReduction/LiftContext/Lens.lean`, `LiftContext/OracleReduction.lean`, `ArkLib/ProofSystem/Plonk/Quotient/Reduction.lean`, `Sumcheck/Impl/OracleProver.lean`, `Sumcheck/Spec/SingleRound.lean`) refer to an unrelated legacy namespace `OracleContext.Lens`. |
+| `OracleContext` (VCVio) | Structure, `.lake/packages/VCVio/VCVio/OracleComp/OracleContext.lean:25` | 1 / 0 | 5 | Bundles `OracleSpec ι` with `QueryImpl spec m`. VCVio itself has 0 callers outside `OracleContext.lean`. In ArkLib only `ArkLib/Relation/OracleInterface.lean:58,61,125` uses it. Other matches refer to an unrelated legacy namespace `OracleContext.Lens`. |
 | `OracleInterface` | Class, `ArkLib/Relation/OracleInterface.lean:56` | 128 / 49 | 1,105 | Typeclass attaching `Query : Type v` and `toOC : OracleContext Query (ReaderM Message)` to a data carrier `Message : Type u`. Shared by both the interaction layer and the legacy `OracleReduction/` layer. Defines 121 `instance` declarations across 53 files (45 `ArkLib/`, 8 `ArkLibTest/`). |
 | `OracleFamily` | Structure, `ArkLib/Relation/Basic.lean:25` | 36 / 25 | 307 | One-field wrapper holding `interface : ∀ i, OracleInterface (Realization i)` as explicit data over parameters `(Index : Type u)` and `(Realization : Index → Type v)`. Used for `OracleVerifier.outputs`, `oracleMessageFamily`, `sentOracleMessageFamily`, `StageChain` boundaries, and Sumcheck polynomial inputs. |
 | `OracleBundle` | Structure, `ArkLib/Interactive/Oracle/Verifier.lean:106` | 22 / 15 | 289 | Four-field structure `{ Index, spec, Data, answer : Data → QueryImpl spec Id }` packaging a query specification with backing data. Used for `OracleVerifier.inputs`, `pathBundle`, `availableBundle`, `OracleMap` endpoints, and `BundleOps.lean`. |
@@ -96,16 +96,16 @@ does not break `OracleInterfaces` because `OracleInterfaces` stores
 
 | Operation | Definition site | Files (ArkLib / Test) | Code hits | Purpose and notes |
 |---|---|---:|---:|---|
-| `toOC` (all code uses) | `ArkLib/Relation/OracleInterface.lean:58` | 23 / 13 | 128 | 109 construction hits across 35 files (`toOC := ...`, `toOC.spec := ...`, `toOC.impl := ...`) and 19 projection hits across 5 files (`OracleInterface.lean`, `StageChain.lean`, `Salt.lean`, `RandomQuery.lean`, `AccessTyping.lean`). Zero files construct `OracleInterface` with positional `⟨...⟩` syntax. |
+| `toOC` (all code uses) | `ArkLib/Relation/OracleInterface.lean:58` | 23 / 13 | 128 | 109 construction hits across 35 files (`toOC := ...`, `toOC.spec := ...`, `toOC.impl := ...`) and 19 projection hits. Zero files construct `OracleInterface` with positional `⟨...⟩` syntax. |
 | `OracleInterface.Response` | `ArkLib/Relation/OracleInterface.lean:68` | 4 / 1 | 33 | Unfolds to `O.toOC.spec q`. Mainly used in `KZG/Binding.lean` (22) and `KZG/FunctionBinding/Basic.lean` (6). |
-| `OracleInterface.spec` | `ArkLib/Relation/OracleInterface.lean:72` | 0 / 0 | 0 | Zero external callers. `RandomQuery.lean:225,235` accesses `O.toOC.spec` directly instead. |
+| `OracleInterface.spec` | `ArkLib/Relation/OracleInterface.lean:72` | 0 / 0 | 0 | Zero external callers. |
 | `OracleInterface.answer` | `ArkLib/Relation/OracleInterface.lean:77` | 5 / 2 | 11 | Explicit qualified calls (`(O.toOC.impl q).run m`), plus unqualified dot-notation calls across `Relation/`, `OracleReduction/`, and `ProofSystem/`. |
 | `OracleInterface.instDefault` | `ArkLib/Relation/OracleInterface.lean:94` | 8 / 28 | 86 | Trivial `Unit` query returning the message. Intentionally unregistered as a global instance. |
 | `toOracleSpec` / `[v]ₒ` (excluding `[]ₒ`) | `ArkLib/Relation/OracleInterface.lean:106` | 73 / 17 | 768 | Semireducible conversion of `v : ι → Type` into `OracleSpec ((i : ι) × (O i).Query)`. Explicit form `[v]ₒ' O` accounts for 21 hits in 13 files. Distinct from VCVio's empty spec `[]ₒ` (93 files, 724 hits). |
 | `OracleInterface.toOracleImpl` | `ArkLib/Relation/OracleInterface.lean:114` | 1 / 0 | 1 | Dead code. Zero callers outside its own definition; `simOracle0` (`199`) duplicates it. |
 | `instProd` / `instTensorProd` / `instProdForall` / `instTensorForall` | `ArkLib/Relation/OracleInterface.lean:143-196` | 1 / 0 | 3 | Product and dependent-function instances. `instTensorForall` (`176-180`) is a copy-paste duplicate of `instProdForall` (`192-196`): both use `(i : ι) × (O i).Query` rather than a tensor product. |
 | `simOracle` / `simOracle0` / `simOracle2` | `ArkLib/Relation/OracleInterface.lean:199-231` | 43 / 10 | 290 | Legacy and `Interactive/Legacy/` simulation handlers for `[T]ₒ`. |
-| `agreementQueries` / `distanceLE` | `ArkLib/Relation/OracleInterface.lean:248,267` | 2 / 0 | 12 | Oracle distance predicate. Used only in `OracleInterface.lean` and `ArkLib/ProofSystem/Component/RandomQuery.lean`. |
+| `agreementQueries` / `distanceLE` | `ArkLib/Relation/OracleInterface.lean:248,267` | 2 / 0 | 12 | Oracle distance predicate. |
 
 ### Operations on `OracleFamily`
 
@@ -164,8 +164,7 @@ The inventory shows a sharp split between the two layers of ArkLib:
   families into `OracleVerifier`.
 - **`ArkLib/ProofSystem/` (71 files for `OracleInterface`; 13 files for `OracleFamily`; 2 files for
   `OracleBundle`):** Every `OracleFamily` and `OracleBundle` user in `ProofSystem/` lives under
-  `ArkLib/ProofSystem/Sumcheck/`. Both `Sumcheck/Types.lean:30-36` and
-  `Sumcheck/Spec/PolynomialInterface.lean:31-32` wrap a single multivariate polynomial in a dummy
+  `ArkLib/ProofSystem/Sumcheck/`. `Sumcheck/Types.lean:30-36` wraps a single polynomial in a dummy
   `Unit → Type` function solely to build an `OracleFamily`. All other proof systems (`Fri`,
   `BatchedFri`, `Binius`, `Plonk`, `Spartan`, `RingSwitching`, `Component`, `ToyProblem`) still sit
   on legacy `OracleReduction/` and use `OracleInterface` only.
@@ -389,8 +388,8 @@ structure OracleBundle : Type 1 where
   ArkLib modules use. Every new `OracleInterface` instance still writes `toOC.spec := ...` and
   `toOC.impl q := do return (← read) ...`. Because `OracleInterface.instProd` still depends on
   `QueryImpl.addReaderT`, the equality `OracleBundle.of (α × β) instProd = (OracleBundle.of α
-  Oα).sum (OracleBundle.of β Oβ)` fails `rfl`. `RandomQuery.lean:225` and
-  `OracleInterface.lean:85,249,268` still leak `O.toOC.spec` into public signatures.
+  Oα).sum (OracleBundle.of β Oβ)` fails `rfl`. `OracleInterface.lean:85,249,268` still exposes
+  `O.toOC.spec` in public signatures.
 
 ### Design D: Two concepts, flattened `OracleInterface` and four-field `OracleBundle` (Recommended)
 
@@ -442,10 +441,9 @@ Two Lean 4 implementation details discovered during prototyping shape Design D's
   instProd = (OracleBundle.of α Oα).sum (OracleBundle.of β Oβ)` hold by `rfl`
   ([`OracleConsolidation.lean:762`](https://github.com/Verified-zkEVM/ArkLib/blob/f4fe656d7393e135ff460cb43934f34facb832d1/docs/design/interaction-layer/prototypes/OracleConsolidation.lean#L762)).
 - `OracleInterface.spec` becomes the structure projection itself, cleaning up
-  `RandomQuery.lean:225,235` and `OracleInterface.lean:85,249,268`.
+  `OracleInterface.lean:85,249,268`.
 - `OracleBundle` and `OracleMap` move to `ArkLib/Relation/OracleBundle.lean` (tree-independent,
-  alongside `OracleInterface` and `Relation`), letting `Sumcheck/Spec/PolynomialInterface.lean`
-  define `polynomialBundle` without importing `Interactive/Oracle/Verifier.lean`.
+  alongside `OracleInterface` and `Relation`).
 - `OracleVerifier`, `Composition`, `StageChain`, `Oracle/Routing`, `Oracle/Reassociation`,
   `Oracle/SentOracles`, `Oracle/LoggedExecution`, `Oracle/QueriesByMove*`, `Security/*`, and
   `Sumcheck` gain the same simplifications as Design C: symmetric `OracleBundle` inputs and outputs,
@@ -519,9 +517,8 @@ executability constraints checked in
    share the exact same pure `(Query, spec, answer)` shape.
 4. **Moving `OracleBundle` and `OracleMap` to `ArkLib/Relation/` fixes the layer inversion.**
    Neither `OracleBundle` nor `OracleMap` depends on protocol trees, views, or execution. Placing
-   them in `ArkLib/Relation/OracleBundle.lean` lets specification modules like
-   `Sumcheck/Spec/PolynomialInterface.lean` export an `OracleBundle` directly without importing
-   `Interactive/Oracle/Verifier.lean`.
+   them in `ArkLib/Relation/OracleBundle.lean` lets specifications export an `OracleBundle`
+   without importing `Interactive/Oracle/Verifier.lean`.
 
 ### What Design D gives up
 
@@ -628,8 +625,8 @@ proof. The other two parts of BCS already have homes:
 - The protocol is rewritten: each `oracle X I` node becomes a message carrying the root, and one
   final prover message carries the openings for the queries the decision makes on that path. The
   passive-verifier premise P1 is the shape Chiesa and Yogev's construction assumes (public coin,
-  queries after the interaction). The legacy stub `ArkLib/OracleReduction/BCS/Basic.lean` and
-  [design 04](../04-oracle-elimination-compiler.md) describe the same pipeline.
+  queries after the interaction). [Design 04](../04-oracle-elimination-compiler.md) describes
+  the same pipeline.
 
 **Polynomial and vector oracles.** A codeword entry is an evaluation of the polynomial, so a
 vector oracle is simulated exactly from a polynomial oracle by an `OracleMap`, whose `impl` is
@@ -799,9 +796,8 @@ land in the order 2, 3, 4, 5, then 1 as part of step 5.
      - `ArkLib/Commitments/Functional/Hachi/Commitment.lean`, `ArkLib/Commitments/Functional/KZG/`
        (8 files: `Basic.lean`, `Binding.lean`, `Correctness.lean`, `FunctionBinding/Basic.lean`,
        `DegreeConflict.lean`, `EvaluationBindingConflict.lean`, `Support.lean`, `TauInQueries.lean`)
-     - `ArkLib/ProofSystem/` (10 files: `Binius/BinaryBasefold/Spec.lean`,
-       `Component/GeneratorBatch.lean`, `Component/QuotientZeroTest.lean`,
-       `Component/RandomQuery.lean`, `Fri/Spec/SingleRound.lean`, `Spartan/Terminal.lean`,
+     - `ArkLib/ProofSystem/` (including `Binius/BinaryBasefold/Spec.lean`,
+       `Fri/Spec/SingleRound.lean`, `Spartan/Terminal.lean`,
        `Spartan/WitnessAttachment.lean`, `Sumcheck/Behavior.lean`, `Sumcheck/Computable.lean`,
        `Sumcheck/MessageTree.lean`)
      - `ArkLibTest/Interactive/` (13 test files constructing test `OracleInterface`s)
@@ -873,7 +869,7 @@ land in the order 2, 3, 4, 5, then 1 as part of step 5.
 
 5. **PR 5: Delete `OracleFamily`, `OracleBundle.ofFamily`, and `OracleMap.embedding`.**
    - **Changes:** Replace remaining direct `OracleFamily` definitions (`Sumcheck/Types.lean:35`,
-     `Sumcheck/Spec/PolynomialInterface.lean:31`, `Sumcheck/Computable.lean`,
+     `Sumcheck/Computable.lean`,
      `Sumcheck/Behavior.lean`, `Sumcheck/Projection.lean`, `Sumcheck/Impl/Projection.lean`,
      `Interactive/Legacy/OracleReduction.lean`'s `family`, and remaining tests such as
      `BundleFamilies.lean`, `AnswerOnlyRelations.lean`, `DependentRouting.lean`,
