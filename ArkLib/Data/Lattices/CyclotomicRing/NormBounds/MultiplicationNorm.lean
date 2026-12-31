@@ -6,8 +6,8 @@ Authors: XC0R
 module
 
 public import ArkLib.Data.Lattices.CyclotomicRing.NormBounds.Basic
+public import ArkLib.Data.Lattices.CyclotomicRing.SubringEmbedding
 public import Mathlib.Analysis.CStarAlgebra.Matrix
-import ArkLib.Data.Lattices.CyclotomicRing.Subfield.Basis
 
 /-!
 # The Multiplication Norm on the Power-of-Two Cyclotomic Ring
@@ -39,11 +39,20 @@ squared $\ell_2$ norm of an entrywise product $a v$:
 $\|a v\|_2^2 \le \|a\|_{mul,2}^2 \, \|v\|_2^2$ and $\|a v\|_2^2 \le \|a\|_2^2 \, \|v\|_{mul,2}^2$.
 They complement `Rq.l2NormSq_mul_le`, the bound by $\|a\|_1^2$.
 
+For $\beta \le \alpha$, `subringEmbedding β α` maps the ring of dimension $2^\beta$ into the ring
+of dimension $2^\alpha$ by $Y \mapsto X^s$, with stride $s = 2^{\alpha-\beta}$. Multiplication by
+the image of $c$ acts on each residue class of positions modulo $s$ as multiplication by $c$. After
+reindexing the positions by `strideIndexEquiv`, the negacyclic matrix of the image is block diagonal
+with $s$ copies of the negacyclic matrix of $c$ (`Rq.negacyclicMatrix_subringEmbedding`).
+Reindexing by an equivalence and repeating a block both preserve the Euclidean operator norm, so the
+image has the multiplication norm of $c$ (`Rq.mulOpNorm_subringEmbedding`).
+
 `Rq.negacyclicMatrix` and `vecNegacyclicMatrix` are computable. `Rq.mulOpNorm` and `vecMulOpNorm`
 are `noncomputable`: they are real operator norms, suprema over `ℝ`.
 
 The multiplication norm is the norm $\|\cdot\|_{mul,2}$ of [DBKVBGLZT26], Section 3.1, and the two
-bounds are the second and third Euclidean bounds of Lemma 3.1 (19) there. See
+bounds are the second and third Euclidean bounds of Lemma 3.1 (19) there.
+`Rq.mulOpNorm_subringEmbedding` is part (3) of Lemma 4.2 there. See
 [the paper page](../../../../../docs/kb/papers/DBKVBGLZT26.md) for the correspondence.
 
 ## Main definitions
@@ -52,6 +61,8 @@ bounds are the second and third Euclidean bounds of Lemma 3.1 (19) there. See
 * `Rq.negacyclicMatrix a`: the negacyclic convolution matrix of the centered coefficients of `a`.
 * `vecNegacyclicMatrix v`: the matrices of the entries of `v`, stacked vertically.
 * `Rq.mulOpNorm a` and `vecMulOpNorm v`: the Euclidean operator norms of these matrices.
+* `strideIndexEquiv h`: the positions of `Fin (2 ^ α)` as pairs `(a, r)`, with `r` the residue
+  modulo the stride $2^{\alpha-\beta}$.
 
 ## Main statements
 
@@ -61,6 +72,9 @@ bounds are the second and third Euclidean bounds of Lemma 3.1 (19) there. See
   $\|a b\|_2^2 \le \|a\|_{mul,2}^2 \, \|b\|_2^2$, for a ring element and entrywise for a vector.
 * `vecL2NormSq_scalarVecMul_le_vecMulOpNorm`: $\|a v\|_2^2 \le \|a\|_2^2 \, \|v\|_{mul,2}^2$.
 * `vecMulOpNorm_eq_mulOpNorm`: for a vector with one entry the two norms agree.
+* `Rq.negacyclicMatrix_subringEmbedding`: after reindexing, the negacyclic matrix of
+  `subringEmbedding β α c` is block diagonal with $2^{\alpha-\beta}$ copies of that of `c`.
+* `Rq.mulOpNorm_subringEmbedding`: the subring embedding preserves the multiplication norm.
 
 ## References
 
@@ -248,5 +262,180 @@ theorem vecL2NormSq_scalarVecMul_le_vecMulOpNorm {n : ℕ} (a : Rq Φ) (v : Poly
         rw [Fintype.sum_prod_type]
         rfl
     _ ≤ vecMulOpNorm v ^ 2 * ∑ j, (Rq.centeredCoeffs a j : ℝ) ^ 2 := sum_sq_mulVec_le _ _
+
+/-! ### The multiplication norm under the subring embedding -/
+
+/-- Reindexing the rows and columns of a real matrix by equivalences does not increase its operator
+norm. -/
+private theorem l2_opNorm_submatrix_equiv_le {ι κ ι' κ' : Type*} [Fintype ι] [Fintype κ]
+    [Fintype ι'] [Fintype κ'] [DecidableEq κ] [DecidableEq κ'] (A : Matrix ι κ ℝ)
+    (e₁ : ι' ≃ ι) (e₂ : κ' ≃ κ) : ‖A.submatrix e₁ e₂‖ ≤ ‖A‖ := by
+  refine l2_opNorm_le_of_sum_sq_le _ (norm_nonneg _) fun x => ?_
+  rw [Matrix.submatrix_mulVec_equiv]
+  calc ∑ i, ((A.mulVec (x ∘ e₂.symm)) ∘ e₁) i ^ 2
+      = ∑ i, A.mulVec (x ∘ e₂.symm) i ^ 2 := e₁.sum_comp fun i => A.mulVec (x ∘ e₂.symm) i ^ 2
+    _ ≤ ‖A‖ ^ 2 * ∑ j, (x ∘ e₂.symm) j ^ 2 := sum_sq_mulVec_le A _
+    _ = ‖A‖ ^ 2 * ∑ j, x j ^ 2 := congrArg (‖A‖ ^ 2 * ·) (e₂.symm.sum_comp fun j => x j ^ 2)
+
+/-- Reindexing the rows and columns of a real matrix by equivalences preserves its operator
+norm. -/
+private theorem l2_opNorm_submatrix_equiv {ι κ ι' κ' : Type*} [Fintype ι] [Fintype κ]
+    [Fintype ι'] [Fintype κ'] [DecidableEq κ] [DecidableEq κ'] (A : Matrix ι κ ℝ)
+    (e₁ : ι' ≃ ι) (e₂ : κ' ≃ κ) : ‖A.submatrix e₁ e₂‖ = ‖A‖ := by
+  refine le_antisymm (l2_opNorm_submatrix_equiv_le A e₁ e₂) ?_
+  calc ‖A‖ = ‖(A.submatrix e₁ e₂).submatrix e₁.symm e₂.symm‖ := by
+        rw [Matrix.submatrix_submatrix, Equiv.self_comp_symm, Equiv.self_comp_symm,
+          Matrix.submatrix_id_id]
+    _ ≤ ‖A.submatrix e₁ e₂‖ := l2_opNorm_submatrix_equiv_le _ _ _
+
+/-- The block-diagonal matrix whose blocks all equal `B` applies `B` to the coordinates of each
+block separately. -/
+private theorem blockDiagonal_const_mulVec {m n o : Type*} [Fintype n] [Fintype o]
+    [DecidableEq o] (B : Matrix m n ℝ) (x : n × o → ℝ) (i : m) (k : o) :
+    (Matrix.blockDiagonal fun _ : o => B).mulVec x (i, k) = B.mulVec (fun j => x (j, k)) i := by
+  simp [Matrix.mulVec, dotProduct, Fintype.sum_prod_type, Matrix.blockDiagonal_apply', ite_mul]
+
+/-- A block-diagonal real matrix whose blocks all equal `B`, with at least one block, has the
+operator norm of `B`. -/
+private theorem l2_opNorm_blockDiagonal_const {m n o : Type*} [Fintype m] [Fintype n]
+    [Fintype o] [DecidableEq n] [DecidableEq o] [Nonempty o] (B : Matrix m n ℝ) :
+    ‖Matrix.blockDiagonal fun _ : o => B‖ = ‖B‖ := by
+  refine le_antisymm (l2_opNorm_le_of_sum_sq_le _ (norm_nonneg _) fun x => ?_)
+    (l2_opNorm_le_of_sum_sq_le _ (norm_nonneg _) fun y => ?_)
+  · calc ∑ p, (Matrix.blockDiagonal fun _ : o => B).mulVec x p ^ 2
+        = ∑ k, ∑ i, B.mulVec (fun j => x (j, k)) i ^ 2 := by
+          rw [Fintype.sum_prod_type, Finset.sum_comm]
+          simp only [blockDiagonal_const_mulVec]
+      _ ≤ ∑ k, ‖B‖ ^ 2 * ∑ j, x (j, k) ^ 2 :=
+          Finset.sum_le_sum fun k _ => sum_sq_mulVec_le B _
+      _ = ‖B‖ ^ 2 * ∑ p, x p ^ 2 := by
+          rw [← Finset.mul_sum, Fintype.sum_prod_type, Finset.sum_comm]
+  · obtain ⟨k₀⟩ := ‹Nonempty o›
+    -- Put `y` in block `k₀` and zeros in the other blocks.
+    let x : n × o → ℝ := fun p => if p.2 = k₀ then y p.1 else 0
+    have hmul : ∀ i k, (Matrix.blockDiagonal fun _ : o => B).mulVec x (i, k)
+        = if k = k₀ then B.mulVec y i else 0 := by
+      intro i k
+      rw [blockDiagonal_const_mulVec]
+      by_cases hk : k = k₀
+      · subst hk
+        simp [x]
+      · simp [x, hk, Matrix.mulVec, dotProduct]
+    calc ∑ i, B.mulVec y i ^ 2
+        = ∑ p, (Matrix.blockDiagonal fun _ : o => B).mulVec x p ^ 2 := by
+          rw [Fintype.sum_prod_type]
+          refine Finset.sum_congr rfl fun i _ => ?_
+          rw [Finset.sum_eq_single k₀ (fun k _ hk => by simp [hmul, hk]) (by simp), hmul,
+            ite_eq_left rfl]
+      _ ≤ ‖Matrix.blockDiagonal fun _ : o => B‖ ^ 2 * ∑ p, x p ^ 2 := sum_sq_mulVec_le _ x
+      _ = ‖Matrix.blockDiagonal fun _ : o => B‖ ^ 2 * ∑ j, y j ^ 2 := by
+          rw [Fintype.sum_prod_type]
+          refine congrArg (_ * ·) (Finset.sum_congr rfl fun j _ => ?_)
+          rw [Finset.sum_eq_single k₀ (fun k _ hk => by simp [x, hk]) (by simp)]
+          simp [x]
+
+/-- Two positions `r + s * a` and `r' + s * t` with residues `r, r' < s` are equal only if the
+residues are. -/
+private theorem stride_residue_eq {s r r' a t : ℕ} (hr : r < s) (hr' : r' < s)
+    (h : r + s * a = r' + s * t) : r = r' := by
+  have := congrArg (· % s) h
+  simpa [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hr, Nat.mod_eq_of_lt hr'] using this
+
+/-- With a positive stride `s`, position `r + s * b` precedes `r + s * a` exactly when `b ≤ a`. -/
+private theorem stride_le_iff {s r a b : ℕ} (hs : 0 < s) : r + s * b ≤ r + s * a ↔ b ≤ a := by
+  constructor
+  · intro hle
+    exact Nat.le_of_mul_le_mul_left (Nat.le_of_add_le_add_left hle) hs
+  · intro hba
+    exact Nat.add_le_add_left (Nat.mul_le_mul_left s hba) r
+
+/-- The offset between two positions with the same residue is a multiple of the stride. -/
+private theorem stride_sub_eq (s r a b : ℕ) : r + s * a - (r + s * b) = (a - b) * s := by
+  rw [Nat.add_sub_add_left, ← mul_tsub, mul_comm]
+
+/-- The offset that wraps past `N = n * s` between two positions with the same residue is a
+multiple of the stride. -/
+private theorem stride_wrap_eq {s n N : ℕ} (hN : N = n * s) (r a b : ℕ) :
+    r + s * a + N - (r + s * b) = (a + n - b) * s := by
+  rw [hN, add_assoc, Nat.add_sub_add_left, tsub_mul, add_mul, mul_comm a, mul_comm b]
+
+/-- The offset between two positions with different residues is not a multiple of the stride. -/
+private theorem not_dvd_stride_sub {s r r' a b : ℕ} (hr : r < s) (hr' : r' < s) (hne : r ≠ r')
+    (hle : r' + s * b ≤ r + s * a) : ¬ s ∣ r + s * a - (r' + s * b) := by
+  rintro ⟨t, ht⟩
+  refine hne (stride_residue_eq hr hr' (a := a) (t := b + t) ?_)
+  rw [mul_add]
+  omega
+
+/-- The offset that wraps past `N = n * s` between two positions with different residues is not a
+multiple of the stride. -/
+private theorem not_dvd_stride_wrap {s n N r r' a b : ℕ} (hr : r < s) (hr' : r' < s)
+    (hne : r ≠ r') (hlt : r' + s * b < N) (hN : N = n * s) :
+    ¬ s ∣ r + s * a + N - (r' + s * b) := by
+  rintro ⟨t, ht⟩
+  refine hne (stride_residue_eq hr hr' (a := a + n) (t := b + t) ?_)
+  rw [mul_add, mul_add, mul_comm s n, ← hN]
+  omega
+
+/-- The positions of `Fin (2 ^ α)` split by the stride $2^{\alpha-\beta}$, for $\beta \le \alpha$:
+the pair `(a, r)` is position $r + 2^{\alpha-\beta} a$. Under the subring embedding, coefficient `a`
+of an element of the smaller ring lands at position `(a, 0)`. -/
+def strideIndexEquiv {β : ℕ} (h : β ≤ α) : Fin (2 ^ β) × Fin (2 ^ (α - β)) ≃ Fin (2 ^ α) :=
+  finProdFinEquiv.trans (finCongr (pow_mul_pow_sub 2 h))
+
+/-- `strideIndexEquiv` sends `(a, r)` to position $r + 2^{\alpha-\beta} a$. -/
+@[simp] theorem strideIndexEquiv_apply_val {β : ℕ} (h : β ≤ α)
+    (p : Fin (2 ^ β) × Fin (2 ^ (α - β))) :
+    (strideIndexEquiv h p : ℕ) = p.2 + 2 ^ (α - β) * p.1 := rfl
+
+/-- **The negacyclic matrix of an embedded element is block diagonal.** For $\beta \le \alpha$,
+reindexing rows and columns by `strideIndexEquiv` turns the negacyclic matrix of the image of `c`
+under `subringEmbedding β α` into the block-diagonal matrix with $2^{\alpha-\beta}$ copies of the
+negacyclic matrix of `c`. Multiplication by the image of `c` acts on each residue class of positions
+modulo $2^{\alpha-\beta}$ as multiplication by `c`, including the sign where it wraps past
+$X^{2^\alpha} = -1$. -/
+theorem Rq.negacyclicMatrix_subringEmbedding {β : ℕ} (h : β ≤ α)
+    (c : Rq (powTwoCyclotomic (R := ZMod q) β)) :
+    (Rq.negacyclicMatrix (subringEmbedding β α c)).submatrix (strideIndexEquiv h)
+        (strideIndexEquiv h)
+      = Matrix.blockDiagonal fun _ : Fin (2 ^ (α - β)) => Rq.negacyclicMatrix c := by
+  have hs : 0 < 2 ^ (α - β) := by positivity
+  have hα : 2 ^ α = 2 ^ β * 2 ^ (α - β) := (pow_mul_pow_sub 2 h).symm
+  have hzero : ∀ m, ¬ 2 ^ (α - β) ∣ m → ((subringEmbedding β α c).val.coeff m).valMinAbs = 0 := by
+    intro m hm
+    rw [subringEmbedding_coeff h, ite_eq_right hm, ZMod.valMinAbs_zero]
+  ext ⟨a, r⟩ ⟨b, r'⟩
+  have hj : (r' : ℕ) + 2 ^ (α - β) * b < 2 ^ α := (strideIndexEquiv h (b, r')).isLt
+  simp only [Matrix.submatrix_apply, Matrix.blockDiagonal_apply', Rq.negacyclicMatrix,
+    Matrix.of_apply, strideIndexEquiv_apply_val]
+  by_cases hrr : r = r'
+  · subst hrr
+    simp only [ite_true, stride_le_iff hs]
+    split_ifs with hba
+    · rw [stride_sub_eq, subringEmbedding_coeff_mul_pow h]
+    · rw [stride_wrap_eq hα, subringEmbedding_coeff_mul_pow h]
+  · have hne : (r : ℕ) ≠ r' := fun he => hrr (Fin.ext he)
+    by_cases hle : (r' : ℕ) + 2 ^ (α - β) * b ≤ r + 2 ^ (α - β) * a
+    · simp only [hle, hrr, ite_true, ite_false]
+      exact hzero _ (not_dvd_stride_sub r.isLt r'.isLt hne hle)
+    · simp only [hle, hrr, ite_false]
+      rw [hzero _ (not_dvd_stride_wrap r.isLt r'.isLt hne hj hα), neg_zero]
+
+/-- **The subring embedding preserves the multiplication norm.** For $\beta \le \alpha$, the
+multiplication norm of the image of `c` under `subringEmbedding β α` equals that of `c`. After
+reindexing, the negacyclic matrix of the image is block diagonal with $2^{\alpha-\beta}$ copies of
+that of `c` (`Rq.negacyclicMatrix_subringEmbedding`). Such a matrix has the norm of one block. -/
+theorem Rq.mulOpNorm_subringEmbedding {β : ℕ} (h : β ≤ α)
+    (c : Rq (powTwoCyclotomic (R := ZMod q) β)) :
+    Rq.mulOpNorm (subringEmbedding β α c) = Rq.mulOpNorm c := by
+  have : Nonempty (Fin (2 ^ (α - β))) := ⟨⟨0, by positivity⟩⟩
+  calc Rq.mulOpNorm (subringEmbedding β α c)
+      = ‖((Rq.negacyclicMatrix (subringEmbedding β α c)).map (Int.cast : ℤ → ℝ)).submatrix
+          (strideIndexEquiv h) (strideIndexEquiv h)‖ := (l2_opNorm_submatrix_equiv _ _ _).symm
+    _ = ‖Matrix.blockDiagonal fun _ : Fin (2 ^ (α - β)) =>
+          (Rq.negacyclicMatrix c).map (Int.cast : ℤ → ℝ)‖ := by
+        rw [Matrix.submatrix_map, Rq.negacyclicMatrix_subringEmbedding h,
+          Matrix.blockDiagonal_map _ _ Int.cast_zero]
+    _ = Rq.mulOpNorm c := l2_opNorm_blockDiagonal_const _
 
 end ArkLib.Lattices.CyclotomicModulus
