@@ -222,6 +222,18 @@ example : (simulateQ sendHandler (accept.runWithProverLogSegments () sendTwice))
     (⟨[(.empty, [⟨1, 1⟩]), (.cons () (.cons true .empty), [⟨2, 2⟩])],
       [⟨3, 3⟩]⟩ : ProverLogSegments service twoSends) := rfl
 
+/-- The segments of the same run under the fixed replies. -/
+private def twoSendSegments : ProverLogSegments service twoSends :=
+  (simulateQ sendHandler (accept.runWithProverLogSegments () sendTwice)).2.1
+
+/-- The log at the first send includes the query made to compute that message. -/
+example : twoSendSegments.cumulative ⟨0, (by decide : 0 < 2).trans_le (le_of_eq rfl)⟩ =
+    [⟨1, 1⟩] := rfl
+
+/-- The log at the second send adds that send's own query but not the leaf query. -/
+example : twoSendSegments.cumulative ⟨1, (by decide : 1 < 2).trans_le (le_of_eq rfl)⟩ =
+    [⟨1, 1⟩, ⟨2, 2⟩] := rfl
+
 end Counter
 
 open OracleTests SecurityTests in
