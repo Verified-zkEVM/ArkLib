@@ -184,7 +184,7 @@ theorem zook_rbrSoundness
     (h_d : 3 ≤ dₛ)
     (m : Fin dₘ → M)
     (Enc : ∀ i, MessageWithRandomness R (ℓ i) (a i) (p dₘ dₛ) (r i) →ₗ[Rᵐᵒᵖ] (ι i → Fin w → M))
-    (h_inj : ∀ i, Function.Injective (Enc i))
+    (h_inj : ∀ i ≤ N, Function.Injective (Enc i))
     (δ : ℕ → ℝ)
     (h_δ : ∀ i < N, δ i < (Code.minRelHammingDistCode (Set.range (Enc i)) : ℝ))
     (h_δ_base : δ N <
@@ -195,9 +195,9 @@ theorem zook_rbrSoundness
       Matrix (Fin (tood i)) (Fin (ℓ i + a i + p dₘ dₛ + r i + rood i)) M)
     (ze : ∀ i, Dze i → Matrix (Fin (1 + tood i + t i * w)) (Fin 1) R)
     (εood εzero : ℕ → ℝ≥0∞)
-    (h_central_ze : ∀ i ρ j (x : R), Commute (ze i ρ j 0) x)
-    (h_ood : ∀ i, IsZeroEvaderR R (zeood i) (εood i))
-    (h_ze : ∀ i, IsZeroEvaderM M (ze i) (εzero i))
+    (h_central_ze : ∀ i < N, ∀ ρ j (x : R), Commute (ze i ρ j 0) x)
+    (h_ood : ∀ i < N, IsZeroEvaderR R (zeood i) (εood i))
+    (h_ze : ∀ i < N, IsZeroEvaderM M (ze i) (εzero i))
     (S₀ : ⟨M{2 ^ K 0 * ℓ 0 + 2 ^ K 0 * a 0}|(St₀)) :
     (oracleVerifier (zook (Ch := Ch) N m Enc h_dim zeood ze S₀)).rbrSoundness
       (inputLanguage (Enc 0) (leftForm S₀) (rightForm S₀) (δ 0)) Set.univ
@@ -206,8 +206,8 @@ theorem zook_rbrSoundness
     (toBase_rbrSoundness (Enc N) (zookForm (Ch := Ch) m Enc h_dim zeood ze S₀ N) (δ N))
     (baseCase_rbrSoundness (Ch := Ch) (t := t N) (Enc_C_flatₗ (Enc N))
       (zookForm (Ch := Ch) m Enc h_dim zeood ze S₀ N) (δ N)
-      (fun x x' h_eq ↦ Prod.ext (Enc_C_flat_injective (Enc N) (h_inj N) h_eq).1
-        (Enc_C_flat_injective (Enc N) (h_inj N) h_eq).2)
+      (fun x x' h_eq ↦ Prod.ext (Enc_C_flat_injective (Enc N) (h_inj N le_rfl) h_eq).1
+        (Enc_C_flat_injective (Enc N) (h_inj N le_rfl) h_eq).2)
       h_δ_base)
   exact rbrSoundness_repeatUp
     (T := fun i ↦ M × zookState M St₀ R Ch ι Dood Dze K dₘ t tood w i)
@@ -226,13 +226,14 @@ theorem zook_rbrSoundness
     (fun i ↦ stageError M (Fin w → M) (ι i) (ι (i + 1)) (Dood i) (Dze i) Ch (Set.range (Enc i))
       (ic (Set.range (Enc (i + 1))) (BHypercube (K (i + 1)))) (K i) dₛ (t i) (tood i)
       (δ i) (δ (i + 1)) (εood i) (εzero i))
-    (fun i ↦ stage_rbrSoundness h_central (Enc i) (h_inj i)
+    (fun i ↦ stage_rbrSoundness h_central (Enc i) (h_inj i i.isLt.le)
       (leftForm (zookForm (Ch := Ch) m Enc h_dim zeood ze S₀ i))
       (rightForm (zookForm (Ch := Ch) m Enc h_dim zeood ze S₀ i)) m (δ i) (δ (i + 1))
       (h_δ i i.isLt) h_d
       (leftForm (zookForm (Ch := Ch) m Enc h_dim zeood ze S₀ i))
-      (rightForm (zookForm (Ch := Ch) m Enc h_dim zeood ze S₀ i)) (Enc (i + 1)) (h_inj (i + 1))
-      (h_dim i) (zeood i) (ze i) (εood i) (εzero i) (h_central_ze i) (h_ood i) (h_ze i))
+      (rightForm (zookForm (Ch := Ch) m Enc h_dim zeood ze S₀ i)) (Enc (i + 1))
+      (h_inj (i + 1) i.isLt) (h_dim i) (zeood i) (ze i) (εood i) (εzero i) (h_central_ze i i.isLt)
+      (h_ood i i.isLt) (h_ze i i.isLt))
     h_tail
 
 end Protocol

@@ -69,6 +69,22 @@ The module docstring of each file lists its declarations with their items.
   or abstract quantities. No instance, such as a Reed-Solomon code, is given.
 - `ϵ_mca` is stated for the function `γ ↦ (1, γ)` of Definition 3.19.
 
+## Statement Checks
+
+- **Hypotheses.** The soundness theorems ask for injective encodings at the levels `i ≤ N` and for
+  zero-evaders at the stages `i < N`, the levels that the protocol uses.
+  `ArkLibTest/ProofSystem/Zook/Interaction/Protocol.lean` instantiates `zook_perfectlyComplete`,
+  `zook_rbrSoundness` and `zook_rbrKnowledgeSoundness` on a one-stage instance over `ZMod 7`. The
+  soundness instances take the distance `-1` and zero-evader errors `1`, so they show that the
+  hypotheses are consistent and give no useful bound. An instance with a positive distance needs a
+  lower bound on the minimum distance of a concrete code.
+- **Output relation.** It is `Set.univ` in all three theorems. ZOOK ends with the base case, which
+  accepts or rejects and outputs no claim.
+- **Rejection.** In the same test the verifier rejects a false claim and a word changed at a
+  queried position, and accepts a word changed at a position that no query reads.
+- **Error bound.** `zookError` is stated with `ϵ_pil`, `ϵ_mca`, the list sizes and the zero-evader
+  errors. No parameter set at which it is below one is formalized.
+
 ## Source Access
 
 - Source metadata: [`../sources/CFW26/metadata.yml`](../sources/CFW26/metadata.yml)

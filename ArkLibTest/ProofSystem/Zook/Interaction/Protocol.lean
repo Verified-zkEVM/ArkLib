@@ -6,6 +6,7 @@ Authors: Julian Sutherland
 import ArkLib.ProofSystem.Zook.Interaction.Completeness
 import ArkLib.ProofSystem.Zook.Interaction.ProtocolKnowledge
 import ArkLib.ProofSystem.Zook.CompPoly
+import Mathlib.Algebra.Field.ZMod
 
 /-!
 # Runs of the ZOOK scripts
@@ -71,7 +72,9 @@ draws `1 + 6` private coins in the code switch and `6 + 6` in the base case, `19
 verifier accepts the true claim `2` and rejects the claim `3`. It rejects a word changed at the
 position `5` that the code switch queries, and accepts a word changed at the position `4`, which
 no query reads. The examples instantiate `zook_perfectlyComplete` at this fixture and show that
-the input of the honest run lies in its relation.
+the input of the honest run lies in its relation. Two more examples instantiate
+`zook_rbrSoundness` and `zook_rbrKnowledgeSoundness` at the fixture, to show that their
+hypotheses hold together.
 
 A check with `Lean.collectAxioms` confirms that the security theorems of ZOOK and the CompPoly
 bridge use no axiom beyond `propext`, `Classical.choice` and `Quot.sound`.
@@ -587,6 +590,82 @@ example : Choreo.PerfectlyComplete zookScript
 example : (((2, ()), word₀), (msg₀, rand₀)) ∈
     exactRelation (Function.uncurry (Enc_C_flat' (k := dimK 0) (rs (dimℓ 0) (dimA 0) 1))) S₀ :=
   ⟨rfl, by decide⟩
+
+/-! ### The hypotheses of the soundness theorems hold together
+
+`zook_rbrSoundness` and `zook_rbrKnowledgeSoundness` apply to the fixture. The encodings are
+injective, and the zero-evaders have the error `1`, which every zero-evader has. The distances are
+`-1`, below every minimum distance, so the instance shows that the hypotheses are consistent and
+gives no useful bound: a positive distance needs a lower bound on the minimum distance of the two
+codes. -/
+
+/-- The seven evaluation points are distinct. -/
+theorem point_injective : Function.Injective fun z : Fin 7 ↦ ((z.val : ℕ) : F) := by decide
+
+/-- The Reed–Solomon encoding of the fixture is injective when the polynomial has at most seven
+coefficients: a polynomial of degree below  with  roots is zero. -/
+theorem rs_injective (n a r : ℕ) (h : n + a + (p 1 3 + r) ≤ 7) :
+    Function.Injective (rs n a r) := by
+  have : Fact (Nat.Prime 7) := ⟨by decide⟩
+  have : IsDomain F := inferInstanceAs (IsDomain (ZMod 7))
+  intro x y h_xy
+  let P : Polynomial F :=
+    ∑ j, Polynomial.C (coefficients x j - coefficients y j) * Polynomial.X ^ j.val
+  have h_eval (z : Fin 7) : P.eval (z.val : F) = 0 := by
+    have := congrFun (congrFun h_xy z) 0
+    simp only [rs, LinearMap.coe_mk, AddHom.coe_mk] at this
+    simp only [P, Polynomial.eval_finsetSum, Polynomial.eval_mul, Polynomial.eval_C,
+      Polynomial.eval_pow, Polynomial.eval_X, sub_mul, Finset.sum_sub_distrib, this, sub_self]
+  have h_deg : P.natDegree < Fintype.card (Fin 7) := by
+    have h_le : P.natDegree ≤ n + a + (p 1 3 + r) - 1 :=
+      Polynomial.natDegree_sum_le_of_forall_le _ _ fun j _ ↦
+        (Polynomial.natDegree_C_mul_X_pow_le _ _).trans (Nat.le_sub_one_of_lt j.isLt)
+    have : 0 < n + a + (p 1 3 + r) := by simp [p]
+    simp only [Fintype.card_fin]
+    omega
+  have h_P : P = 0 := Polynomial.eq_zero_of_natDegree_lt_card_of_eval_eq_zero P
+    (f := fun z : Fin 7 ↦ (z.val : F)) point_injective h_eval h_deg
+  have h_c (j) : coefficients x j = coefficients y j := by
+    have := congrArg (fun q ↦ q.coeff j.val) h_P
+    simp only [P, Polynomial.finsetSum_coeff, Polynomial.coeff_C_mul_X_pow, Fin.val_inj,
+      Polynomial.coeff_zero, Finset.sum_ite_eq, Finset.mem_univ, ite_true] at this
+    exact sub_eq_zero.mp this
+  obtain ⟨ma, au, mk, sd⟩ := x
+  obtain ⟨ma', au', mk', sd'⟩ := y
+  have h1 : ma = ma' := funext fun i ↦ by
+    simpa [coefficients] using h_c (Fin.castAdd _ (Fin.castAdd _ i))
+  have h2 : au = au' := funext fun i ↦ by
+    simpa [coefficients] using h_c (Fin.castAdd _ (Fin.natAdd _ i))
+  have h3 : mk = mk' := funext fun i ↦ by
+    simpa [coefficients] using h_c (Fin.natAdd _ (Fin.castAdd _ i))
+  have h4 : sd = sd' := funext fun i ↦ by
+    simpa [coefficients] using h_c (Fin.natAdd _ (Fin.natAdd _ i))
+  rw [h1, h2, h3, h4]
+
+/-- The two codes of the one-stage fixture have injective encodings. -/
+theorem rs_injective_fixture : ∀ i ≤ 1, Function.Injective (rs (dimℓ i) (dimA i) 1)
+  | 0, _ => rs_injective _ _ _ (by decide)
+  | 1, _ => rs_injective _ _ _ (by decide)
+
+example : (Choreo.oracleVerifier zookScript).rbrSoundness
+    (inputLanguage (rs (dimℓ 0) (dimA 0) 1) (leftForm S₀) (rightForm S₀) (-1)) Set.univ
+    (zookError 1 (fun i ↦ rs (dimℓ i) (dimA i) 1) (fun _ ↦ -1) (fun _ ↦ 1) (fun _ ↦ 1)) :=
+  zook_rbrSoundness (Ch := Ch) 1 (fun _ _ ↦ mul_comm _ _) (by norm_num) m _ rs_injective_fixture
+    (fun _ ↦ -1) (fun _ _ ↦ lt_of_lt_of_le (by norm_num) (NNRat.cast_nonneg _))
+    (lt_of_lt_of_le (by norm_num) (NNRat.cast_nonneg _)) dim_eq zeood ze (fun _ ↦ 1) (fun _ ↦ 1)
+    (fun _ _ _ _ _ ↦ Commute.all _ _) (fun _ _ _ _ ↦ prEvent_le_one _)
+    (fun _ _ _ _ ↦ prEvent_le_one _) S₀
+
+example : (Choreo.oracleVerifier zookScript).rbrKnowledgeSoundness
+    {p | inputRelation (rs (dimℓ 0) (dimA 0) 1) (leftForm S₀) (rightForm S₀) (-1) p.1 p.2}
+    (Set.univ : Set (_ × Unit))
+    (zookError 1 (fun i ↦ rs (dimℓ i) (dimA i) 1) (fun _ ↦ -1) (fun _ ↦ 1) (fun _ ↦ 1)) :=
+  zook_rbrKnowledgeSoundness (Ch := Ch) 1 (fun _ _ ↦ mul_comm _ _) (by norm_num) m _
+    rs_injective_fixture (fun _ ↦ -1)
+    (fun _ _ ↦ lt_of_lt_of_le (by norm_num) (NNRat.cast_nonneg _))
+    (lt_of_lt_of_le (by norm_num) (NNRat.cast_nonneg _)) dim_eq zeood ze (fun _ ↦ 1) (fun _ ↦ 1)
+    (fun _ _ _ _ _ ↦ Commute.all _ _) (fun _ _ _ _ ↦ prEvent_le_one _)
+    (fun _ _ _ _ ↦ prEvent_le_one _) S₀
 
 /-! ### Axioms -/
 
