@@ -176,9 +176,10 @@ batched FRI and Binary Basefold remain in the tree pending removal.
   works on general protocol trees and preserves perfect completeness for fixed and random
   sponges. ArkLib does not yet prove the random-sponge bound for sources with nonzero
   completeness error ([#1851](https://github.com/Verified-zkEVM/ArkLib/issues/1851)).
-  The compiler satisfies single-proof adaptive zero knowledge under the codec and stateless
-  ambient-oracle conditions of ArkLib's adaptation of [CO25, Theorem 7.1]. For static codecs,
-  ArkLib also adapts [CO25, Theorems 6.1 and 6.2] for soundness and knowledge soundness.
+  The compiler transfers honest-verifier zero knowledge of the source reduction to single-proof
+  adaptive zero knowledge under the sampler, codec, budget and stateless ambient-oracle conditions
+  in ArkLib's adaptation of [CO25, Theorem 7.1]. For static codecs, ArkLib also adapts
+  [CO25, Theorems 6.1 and 6.2] for soundness and knowledge soundness.
 - **Interaction layer** ([`ArkLib/Interactive/`](ArkLib/Interactive/)): execution,
   soundness, round-by-round soundness, knowledge state functions and their composition, and
   state-restoration soundness and knowledge soundness on any protocol tree, with per-node errors

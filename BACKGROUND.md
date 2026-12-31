@@ -494,8 +494,8 @@ documents linked at the top of this page.
 The Fiat–Shamir transformation [FS86] replaces each verifier challenge by a hash of the
 conversation so far. ArkLib's [canonical compiler](ArkLib/Interactive/FiatShamir/Compiler.lean)
 derives each challenge from the input statement and the preceding prover messages, following
-[CY24]. In the literature, the security of this transformation in the random oracle model follows from the
-state-restoration (knowledge) soundness of the interactive protocol (Section 3.3) [BCS16, CY24].
+[CY24]. In the random oracle model, state-restoration (knowledge) soundness of the interactive
+protocol implies (knowledge) soundness of the transform (Section 3.3) [BCS16, CY24].
 Special-sound protocols have a separate route: [AFK22] and [AFKR26] bound the knowledge error of
 the Fiat–Shamir transformation directly, with a loss linear in the number of random-oracle queries
 (Section 3.4).

@@ -52,8 +52,8 @@ absolute point-mass differences has bias \(\epsilon/2\).
 A round schedule with codec lengths has \defemph{nondegenerate rounds} if every encoded prover
 message has positive length and no two consecutive messages are verifier messages. Either party
 may send the first or the last message, and consecutive prover messages are allowed.
-\cite[Construction~4.3]{CO25} uses prover--verifier message pairs. The interaction layer uses the stronger
-condition that the two parties alternate along every path
+\cite[Construction~4.3]{CO25} uses prover--verifier message pairs. The interaction layer
+requires the two parties to alternate along every path in its nondegeneracy condition
 (\Cref{def:dsfs_interaction_nondegenerate}). A zero-length prover message would
 leave the sponge unchanged, and consecutive verifier messages would share one squeeze stream.
 \end{definition}
@@ -79,11 +79,24 @@ Let \(\InstanceSpace,\Alphabet\) be finite nonempty statement and alphabet space
 \begin{construction}[Duplex-Sponge Fiat--Shamir {\cite[adapted from Construction~4.3]{CO25}}]
 \label{constr:dsfs_transformation}
 \lean{Interactive.DuplexSponge.Proof, Interactive.DuplexSponge.runProverFromStart,
-  Interactive.DuplexSponge.runProverSponge, Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir,
+  Interactive.DuplexSponge.runProverSponge,
+  Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir,
   Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir}
 \leanok
 \uses{def:dsfs_codec, def:dsfs_oracle_distribution, constr:dsfs_duplex_sponge, def:public_coin_ip_structure}
-Given a public-coin IP \(\IPSymbol=(\IPProver,\IPVerifier)\) with \(\IPRoundComplexity\) rounds, each consisting of a prover message followed by a verifier message, a codec \(\DSFSCodec=(\IPProverMessageEncodedLength,\IPVerifierMessageEncodedLength,\IPProverMessageEncoders,\IPVerifierMessageDecoders)\) over \(\Alphabet\), and a nonnegative integer salt length \(\SaltLength\), define the duplex-sponge Fiat--Shamir argument \(\NARGSymbol:=\DSFSTransform\) as follows. The argument prover receives \((\Instance,\WitnessValue)\) and returns a NARG string \(\NARGString\); the argument verifier receives \((\Instance,\NARGString)\) and returns a decision bit. Both have query access to \((\SpongeHash,\SpongePermutation)\) sampled from \Cref{def:dsfs_oracle_distribution}; inverse queries are available to adversaries. In the paper construction, the underlying IP has no external oracle access, and messages and codec components are indexed by round. The Lean compiler also permits ambient oracles and general round schedules. Its prover runs every round, including the final verifier message handler.
+Given a public-coin IP \(\IPSymbol=(\IPProver,\IPVerifier)\) with \(\IPRoundComplexity\)
+rounds, each consisting of a prover message followed by a verifier message, fix a codec
+\(\DSFSCodec=(\IPProverMessageEncodedLength,\IPVerifierMessageEncodedLength,
+\IPProverMessageEncoders,\IPVerifierMessageDecoders)\) over \(\Alphabet\) and a nonnegative
+integer salt length \(\SaltLength\). Define the duplex-sponge Fiat--Shamir argument
+\(\NARGSymbol:=\DSFSTransform\) as follows. The argument prover receives
+\((\Instance,\WitnessValue)\) and returns a NARG string \(\NARGString\). The argument verifier
+receives \((\Instance,\NARGString)\) and returns a decision bit. Both can query
+\((\SpongeHash,\SpongePermutation)\) sampled from \Cref{def:dsfs_oracle_distribution}.
+Adversaries can also query the inverse permutation. In the paper, the underlying IP has
+no external oracle access, and messages and codec components are indexed by round.
+The Lean compiler also permits ambient oracles and general round schedules. Its prover
+runs every round, including the final verifier message handler.
 
 \emph{Non-interactive argument prover \(\NARGProver^{\SpongeHash,\SpongePermutation}(\Instance,\WitnessValue)\):}
 \begin{enumerate}
@@ -147,9 +160,19 @@ terminal computation. The verifier continues from the resulting ambient state.
 \label{rem:dsfs_optimized_prover}
 \uses{constr:dsfs_transformation}
 The prover in \cite[Construction~4.3]{CO25} omits the final absorb and squeeze, since no later
-prover message depends on them. The interaction-layer compiler runs both operations. With a stateful
-ambient oracle, skipping a final verifier message handler could change the state that
-the verifier observes. For example, the handler could set a flag required for acceptance.
+prover message depends on them. On a general schedule, the optimized prover stops after
+its last message. It absorbs a prover message only if a later verifier message precedes
+another prover message. It skips the handlers for the omitted verifier messages.
+The interaction-layer compiler runs every handler. With a stateful ambient oracle, a skipped
+handler could set a flag that the verifier requires for acceptance.
+
+Suppose each omitted handler preserves the ambient state for every private prover state.
+This holds if the last message comes from the prover or if the ambient state type is
+\texttt{Unit}. For any fixed sponge answers, the optimized prover and the full prover
+then produce the same joint distribution of prover messages and final ambient state.
+With the same salt sampler, they also produce the same distribution of proof payloads
+and the same acceptance probability. Thus the optimized argument satisfies the perfect
+and quantitative completeness guarantees below under their respective hypotheses.
 \end{remark}
 
 \paragraph{Perfect completeness}
@@ -164,7 +187,8 @@ Let \(\IPSymbol\) be a public-coin IP with perfect completeness for \(\Relation\
 \(\DSFSCodec\) be a codec for \(\IPSymbol\), and let \(\SaltLength\) be a nonnegative integer.
 The interactive and compiled experiments use the same stateful ambient oracle handler and
 initial ambient-state distribution. The compiled prover draws the salt uniformly with
-private coins and executes every verifier message handler. Then the argument \(\NARGSymbol=\DSFSTransform\) of
+private coins and executes every verifier message handler. Then the argument
+\(\NARGSymbol=\DSFSTransform\) of
 \Cref{constr:dsfs_transformation} has perfect completeness for \(\Relation\).
 In the \(\SpongeOracleDistribution\)-oracle model, for every \((\Instance,\WitnessValue)\in\Relation\),
 \begin{equation*}
@@ -193,6 +217,18 @@ completeness of \(\IPSymbol\) implies acceptance with probability one. Averaging
 \leanok
 \end{proof}
 
+\begin{remark}[Byte-facing execution]
+\label{rem:dsfs_byte_execution}
+\uses{def:narg_serializer, constr:dsfs_transformation, thm:dsfs_perfect_completeness}
+For the byte-facing argument, the prover serializes the proof payload with a canonical
+serializer as in \Cref{def:narg_serializer}. The verifier parses the bytes before it
+runs the verifier of \Cref{constr:dsfs_transformation} and rejects a failed parse.
+Parsing an honest encoding recovers the original payload without any oracle queries.
+Serialization therefore preserves honest execution and the acceptance probability.
+Under the hypotheses of \Cref{thm:dsfs_perfect_completeness}, the byte-facing argument
+also has perfect completeness for \(\Relation\).
+\end{remark}
+
 \begin{theorem}[Quantitative completeness of salted DSFS]
 \label{thm:dsfs_quantitative_completeness}
 \uses{constr:dsfs_transformation, def:dsfs_codec, def:dsfs_decoder_bias,
@@ -209,7 +245,8 @@ For the ideal sponge oracle distribution, the salted DSFS argument has completen
   + \sum_{i\in\IPVerifierPositions}\DSFSCodecBias{i}.
 \]
 Here \(L\) is \(\lceil\SaltLength/\SpongeRate\rceil\) plus
-\(\lceil\ell/\SpongeRate\rceil\) for each encoded message of length \(\ell\). The budget includes terminal prover messages.
+\(\lceil\ell/\SpongeRate\rceil\) for each encoded message of length \(\ell\).
+The budget includes terminal prover messages.
 The payload and its byte serialization satisfy the same bound.
 \cite{CO25} states no DSFS completeness theorem. ArkLib does not prove this bound
 for a source with nonzero error against a random sponge

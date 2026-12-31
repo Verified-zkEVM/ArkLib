@@ -20,11 +20,7 @@ for the compiler in `ArkLib/Interactive/FiatShamir/DuplexSponge/Compiler.lean`.
 * `OracleSpec.duplexSpongeOracle` and `OracleSpec.duplexSpongeForwardOracle` specify the full
   public oracle and the verifier's restricted oracle.
 * `OracleSpec.DuplexSpongeOracleFamily.sample` samples the ideal public oracle once.
-  `OracleSpec.DuplexSpongeOracleFamily.sampleWithState` pairs it with an independent
-  ambient initialization.
 * `OracleSpec.DuplexSpongeOracleFamily.realizationAnswer` interprets a fixed realization.
-  `OracleSpec.DuplexSpongeOracleFamily.withStatefulOracle` combines it with the ambient
-  stateful handler.
 
 ## Main results
 
@@ -118,18 +114,6 @@ def DuplexSpongeOracleFamily.withOracle {ι : Type} {oSpec : OracleSpec ι} {Sta
   | .inl q => StateT.lift (oSpecImpl q)
   | .inr q => DuplexSpongeOracleFamily.answer q
 
-/-- Interpret the ambient oracles statefully and keep the public sponge realization fixed. -/
-@[simps]
-def DuplexSpongeOracleFamily.withStatefulOracle {ι σ StmtIn U : Type} {oSpec : OracleSpec ι}
-    [SpongeSize U] (impl : QueryImpl oSpec (StateT σ ProbComp)) :
-    QueryImpl (oSpec + duplexSpongeOracle StmtIn U)
-      (StateT (σ × DuplexSpongeOracleFamily StmtIn U) ProbComp) where
-  toFun
-  | .inl q => StateT.mk fun (s, realization) =>
-      (fun x => (x.1, x.2, realization)) <$> (impl q).run s
-  | .inr q => StateT.mk fun (s, realization) =>
-      pure (DuplexSpongeOracleFamily.realizationAnswer realization q, (s, realization))
-
 /-- **[CO25, Definition 4.2]** Fixed-oracle contract: every query returns the prescribed
 deterministic answer together with the unchanged realization. In particular there is no per-query
 resampling or failure. This equation applies to every realization, irrespective of the distribution
@@ -180,12 +164,6 @@ noncomputable def DuplexSpongeOracleFamily.sample (StartType U : Type) [SpongeSi
   let h ← duplexSpongeHashOracleDistribution StartType U
   let p ← duplexSpongePermutationOracleDistribution U
   pure (h, p)
-
-/-- Initialize ambient state and independently sample the public sponge realization. -/
-noncomputable def DuplexSpongeOracleFamily.sampleWithState {σ StmtIn U : Type}
-    [SpongeSize U] [VCVCompatible StmtIn] [VCVCompatible U]
-    (init : ProbComp σ) : ProbComp (σ × DuplexSpongeOracleFamily StmtIn U) := do
-  return (← init, ← DuplexSpongeOracleFamily.sample StmtIn U)
 
 /-- Supporting lemma for **[CO25, Definition 4.2]**: `DuplexSpongeOracleFamily.sample`
 samples `h` and `p` uniformly. -/

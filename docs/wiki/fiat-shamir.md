@@ -16,7 +16,7 @@ The verifier reconstructs the transcript and runs the source verifier.
 With an initially empty cache, `Verifier.fiatShamir_soundness_iff_sr` and
 `Verifier.fiatShamir_knowledgeSoundnessWithExtractor_iff_sr` relate the compiled argument
 to the state-restoration game at the same query budget and error.
-[`MeasuredKnowledgeSoundness.lean`](../../ArkLib/Interactive/FiatShamir/MeasuredKnowledgeSoundness.lean)
+The [cost theorem](../../ArkLib/Interactive/FiatShamir/MeasuredKnowledgeSoundness.lean)
 also bounds the cost of reading the challenges from the verifier's log and running the
 state-restoration extractor.
 

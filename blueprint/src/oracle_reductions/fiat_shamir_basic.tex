@@ -56,7 +56,9 @@ including verifier positions after the last prover message. In
   (\IPProverMessage_j)_{j\in[\IPProverMessageCount]},
   (\IPVerifierMessage_i)_{i\in[\IPVerifierMessageCount]})\).
 \end{enumerate}
-The verifier reconstructs the full IP transcript from the supplied prover messages and these verifier messages, in their protocol order. This is the same reconstruction used in the single-salt state-restoration game.
+The verifier reconstructs the full IP transcript from the supplied prover messages and these
+verifier messages in protocol order. The single-salt state-restoration game uses the same
+reconstruction.
 In the interaction layer, the salt can be the first prover message. The verifier discards
 it before applying the original decision procedure.
 \uses{def:public_coin_ip_structure, def:basic_fs_oracle_distribution, def:ip_state_restoration_game, def:transcript}
@@ -70,7 +72,10 @@ If \(\IPSymbol\) has completeness error at most \(\epsilon\ge0\) for relation \(
 oracle distribution of \Cref{def:basic_fs_oracle_distribution}. The prover and verifier use
 the same lazy Fiat--Shamir random oracle, with an initially empty query cache. The interactive
 and compiled experiments use the same ambient oracle handler and initial ambient-state
-distribution.
+distribution. The compiled prover samples the salt uniformly with private coins.
+
+If \(\IPSymbol\) has perfect completeness, the compiled argument has perfect completeness
+for every fixed family of verifier-message functions shared by the prover and verifier.
 \end{theorem}
 
 \begin{proof}
@@ -86,7 +91,12 @@ evaluates the same round functions at the same inputs, reconstructs this transcr
 the interactive verifier from that ambient state. The acceptance probability is at least
 \(1-\epsilon\).
 
-Setting \(\epsilon=0\) gives perfect completeness in the same random-oracle model.
+For perfect completeness, fix the salt and the verifier-message functions. Each answer
+given by a fixed function occurs with positive probability when the interactive verifier
+samples the corresponding message uniformly. Thus each resulting pair of transcript and
+initial verifier state lies in the joint support of the interactive execution. Perfect
+interactive completeness gives acceptance with probability one. Averaging over the salt
+preserves this probability for each fixed family of functions.
 \end{proof}
 
 \begin{remark}[Completeness in the interaction layer]
@@ -100,15 +110,30 @@ applies to the reduction that already sends the salt. The compiler itself adds n
 \uses{def:prover_fiat_shamir, def:verifier_fiat_shamir, def:completeness}
 \end{remark}
 
-The following security statements allow public parameters \((\secpar,\InstanceSizeBound)\). Fix the relation \(\Relation\), the size function \(\InstanceSizeOf{\cdot}\), and an IP family indexed by these parameters. For each salt size \(s\), also fix the salt space and verifier message function distribution. The basic-FS argument uses salt size \(s(\secpar,\InstanceSizeBound)\) and the same distribution as its state-restoration premise. For these security statements, the distribution may be any joint distribution of round functions; the quantitative completeness bound above uses the independent uniform distribution. All these families are fixed before the query budget and malicious prover are chosen. The salt is supplied separately from the IP statement, as in \Cref{def:ip_state_restoration_game}.
+The following security statements allow public parameters \((\secpar,\InstanceSizeBound)\).
+Fix the relation \(\Relation\), the size function \(\InstanceSizeOf{\cdot}\), and an IP family
+indexed by these parameters. For each salt size \(s\), fix a salt space and a joint distribution
+of round functions. The basic-FS argument uses salt size \(s(\secpar,\InstanceSizeBound)\)
+and the same distribution as its state-restoration premise. The security statements allow
+any such distribution. The quantitative completeness bound above assumes independent uniform
+functions. Fix all these families before choosing the query budget and malicious prover.
+Supply the salt separately from the IP statement, as in \Cref{def:ip_state_restoration_game}.
 
 \begin{remark}[State restoration in the interaction layer]
 \label{rem:basic_fs_interaction_sr}
-In Lean the Fiat--Shamir and state-restoration games start with an empty cache. They sample a
-fresh uniform challenge for each new pair of statement and challenge node. At each query budget, adaptive soundness and state-restoration
-soundness are equivalent with the same error. The same equivalence holds for knowledge
-soundness with a fixed extractor and its translation, or with one extractor for all budgets.
-The statements below allow more general distributions of round functions.
+In Lean, fix one protocol, verifier and ambient oracle. The Fiat--Shamir and state-restoration
+games start with an empty challenge cache. Each game draws a fresh uniform challenge for
+each new pair of statement and challenge node. With the same query-counting rule, adaptive
+Fiat--Shamir soundness and state-restoration soundness are equivalent at each query budget
+with the same error. Any restriction on statement size must be supplied separately.
+
+For knowledge soundness, both games again count the same queries. The state-restoration
+game uses the claim and witness checks that \texttt{srClaim} and \texttt{srWitness}
+derive from the Fiat--Shamir output decoder.
+The equivalence holds for a fixed extractor and its translation at a given budget.
+It also holds when one extractor must meet the error bound at every budget for this
+protocol, verifier and ambient oracle. The statements below allow more general distributions
+of round functions.
 \lean{Interactive.Verifier.fiatShamir_soundness_iff_sr,
   Interactive.Verifier.fiatShamir_knowledgeSoundnessWithExtractor_iff_sr,
   Interactive.Verifier.fiatShamir_knowledgeSoundness_iff_sr_uniform}
