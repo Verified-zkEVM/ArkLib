@@ -127,12 +127,8 @@ private def timed (s : Setup) : ProbComp (ℕ × Output F one cols) := do
 
 example : advantage (α := one) view short (fun s ↦ Prod.snd <$> timed s) ≤ 2 / 4 := by
   have hT : wp (($ᵗ Setup) >>= timed) (fun run ↦ run.1) ≤ 2 / 4 := by
-    rw [wp_bind]
-    simp only [timed, wp_bind, wp_pure, apply_ite Prod.fst]
-    rw [wp_const]
-    unfold wp
-    rw [wp_uniformFin]
-    simp
+    simp only [timed, wp_bind, wp_pure, apply_ite Prod.fst, wp_const]
+    simp [wp_uniformFin]
   refine (advantage_le_div_add_sum (α := one) view short timed 1 (by decide) _ hT).trans ?_
   rw [← advantage_eq_sum]
   have hzero : advantage (α := one) view short (timeout timed 1) = 0 := by

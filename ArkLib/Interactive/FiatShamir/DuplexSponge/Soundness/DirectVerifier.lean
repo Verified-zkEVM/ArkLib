@@ -8,6 +8,8 @@ module
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.NativeAdaptiveCoupling
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.WordGames
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.SaltedVerifier
+import VCVio.OracleComp.QueryTracking.RandomOracle.Commute
+import VCVio.OracleComp.SimSemantics.StateT.LazySlot
 
 /-!
 # From the sponge verifier to the direct verifier
@@ -69,28 +71,6 @@ private theorem presampleCommutes_lift {β : Type} (p : ProbComp β) :
     Function.comp_def]
   exact OracleComp.EvalDistEq.bind_bind_swap _ _ _
 
-private theorem presampleCommutes_bind {β γ : Type} {first : σ → ProbComp (β × σ)}
-    {next : β → σ → ProbComp (γ × σ)} (hfirst : PresampleCommutes sampler get put first)
-    (hnext : ∀ b, PresampleCommutes sampler get put (next b))
-    (hgrow : ∀ b, CacheGrows get (next b)) :
-    PresampleCommutes sampler get put (fun s => first s >>= fun z => next z.1 z.2) := by
-  intro key s hs
-  have hfill : ∀ b t, (cacheFill sampler get put key t >>= fun t' => next b t') =ᵈ
-      (next b t >>= fun y => (y.1, ·) <$> cacheFill sampler get put key y.2) := by
-    intro b t
-    cases ht : get t key with
-    | some value =>
-      rw [cacheFill_of_some ht, pure_bind]
-      conv_lhs => rw [← bind_pure (next b t)]
-      refine OracleComp.EvalDistEq.bind_congr_of_support _ fun y hy => ?_
-      rw [cacheFill_of_some (hgrow b t y hy ht), map_pure]
-    | none =>
-      rw [cacheFill_of_none ht, bind_map_left]
-      exact hnext b key t ht
-  have h1 := (hfirst key s hs).bind_left (fun z => next z.1 z.2)
-  simp only [bind_assoc, map_eq_bind_pure_comp, pure_bind, Function.comp_def] at h1 hfill ⊢
-  exact h1.trans (EvalDistEq.bind_right _ fun z => hfill z.1 z.2)
-
 omit [DecidableEq κ] in
 /-- Growth of the cache through a whole simulation. -/
 theorem cacheGrows_simulateQ {ι' : Type} {spec' : OracleSpec ι'} {α : Type}
@@ -107,60 +87,51 @@ private theorem presampleCommutes_simulateQ {ι' : Type} {spec' : OracleSpec ι'
     (himpl : ∀ q, PresampleCommutes sampler get put (impl q).run)
     (hgrow : ∀ q, CacheGrows get (impl q).run) (program : OracleComp spec' α) :
     PresampleCommutes sampler get put (fun s => (simulateQ impl program).run s) := by
-  induction program using OracleComp.inductionOn with
-  | pure a =>
-    intro key s hs
-    simp only [simulateQ_pure, StateT.run_pure, pure_bind, cacheFill_of_none hs,
-      Functor.map_map]
-    rw [map_eq_bind_pure_comp]
-    exact EvalDistEq.rfl
-  | query_bind q next ih =>
-    have h := presampleCommutes_bind (himpl q) ih
-      (fun b => cacheGrows_simulateQ impl hgrow (next b))
-    simpa only [simulateQ_bind, simulateQ_query, OracleQuery.cont_query, id_map,
-      OracleQuery.input_query, StateT.run_bind] using h
+  intro key s hs
+  let slot := PFunctor.Lens.State.mk (fun t => get t key)
+    (fun v t => put t (QueryCache.ofFn (Function.update (get t) key v)))
+  have hfill (t : σ) : fillView slot Option.isNone (some <$> sampler key) t =
+      cacheFill sampler get put key t := by
+    cases ht : get t key with
+    | none =>
+      rw [fillView_of_empty _ _ _ (s := t) (by simp [slot, ht]), cacheFill_of_none ht,
+        Functor.map_map]
+      rfl
+    | some v =>
+      rw [fillView_of_not_empty _ _ _ (s := t) (by simp [slot, ht]), cacheFill_of_some ht]
+  have hkeep : ∀ q t, True → (slot.get t).isNone = false →
+      ∀ z ∈ support ((impl q).run t), (slot.get z.2).isNone = false := by
+    intro q t _ ht z hz
+    obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (by simpa using ht)
+    simp [slot, hgrow q t z hz hv]
+  have h := evalDistEq_simulateQ_run_fillView impl slot Option.isNone (some <$> sampler key)
+    (fun _ => True) (by simp) hkeep (by
+      intro q t _ ht
+      simp only [bind_map_left, hfill, LawfulMonad.bind_pure_comp]
+      exact himpl q key t (by simpa [slot] using ht))
+    program s trivial (by simp [slot, hs])
+  simp only [bind_map_left, hfill, LawfulMonad.bind_pure_comp] at h
+  exact h
 
 /-- A cached sampler step commutes with presampling. -/
 private theorem presampleCommutes_withCaching (query : κ) :
     PresampleCommutes sampler id (fun _ c => c) (fun c => (sampler.withCaching query).run c) := by
   intro key cache hs
   change cache key = none at hs
-  have hfill : ∀ c : spec.QueryCache, c key = none →
-      cacheFill sampler id (fun _ c => c) key c = (fun v => c.cacheQuery key v) <$> sampler key :=
-    fun c hc => cacheFill_of_none (get := id) hc
-  change (sampler key >>= fun v => (sampler.withCaching query).run (cache.cacheQuery key v)) =ᵈ
-    ((sampler.withCaching query).run cache >>= fun z =>
-      (z.1, ·) <$> cacheFill sampler id (fun _ c => c) key z.2)
-  by_cases hkey : query = key
-  · subst hkey
-    rw [QueryImpl.withCaching_run_none _ hs]
-    have hself : ∀ a, cacheFill sampler id (fun _ c => c) query (cache.cacheQuery query a) =
-        pure (cache.cacheQuery query a) :=
-      fun a => cacheFill_of_some (get := id) (QueryCache.cacheQuery_self cache query a)
-    simp only [QueryImpl.withCaching_run_some _ (QueryCache.cacheQuery_self cache query _),
-      bind_map_left, hself, map_pure]
-    exact EvalDistEq.rfl
-  · cases hq : cache query with
-    | some value =>
-      have hq' : ∀ v, (cache.cacheQuery key v) query = some value := fun v => by
-        rw [QueryCache.cacheQuery_of_ne _ _ hkey, hq]
-      simp only [QueryImpl.withCaching_run_some _ (hq' _), QueryImpl.withCaching_run_some _ hq,
-        pure_bind, hfill cache hs, Functor.map_map]
-      rw [map_eq_bind_pure_comp]
-      exact EvalDistEq.rfl
+  have hfill (c : spec.QueryCache) : cacheFill sampler id (fun _ c => c) key c =
+      Prod.snd <$> (sampler.withCaching key).run c := by
+    cases hc : c key with
+    | some v => rw [cacheFill_of_some (get := id) hc, QueryImpl.withCaching_run_some _ hc, map_pure]
     | none =>
-      have hq' : ∀ v, (cache.cacheQuery key v) query = none := fun v => by
-        rw [QueryCache.cacheQuery_of_ne _ _ hkey, hq]
-      have hs' : ∀ u, (cache.cacheQuery query u) key = none := fun u => by
-        rw [QueryCache.cacheQuery_of_ne _ _ (Ne.symm hkey), hs]
-      have hfill' : ∀ u, cacheFill sampler id (fun _ c => c) key (cache.cacheQuery query u) =
-          (fun v => (cache.cacheQuery query u).cacheQuery key v) <$> sampler key :=
-        fun u => hfill _ (hs' u)
-      simp only [QueryImpl.withCaching_run_none _ (hq' _), QueryImpl.withCaching_run_none _ hq,
-        hfill', map_eq_bind_pure_comp, Function.comp_def, bind_assoc, pure_bind]
-      refine (OracleComp.EvalDistEq.bind_bind_swap _ _ _).trans ?_
-      simp only [QueryCache.cacheQuery_comm cache hkey]
-      exact EvalDistEq.rfl
+      rw [cacheFill_of_none (get := id) hc, QueryImpl.withCaching_run_none _ hc, Functor.map_map]
+      rfl
+  let : MeasurableSpace (spec.Range query × spec.QueryCache) := ⊤
+  -- Keep the answer to the query and the final cache. Presampling discards its own answer.
+  have h := sampler.evalDist_withCaching_run_bind_run_swap key query cache
+    (fun _ u c => pure (u, c))
+  rw [QueryImpl.withCaching_run_none _ hs, bind_map_left] at h
+  simp only [evalDistEq_iff_evalDist_eq, hfill, Functor.map_map, id_eq]
+  simpa only [Prod.mk.eta, bind_pure, map_eq_bind_pure_comp, Function.comp_def] using h
 
 omit [DecidableEq κ] in
 private theorem cacheGrows_lift {β : Type} (p : ProbComp β) :
