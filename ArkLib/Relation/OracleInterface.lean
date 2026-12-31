@@ -64,6 +64,20 @@ class OracleInterface (Message : Type) : Type 1 where
 
 namespace OracleInterface
 
+/-- A batch asks a list of queries at once. Each position has the response type of its own
+query, so batches preserve order and may contain repeated queries or no queries at all. -/
+@[reducible]
+def batch {Data : Type} (I : OracleInterface Data) : OracleInterface Data where
+  Query := List I.Query
+  spec := fun queries => (i : Fin queries.length) → I.spec (queries.get i)
+  answer data queries i := I.answer data (queries.get i)
+
+/-- Reading one position of an honest batch answer gives the answer to that query. -/
+@[simp]
+theorem batch_answer {Data : Type} (I : OracleInterface Data) (data : Data)
+    (queries : List I.Query) (i : Fin queries.length) :
+    I.batch.answer data queries i = I.answer data (queries.get i) := rfl
+
 /-- The response type of a query `q`. -/
 def Response {Message : Type} [O : OracleInterface Message]
     (q : O.Query) : Type :=

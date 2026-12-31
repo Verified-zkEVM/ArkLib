@@ -95,9 +95,10 @@ papers in detail.
 * **Empty classes.** An empty class satisfies any bound. Every scheme, even one that always
   rejects or always accepts, is correct and binding against the empty class.
 
-The planned extraction game uses the query interface. The extractor outputs data `d` at
-commitment time, and the adversary wins if the verifier accepts an opening of `(q, r)` with
-`r ≠ I.answer d q`. Hiding and the state-restoration game with setup are also planned.
+The online extraction game in `ArkLib.Commitments.FunctionalCommitment.Extraction` records
+the adversary's world log at each publication. The adversary wins if an accepted claim disagrees
+with the data extracted at publication or if extraction from the final adversary log changes
+any published commitment's data. Hiding and the state-restoration game with setup are planned.
 
 ## References
 
