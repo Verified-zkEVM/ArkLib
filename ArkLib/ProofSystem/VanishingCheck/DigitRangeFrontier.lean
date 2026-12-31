@@ -27,8 +27,8 @@ The child oracles stay fixed during reporting and batching.
 false input. On canonical oracles, `validAcceptance_stage_iff_mem` identifies the
 input after the first stage. For later levels, `validAcceptance_transition_iff_mem`
 recovers the next point and weights from the transcript. The output statement
-alone does not carry this point. Composing all levels and checking the final claim
-remain open. No norm term is fused into these rounds.
+alone does not carry this point. `DigitRangeReduction` keeps the point in the public
+statement as it composes all levels. No norm term is fused into these rounds.
 
 The verifier and honest prover are executable. The proof uses `error` only to
 bound probabilities. It is noncomputable because division in `ℝ≥0∞` is noncomputable.

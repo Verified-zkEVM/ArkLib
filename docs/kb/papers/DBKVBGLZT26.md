@@ -17,6 +17,7 @@ related_modules:
   - ArkLib/ProofSystem/VanishingCheck/DigitRange.lean
   - ArkLib/ProofSystem/VanishingCheck/DigitRangeStage.lean
   - ArkLib/ProofSystem/VanishingCheck/DigitRangeFrontier.lean
+  - ArkLib/ProofSystem/VanishingCheck/DigitRangeReduction.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean
   - ArkLib/ProofSystem/RingSwitching/Residue/Kernel.lean
   - ArkLib/ProofSystem/RingSwitching/Residue/Recurrence.lean
@@ -176,6 +177,22 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   rounds cost at most `4k / |F|` for ordinary soundness. The knowledge theorem
   uses a `Unit` witness for the oracle claims. It supplies no extractor for the
   underlying digit table.
+- [Digit range reduction](../../../ArkLib/ProofSystem/VanishingCheck/DigitRangeReduction.lean)
+  composes all product levels in §6.1 for bases 4, 8, 16, 32 and 64. The input is
+  one fixed table of field elements in the image of the balanced alphabet.
+  Each stage keeps the challenge point in the public statement. At the leaves the
+  prover reports a scalar. The verifier checks the weighted products.
+  The remaining claim says that the scalar evaluates the multilinear extension of
+  `x ↦ w(x)(w(x) + 1)` at the last point. The original table stays fixed, even on
+  rejected transcripts. The verifier does not read it.
+  `perfectlyComplete` proves that the honest prover passes the checks and leaves
+  a true claim. With a bad digit, `pr_valid_le` bounds the probability of these
+  two events together for any prover. In order of increasing base, the ordinary
+  soundness bounds are `3k`, `5k`, `7k + 1`, `9k + 3` and `11k + 8`, divided by
+  the challenge field size. `exists_rbrSoundness` also bounds the error at each
+  challenge. The initial point costs `k / |F|`. After that the largest degree
+  charged is 2, 4, 4, 4 or 7, respectively. The degree 7 comes from batching
+  eight reports at the second boundary for base 64.
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean)
   relates a block to VCVio's block finder: a family of `1 + ∑ u, (k u - 1)` points is a star
   exactly when its image is a block star (`isBlockSpecialSoundFamily_iff_isBlockSpecialSound`),
@@ -259,9 +276,10 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 
 ## Open Formalization Gaps
 
-- The digit tree still needs one protocol that threads the challenge point and
-  weights through all levels and binds the final evaluation to the witness.
-  Norm fusion and the full interactive knowledge bound of Lemma 10.37 remain open.
+- The digit range reduction leaves one evaluation claim to check against the
+  committed witness. Norm fusion and the interactive knowledge bound of
+  Lemma 10.37 remain open. Equation (187) adds one per coordinate of each
+  Sum-check to the ordinary soundness numerator.
 - The knowledge error and expected tree size of Corollary 10.11 and Lemma 10.14 (i) as statements
   about an extractor. The tree finder of a layout exists (`Layout.isTreeFinder_treeFinder`, with
   error `Layout.error` and cost `Layout.arity`). Three pieces remain: a finder over every block of
