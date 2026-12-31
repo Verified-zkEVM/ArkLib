@@ -88,9 +88,9 @@ adoption of `OracleContext`, `OracleBundle.tensor`, `OracleBundle.ofSpec`, `Orac
 **Compatibility note on legacy `OracleInterfaces`.** At `06caa6290d`, the class
 `ProtocolSpec.OracleInterfaces` (`ArkLib/OracleReduction/ProtocolSpec/Basic.lean:657`) appeared
 seven times across two files, including one instance for vector protocols. The class belongs to
-the legacy `OracleReduction/` layer and retires with that layer. Flattening `OracleInterface` does not break `OracleInterfaces`
-because `OracleInterfaces` stores `Option (OracleInterface (pSpec.Message i))` without accessing
-`toOC`.
+the legacy `OracleReduction/` layer and retires with that layer. Flattening `OracleInterface`
+does not break `OracleInterfaces` because `OracleInterfaces` stores
+`Option (OracleInterface (pSpec.Message i))` without accessing `toOC`.
 
 ### Operations on `OracleInterface`
 
