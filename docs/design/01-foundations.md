@@ -243,7 +243,8 @@ profile, or causal transducer.
 - Mechanical dependency changes stay separate from semantic API changes.
 - A temporary downstream adapter names its upstream destination and carries a deletion test.
 - The archived prototype is a proof and API source bank, never a merge base.
-- Legacy ArkLib consumers remain until a concrete protocol has a proved two-way bridge.
+- Follow the
+  [native-only rule and removal order](../../ROADMAP.md#priority-replace-the-legacy-layer).
 - Interface names freeze only after a real downstream client exercises all observable components.
 
 The [roadmap](05-roadmap.md) gives the implementation sequence;

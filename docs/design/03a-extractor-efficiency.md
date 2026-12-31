@@ -617,11 +617,10 @@ Cubic interpolation and the existing power-sum evaluation give a conservative po
 derive its actual constants and degree from the measured implementation. Do not assert the paper's
 `O(enc_C + ecor_C)` performance for a different decoder without matching its cost conventions.
 
-The Toy round-by-round extractor is currently the legacy `Extractor.RoundByRound`, whereas
-`MeasuredStages.programAlong` consumes the maps of an interaction-layer `KnowledgeStateFunction`. Before using that
-composition theorem, add a legacy stage-resource contract or port the Toy client to the native
-layer with a proved correspondence of the games and extractors. Neither prerequisite is supplied
-by the generic measured-program core.
+The toy problem uses the legacy `Extractor.RoundByRound` interface. To measure that extractor,
+add a legacy stage-resource contract. To use `MeasuredStages.programAlong`, port the toy problem
+to the interaction layer and measure the actual backward maps of its `KnowledgeStateFunction`.
+The generic measured-program core supplies neither the legacy contract nor the native port.
 
 Then certify each invoked stage on its actual available prefix and retain the knowledge-state
 function as proof-side data. These certificates give per-round operation counts; extraction time

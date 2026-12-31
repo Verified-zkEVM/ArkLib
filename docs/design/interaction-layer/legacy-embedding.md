@@ -9,7 +9,7 @@ forms between the layers. Nothing here changes the legacy layer. The embedding r
 
 | Module | Contents |
 |---|---|
-| `ProtocolSpec` | `protocol pSpec`, the plain tree of a legacy specification, and `oracleProtocol pSpec`, its oracle tree. Also `transcriptEquiv`, which identifies runtime paths with legacy full transcripts. |
+| `Protocol` | `protocol pSpec`, the plain tree of a legacy specification, and `oracleProtocol pSpec`, its oracle tree. Also `transcriptEquiv`, which identifies runtime paths with legacy full transcripts. |
 | `Prover` | `embedProver`, which turns a legacy prover into a focal strategy slot for slot. Also `legacySampler`, the public-coin sampler indexed by legacy challenge rounds. |
 | `Verifier` | `embedVerifier` and `embedReduction`. The verifier decides on the decoded transcript. |
 | `OracleReduction` | `embedOracleProver` and `embedOracleVerifier` on the oracle tree, for both legacy oracle-output representations (specialized to legacy spec `[]ₒ`). `OracleMap.ofLegacySimulation` turns a legacy output-oracle simulation into an oracle map without needing an `Inhabited` instance on response types. |
@@ -18,8 +18,21 @@ forms between the layers. Nothing here changes the legacy layer. The embedding r
 | `Security` | The completeness, soundness and knowledge-soundness transfers, the legacy transcript prefix of a full prefix, and the round-by-round transfers. |
 | `OracleSecurity` | The completeness, soundness and round-by-round transfers for the embedded oracle verifier on the oracle tree. |
 | `OracleKnowledge` | The straight-line knowledge-soundness transfers for the embedded oracle verifier on the oracle tree, with the logged form of the oracle execution correspondence. Transport of completeness and knowledge soundness along an equality of protocol trees. |
+| `LiftContext` | Embedding a prover, verifier or reduction commutes with lifting its context. |
+| `SpecAppend` | Message-query routing and challenge indices for the two halves of an appended specification. |
 | `OracleAppend` | The oracle tree of an appended legacy specification: chains of message and challenge nodes, transcript decoding, message-query routing, and the uniform challenge oracle of the parts. |
 | `PureSlots` | Pure challenge slots of legacy provers are preserved by appending, the identity, context lifting and sequential composition. |
+| `SRKeys` | The correspondence between legacy challenge keys and salted challenge nodes. |
+| `SRTable` | Equality in distribution of lazy sampling and eager uniform tables with no ambient oracles. |
+| `SRRoute` | Translation of keyed queries to legacy moves in challenge-log order. |
+| `SRCompletion` | Reconstruction of a path and a transcript from prover messages and a fixed challenge table. |
+| `SRLegacyRun` | Execution of the legacy state-restoration game with a fixed challenge table. |
+| `SRNativeRun` | Execution of the salted interaction-layer game with a fixed challenge table. |
+| `SRPlainExtractor` | Conversion between reduction and interactive-proof extractors with no ambient oracles. |
+| `SRBridge` | Translation of a single-salt prover to the legacy game with the same move budget. |
+| `SRInverse` | Translation of a legacy prover to the keyed game. |
+| `SRTransfer` | Transfer of state-restoration soundness and knowledge soundness from the legacy game under the uniform-table hypotheses. |
+| `SRReverse` | Transfer of both guarantees back to the legacy game under the same hypotheses. |
 
 ## The common outcome
 

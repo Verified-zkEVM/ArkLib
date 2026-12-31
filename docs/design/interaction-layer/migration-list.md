@@ -403,15 +403,9 @@ umbrella: `lakefile.toml` builds `ArkLibTest` from the glob `ArkLibTest.+`.
 
 ### The polynomial-family alias
 
-`ArkLib/ProofSystem/Sumcheck/Spec/PolynomialInterface.lean`, lines 36–45, defines
-`Sumcheck.Interaction.MultivariateRound.polynomialFamily` as an alias of
-`Spec.polynomialFamily` (the `abbrev` is at line 43). Its docstring says it is kept for the frozen
-layer and `scripts/SumcheckRuntime.lean`. That docstring is stale: the script no longer uses the
-alias. Outside the old layer nothing uses it. Inside, old Sumcheck tests such as
-`ArkLibTest/ProofSystem/Sumcheck/Interaction/RoundByRound.lean` use it, and the deletion removes
-them. The alias namespace then goes too. Two docs also name the alias:
-[sumcheck.md](sumcheck.md) line 597 and
-[`docs/wiki/interaction-naming.md`](../../wiki/interaction-naming.md) line 198.
+ArkLib removed the alias `Sumcheck.Interaction.MultivariateRound.polynomialFamily` with the
+old interaction-layer Sumcheck (#1571). It later deleted the module that defined
+`Sumcheck.Spec.polynomialFamily` with legacy Spartan (#1775).
 
 ### Blueprint
 

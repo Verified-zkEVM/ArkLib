@@ -81,12 +81,11 @@ an `Option`, though rejection stays separate from a failure of the oracle comput
 [Limitations of the legacy layer](docs/design/legacy-layer-limitations.md) explains each one and
 what the interaction layer does instead.
 
-Developing the interaction layer is the project's priority. The migration proceeds in three
-stages: feature parity, then porting protocols one at a time with a proved equivalence to the
-legacy version, then deleting the legacy layer. The
-[roadmap](ROADMAP.md#priority-replace-the-legacy-layer) details the plan and its progress. Until
-the port is complete, ArkLib makes no backward-compatibility guarantees and does not promise
-deprecation periods.
+Developing the interaction layer is the project's priority. Under the
+[native-only rule](ROADMAP.md#priority-replace-the-legacy-layer), we port each legacy protocol
+and prove its security in the interaction layer, or delete it. Deletion requires no proof of
+equivalence with the legacy version. Until the migration is complete, ArkLib makes no
+backward-compatibility guarantees and does not promise deprecation periods.
 
 ## Repository layout
 

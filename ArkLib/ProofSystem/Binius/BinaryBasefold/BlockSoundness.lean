@@ -56,9 +56,9 @@ is the business of the query phase, and the plan for it is in
 
 ## Implementation notes
 
-* **Plain soundness, not knowledge soundness.** The witness `t` is not extracted here. The
-  language quantifies over it, and uniqueness (`hG`) turns the union over witnesses into one
-  event. Round-by-round knowledge soundness of Binary Basefold is intended, not existing.
+* **Plain soundness.** The language quantifies over the witness `t` without extracting it.
+  Uniqueness (`hG`) turns the union over witnesses into one event. In `Knowledge.lean`,
+  `basefold_rbrKnowledgeSoundness` proves round-by-round knowledge soundness of Binary Basefold.
 * **The check enters the bad event.** A `verifier checks` line is not a node of the protocol. The
   bad event of a round asks that the check passes, that the output claim is true for a witness,
   and nothing else. When the check fails, the event is empty.
