@@ -21,15 +21,20 @@ data, even for an unopened commitment.
 * `onlineExtractionGame` runs a program that publishes commitments through a separate oracle.
   The program chooses when to stop publishing. It returns one prover for a chain of openings,
   so a later claim can depend on earlier challenges. The verifier checks each claim separately
-  after the chain. Its queries count against the budget but never enter the extractor's log.
-* `OnlineExtractability` bounds the probability of `Wins` by a function of two budgets, the
-  number of world queries after setup and the number of publications.
+  after the chain. Its queries never enter the extractor's log.
+* `OnlineExtractability` bounds the probability of `Wins` by `κ queries verification commitments`.
+  The first two budgets count world queries by the adversary and the verifier separately, as in
+  VCVio's `rom_bound_closed`. The third counts publications. Setup and private coins are free.
 
 ## Relation to Merkle extraction
 
 Chiesa and Yogev [ChiesaYogev2024, §18.5] accumulate log segments at commitment time.
-Here the extractor reads the corresponding prefix directly. For the reduction in Lemma 24.3.2
-we need the answers to agree, without recovering authentication paths. As in VCVio's
+Here the extractor reads the corresponding prefix directly. This works for VCVio's Merkle
+extractor because it reconstructs its state from the query history. The log alone cannot tell
+how many commitments the adversary published between queries.
+
+For the reduction in Lemma 24.3.2 we need the answers to agree, without recovering
+authentication paths. As in VCVio's
 `MerkleTreeMultiExtractability.extractabilityInner`, we retain every checkpoint and stop logging
 before honest verification. We allow a variable number of publications and interactive claims
 against indices in one list. The terminal log includes all opening interactions. Equality of
@@ -55,7 +60,8 @@ variable {ι : Type} {ambient : OracleSpec.{0, 0} ι} {Data : Type} {I : OracleI
 variable (FC : FunctionalCommitment ambient Data I)
 
 /-- A deterministic extractor reads the world log available at publication or at the end of
-the adversary's run. The same algorithm applies to both logs. -/
+the adversary's run. This interface fits extractors that can reconstruct the state they need
+from the query history, such as VCVio's Merkle extractor. -/
 structure OnlineExtractor where
   /-- Recover the committed data without making any further queries. -/
   extract : FC.PP → FC.Cm → QueryLog ambient → Data
@@ -182,8 +188,8 @@ def check (pp : FC.PP) (points : List FC.OnlineCheckpoint) (claims : Claims FC)
 def attempts (claims : Claims FC) (verdicts : Fin claims.L → Bool) : List (OnlineAttempt I) :=
   List.ofFn fun i => ⟨claims.target i, (claims.opening i).1, verdicts i⟩
 
-/-- The part of the game charged to the world-query budget. Logging ends before the first
-decision, but the decisions still use the same world as the adversary. -/
+/-- Run the adversary and the verifier in the same world after setup. Logging ends before
+the first decision, where the verifier's separate query budget starts. -/
 def afterSetup (chal : FC.ChallengeSampler) (A : FC.OnlineAdversary) (pp : FC.PP) :
     OracleComp (unifSpec + ambient) FC.OnlineExtractionTranscript := do
   let result ← simulateQ (publishImpl FC) (play FC chal A pp).withQueryLog
@@ -193,12 +199,35 @@ def afterSetup (chal : FC.ChallengeSampler) (A : FC.OnlineAdversary) (pp : FC.PP
 
 variable {FC}
 
-/-- For every public parameter, bound all world queries after setup, including verification,
-and separately bound publication calls. Neither count includes private coins. -/
+/-- For every public parameter, bound the adversary's world queries through the opening
+chain, the verifier's world queries on every supported run, and the number of publications.
+The verifier checks precisely the claims and checkpoints from that run. Private coins are free. -/
 def Bounded (chal : FC.ChallengeSampler) (A : FC.OnlineAdversary)
-    (queries commitments : ℕ) : Prop :=
-  ∀ pp, IsQueryBoundP (afterSetup FC chal A pp) (publicQuerySelector (fun _ => True)) queries ∧
+    (queries verification commitments : ℕ) : Prop :=
+  ∀ pp, IsQueryBoundP (simulateQ (publishImpl FC) (play FC chal A pp))
+      (publicQuerySelector (fun _ => True)) queries ∧
+    (∀ claims log, (claims, log) ∈ support
+        (simulateQ (publishImpl FC) (play FC chal A pp).withQueryLog) →
+      IsQueryBoundP (Fin.mOfFn claims.L (check FC pp (checkpoints FC [] log) claims))
+        (publicQuerySelector (fun _ => True)) verification) ∧
     IsQueryBoundP (A pp) (publicQuerySelector (fun _ => True)) commitments
+
+/-- The two world-query budgets add to a bound for the whole game after setup. Logging
+preserves the adversary's cost, and the checks need a bound only on reachable outputs. -/
+theorem Bounded.afterSetup_isQueryBoundP {chal : FC.ChallengeSampler} {A : FC.OnlineAdversary}
+    {queries verification commitments : ℕ} (h : Bounded chal A queries verification commitments)
+    (pp : FC.PP) :
+    IsQueryBoundP (afterSetup FC chal A pp) (publicQuerySelector (fun _ => True))
+      (queries + verification) := by
+  obtain ⟨hplay, hchecks, -⟩ := h pp
+  have hlogged := (isQueryBoundP_iff_of_map_eq (p := publicQuerySelector (fun _ => True))
+    (n := queries) (play_worldLog FC chal A pp)).mp
+      ((isQueryBoundP_withQueryLog_iff _ _ _).mpr hplay)
+  rw [isQueryBoundP_map_iff] at hlogged
+  unfold afterSetup
+  refine isQueryBoundP_bind hlogged fun ⟨claims, log⟩ hrun => ?_
+  exact isQueryBoundP_bind (m := 0) (hchecks claims log hrun) fun _ _ =>
+    isQueryBoundP_pure _ _ _
 
 end OnlineAdversary
 
@@ -307,20 +336,20 @@ variable {σ : Type} (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ P
 noncomputable def onlineExtractionAdvantage (A : FC.OnlineAdversary) : ℝ≥0∞ :=
   Pr{let z ← runGame init impl (FC.onlineExtractionGame chal A)}[Wins E z]
 
-/-- For every pair of budgets and every adversary respecting them, the probability of
-`Wins` is at most `κ queries commitments`. The extractor is fixed across all adversaries. -/
-def OnlineExtractability (κ : ℕ → ℕ → ℝ≥0∞) : Prop :=
-  ∀ (queries commitments : ℕ) (A : FC.OnlineAdversary),
-    OnlineAdversary.Bounded chal A queries commitments →
-      FC.onlineExtractionAdvantage init impl chal E A ≤ κ queries commitments
+/-- For every adversary respecting all three budgets, the probability of `Wins` is at most
+`κ queries verification commitments`. The extractor is fixed across all adversaries. -/
+def OnlineExtractability (κ : ℕ → ℕ → ℕ → ℝ≥0∞) : Prop :=
+  ∀ (queries verification commitments : ℕ) (A : FC.OnlineAdversary),
+    OnlineAdversary.Bounded chal A queries verification commitments →
+      FC.onlineExtractionAdvantage init impl chal E A ≤ κ queries verification commitments
 
 variable {FC init impl chal E}
 
 /-- Any pointwise upper bound on an extraction error is also a valid error bound. -/
-theorem OnlineExtractability.mono {κ κ' : ℕ → ℕ → ℝ≥0∞}
+theorem OnlineExtractability.mono {κ κ' : ℕ → ℕ → ℕ → ℝ≥0∞}
     (h : FC.OnlineExtractability init impl chal E κ) (hle : κ ≤ κ') :
     FC.OnlineExtractability init impl chal E κ' :=
-  fun queries commitments A bounded =>
-    (h queries commitments A bounded).trans (hle queries commitments)
+  fun queries verification commitments A bounded =>
+    (h queries verification commitments A bounded).trans (hle queries verification commitments)
 
 end FunctionalCommitment

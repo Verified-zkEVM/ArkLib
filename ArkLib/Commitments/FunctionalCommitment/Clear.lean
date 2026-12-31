@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 module
 
+public import ArkLib.Commitments.FunctionalCommitment.Batch
 public import ArkLib.Commitments.FunctionalCommitment.Extraction
 import VCVio.EvalDist.ProbabilityBounds
 
@@ -18,8 +19,12 @@ in the clear as for data represented by a Merkle root.
 
 * `clear_correctness` proves that every honest answer passes, even when a chooser selects its
   query after seeing the data.
-* `clear_onlineExtractability` proves zero error for every query and commitment budget. The
-  verifier checks each answer against exactly the data that `clearExtractor` returns.
+* `clear_fixedOracleCorrectness` proves acceptance under every fixed answer table.
+  `clear_sequentialBatch_correctness` transfers this guarantee to sequential batches under
+  the lazy random oracle.
+* `clear_onlineExtractability` proves zero error for every choice of adversary query,
+  verification query and publication budgets. The verifier checks each answer against
+  exactly the data that `clearExtractor` returns.
 
 In the reduction of [ChiesaYogev2024, Lemma 24.3.2], the prover needs the extracted data as soon
 as it sees a commitment. Here it can just read the commitment. Unlike the Merkle extractor of
@@ -93,13 +98,38 @@ theorem clear_correctness {σ : Type} (init : ProbComp σ)
     ⟨⟨query, I.answer data query⟩, run.1⟩) at hdecision
   simpa [clear_decision, mem_support_pure_iff] using hdecision
 
-/-- Every adversary has zero advantage, for all query and publication budgets. An accepted
-claim must match the commitment, and extending the adversary's log cannot change extraction. -/
+/-- For every fixed answer table, committing in the clear returns the data itself, so the
+verifier accepts its honest answer for every query. -/
+theorem clear_fixedOracleCorrectness (chal : (clear (ambient := ambient) I).ChallengeSampler) :
+    (clear (ambient := ambient) I).FixedOracleCorrectness chal := by
+  intro _ _ _ data committed hcommitted query
+  change committed ∈ support (pure (data, ()) : ProbComp (Data × Unit)) at hcommitted
+  rw [mem_support_pure_iff] at hcommitted
+  subst committed
+  intro _ _
+  change (if I.answer data query = I.answer data query then some PUnit.unit else none) =
+    some PUnit.unit
+  exact ite_eq_left rfl
+
+/-- The sequential clear verifier accepts every honest batch with probability one under the
+lazy random oracle, from any initial cache and for every class of adaptive choosers. -/
+theorem clear_sequentialBatch_correctness [DecidableEq ι]
+    [∀ query, SampleableType (ambient query)] (cache : ambient.QueryCache)
+    (chal : (clear (ambient := ambient) I).ChallengeSampler)
+    (choosers : Set (clear (ambient := ambient) I).sequentialBatch.DataChooser) :
+    (clear I).sequentialBatch.Correctness (pure cache) ambient.randomOracle
+      ((clear (ambient := ambient) I).sequentialBatchSampler chal) choosers 0 :=
+  (clear_fixedOracleCorrectness (ambient := ambient) I chal).sequentialBatch.correctness
+    cache choosers
+
+/-- Every adversary has zero advantage for all budgets on adversary queries, verification
+queries and publications. An accepted claim must match the commitment, and extending the
+adversary's log cannot change extraction. -/
 theorem clear_onlineExtractability {σ : Type} (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (chal : (clear (ambient := ambient) I).ChallengeSampler) :
-    (clear I).OnlineExtractability init impl chal (clearExtractor I) (fun _ _ => 0) := by
-  intro queries commitments adversary _
+    (clear I).OnlineExtractability init impl chal (clearExtractor I) (fun _ _ _ => 0) := by
+  intro queries verification commitments adversary _
   unfold onlineExtractionAdvantage
   refine le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun outcome houtcome hwin => ?_)
   rcases hwin with hdisagree | ⟨checkpoint, _, hdrift⟩

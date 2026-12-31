@@ -65,7 +65,9 @@ class OracleInterface (Message : Type) : Type 1 where
 namespace OracleInterface
 
 /-- A batch asks a list of queries at once. Each position has the response type of its own
-query, so batches preserve order and may contain repeated queries or no queries at all. -/
+query, so batches preserve order and may contain repeated queries or no queries at all.
+We spell out VCVio's `OracleSpec.batch` here because its module also imports random-oracle
+simulation and measure theory. -/
 @[reducible]
 def batch {Data : Type} (I : OracleInterface Data) : OracleInterface Data where
   Query := List I.Query
