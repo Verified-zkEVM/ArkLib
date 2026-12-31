@@ -30,8 +30,6 @@ the code switch reindexed along `h_dim`.
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open Interactive Interactive.Choreo Interaction OracleComp
@@ -258,4 +256,3 @@ end Stage
 
 end Zook
 
-end Whir

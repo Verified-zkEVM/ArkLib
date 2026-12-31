@@ -27,8 +27,6 @@ checks of the non-succinct protocol of Construction 7.2.
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open OracleComp
@@ -249,7 +247,5 @@ theorem spot_challenge_spec [SampleableType ι]
 end Specs
 
 end Zook
-
-end Whir
 
 end

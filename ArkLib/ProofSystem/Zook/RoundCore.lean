@@ -26,8 +26,6 @@ claims.
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open OracleComp
@@ -195,7 +193,5 @@ theorem round_core
 end Core
 
 end Zook
-
-end Whir
 
 end

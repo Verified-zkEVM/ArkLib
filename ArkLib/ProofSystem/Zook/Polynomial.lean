@@ -20,8 +20,6 @@ a ring element through the right action.
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open scoped RightActions
@@ -43,7 +41,5 @@ theorem UniPoly.eval_add (h h' : UniPoly M d) (x : R) :
   simp [UniPoly.eval, smul_add, Finset.sum_add_distrib]
 
 end Zook
-
-end Whir
 
 end

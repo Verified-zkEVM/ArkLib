@@ -31,8 +31,6 @@ polynomial is `honestStepPoly`, so the scripts are computable.
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open Interactive Interactive.Choreo
@@ -194,7 +192,5 @@ def sumcheck
     run foldOutput m
 
 end Zook
-
-end Whir
 
 end

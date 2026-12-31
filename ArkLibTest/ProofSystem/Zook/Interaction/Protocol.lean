@@ -86,7 +86,7 @@ bridge use no axiom beyond `propext`, `Classical.choice` and `Quot.sound`.
     Interleaved Codes*][CFW26]
 -/
 
-namespace Whir.Zook.ProtocolTest
+namespace Zook.ProtocolTest
 
 open Interactive Interaction OracleComp OracleSpec
 open scoped RightActions
@@ -591,12 +591,12 @@ example : (((2, ()), word₀), (msg₀, rand₀)) ∈
 /-! ### Axioms -/
 
 run_cmd do
-  for decl in [``Whir.Zook.zook_rbrSoundness, ``Whir.Zook.zook_perfectlyComplete,
-      ``Whir.Zook.zook_rbrKnowledgeSoundness,
-      ``Whir.Zook.UniPoly.eval_eq_cpolynomial_eval,
-      ``Whir.Zook.UniPoly.eval_eq_polynomial_eval] do
+  for decl in [``Zook.zook_rbrSoundness, ``Zook.zook_perfectlyComplete,
+      ``Zook.zook_rbrKnowledgeSoundness,
+      ``Zook.UniPoly.eval_eq_cpolynomial_eval,
+      ``Zook.UniPoly.eval_eq_polynomial_eval] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"
 
-end Whir.Zook.ProtocolTest
+end Zook.ProtocolTest

@@ -29,8 +29,6 @@ code, so a stage goes from the relation of one interleaved code to the relation 
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open Interactive Interactive.Choreo Interaction OracleComp
@@ -244,7 +242,6 @@ def Enc_C_flatₗ (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r →ₗ[
 
 end Flat
 
-
 section Stage
 
 variable {R M «Σ₂» ι ι' St Dood Dze : Type} [Ring R] [AddCommGroup M] [Module Rᵐᵒᵖ M]
@@ -440,7 +437,5 @@ theorem stage_rbrSoundness
 end Stage
 
 end Zook
-
-end Whir
 
 end

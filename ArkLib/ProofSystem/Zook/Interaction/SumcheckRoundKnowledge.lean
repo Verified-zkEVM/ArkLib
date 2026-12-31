@@ -47,8 +47,6 @@ event of a round. No script calls them.
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open Interactive Interactive.Choreo Interaction OracleComp
@@ -415,7 +413,5 @@ theorem sumcheck_rbrKnowledgeSoundness
 end Protocol
 
 end Zook
-
-end Whir
 
 end

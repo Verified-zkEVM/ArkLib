@@ -37,8 +37,6 @@ that the claim holds for them.
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open Interactive Interactive.Choreo Interaction OracleComp
@@ -205,7 +203,6 @@ theorem mem_roundRelation_iff_relationMid [Fintype ι] [Nonempty ι] [DecidableE
   unfold relationMid
   rw [rowMasks_flatRand, h_dist]
   exact (and_iff_right rfl).symm
-
 
 omit [DecidableEq M] in
 /-- The honest prover's state before the first round satisfies the round relation: the claim is
@@ -629,7 +626,5 @@ theorem zook_completeness [SampleableType R]
 end Protocol
 
 end Zook
-
-end Whir
 
 end

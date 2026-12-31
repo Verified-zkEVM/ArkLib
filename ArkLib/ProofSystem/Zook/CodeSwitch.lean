@@ -30,8 +30,6 @@ generator form at the queried positions.
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open scoped RightActions
@@ -213,7 +211,5 @@ theorem lcMatVec_sub [Fintype Col] (W : Matrix Row Col M) (v v' : Col → R) :
 end Algebra
 
 end Zook
-
-end Whir
 
 end

@@ -33,8 +33,6 @@ row `0` is the exponent `0`, with `pow₀ = 1`, and row `e + 1` is the exponent 
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open scoped RightActions
@@ -172,7 +170,3 @@ theorem maskTotal_succ (A : Fin (d + 1) → Fin (k + 2) → M) (g : Fin d → R)
 
 end Zook
 
-
-
-
-end Whir

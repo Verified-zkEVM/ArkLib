@@ -63,8 +63,6 @@ end CPolynomial
 
 end CompPoly
 
-namespace Whir
-
 namespace Zook
 
 open CompPoly
@@ -86,7 +84,5 @@ theorem UniPoly.eval_eq_polynomial_eval (h : UniPoly R d) (x : R) :
   rw [UniPoly.eval_eq_cpolynomial_eval, CPolynomial.eval_toPoly]
 
 end Zook
-
-end Whir
 
 end

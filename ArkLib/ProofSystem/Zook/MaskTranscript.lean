@@ -38,8 +38,6 @@ Fixing the first variable of `ŝ` to `x` gives the polynomial `ŝ` of the mask `
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open scoped RightActions
@@ -157,5 +155,3 @@ theorem sum_maskPolyAt (m : Fin dₘ → M) : ∀ (k : ℕ) (σ : Mask R k dₘ 
 
 end Zook
 
-
-end Whir

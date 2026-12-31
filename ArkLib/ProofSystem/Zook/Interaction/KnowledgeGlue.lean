@@ -16,8 +16,6 @@ strengthened, along maps of the witnesses. The rule is not specific to ZOOK. -/
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open Interactive Interactive.Choreo Interaction OracleComp
@@ -50,4 +48,3 @@ theorem rbrKnowledgeSoundnessUsing_of_imp {WitIn WitIn' WitOut WitOut' : Type}
 
 end Zook
 
-end Whir

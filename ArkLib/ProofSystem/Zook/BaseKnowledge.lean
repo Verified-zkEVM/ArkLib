@@ -24,9 +24,8 @@ pass although the codeword of the answer is far from `g + y · γ` (`spot_challe
 ## Correspondence with [CFW26]
 
 * `CombMcaBad`: Definition 3.19.
-* `CombBad`, `exists_halfCandidate_of_not_combMcaBad`, `exists_halfCandidate_of_not_combBad`,
-  `BaseBad`, `base_challenge_knowledge`, `exists_witness_of_not_baseBad`: Lemma 7.4, item 1 of the
-  error bounds in its proof.
+* `CombBad`, `exists_halfCandidate_of_not_combMcaBad`, `BaseBad`, `base_challenge_knowledge`,
+  `exists_witness_of_not_baseBad`: Lemma 7.4, item 1 of the error bounds in its proof.
 * `SpotBad`, `spot_challenge_knowledge`: Lemma 7.4, item 2 of the error bounds in its proof.
 
 ## References
@@ -36,8 +35,6 @@ pass although the codeword of the answer is far from `g + y · γ` (`spot_challe
 -/
 
 @[expose] public section
-
-namespace Whir
 
 namespace Zook
 
@@ -127,30 +124,6 @@ theorem exists_halfCandidate_of_not_combMcaBad
   exact h_unique u h_u _ (h_comb v₀ h_v₀ v₁ h_v₁ γ) S h_S fun x h_x ↦ by
     rw [← h_agree x h_x]
     exact congrArg₂ (fun a b ↦ a + b <• (γ : R)) (h_0 x h_x) (h_1 x h_x)
-
-/-- Outside the bad event of the combination step, a codeword `u` that agrees with `g + y · γ` on a
-large set `S` is the combination of a candidate pair whose components agree with `g` and `y` on `S`,
-and whose affine claim vanishes at `γ` only if its slope is zero. -/
-theorem exists_halfCandidate_of_not_combBad
-    (C : Set (ι → A)) (δ : ℝ)
-    (g y : ι → A)
-    (c₀ c₁ : (ι → A) × (ι → A) → M)
-    (h_comb : ∀ u ∈ C, ∀ v ∈ C, ∀ γ : Ch, (fun x ↦ u x + v x <• (γ : R)) ∈ C)
-    (h_unique : ∀ u ∈ C, ∀ v ∈ C, ∀ S : Finset ι,
-      (1 - δ) * Fintype.card ι ≤ S.card → (∀ x ∈ S, u x = v x) → u = v)
-    (γ : Ch)
-    (h_bad : ¬ CombBad C δ g y c₀ c₁ γ)
-    (u : ι → A) (h_u : u ∈ C)
-    (S : Finset ι) (h_S : (1 - δ) * Fintype.card ι ≤ S.card)
-    (h_agree : ∀ x ∈ S, g x + y x <• (γ : R) = u x) :
-    ∃ c ∈ halfCandidates C δ g y, (∀ x ∈ S, g x = c.1 x ∧ y x = c.2 x) ∧
-      u = (fun x ↦ c.1 x + c.2 x <• (γ : R)) ∧
-      (c₀ c + c₁ c <• (γ : R) = 0 → c₁ c = 0) := by
-  obtain ⟨c, h_c, h_halves, h_eq⟩ := exists_halfCandidate_of_not_combMcaBad C δ g y h_comb
-    h_unique γ (fun h_m ↦ h_bad (Or.inl h_m)) u h_u S h_S h_agree
-  refine ⟨c, h_c, h_halves, h_eq, fun h_zero ↦ ?_⟩
-  by_contra h_ne
-  exact h_bad (Or.inr ⟨c, h_c, h_ne, h_zero⟩)
 
 end Core
 
@@ -260,7 +233,5 @@ theorem spot_challenge_knowledge [SampleableType ι]
 end Specs
 
 end Zook
-
-end Whir
 
 end

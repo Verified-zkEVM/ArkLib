@@ -44,8 +44,6 @@ polynomial, which it does not compute.
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open scoped RightActions
@@ -199,4 +197,3 @@ theorem claimStepPoly_sum {Nℓ Nₐ : ℕ} (h_d : 3 ≤ dₛ)
 
 end Zook
 
-end Whir

@@ -29,8 +29,6 @@ of `relationPreZK` is read by `blocks`.
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 variable {R M St : Type} {ℓ a : ℕ}
@@ -39,33 +37,18 @@ section
 
 open scoped RightActions
 
-/-
-NB the paper loves splitting the message into these 'paired' forms,
-e.g. viz. definition 5.7.
-
-So we'll need to combine and uncombine.
--/
-
 section Shuffle
 
-/--
-We write the messages of Cin,i as
-pairs (f , v) ∈ R2ki ℓi × R2ki ai whose b-th blocks (fb, vb)
-form the message of the b-th row, and linear forms on them as pairs
-of linear forms.
--/
+/-- The pair of a linear form on the main blocks and a linear form on the auxiliary blocks, as one
+linear form on the appended message. -/
 def slsla (sl : ⟨M{ℓ}|(St)) (slₐ : ⟨M{a}|(St)) : ⟨M{ℓ + a}|(St) :=
   fun st ↦ Matrix.of fun i ↦ Fin.append (sl st i) (slₐ st i)
 
-/--
-... whose b-th blocks (fb, vb) form the message of the b-th row
--/
+/-- A vector of length `K * ℓ` as `K` blocks of length `ℓ`. -/
 def blocks (R : Type) (K ℓ : ℕ) : (Fin (K * ℓ) → R) ≃ (Fin K → Fin ℓ → R) :=
   (finProdFinEquiv.symm.arrowCongr (Equiv.refl R)).trans (Equiv.curry _ _ _)
 
-/--
-... whose blocks we index by {0,1}^k in binary order....
--/
+/-- A vector of length `2^k * ℓ` as a table of rows, with the blocks in binary order. -/
 def rowBlocks (R : Type) (k ℓ : ℕ) : (Fin (2 ^ k * ℓ) → R) ≃ Rows R k ℓ :=
   (blocks R (2 ^ k) ℓ).trans ((binaryOrder k).symm.arrowCongr (Equiv.refl _))
 
@@ -73,9 +56,13 @@ section
 
 variable [Semiring R] {ι «Σ» : Type} {k dₘ dₛ r : ℕ}
 
+/-- The masks of the rows, when every row of the randomness is a mask followed by a seed. -/
 def rowMasks (randomness : Fin (2 ^ k * (p dₘ dₛ + r)) → R) : Rows R k (p dₘ dₛ) :=
   fun b i ↦ rowBlocks R k (p dₘ dₛ + r) randomness b (Fin.castAdd r i)
 
+/-- The interleaved encoding on flat vectors, where every row has its own mask: the message is the
+main blocks followed by the auxiliary blocks, and the randomness is one mask and one seed for each
+row. -/
 def Enc_C_flat
     (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
     (message : Fin (2 ^ k * ℓ + 2 ^ k * a) → R)
@@ -88,12 +75,15 @@ def Enc_C_flat
   let seed := fun b i ↦ rand b (Fin.natAdd (p dₘ dₛ) i)
   interleavedEncoding' Enc_C main aux s seed
 
+/-- The randomness of the honest prover, a mask `σ` followed by the seeds of the rows, as the
+randomness of `Enc_C_flat`: the mask of the row `b` is `s_b σ b`. -/
 def interpretRandomness
     (randomness : Fin ((k + 1) * p dₘ dₛ + 2 ^ k * r) → R) : Fin (2 ^ k * (p dₘ dₛ + r)) → R :=
   let mask := blocks R (k + 1) (p dₘ dₛ) fun i ↦ randomness (Fin.castAdd _ i)
   let seed := rowBlocks R k r fun i ↦ randomness (Fin.natAdd _ i)
   (rowBlocks R k (p dₘ dₛ + r)).symm fun b ↦ Fin.append (s_b mask b) (seed b)
 
+/-- The interleaved encoding on flat vectors whose row masks come from one mask `σ`. -/
 def Enc_C_flat'
     (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
     (message : Fin (2 ^ k * ℓ + 2 ^ k * a) → R)
@@ -108,11 +98,6 @@ end Shuffle
 section ShuffleLemmas
 
 section
-
-/-
-I had Claude prove some characterisations of these shuffles so it's (hopefully)
-clearer how these combine.
--/
 
 variable {K : ℕ} {x : Fin (K * ℓ) → R} {b : Fin K} {c : Fin ℓ} {i : Fin (K * ℓ)}
 
@@ -153,13 +138,6 @@ theorem Enc_C_flat_apply :
     Enc_C ⟨main b, aux b, s b, seed b⟩ i := by
   simp [Enc_C_flat, rowMasks, interleavedEncoding', interleavedEncoding, equivAppend, equivProd]
 
-theorem Enc_C_flat'_apply :
-    Enc_C_flat' Enc_C
-      (Fin.append ((rowBlocks R k ℓ).symm main) ((rowBlocks R k a).symm aux))
-      (Fin.append ((blocks R (k + 1) (p dₘ dₛ)).symm mask) ((rowBlocks R k r).symm seed)) i b =
-    Enc_C ⟨main b, aux b, s_b mask b, seed b⟩ i := by
-  simp [Enc_C_flat', interpretRandomness, Enc_C_flat_apply]
-
 end
 
 end ShuffleLemmas
@@ -178,9 +156,8 @@ def relationPre [Fintype ι] [Nonempty ι] [DecidableEq «Σ»]
     (δ : ℝ) :=
   R_tilde_C_sl (Function.uncurry (Enc_C_flat Enc_C)) (slsla sl slₐ) δ
 
-/--
-ZK variant (+ completness it seems)
--/
+/-- The exact relation `R_{C^{≡2^k}, sl}` of the interleaved code whose rows have the masks
+`s_b(σ)` of one mask `σ`. -/
 def relationPreZK
     (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
     (sl : ⟨M{2 ^ k * ℓ}|(St))
@@ -189,46 +166,14 @@ def relationPreZK
 
 end Relations
 
-/-
-def relationMid
-    (domain : Domain.SmoothCosetFftDomain log_order F)
-    (num_vars : ℕ)
-    (num_sumcheck_rounds : Fin (num_vars + 1))
-    (δ : ℝ≥0) :
-    Set
-      (
-        (
-          (Statement F num_vars degZ degX ×
-            Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds) ×
-          ∀ i, OracleStatementPre domain i
-        ) ×
-        WitnessPreSumcheck F num_vars
-      ) :=
-  { ⟨⟨⟨statement, sumcheckStatement⟩, oracleStatement⟩, _⟩ |
-    δᵣ(
-      ProximityGap.iteratedFoldWord
-        domain
-        (OracleStatement.codewordWord domain (oracleStatement .CodeWord))
-        num_sumcheck_rounds
-        sumcheckStatement.challenges,
-      ReedSolomon.constrainedCode
-        (domain.subdomain num_sumcheck_rounds)
-        (num_vars - num_sumcheck_rounds)
-        (Utils.foldWeight statement.weightPolynomial.val sumcheckStatement.challenges)
-        sumcheckStatement.target
-    ) ≤ δ }
--/
-
--- lemma 6.6 - RBR security
--- ∆(f (j), ¯f (j)) ≤ δ,
--- ˆh1(0) + ˆh1(1) = μ(0) and ˆhj′+1(0) + ˆhj′+1(1) = μ(j′) for every j′ ∈ [j − 1]
--- Ψj (γ(j), s(j)) + ⟨⊙j sl(st, γ(j)), f (j)⟩ · ε = μ(j).
-
 variable [Ring R] [AddCommMonoid M] [Module Rᵐᵒᵖ M]
          {ι «Σ» : Type} [Fintype ι] [Nonempty ι]
          [AddCommMonoid «Σ»] [Module Rᵐᵒᵖ «Σ»] [DecidableEq «Σ»]
          {k dₘ dₛ r : ℕ}
 
+/-- The relation after `j` sumcheck rounds, with `k` variables left. The witness codeword `fbar` is
+the encoding of the witness, the fold of the oracle at `γ` is `δ`-close to it, and the sum `Ψ` of
+the masks plus the folded forms at the message, times `ε`, is the claim `μ`. -/
 def relationMid
     (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ») -- row encoding `Enc_{Cᵢ}`
     (j : ℕ) -- sumcheck round; `k` variables are left
@@ -251,7 +196,5 @@ def relationMid
 end
 
 end Zook
-
-end Whir
 
 end

@@ -55,42 +55,18 @@ encodings and folds, the mask polynomial and the sum `Ψ` of its form, the relat
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open scoped ENNReal
 open scoped RightActions
 
-/-
-Stating 10.2-ish
--/
-
-/-
-whose `Message`s consist of a `main` block of length `ℓᵢ` followed by an auxiliary block of length
-`aᵢ`, and whose randomness consists of a mask of length `pᵢ` and a seed of length `rᵢ`
--/
+/-- A message with its randomness: a `main` block of length `ℓ` and an auxiliary block of length
+`a`, then a mask of length `p` and a seed of length `r`. -/
 structure MessageWithRandomness (R : Type) (ℓ a p r : ℕ) where
-  -- Message
   main : Fin ℓ → R
   aux  : Fin a → R
-
-  -- Randomness
   mask : Fin p → R
   seed : Fin r → R
-
-/-
-- Definition 3.21
-Let C be an (R,Σ)-additive code with message size ℓ + r. For message length
-ℓ and randomess length r, a t-query zero-knowledge encoding for C with error ζC
-is an
-injective R-module homomorphism EncC: Rℓ×Rr → Σm with im(EncC) = C and a polynomial-time
-computable inverse
-
-So we need:
-1. (R,Σ)-additive code (seems to be just the `ModuleCode`, see defs 3.12, 3.13)
-2. 'injective R-module homomorphism... with (computable) inverse'
--/
 
 section
 
@@ -107,12 +83,8 @@ variable {R : Type} {ι : Type} {«Σ» : Type}
 
 section
 
-/-
-We pretend `MessageWithRandomness` is just a product to get free goodies:
-- `AddCommMonoid`
-- `Module`
--/
-
+/-- A message with randomness as the product of its four blocks. The additive and the module
+structure of `MessageWithRandomness` come from this product. -/
 def equivProd (R : Type) (ℓ a p r : ℕ) :
     MessageWithRandomness R ℓ a p r ≃
       ((Fin ℓ → R) × (Fin a → R)) × ((Fin p → R) × (Fin r → R)) where
@@ -129,11 +101,8 @@ instance {R : Type} [Semiring R] :
   Module Rᵐᵒᵖ (MessageWithRandomness R ℓ a p r) :=
     AddEquiv.module Rᵐᵒᵖ {equivProd R ℓ a p r with map_add' := fun _ _ ↦ rfl}
 
-
-/-
-The paper hates us and shuffles interpretations back and forth.
--/
-
+/-- A message with randomness as a pair: the two message blocks appended, and the mask and the
+seed appended. -/
 def equivAppend (R : Type) (ℓ a p r : ℕ) :
     MessageWithRandomness R ℓ a p r ≃ (Fin (ℓ + a) → R) × (Fin (p + r) → R) :=
   (equivProd R ℓ a p r).trans ((Fin.appendEquiv ℓ a).prodCongr (Fin.appendEquiv p r))
@@ -147,60 +116,31 @@ abbrev Enc_C (ℓ a p r : ℕ) (C : RSigmaAdditiveCode ι R «Σ») :=
 
 end
 
-/-
-sl0 = (sl, sla), where sl ∈ ⟨M2k1 ℓ1 | and sla ∈ ⟨M2k1 a1 |
-
-So we need:
-- ⟨M2k1 ℓ1 | and sla ∈ ⟨M2k1 a1 |
--/
-
-/-
-Definition 5.1. A succinct linear form sl is a map from a state st to a matrix sl(st) ∈ Mt×ℓ.
-We use the notation sl ∈ ⟨Mt×ℓ| to indicate the dimensions of the matrix, and sl ∈ ⟨Mℓ| when
-t = 1. The maximum number (over the choice of st) of ring operations for computing sl(st) is
-denoted tsl
-
-So we need:
-1. 'a map from a state st to a matrix sl(st) ∈ Mt×ℓ'
-   (the notation ⟨Mℓ| is the case t = 1)
--/
-
 /-- A succinct linear form: a map from a state to a `t × ℓ` matrix over `M`. -/
 abbrev SuccinctLinearForm (St : Type) (t ℓ : ℕ) (M : Type) :=
   St → Matrix (Fin t) (Fin ℓ) M
 
-/--
-Succinct linear form
--/
+/-- The type `⟨M{t × ℓ}|(St)` of succinct linear forms with `t` rows, and `⟨M{ℓ}|(St)` for one
+row. -/
 scoped notation (name := slfNotation) "⟨" M:max "{" t:36 " × " ℓ:36 "}" "|" "(" St ")" =>
   SuccinctLinearForm St t ℓ M
 
 @[inherit_doc slfNotation]
 scoped notation "⟨" M:max "{" ℓ:36 "}" "|" "(" St ")" => SuccinctLinearForm St 1 ℓ M
 
-/-
-... for every i ∈ [n − 1], a zero-evader zei : Dze,i → Z(R)1+tood,i+ti over M with error εzero,i,
-and a zero-evader
-
-So we need:
-1. zero-evader(s)?
--/
-
 variable {R M ι «Σ» St D Row Col : Type} {ℓ r t k dₘ dₛ : ℕ}
 
 section
 
-/-
-Section 3.2.
--/
-
 variable [Semiring R] [AddCommMonoid M] [Module Rᵐᵒᵖ M]
 
+/-- The pairing `⟨w, v⟩ = ∑ᵢ wᵢ · vᵢ` of a vector over `M` with a vector over `R`. -/
 def innerProd [Fintype Col] (w : Col → M) (v : Col → R) : M :=
   ∑ i, w i <• v i
 
 scoped notation "⟪" w ", " v "⟫" => innerProd w v
 
+/-- The product `W · v` of a matrix over `M` with a vector over `R`. -/
 def lcMatVec [Fintype Col] (W : Matrix Row Col M) (vec : Col → R) : Row → M :=
   fun j ↦ ⟪W j, vec⟫
 
@@ -212,6 +152,7 @@ def IsZeroEvaderR (R : Type) [Semiring R] [Module Rᵐᵒᵖ M] [SampleableType 
     (ze : D → Matrix (Fin t) (Fin ℓ) M) (ε : ℝ≥0∞) : Prop :=
   ∀ v : Fin ℓ → R, v ≠ 0 → Pr{let ρ ←$ᵗ D}[ze ρ ⋆ᵥ v = 0] ≤ ε
 
+/-- The product `vᵀ · Z` of a row vector over `M` with a matrix over `R`. -/
 def lcVecMat [Fintype Row] (vec : Row → M) (Z : Matrix Row Col R) : Col → M :=
   Fintype.linearCombination Rᵐᵒᵖ vec ∘ Function.swap (Z.map MulOpposite.op)
 
@@ -226,22 +167,19 @@ def IsZeroEvaderM (M : Type) [AddCommMonoid M] [Module Rᵐᵒᵖ M] [Sampleable
 
 end
 
-/-
-Let Cin,i := C≡2ki
-i for i ∈ [n], with the interleaved encodings, whose randomness is interpreted as in
-
-So we need:
-- interleaved encodings
--/
-
+/-- The Boolean hypercube `{0,1}^k`. -/
 abbrev BHypercube (k : ℕ) : Type := Fin k → Fin 2
 
 scoped instance [NatCast R] : Coe (BHypercube k) (Fin k → R) := ⟨fun b x ↦ b x⟩
 
+/-- A word of an interleaved code with `2^k` rows: at each position, one symbol for each point of
+the hypercube. -/
 abbrev InterleavedWord (ι «Σ» : Type) (k : ℕ) : Type := ι → BHypercube k → «Σ»
 
+/-- An encoding with message length `ℓ` and randomness length `r`. -/
 abbrev Encoding (R : Type) (ℓ r : ℕ) (ι «Σ» : Type) : Type := (Fin ℓ → R) × (Fin r → R) → ι → «Σ»
 
+/-- A table with one vector of length `n` for each point of the hypercube. -/
 abbrev Rows (R : Type) (k n : ℕ) : Type := BHypercube k → Fin n → R
 
 /-- The `2^k`-interleaved encoding: row `b` of the word is the encoding of row `b` of the message
@@ -253,9 +191,8 @@ def interleavedEncoding (Enc_C : Encoding R ℓ r ι «Σ»)
     InterleavedWord ι «Σ» k :=
   fun i b ↦ Enc_C (rows b, rand b) i
 
-/--
-... whose blocks we index by {0,1}^k in binary order....
--/
+/-- The binary order of the hypercube: the point `b` has the index `∑ᵢ bᵢ · 2^(k - 1 - i)`, so its
+first coordinate is the most significant bit. -/
 def binaryOrder (k : ℕ) : BHypercube k ≃ Fin (2 ^ k) :=
   Equiv.trans
     (Equiv.arrowCongr
@@ -265,36 +202,16 @@ def binaryOrder (k : ℕ) : BHypercube k ≃ Fin (2 ^ k) :=
 
 section
 
-lemma dontWantThis :
-    (List.finRange 8).map (fun i : Fin (2 ^ 3) ↦ List.ofFn (finFunctionFinEquiv.symm i)) =
-    [[0,0,0], [1,0,0], [0,1,0], [1,1,0], [0,0,1], [1,0,1], [0,1,1], [1,1,1]] := by decide
-
-lemma wantThis :
-    (List.finRange 8).map (fun i ↦ List.ofFn ((binaryOrder 3).symm i)) =
-    [[0,0,0], [0,0,1], [0,1,0], [0,1,1], [1,0,0], [1,0,1], [1,1,0], [1,1,1]] := by decide
-
-end
-
-section
-
-/-
-In order to avoid making `Fin (j + (k - j))`s and other silly dependent types,
-we instead use `k` for `k - j` and then we _add_ instead of subtract, which has better definitional
-behaviour. (see e.g. `Ψ`).
--/
-
 variable [Ring R]
 
-/--
-Oh my god why did they hide this?
-
-- NB bigops want commutatuve, we technically don't need to
--/
+/-- The equality polynomial `eq(X, Y) = ∏ᵢ (Xᵢ Yᵢ + (1 - Xᵢ)(1 - Yᵢ))`, as an ordered product:
+the ring need not be commutative. -/
 def eq {n : ℕ} (X Y : Fin n → R) : R :=
   (List.ofFn fun i ↦ X i * Y i + (1 - X i) * (1 - Y i)).prod
 
 /-- The interleaved fold of `f` at `γ`, which fixes the first `i` interleaving variables:
-`Fold(f, γ)(z)(c) = ∑_{b ∈ {0,1}^i} f(z)(b, c) · eq(b, γ)`. -/
+`Fold(f, γ)(z)(c) = ∑_{b ∈ {0,1}^i} f(z)(b, c) · eq(b, γ)`. The word has `i + k` variables and
+the fold has `k`, so that no subtraction of indices appears. -/
 def fold [AddCommMonoid «Σ»] [Module Rᵐᵒᵖ «Σ»]
     (i : ℕ) (f : InterleavedWord ι «Σ» (i + k)) (γ : Fin i → R) : InterleavedWord ι «Σ» k :=
   fun z c ↦ ∑ b : BHypercube i, f z (Fin.append b c) <• eq (b : Fin i → R) γ
@@ -317,35 +234,32 @@ scoped notation:max "⊙[" i "] " sl:max => fixing i sl
 
 end
 
-/-
-...whose randomness is interpreted as in Construction 6.4,
--/
-
 section
 
 variable [Semiring R] [AddCommMonoid M] [Module Rᵐᵒᵖ M]
 
-/-
-Definition(s???) 6.1.
--/
 section MaskPolynomial
 
+/-- The length `dₘ · (dₛ - 1)` of the mask of a row. -/
 abbrev p (dₘ dₛ : ℕ) : ℕ := dₘ * (dₛ - 1)
 
+/-- A mask: `k + 1` vectors of length `p dₘ dₛ`. -/
 abbrev Mask (R : Type) (k dₘ dₛ : ℕ) : Type := Fin (k + 1) → Fin (p dₘ dₛ) → R
 
-/--
-- NB. we can't bigop prod here because I don't want to overspecialise to commutativity.
--/
+/-- The polynomials `ŝ_{u,e}(X) = ∑ᵢ σ_{i,u,e} · Xᵢ₊₁ ⋯ Xₖ` of a mask, with ordered products: the
+ring need not be commutative. -/
 def s_hat (σ : Mask R k dₘ dₛ) (X : Fin k → R) : Fin (p dₘ dₛ) → R :=
   fun ue ↦ ∑ i, σ i ue * (List.finRange k |>.filter (fun j ↦ i.val ≤ j.val) |>.map X |>.prod)
 
+/-- The power sum `pow_e(X) = X₁^e + ⋯ + Xₖ^e`, and `1` for `e = 0`. -/
 def pow_e (e : ℕ) (X : Fin k → R) : R :=
   if e = 0 then 1 else ∑ j, X j ^ e
 
+/-- The mask polynomial `U_{σ,m}(X) = ∑ᵤ mᵤ · ∑ₑ ŝ_{u,e}(X) · pow_e(X)`. -/
 def U (σ : Mask R k dₘ dₛ) (m : Fin dₘ → M) (X : Fin k → R) : M :=
   ∑ u, m u <• ∑ e, s_hat σ X (finProdFinEquiv (u, e)) * pow_e e X
 
+/-- The linear form of the mask polynomial: it maps `(γ, m)` to `(mᵤ · pow_e(γ))_{u,e}`. -/
 def slᵤ (k dₘ dₛ : ℕ) : ⟨M{p dₘ dₛ}|((Fin k → R) × (Fin dₘ → M)) :=
   fun (γ, m) ↦ Matrix.of fun _ ue ↦
     let (u, e) := finProdFinEquiv.symm ue
@@ -375,10 +289,8 @@ def interleavedEncoding' {a : ℕ}
 
 section
 
-/-
-Definition(s) 5.7.
--/
-
+/-- The relation `R_{C,sl}`: the word is the encoding of the message with the randomness, and the
+linear form at the message is the claim `μ`. -/
 def R_C_sl (Enc_C : Encoding R ℓ r ι «Σ»)
     (sl : ⟨M{ℓ}|(St))
     (μ : M)
@@ -388,11 +300,8 @@ def R_C_sl (Enc_C : Encoding R ℓ r ι «Σ»)
     (rand : Fin r → R) : Prop :=
   y = Enc_C (f, rand) ∧ ⟪sl st 0, f⟫ = μ
 
-/--
-1. statement (M × St)
-2. oracle (ι → «Σ»)
-3. witness ((Fin ℓ → R) × (Fin r → R)) × (ι → «Σ»)
--/
+/-- The relaxed relation `R̃^δ_{C,sl}`: the word `y` is `δ`-close to a word `ybar` that satisfies
+`R_C_sl` with the message and the randomness. -/
 def R_tilde_C_sl [Fintype ι] [Nonempty ι] [DecidableEq «Σ»]
     (Enc_C : Encoding R ℓ r ι «Σ»)
     (sl : ⟨M{ℓ}|(St))
@@ -410,20 +319,11 @@ of a table of masks, after `j` challenges `γ`. -/
 def Ψ (j : ℕ) (m : Fin dₘ → M) (γ : Fin j → R) (v : Rows R k (p dₘ dₛ)) : M :=
   ∑ b : BHypercube k, ⟪slᵤ (j + k) dₘ dₛ (Fin.append γ b, m) 0, v b⟫
 
-/-
-he protocol has RBR knowledge soundness with relaxation ˜Rδ1
-Cin,1,sl0 , errors ϵ1∥ · · · ∥ϵn−1∥ϵbase defined below, and total extraction time
-
-1. so I guess we need the error function(s)?
--/
-
 section
 
-/--
-I guess I have to write this?????????? (TODO: Check I am not tripping.)
-
-Can't even Π because no commutativity...
--/
+/-- The value at `τ` of the polynomial over `M` in `n` variables with the coefficient table `P`, of
+degree below `d` in each variable. The monomials are ordered products: the ring need not be
+commutative. -/
 def eval {n d : ℕ} (P : (Fin n → Fin d) → M) (τ : Fin n → R) : M :=
   ∑ e, P e <• (List.finRange n |>.map (fun j ↦ τ j ^ (e j : ℕ)) |>.prod)
 
@@ -460,42 +360,6 @@ section
 of codewords of `C` within relative Hamming distance `δ`. -/
 scoped notation "Λ(" C ", " δ ")" => Code.Lambda C δ
 
-/-
-error terms from page 74
--/
-
-variable [Fintype ι]
-         {ι' : Type} [Fintype ι']
-         {k' : ℕ}
-
-variable (Ch : Set R) [SampleableType Ch]
-
-noncomputable def ϵᵢ₁ (C : Set (ι → M)) (k : ℕ) (δ : ℝ) : ℝ≥0∞ :=
-  Λ(ic C (BHypercube k), δ) * ϵ_pil M Ch 1 2
-
-noncomputable def ϵᵢ₂ (C : Set (ι → M)) (k dₛ : ℕ) (δ : ℝ) (j : Fin k) : ℝ≥0∞ :=
-  ϵ_mca Ch
-    (ic C (BHypercube (k - (j + 1)))) δ +
-    Λ(ic C (BHypercube (k - j)), δ) * ϵ_pil M Ch 1 dₛ
-
-/-
-Everything `<_>'` is in `ᵢ₊₁`.
--/
-
-noncomputable def ϵᵢ₃
-  (C_in' : Set (InterleavedWord ι' M k')) (δ' : ℝ) (ε_ood : ℝ≥0∞) : ℝ≥0∞ :=
-  (Λ(C_in', δ') ^ 2 / 2) * ε_ood
-
-noncomputable def ϵᵢ₄
-  (C_in' : Set (InterleavedWord ι' M k')) (t : ℕ) (δ δ' : ℝ) (ε_zero : ℝ≥0∞) : ℝ≥0∞ :=
-  ENNReal.ofReal ((1 - δ) ^ t) + Λ(C_in', δ') * ε_zero
-
-noncomputable def ϵ_base₁ (C : Set (ι → M)) (δ : ℝ) : ℝ≥0∞ :=
-  ϵ_mca Ch C δ + Λ(ic C (BHypercube 1), δ) * ϵ_pil M Ch 1 2
-
-noncomputable def ϵ_base₂ (t : ℕ) (δ : ℝ) : ℝ≥0∞ :=
-  ENNReal.ofReal ((1 - δ) ^ t)
-
 end
 
 end
@@ -508,4 +372,3 @@ end
 
 end Zook
 
-end Whir

@@ -28,8 +28,6 @@ proof of Lemma 6.6).
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open scoped RightActions
@@ -360,7 +358,5 @@ theorem claim_step {Nℓ Nₐ : ℕ} (h_d : 3 ≤ dₛ)
 end Mask
 
 end Zook
-
-end Whir
 
 end

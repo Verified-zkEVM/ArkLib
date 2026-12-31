@@ -27,8 +27,6 @@ Lemma 9.11 of [CFW26] for the script `codeSwitch`, between the languages of the 
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open Interactive Interactive.Choreo Interaction OracleComp
@@ -114,7 +112,5 @@ theorem codeSwitch_rbrSoundness
 end Rounds
 
 end Zook
-
-end Whir
 
 end

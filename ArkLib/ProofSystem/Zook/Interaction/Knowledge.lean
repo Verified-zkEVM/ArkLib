@@ -28,8 +28,6 @@ relation with the message and the randomness of the rows as the witness. The the
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open Interactive Interactive.Choreo Interaction OracleComp
@@ -65,4 +63,3 @@ end Relations
 
 end Zook
 
-end Whir

@@ -30,8 +30,6 @@ fold of a candidate pair with the right sum (`exists_halfCandidate_of_not_roundB
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open OracleComp
@@ -164,7 +162,5 @@ theorem exists_halfCandidate_of_not_roundBad
 end Core
 
 end Zook
-
-end Whir
 
 end

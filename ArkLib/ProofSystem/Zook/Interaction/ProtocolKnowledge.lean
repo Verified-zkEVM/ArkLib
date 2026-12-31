@@ -45,8 +45,6 @@ of completeness (`relationPreZK`) has the masks of Construction 6.4.
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open Interactive Interactive.Choreo Interaction OracleComp
@@ -158,4 +156,3 @@ end Protocol
 
 end Zook
 
-end Whir

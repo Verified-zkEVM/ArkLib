@@ -30,8 +30,6 @@ the padding `r_ood` and the randomness `r'` of the new encoding, and its state b
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open Interactive Interactive.Choreo
@@ -85,7 +83,5 @@ def codeSwitch
       witness next wit
 
 end Zook
-
-end Whir
 
 end

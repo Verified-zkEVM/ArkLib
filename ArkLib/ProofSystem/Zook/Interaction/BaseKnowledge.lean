@@ -31,8 +31,6 @@ every input, and outside them the extractor is correct (`relaxedRelation_baseWit
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open Interactive Interactive.Choreo Interaction OracleComp
@@ -133,7 +131,5 @@ theorem baseCase_rbrKnowledgeSoundness
     (Or.imp id Or.inl)
 
 end Zook
-
-end Whir
 
 end

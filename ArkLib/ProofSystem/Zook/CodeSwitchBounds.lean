@@ -30,8 +30,6 @@ nonzero discrepancy.
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open OracleComp
@@ -253,7 +251,5 @@ theorem shift_challenge_spec [SampleableType ι] [SampleableType Dze]
 end Specs
 
 end Zook
-
-end Whir
 
 end

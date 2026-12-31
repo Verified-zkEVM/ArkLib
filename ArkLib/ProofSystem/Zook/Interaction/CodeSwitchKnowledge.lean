@@ -34,8 +34,6 @@ satisfies the batched claim, and its blocks are not a witness of the input relat
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open Interactive Interactive.Choreo Interaction OracleComp
@@ -220,4 +218,3 @@ end Rounds
 
 end Zook
 
-end Whir

@@ -31,8 +31,6 @@ The witness is the message and the randomness `(f, r)`. The honest prover sample
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open Interactive Interactive.Choreo Interaction OracleComp
@@ -141,7 +139,5 @@ theorem baseCase_rbrSoundness
     by simpa using h_checks _ (List.mem_cons_of_mem _ List.mem_cons_self)⟩)
 
 end Zook
-
-end Whir
 
 end

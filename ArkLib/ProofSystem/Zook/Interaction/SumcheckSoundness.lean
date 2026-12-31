@@ -32,8 +32,6 @@ Lemma 6.6 of [CFW26] for the script `sumcheck`. The languages come from `relatio
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open Interactive Interactive.Choreo Interaction OracleComp
@@ -181,7 +179,6 @@ theorem mask_challenge_spec
       unfold maskError
       rw [h_top]
       simp [ENNReal.top_mul h_pil]
-
 
 omit [DecidableEq M] in
 /-- Sumcheck challenge. A codeword close to the next fold either breaks mutual correlated agreement
@@ -419,7 +416,5 @@ theorem sumcheck_rbrSoundness
 end Protocol
 
 end Zook
-
-end Whir
 
 end

@@ -15,8 +15,6 @@ polynomial of degree below `2` vanishes at a uniform challenge with probability 
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open OracleComp
@@ -241,7 +239,5 @@ theorem comb_mem_ic_range (u v : ι → κ → «Σ») (h_u : u ∈ ic (Set.rang
 end Range
 
 end Zook
-
-end Whir
 
 end

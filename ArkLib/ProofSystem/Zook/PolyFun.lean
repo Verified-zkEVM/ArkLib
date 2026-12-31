@@ -21,8 +21,6 @@ degree less than `d` at every central point, which covers the challenges of [CFW
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open scoped RightActions
@@ -116,7 +114,5 @@ theorem exists_eval (h_F : PolyFun d F) :
 end PolyFun
 
 end Zook
-
-end Whir
 
 end

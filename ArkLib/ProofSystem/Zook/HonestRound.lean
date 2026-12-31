@@ -31,8 +31,6 @@ the message.
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open scoped RightActions
@@ -75,4 +73,3 @@ theorem honestStepPoly_spec {Nℓ Nₐ : ℕ} (h_d : 3 ≤ dₛ)
 
 end Zook
 
-end Whir

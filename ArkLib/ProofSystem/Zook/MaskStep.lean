@@ -40,7 +40,6 @@ variables fixed (`maskFix`) and through the power sums of `γ` (`roundWeights`).
 * `maskStepPoly_sum`: the identity `P_j(0) + P_j(1) = Ψ_{j-1}` after equation (8). The round `j` of
   the paper is `j + 1` here, so the right-hand side is `Ψ_j`.
 * `flatRand`: Construction 6.4.
-* `interpretRandomness_eq_flatRand`: the randomness of Construction 6.4.
 * `foldFlat_flatRand`: Lemma 6.2, item 1, for one fold.
 
 ## References
@@ -50,8 +49,6 @@ variables fixed (`maskFix`) and through the power sums of `γ` (`roundWeights`).
 -/
 
 @[expose] public section
-
-namespace Whir
 
 namespace Zook
 
@@ -185,14 +182,6 @@ theorem maskStepPoly_sum (h_d : 2 ≤ dₛ) (m : Fin dₘ → M) (σ : Mask R (k
 def flatRand (σ : Mask R k dₘ dₛ) (seed : Rows R k r) : Fin (2 ^ k * (p dₘ dₛ + r)) → R :=
   (rowBlocks R k (p dₘ dₛ + r)).symm fun b ↦ Fin.append (s_b σ b) (seed b)
 
-/-- The randomness of the zero-knowledge sumcheck, read as a mask and the seeds of the rows, is
-`flatRand` of this mask and these seeds. -/
-theorem interpretRandomness_eq_flatRand (rand : Fin ((k + 1) * p dₘ dₛ + 2 ^ k * r) → R) :
-    interpretRandomness rand =
-      flatRand (blocks R (k + 1) (p dₘ dₛ) fun i ↦ rand (Fin.castAdd _ i))
-        (rowBlocks R k r fun i ↦ rand (Fin.natAdd _ i)) :=
-  rfl
-
 /-- The masks of the rows of `flatRand σ seed` are the masks `s_b(σ)`. -/
 theorem rowMasks_flatRand (σ : Mask R k dₘ dₛ) (seed : Rows R k r) :
     rowMasks (flatRand σ seed) = fun b ↦ s_b σ b := by
@@ -215,4 +204,3 @@ theorem foldFlat_flatRand (σ : Mask R (k + 1) dₘ dₛ) (seed : Rows R (k + 1)
 
 end Zook
 
-end Whir

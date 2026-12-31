@@ -30,8 +30,6 @@ takes `K N = 0` there, and gives the last code no mask. Here every code has a ma
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open Interactive Interactive.Choreo Interaction OracleComp
@@ -240,7 +238,5 @@ theorem zook_rbrSoundness
 end Protocol
 
 end Zook
-
-end Whir
 
 end

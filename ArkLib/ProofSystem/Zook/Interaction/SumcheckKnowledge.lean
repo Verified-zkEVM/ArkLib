@@ -34,8 +34,6 @@ round, whose extractor decodes, and the composition.
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open Interactive Interactive.Choreo Interaction OracleComp
@@ -251,4 +249,3 @@ end Rounds
 
 end Zook
 
-end Whir
