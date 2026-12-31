@@ -85,9 +85,15 @@ noncomputable def oodStageError {n : ℕ} {Chal Idx : Type} [Fintype Chal]
 
 variable [Fintype ι] [DecidableEq F]
 
-/-- The folded claim holds and the folded word agrees with the witness on at least `A` points. -/
-def sampleInput (x : FoldStmt R (k' + c') × O.Data) (w : Fin (2 ^ (k' + c')) → F) : Prop :=
-  CloseTo C A (V x.1.history x.2) w ∧ x.1.claim.Holds w
+/-- The set of pairs whose witness satisfies the folded claim and agrees with the folded
+word on at least `A` points. -/
+def sampleInput : Set ((FoldStmt R (k' + c') × O.Data) × (Fin (2 ^ (k' + c')) → F)) :=
+  {q | CloseTo C A (V q.1.1.history q.1.2) q.2 ∧ q.1.1.claim.Holds q.2}
+
+@[simp]
+theorem mem_sampleInput_iff (x : FoldStmt R (k' + c') × O.Data) (m : Fin (2 ^ (k' + c')) → F) :
+    (x, m) ∈ sampleInput R C A V ↔ CloseTo C A (V x.1.history x.2) m ∧ x.1.claim.Holds m :=
+  Iff.rfl
 
 /-- Restore the fold history on the sampled list of claims. -/
 private def restoreHistory (fs : FoldStmt R (k' + c')) :
@@ -100,10 +106,17 @@ private def restoreHistory (fs : FoldStmt R (k' + c')) :
 variable [Fintype F] [Fintype ι']
   (D : EvaluableCode F c' ι') (A' : ℕ) (word : O.Data → ι' → Fin (2 ^ k') → F)
 
-/-- The position sampler tests agreement with the word determined by the retained history. -/
-def sampleOutput : ReadStmt R × O.Data → (Fin (2 ^ (k' + c')) → F) → Prop :=
+/-- The set of pairs for the position sampler, using the word from the retained history. -/
+def sampleOutput : Set ((ReadStmt R × O.Data) × (Fin (2 ^ (k' + c')) → F)) :=
   positionsInRel (X := ReadStmt R) (B := O) D k' A' (fun y => word y.2)
     (fun y => y.1.claims) C A (fun y => V y.1.history y.2)
+
+@[simp]
+theorem mem_sampleOutput_iff (x : ReadStmt R × O.Data) (m : Fin (2 ^ (k' + c')) → F) :
+    (x, m) ∈ sampleOutput R C A V D A' word ↔
+      (x, m) ∈ positionsInRel D k' A' (fun y => word y.2) (fun y => y.1.claims)
+        C A (fun y => V y.1.history y.2) :=
+  Iff.rfl
 
 /-- The property preserved by sampling at a fixed history. -/
 def sampleAgreement (fs : FoldStmt R (k' + c')) (o : O.Data) :=
@@ -112,7 +125,8 @@ def sampleAgreement (fs : FoldStmt R (k' + c')) (o : O.Data) :=
 /-- The history map identifies the sampling and position relations. -/
 private def restoreKnowledge (fs : FoldStmt R (k' + c')) :=
   badEventsKnowledgeStateFunction (restoreHistory (O := O) R fs)
-    (oodOutRel D k' A' word (sampleAgreement R C A V fs)) (sampleOutput R C A V D A' word)
+    (oodOutRel D k' A' word (sampleAgreement R C A V fs))
+    (sampleOutput R C A V D A' word)
     (fun _ => .done) (fun _ _ w => w) (fun _ _ _ _ h => .inl h)
 
 section Adapter
@@ -120,16 +134,16 @@ section Adapter
 variable {p : OracleProtocolSpec}
   (s : OracleScript (List (LinearClaim F (k' + c'))) O (List (LinearClaim F (k' + c'))) O p
     (Fin (2 ^ (k' + c')) → F) (Fin (2 ^ (k' + c')) → F))
-  (K : ∀ fs, (oracleVerifier s).KnowledgeStateFunction (W := fun _ _ => Fin (2 ^ (k' + c')) → F)
-    (oodInRel (B := O) (k := k') (c := c') (sampleAgreement R C A V fs))
-    (fun _ _ => oodOutRel D k' A' word (sampleAgreement R C A V fs)))
+  (K : ∀ fs, (oracleVerifier s).KnowledgeStateFunction
+      (oodInRel (B := O) (k := k') (c := c') (sampleAgreement R C A V fs))
+      (oodOutRel D k' A' word (sampleAgreement R C A V fs)))
 
 /-- Select the sampling state function at the input history. -/
 private def withHistory :
     (oracleVerifier fun fs : FoldStmt R (k' + c') =>
       (s [fs.claim]).bind (restoreHistory R fs)).KnowledgeStateFunction
-      (W := fun _ _ => Fin (2 ^ (k' + c')) → F)
-      (sampleInput R C A V) (fun _ _ => sampleOutput R C A V D A' word) :=
+      (sampleInput R C A V)
+      (sampleOutput R C A V D A' word) :=
   (KnowledgeStateFunction.comapFamily
     (fun fs => bindKnowledgeStateFunction s (restoreHistory R fs) (K fs)
       (restoreKnowledge R C A V D A' word fs))
@@ -194,8 +208,8 @@ variable (mode : OodMode) (hi : 0 < mode.samples → CoversIdx idx)
 retains the history that defines the virtual old word. -/
 @[no_expose] def oodStageKnowledgeStateFunction :
     (oracleVerifier (oodStage (B := O) (R := R) S idx mode)).KnowledgeStateFunction
-      (W := fun _ _ => Fin (2 ^ (k' + c')) → F)
-      (sampleInput R C A V) (fun _ _ => sampleOutput R C A V D A' word) := by
+      (sampleInput R C A V)
+      (sampleOutput R C A V D A' word) := by
   cases mode with
   | none => exact noSamples R C A V S idx D A' word .none rfl (hu rfl)
   | block s =>

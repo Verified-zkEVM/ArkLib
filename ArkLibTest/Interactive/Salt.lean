@@ -147,7 +147,7 @@ theorem coin_fiatShamir_soundness_ignoreSalt :
   rwa [one_mul_half] at h
 
 /-- The salted coin decoder uses the prover's output as the claim and the accepted statement
-as the witness. The terminal decoder maps that witness to `()`. -/
+as the witness. -/
 private def coinSaltedDecoder :
     Extractor.OutputDecoder (protocol := ProtocolSpec.narg (Path coinSalted))
       (roles := plainRoles) (ProverOut := fun _ => Nat) Nat Nat where
@@ -161,13 +161,12 @@ theorem coin_fiatShamir_knowledgeSoundnessWithExtractor_ignoreSalt :
     NARG.Verifier.knowledgeSoundnessWithExtractor (coinVerifier.ignoreSalt coinSaltTy).fiatShamir
       (counterWorld.prod (.cached _)) (fun _ => True) boolRelation anyOutput 0
       (fun _ => coinSaltedDecoder)
-      (coinKnowledge.srExtractorOfInserted (fun _ x => x) (DecodedWit := Nat)
-        fun _ _ _ => some ()).toNARG (1 / 2) := by
+      (coinKnowledge.srExtractorOfInserted (fun _ x => x)).toNARG (1 / 2) := by
   have h := coinVerifier.fiatShamir_knowledgeSoundnessWithExtractor_ignoreSalt (S := coinSaltTy)
     counterWorld (fun _ => True) (fun _ => coinSaltedDecoder) (inputRelation := boolRelation)
-    (outputRelation := anyOutput) (W := fun _ _ => Unit) (relOut := fun _ _ _ _ => True)
-    coinKnowledge coinKnowledge_locallyBounded_uniform (fun _ _ _ => some ())
-    (fun _ _ _ _ _ _ => ⟨(), rfl, trivial⟩) (fun _ => trivial) (fun _ => le_rfl)
+    (outputRelation := anyOutput)
+    coinKnowledge coinKnowledge_locallyBounded_uniform
+    (fun _ => trivial) (fun _ => le_rfl)
     card_challengeNodesOn_coin_le 0
   rwa [one_mul_half] at h
 
@@ -176,9 +175,9 @@ example : NARG.Verifier.knowledgeSoundness (coinVerifier.ignoreSalt coinSaltTy).
     (counterWorld.prod (.cached _)) (fun _ => True) boolRelation anyOutput
     (fun _ => coinSaltedDecoder) (fun q => (q + 1 : ℕ) * (1 / 2)) :=
   coinVerifier.fiatShamir_knowledgeSoundness_ignoreSalt counterWorld (fun _ => True)
-    (fun _ => coinSaltedDecoder) (W := fun _ _ => Unit) (relOut := fun _ _ _ _ => True)
-    coin_rbrKnowledgeSoundness_uniform (fun _ _ _ => some ())
-    (fun _ _ _ _ _ _ => ⟨(), rfl, trivial⟩) (fun _ => trivial) (fun _ => le_rfl)
+    (fun _ => coinSaltedDecoder)
+    coin_rbrKnowledgeSoundness_uniform
+    (fun _ => trivial) (fun _ => le_rfl)
     card_challengeNodesOn_coin_le
 
 end Coin

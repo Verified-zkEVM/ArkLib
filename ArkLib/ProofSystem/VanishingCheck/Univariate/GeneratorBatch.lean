@@ -140,8 +140,8 @@ polynomial `polys i` vanishes on `H`. Every honest run accepts, and the output c
 `B.language H` for every seed. The batch of polynomials that vanish on `H` vanishes on `H`
 (`Polynomial.zeroOn_generatorBatch`). -/
 theorem generatorBatch_perfectlyComplete (H : Finset F) :
-    PerfectlyComplete (generatorBatch G polys B hB) {x | x.1 ∈ familyLanguage polys H}
-      {x | x.1 ∈ B.language H} := by
+    PerfectlyComplete (generatorBatch G polys B hB) (familyLanguage polys H).unitRelation
+      (B.language H).unitRelation := by
   rintro ⟨s, o⟩ w hrel obs hobs
   simp only [Choreo.jointRun, generatorBatch, Choreo.withInputOracles,
     Choreo.jointRunAux_challenge, Choreo.jointRunAux_finish, pure_bind, simulateQ_pure,
@@ -196,8 +196,8 @@ returns `()` (`Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`). -/
 theorem generatorBatch_rbrKnowledgeSoundness [SampleableType S] (H : Finset F) {ε : ℝ≥0∞}
     (hG : ∀ v : Fin k → F, v ≠ 0 → Pr{let σ ← $ᵗ S}[G σ ⬝ᵥ v = 0] ≤ ε) :
     (oracleVerifier (generatorBatch G polys B hB)).rbrKnowledgeSoundness
-      (fun q (_ : Unit) => q ∈ familyLanguage polys H)
-      (fun _ _ out (_ : Unit) => out ∈ B.language H)
+      (familyLanguage polys H).unitRelation
+      (B.language H).unitRelation
       (fun _ => ε) :=
   Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing
     (generatorBatch_rbrSoundness G polys B hB H hG)

@@ -34,8 +34,10 @@ keep the one that makes the verifier accept.
 ## Main definitions
 
 * `KnowledgeStateFunction.extractOfInserted`, `KnowledgeStateFunction.srExtractorOfInserted`:
-  decode the output witness, then run a knowledge state function `F` of `p` backwards along the
-  original transcript. They take no error bound and run for concrete clients.
+  both run the knowledge state function `F` of `p` backwards along the original transcript
+  from the decoded output witness. They take no error bound and run for concrete clients.
+
+The knowledge theorems use the same sets of statement–witness pairs as the original verifier.
 
 ## Main statements
 
@@ -51,9 +53,8 @@ keep the one that makes the verifier accept.
 * `Verifier.srKnowledgeSoundness_ofInserted`, `Verifier.srKnowledgeSoundness_ofInserted_uniform`:
   the same for state-restoration knowledge soundness.
 * `Verifier.srKnowledgeSoundnessWithExtractor_ofInserted`: state-restoration knowledge soundness of
-  `V.ofInserted π check` for the extractor `F.srExtractorOfInserted π decode` built from a
-  knowledge state function `F` of `V`. It decodes the output witness and runs `F` backwards along
-  the original transcript.
+  `V.ofInserted π check` for the extractor `F.srExtractorOfInserted π` built from a knowledge
+  state function `F` of `V`. The extractor runs `F` backwards along the original transcript.
 * `KnowledgeStateFunction.srExtractor_ofInserted`: that extractor is the state-restoration
   extractor of `F.ofInserted`.
 -/
@@ -125,79 +126,64 @@ theorem srBound_insertMessages_le {p : ProtocolSpec} {S Ch : ChallengeNode plain
 namespace KnowledgeStateFunction
 
 variable {ι StmtIn : Type} {ambient : OracleSpec ι} {p : ProtocolSpec}
-  {S Ch : ChallengeNode plainRoles p → Type} {W : StmtIn → Transcript p → Type} {WitIn : Type}
-  {relIn : StmtIn → WitIn → Prop} {validOutput : ∀ stmt tr, W stmt tr → Prop}
-  {DecodedWit : Type}
+  {S Ch : ChallengeNode plainRoles p → Type} {WitIn DecodedWit : Type}
+  {relIn : StmtIn → WitIn → Prop} {validOutput : StmtIn → Transcript p → DecodedWit → Prop}
 
-/-- **Extraction after inserting prover messages.** Decode the output witness `out` of a run of
-`p.insertMessages S Ch` on the completed transcript `tr`, then run `F` backwards along the
-original transcript `Transcript.original π tr`. The result is `none` if decoding or extraction
-fails. It uses no draw and no error bound. A client whose errors have no executable code, such
-as `1 / 2 : ℝ≥0∞`, can still compile and run it. -/
+/-- The extractor runs `F` backwards along `Transcript.original π tr` from the output witness
+`out`. It returns `none` if extraction fails. It uses no draw and no error bound, so a client
+whose errors have no executable code, such as `1 / 2 : ℝ≥0∞`, can still compile and run it. -/
 def extractOfInserted
-    (F : KnowledgeStateFunction plainRoles p StmtIn W (fun _ => WitIn) relIn validOutput)
+    (F : KnowledgeStateFunction plainRoles p StmtIn (fun _ _ => DecodedWit) (fun _ => WitIn)
+      relIn validOutput)
     (π : ∀ c, Ch c → challengeSpec plainRoles p c)
-    (decode : ∀ stmt (tr : Transcript (p.insertMessages S Ch)),
-      DecodedWit → Option (W stmt (Transcript.original π tr)))
     (stmt : StmtIn) (tr : Transcript (p.insertMessages S Ch)) (out : DecodedWit) :
     Option WitIn :=
-  (decode stmt tr out).bind (F.extractAlong stmt (Transcript.original π tr))
+  F.extractAlong stmt (Transcript.original π tr) out
 
-/-- **The state-restoration extractor after inserting prover messages.** It reads the completed
-transcript from the completed view and returns `F.extractOfInserted π decode` on it. It makes no
-query and ignores both query logs. Unlike `(F.ofInserted hF π check H).srExtractor decode`, it
-takes no draw, no error and no proof of a bound. A client with concrete errors such as `1 / 2`
-compiles and runs it. The two extractors are equal (`srExtractor_ofInserted`). -/
+/-- The state-restoration extractor applies `F.extractOfInserted π` to the completed view.
+It ignores both query logs and uses no queries, draw, error or proof of a bound.
+The equality `srExtractor_ofInserted` identifies it with the extractor of `F.ofInserted`. -/
 def srExtractorOfInserted
-    (F : KnowledgeStateFunction plainRoles p StmtIn W (fun _ => WitIn) relIn validOutput)
-    (π : ∀ c, Ch c → challengeSpec plainRoles p c)
-    (decode : ∀ stmt (tr : Transcript (p.insertMessages S Ch)),
-      DecodedWit → Option (W stmt (Transcript.original π tr))) :
+    (F : KnowledgeStateFunction plainRoles p StmtIn (fun _ _ => DecodedWit) (fun _ => WitIn)
+      relIn validOutput)
+    (π : ∀ c, Ch c → challengeSpec plainRoles p c) :
     SRExtractor ambient StmtIn (p.insertMessages S Ch) WitIn DecodedWit where
   extract stmt _ view out _ _ :=
-    OptionT.mk (pure (F.extractOfInserted π decode stmt view.val out))
+    OptionT.mk (pure (F.extractOfInserted π stmt view.val out))
 
 /-- The state-restoration extractor of `F.insertMessages hF π gate H` is
-`F.srExtractorOfInserted π decode`. -/
+`F.srExtractorOfInserted π`. -/
 theorem srExtractor_insertMessages
     {draw : QueryImpl (challengeSpec plainRoles p) ProbComp}
     {ε : ChallengeNode plainRoles p → ℝ≥0∞}
     {draw' : QueryImpl (challengeSpec plainRoles (p.insertMessages S Ch)) ProbComp}
     {ε' : ChallengeNode plainRoles (p.insertMessages S Ch) → ℝ≥0∞}
-    (F : KnowledgeStateFunction plainRoles p StmtIn W (fun _ => WitIn) relIn validOutput)
+    (F : KnowledgeStateFunction plainRoles p StmtIn (fun _ _ => DecodedWit) (fun _ => WitIn)
+      relIn validOutput)
     (hF : F.LocallyBounded draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
-    (gate : ∀ c, Ch c → Prop) (H : ProtocolSpec.InsertBound π gate draw ε draw' ε')
-    (decode : ∀ stmt (tr : Transcript (p.insertMessages S Ch)),
-      DecodedWit → Option (W stmt (Transcript.original π tr))) :
-    (F.insertMessages hF π gate H).srExtractor (ambient := ambient) decode =
-      F.srExtractorOfInserted π decode := by
-  have h (stmt : StmtIn) : (F.insertMessages hF π gate H).extractAlong stmt =
-      fun tr w => F.extractAlong stmt (Transcript.original π tr) w :=
-    funext fun tr => funext fun w => F.extractAlong_insertMessages hF π gate H stmt tr w
-  simp only [srExtractor, srExtractorOfInserted, extractOfInserted, h]
+    (gate : ∀ c, Ch c → Prop) (H : ProtocolSpec.InsertBound π gate draw ε draw' ε') :
+    (F.insertMessages hF π gate H).srExtractor (ambient := ambient) =
+      F.srExtractorOfInserted π := by
+  simp only [srExtractor, srExtractorOfInserted, extractOfInserted, extractAlong_insertMessages]
 
 /-- **The extractor of the verifier after inserting prover messages.** The state-restoration
-extractor of `F.ofInserted hF π check H` is `F.srExtractorOfInserted π decode`. -/
+extractor of `F.ofInserted hF π check H` is `F.srExtractorOfInserted π`. -/
 theorem srExtractor_ofInserted {σ StmtOut : Type} {V : Verifier ambient p StmtIn StmtOut}
     {impl : QueryImpl ambient (StateT σ ProbComp)}
-    {relOut : (stmt : StmtIn) → (tr : Transcript p) → StmtOut → W stmt tr → Prop}
+    {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × DecodedWit)}
     {draw : QueryImpl (challengeSpec plainRoles p) ProbComp}
     {ε : ChallengeNode plainRoles p → ℝ≥0∞}
     {draw' : QueryImpl (challengeSpec plainRoles (p.insertMessages S Ch)) ProbComp}
     {ε' : ChallengeNode plainRoles (p.insertMessages S Ch) → ℝ≥0∞}
-    (F : KnowledgeStateFunction plainRoles p StmtIn W (fun _ => WitIn) relIn
-      fun stmt tr w => V.validAcceptance impl stmt tr {stmtOut | relOut stmt tr stmtOut w})
+    (F : KnowledgeStateFunction plainRoles p StmtIn (fun _ _ => DecodedWit) (fun _ => WitIn)
+      (fun stmt w => (stmt, w) ∈ inputRelation)
+      fun stmt tr w => V.validAcceptanceWithImpl impl stmt tr {t | (t, w) ∈ outputRelation})
     (hF : F.LocallyBounded draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
     (check : ∀ c, Ch c → Bool)
-    (H : ProtocolSpec.InsertBound π (fun c x => check c x = true) draw ε draw' ε')
-    (decode : ∀ stmt (tr : Transcript (p.insertMessages S Ch)),
-      DecodedWit → Option (W stmt (Transcript.original π tr))) :
-    (F.ofInserted hF π check H).srExtractor (ambient := ambient) decode =
-      F.srExtractorOfInserted π decode := by
-  have h (stmt : StmtIn) : (F.ofInserted hF π check H).extractAlong stmt =
-      fun tr w => F.extractAlong stmt (Transcript.original π tr) w :=
-    funext fun tr => funext fun w => F.extractAlong_ofInserted hF π check H stmt tr w
-  simp only [srExtractor, srExtractorOfInserted, extractOfInserted, h]
+    (H : ProtocolSpec.InsertBound π (fun c x => check c x = true) draw ε draw' ε') :
+    (F.ofInserted hF π check H).srExtractor (ambient := ambient) =
+      F.srExtractorOfInserted π := by
+  simp only [srExtractor, srExtractorOfInserted, extractOfInserted, extractAlong_ofInserted]
 
 end KnowledgeStateFunction
 
@@ -226,7 +212,7 @@ probability at most `ε c`. Then `V.ofInserted π check` is state-restoration so
 over the nodes and paths of `p`, when every keyed prover query counts toward the budget `Q`,
 including a query whose key is already in the cache. -/
 theorem Verifier.srSoundness_ofInserted [Nonempty world.State]
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage ε)
+    (h : V.rbrSoundness world inputLanguage outputLanguage ε)
     (π : ∀ c, Ch c → challengeSpec plainRoles p c) (check : ∀ c, Ch c → Bool)
     (hπ : ∀ c (E : challengeSpec plainRoles p c → Prop),
       Pr{let y ← $ᵗ (challengeSpec plainRoles p c)}[E y] ≤ ε c →
@@ -244,7 +230,7 @@ theorem Verifier.srSoundness_ofInserted [Nonempty world.State]
 the error of `Verifier.srSoundness_ofInserted` is at most `(Q + k) * e`. Every keyed prover query
 counts toward `Q`, including a query whose key is already in the cache. -/
 theorem Verifier.srSoundness_ofInserted_uniform [Nonempty world.State]
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage ε)
+    (h : V.rbrSoundness world inputLanguage outputLanguage ε)
     (π : ∀ c, Ch c → challengeSpec plainRoles p c) (check : ∀ c, Ch c → Bool)
     (hπ : ∀ c (E : challengeSpec plainRoles p c → Prop),
       Pr{let y ← $ᵗ (challengeSpec plainRoles p c)}[E y] ≤ ε c →
@@ -258,9 +244,8 @@ theorem Verifier.srSoundness_ofInserted_uniform [Nonempty world.State]
     (srError_le_uniform (Q := Q) hε hcount)
 
 variable {Out : StmtIn → Path (p.insertMessages S Ch) → Type}
-  {W : StmtIn → Transcript p → Type} {WitIn DecodedWit : Type}
+  {WitIn DecodedWit : Type}
   {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × DecodedWit)}
-  {relOut : (stmt : StmtIn) → (tr : Transcript p) → StmtOut → W stmt tr → Prop}
   {statement : (obs : SROutcome ambient StmtIn (p.insertMessages S Ch) Out StmtOut) →
     Option StmtOut}
   {witness : ∀ stmt path, TranscriptAt plainRoles (p.insertMessages S Ch) path → StmtOut →
@@ -269,102 +254,75 @@ variable {Out : StmtIn → Path (p.insertMessages S Ch) → Type}
 /-- **State-restoration knowledge soundness after inserting prover messages, with the extractor.**
 Let `F` be a knowledge state function of `V` with uniform challenges and local error `ε c` at each
 challenge node `c` (`bounded`), and let `π` and `check` satisfy the hypothesis `hπ` of
-`Verifier.srSoundness_ofInserted`. Let the decoder `decode` give, from the output witness of an
-accepted run of `V.ofInserted π check` on `tr`, a witness that satisfies `relOut` on the original
-transcript (`hrel`). Then at every budget `Q` the extractor `F.srExtractorOfInserted π decode`
+`Verifier.srSoundness_ofInserted`.
+Then at every budget `Q` the extractor `F.srExtractorOfInserted π`
 meets the error
 
 `Q * (⨆ c, ε' c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε' c`
 
 over the nodes and paths of `p`, when every keyed prover query counts toward `Q`, including a
-query whose key is already in the cache. The extractor decodes the output witness and runs `F`
+query whose key is already in the cache. The extractor runs `F`
 backwards along the original transcript. It takes no error bound, and it equals the extractor of
 `F.ofInserted` (`KnowledgeStateFunction.srExtractor_ofInserted`). -/
 theorem Verifier.srKnowledgeSoundnessWithExtractor_ofInserted
-    (F : KnowledgeStateFunction plainRoles p StmtIn W (fun _ => WitIn)
+    (F : KnowledgeStateFunction plainRoles p StmtIn (fun _ _ => DecodedWit) (fun _ => WitIn)
       (fun stmt wit => (stmt, wit) ∈ inputRelation)
-      fun stmt tr w => V.validAcceptance world.impl stmt tr {t | relOut stmt tr t w})
+      fun stmt tr w => V.validAcceptance world stmt tr {t | (t, w) ∈ outputRelation})
     (bounded : F.LocallyBounded (challengeQueryImpl plainRoles p) ε)
     (π : ∀ c, Ch c → challengeSpec plainRoles p c) (check : ∀ c, Ch c → Bool)
     (hπ : ∀ c (E : challengeSpec plainRoles p c → Prop),
       Pr{let y ← $ᵗ (challengeSpec plainRoles p c)}[E y] ≤ ε c →
         Pr{let x ← $ᵗ (Ch c)}[check c x = true ∧ E (π c x)] ≤ ε' c)
-    (decode : ∀ stmt (tr : Transcript (p.insertMessages S Ch)),
-      DecodedWit → Option (W stmt (Transcript.original π tr)))
-    (hrel : ∀ stmt tr t w,
-      (V.ofInserted π check).validAcceptance world.impl stmt tr {out | out = t} →
-      (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr w = some d ∧
-        relOut stmt (Transcript.original π tr) t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (Q : ℕ) :
     (V.ofInserted π check).srKnowledgeSoundnessWithExtractor (Out := Out) world counts inputRelation
-      outputRelation statement witness (F.srExtractorOfInserted π decode) Q
+      outputRelation statement witness (F.srExtractorOfInserted π) Q
       (Q * (⨆ c, ε' c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε' c) := by
   rw [← F.srExtractor_ofInserted bounded π check (ProtocolSpec.InsertBound.of_uniform hπ)]
   exact (V.ofInserted π check).srKnowledgeSoundnessWithExtractor_mono world counts
     (Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness _
-      (F.locallyBounded_ofInserted bounded π check _) decode hrel hcounts Q)
+      (F.locallyBounded_ofInserted bounded π check _) hcounts Q)
     le_rfl (srBound_insertMessages_le Q ε')
 
 /-- **State-restoration knowledge soundness after inserting prover messages.** Let `V` be
 round-by-round knowledge sound with uniform challenges and error `ε c` at each challenge node `c`,
-and let `π` and `check` satisfy the hypothesis `hπ` of `Verifier.srSoundness_ofInserted`. Let the
-decoder `decode` give, from the output witness of an accepted run of `V.ofInserted π check` on
-`tr`, a witness that satisfies `relOut` on the original transcript (`hrel`). Then
-`V.ofInserted π check` is state-restoration knowledge sound with error
+and let `π` and `check` satisfy the hypothesis `hπ` of `Verifier.srSoundness_ofInserted`.
+Then `V.ofInserted π check` is state-restoration knowledge sound with error
 
 `Q * (⨆ c, ε' c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε' c`
 
 over the nodes and paths of `p`, when every keyed prover query counts toward `Q`, including a
-query whose key is already in the cache. The extractor is that of
-`Verifier.srKnowledgeSoundnessWithExtractor_ofInserted`: it decodes the output witness and runs the
-extractor of `V` backwards along the original transcript. -/
+query whose key is already in the cache. The extractor runs backwards along the
+original transcript. -/
 theorem Verifier.srKnowledgeSoundness_ofInserted [Nonempty world.State]
-    (h : V.rbrKnowledgeSoundness world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
-      relOut ε)
+    (h : V.rbrKnowledgeSoundness world inputRelation outputRelation ε)
     (π : ∀ c, Ch c → challengeSpec plainRoles p c) (check : ∀ c, Ch c → Bool)
     (hπ : ∀ c (E : challengeSpec plainRoles p c → Prop),
       Pr{let y ← $ᵗ (challengeSpec plainRoles p c)}[E y] ≤ ε c →
         Pr{let x ← $ᵗ (Ch c)}[check c x = true ∧ E (π c x)] ≤ ε' c)
-    (decode : ∀ stmt (tr : Transcript (p.insertMessages S Ch)),
-      DecodedWit → Option (W stmt (Transcript.original π tr)))
-    (hrel : ∀ stmt tr t w,
-      (V.ofInserted π check).validAcceptance world.impl stmt tr {out | out = t} →
-      (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr w = some d ∧
-        relOut stmt (Transcript.original π tr) t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     (V.ofInserted π check).srKnowledgeSoundness (Out := Out) world counts inputRelation
       outputRelation statement witness Q
       (Q * (⨆ c, ε' c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε' c) := by
   obtain ⟨F, bounded⟩ := h
   exact ⟨_,
-    V.srKnowledgeSoundnessWithExtractor_ofInserted F bounded π check hπ decode hrel hcounts Q⟩
+    V.srKnowledgeSoundnessWithExtractor_ofInserted F bounded π check hπ hcounts Q⟩
 
 /-- **State-restoration knowledge soundness after inserting prover messages, uniform form.** With
 `ε' c ≤ e` at every challenge node of `p` and at most `k` challenge nodes on every path of `p`,
 the error of `Verifier.srKnowledgeSoundness_ofInserted` is at most `(Q + k) * e`. Every keyed prover
 query counts toward `Q`, including a query whose key is already in the cache. -/
 theorem Verifier.srKnowledgeSoundness_ofInserted_uniform [Nonempty world.State]
-    (h : V.rbrKnowledgeSoundness world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
-      relOut ε)
+    (h : V.rbrKnowledgeSoundness world inputRelation outputRelation ε)
     (π : ∀ c, Ch c → challengeSpec plainRoles p c) (check : ∀ c, Ch c → Bool)
     (hπ : ∀ c (E : challengeSpec plainRoles p c → Prop),
       Pr{let y ← $ᵗ (challengeSpec plainRoles p c)}[E y] ≤ ε c →
         Pr{let x ← $ᵗ (Ch c)}[check c x = true ∧ E (π c x)] ≤ ε' c)
-    (decode : ∀ stmt (tr : Transcript (p.insertMessages S Ch)),
-      DecodedWit → Option (W stmt (Transcript.original π tr)))
-    (hrel : ∀ stmt tr t w,
-      (V.ofInserted π check).validAcceptance world.impl stmt tr {out | out = t} →
-      (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr w = some d ∧
-        relOut stmt (Transcript.original π tr) t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε' c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) :
     (V.ofInserted π check).srKnowledgeSoundness (Out := Out) world counts inputRelation
       outputRelation statement witness Q ((Q + k : ℕ) * e) :=
   (V.ofInserted π check).srKnowledgeSoundness_mono world counts
-    (V.srKnowledgeSoundness_ofInserted h π check hπ decode hrel hcounts) le_rfl
+    (V.srKnowledgeSoundness_ofInserted h π check hπ hcounts) le_rfl
     (srError_le_uniform (Q := Q) hε hcount)
 
 end Verifier

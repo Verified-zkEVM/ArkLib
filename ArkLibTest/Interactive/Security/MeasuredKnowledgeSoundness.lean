@@ -9,8 +9,8 @@ import PolyFun.PFunctor.Free.Cost.Count
 /-!
 # What a budget of the straight-line measured form bounds
 
-The cost type of `Verifier.nonAdaptiveKnowledgeSoundnessWithResources` is a parameter. These tests
-fix what a budget says at different cost types.
+The cost type of `Verifier.nonAdaptiveKnowledgeSoundnessWithResourcesWithOracle` is a parameter.
+These tests fix what a budget says at different cost types.
 
 1. **Prices can cancel.** With prices `1` and `-1` in `ℤ`, one named extractor meets the whole
    contract at error and budget `0`, for a program with exactly `2 * n` operations and every `n`.
@@ -106,8 +106,8 @@ theorem signedProgram_costAtMost_zero (n : ℕ) : (signedProgram n).CostAtMost 0
 
 /-- The whole contract at error `0` and budget `0`, for a program with `2 * n` operations. -/
 theorem signedProgram_knowledgeSoundness (n : ℕ) :
-    acceptAll.nonAdaptiveKnowledgeSoundnessWithResources oracle Set.univ Set.univ unitDecoder
-      unitExtractor 0 (fun _ _ => signedProgram n) (fun _ _ => (0 : ℤ)) := by
+    acceptAll.nonAdaptiveKnowledgeSoundnessWithResourcesWithOracle oracle Set.univ Set.univ
+      unitDecoder unitExtractor 0 (fun _ _ => signedProgram n) (fun _ _ => (0 : ℤ)) := by
   let : MeasurableSpace (Outcome plainRoles ProtocolSpec.done (fun _ => Unit) Unit ×
     Option Unit) := ⊤
   refine ⟨AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff.mpr fun stmt prover =>
@@ -128,11 +128,14 @@ theorem signedProgram_knowledgeSoundness (n : ℕ) :
     rfl
 
 /-- `mapCost` and `mono` for a plain verifier, with a larger error and a larger budget. -/
-example (n : ℕ) : acceptAll.nonAdaptiveKnowledgeSoundnessWithResources oracle Set.univ Set.univ
-    unitDecoder unitExtractor 1 (fun _ _ => (signedProgram n).mapCost (AddMonoidHom.mulLeft 3))
-    (fun _ _ => (8 : ℤ)) :=
-  ((signedProgram_knowledgeSoundness n).mapCost (AddMonoidHom.mulLeft (3 : ℤ))
-    fun _ _ h => mul_le_mul_of_nonneg_left h (by decide)).mono zero_le_one fun _ _ => by simp
+example (n : ℕ) :
+    acceptAll.nonAdaptiveKnowledgeSoundnessWithResourcesWithOracle oracle Set.univ Set.univ
+      unitDecoder unitExtractor 1 (fun _ _ => (signedProgram n).mapCost (AddMonoidHom.mulLeft 3))
+      (fun _ _ => (8 : ℤ)) :=
+  Verifier.nonAdaptiveKnowledgeSoundnessWithResources.mono
+    (Verifier.nonAdaptiveKnowledgeSoundnessWithResources.mapCost
+      (signedProgram_knowledgeSoundness n) (AddMonoidHom.mulLeft (3 : ℤ))
+      fun _ _ h => mul_le_mul_of_nonneg_left h (by decide)) zero_le_one fun _ _ => by simp
 
 /-! ## Paths that the run does not take -/
 
@@ -161,13 +164,14 @@ theorem unitExtractor_realizedBy_branching :
 /-- **Rejected case.** The contract fails at budget `1`, although the program computes the extractor
 and its own run costs one. -/
 theorem not_branching_knowledgeSoundness :
-    ¬ acceptAll.nonAdaptiveKnowledgeSoundnessWithResources oracle Set.univ Set.univ unitDecoder
-      unitExtractor 0 (fun _ _ => branching) (fun _ _ => 1) := fun h =>
+    ¬ acceptAll.nonAdaptiveKnowledgeSoundnessWithResourcesWithOracle oracle Set.univ Set.univ
+      unitDecoder unitExtractor 0 (fun _ _ => branching) (fun _ _ => 1) := fun h =>
   (show ¬ (2 : ℕ) ≤ 1 by decide) (h.2.2 () ⟨⟩ () ⟨true, ⟨true, ⟨⟩⟩⟩)
 
 /-- The contract holds for the same program at budget `2`. -/
-example : acceptAll.nonAdaptiveKnowledgeSoundnessWithResources oracle Set.univ Set.univ unitDecoder
-    unitExtractor 0 (fun _ _ => branching) (fun _ _ => 2) :=
+example :
+    acceptAll.nonAdaptiveKnowledgeSoundnessWithResourcesWithOracle oracle Set.univ Set.univ
+      unitDecoder unitExtractor 0 (fun _ _ => branching) (fun _ _ => 2) :=
   ⟨(signedProgram_knowledgeSoundness 0).1, unitExtractor_realizedBy_branching, by
     rintro _ _ _ ⟨_ | _, p⟩
     · exact (by decide : (1 : ℕ) ≤ 2)
@@ -176,8 +180,9 @@ example : acceptAll.nonAdaptiveKnowledgeSoundnessWithResources oracle Set.univ S
 /-- **Rejected case.** The contract fails for a program that does not compute the extractor, at
 every budget. -/
 theorem not_knowledgeSoundness_of_not_realizedBy (budget : ℕ) :
-    ¬ acceptAll.nonAdaptiveKnowledgeSoundnessWithResources oracle Set.univ Set.univ unitDecoder
-      unitExtractor 0 (fun _ _ => MeasuredProgram.ofFun fun _ => none) (fun _ _ => budget) := by
+    ¬ acceptAll.nonAdaptiveKnowledgeSoundnessWithResourcesWithOracle oracle Set.univ Set.univ
+      unitDecoder unitExtractor 0 (fun _ _ => MeasuredProgram.ofFun fun _ => none)
+      (fun _ _ => budget) := by
   intro h
   have hrun := congrArg support (h.2.1 () ⟨⟩ () [] [])
   simp [unitExtractor, MeasuredProgram.run, MeasuredProgram.ofFun] at hrun

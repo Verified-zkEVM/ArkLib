@@ -54,16 +54,16 @@ and the witness interface changed, as the last items record.
   `KnowledgeStateFunction.srExtractor`,
   `Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness` gives the same
   `Q * sup + sup` bound, and `srError_le_uniform` weakens it to `(Q + k) * e`.
-- **Witness and decoder.** The removed theorems allowed an input witness type that depends on
-  the statement, and their output relation could inspect the selected input, the transcript and
-  the raw witness. The tree knowledge notion fixes one `WitIn : Type`, an input relation on pairs
-  of a statement and a `WitIn`, and an external relation on the output statement and a decoded
-  witness. The extractor returns an optional `WitIn`. A fixture whose input witness type depends
-  on the statement must encode it in a fixed carrier, for example a dependent pair of a statement
-  and a witness, and adapt the input relation and the root map `extractRoot` of its knowledge
-  state function. A new decoder cannot do this: the decoder returns an optional terminal witness
-  of type `W stmt tr`. Decoder changes serve only output witnesses, and the decoder must succeed,
-  with a related result, on every related supported acceptance.
+- **Witness types and relations.** The removed theorems allowed an input witness type that
+  depends on the statement. Their output relation could inspect the selected input, the
+  transcript and the raw witness. In the tree game, `Verifier.srKnowledgeSoundness` fixes
+  `WitIn` and `DecodedWit` and uses sets of statement-witness pairs. The extractor returns an
+  optional `WitIn`. A fixture with statement-dependent input witnesses must encode them in a
+  fixed type, for example a dependent pair of a statement and a witness, and adapt the input
+  relation and the root map `extractRoot`. In
+  `Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness`, the game and the
+  knowledge state function share `outputRelation`. The payload reader supplies a witness of
+  type `DecodedWit` directly to `KnowledgeStateFunction.srExtractor` for backward extraction.
 - **Verifier-free bounds** (`restoredExecution_knowledge_soundness` and
   `restoredExecution_knowledge_soundness_nonuniform`). The removed theorems also bounded, with no
   verifier, the event that an arbitrary terminal validity predicate `validOutput` holds and
@@ -75,7 +75,8 @@ and the witness interface changed, as the last items record.
 - **Closed-oracle game** (`closedVerificationGame`). Partial: `OracleVerifier.toPlain` outputs
   the accepted statement with the data of the output oracles, and
   `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` gives `(Q + k) * e` for it, with
-  uniform challenges and no world oracle. No game runs an oracle verifier natively.
+  uniform challenges over any `world` for the empty oracle specification with
+  `[Nonempty world.State]`. No game runs an oracle verifier natively.
 - **Scripted replay** (`run_scriptedProver`, `run_scriptedProver_of_mem_support`,
   `closedVerificationGame_eval_run`). No counterpart. The tree layer does not export a theorem
   that `OracleVerifier.run` on the completed transcript returns the same transcript and verdict.
@@ -119,9 +120,10 @@ The results now live in these modules under `ArkLib/Interactive/Security/`, whic
 [current status](../../design/00-current-status.md#interaction-layer-security) lists with the
 pull requests that landed them:
 
-- ordinary soundness from round-by-round soundness: `Implications`
-  (`OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform`, and `Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le`
-  for Choreo blocks, which `Sumcheck.Summand.sumcheck_nonAdaptiveSoundness` applies);
+- `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform` in `Implications` preserves
+  the supplied draw in `nonAdaptiveSoundnessUsing`. The uniform bound concerns node errors.
+  `Sumcheck.Summand.sumcheck_nonAdaptiveSoundness` applies
+  `Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le` with fresh uniform challenges.
 - backward extraction and knowledge composition: `RoundByRound` (`KnowledgeStateFunction`),
   `RoundByRound/Extraction`, `Composition/RoundByRoundKnowledge` and
   `Composition/KnowledgeStateFunction`;

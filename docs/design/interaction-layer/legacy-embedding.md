@@ -62,12 +62,13 @@ form is `plainChallengeImpl chImpl`.
 ## Security transfers
 
 Legacy relations and languages are sets, and the interaction-layer notions take sets, so the
-bridge passes them unchanged. The embedded games below use
-`oracle := world.prod (.ofStateless (plainChallengeImpl challengeQueryImpl))`.
+bridge passes them unchanged. The embedded games take the ambient oracle `world` and the draw
+`draw := plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))`.
+The completeness and non-adaptive experiments run over `world.prod (.ofStateless draw)`.
 
 **Completeness** (`completeness_iff`). For a legacy reduction `R`, the following are equivalent:
 
-- `(embedReduction R).completeness oracle relIn relOut ε`
+- `(embedReduction R).completenessUsing world draw relIn relOut ε`
 - `R.completeness world.init world.impl relIn relOut ε`
 
 The interaction-layer completeness takes the prover's output statement and witness directly,
@@ -76,7 +77,7 @@ and requires the verifier's statement to equal the prover's. This matches the le
 
 **Soundness** (`nonAdaptiveSoundness_iff`). For a legacy verifier `V`, the following are equivalent:
 
-- `(embedVerifier V).nonAdaptiveSoundness oracle langIn (fun _ => langOut) ε`
+- `(embedVerifier V).nonAdaptiveSoundnessUsing world draw langIn langOut ε`
 - Legacy soundness for `V` lifted into the shared-oracle and private-coin interface, with
   `world.init`, `world.withImports.impl`, the original languages and error `ε`.
 
@@ -95,8 +96,8 @@ Neither transfer needs `PureChallengeSlots`, because both use the distributional
 `nonAdaptiveKnowledgeSoundness_iff`). For a legacy verifier `V` and a legacy straight-line extractor
 `E`, the following are equivalent:
 
-- `(embedVerifier V).nonAdaptiveKnowledgeSoundnessWithExtractor oracle relIn relOut
-  knowledgeOutputDecoder (liftExtractor E) ε`
+- `(embedVerifier V).nonAdaptiveKnowledgeSoundnessWithExtractorUsing world draw
+  relIn relOut knowledgeOutputDecoder (liftExtractor E) ε`
 - Legacy knowledge soundness for the lifted verifier and `combinedExtractor E`, with
   `world.init`, `world.withImports.impl`, the original relations and error `ε`.
 
@@ -140,16 +141,18 @@ that a full prefix decodes to. Its lemmas carry the correspondence:
   `plainChallengeImpl challengeQueryImpl` is the legacy draw `$ᵗ pSpec.Challenge ⟨j, _⟩`,
   transported along the move type (`sampleAt_plainChallengeImpl`).
 
-Each transfer reads the interaction-layer error at challenge node `c` as
-`ε (challengeRound 0 n (Nat.zero_add n) c)`, the legacy error of that node's round.
+Both round-by-round transfers take `world := StatefulOracle.mk σ init impl` with
+`[Nonempty σ]` and the draw above. On the interaction side, the terminal condition uses
+`impl` at every possible state, independently of `init`. At node `c`, both transfers use the
+legacy error of that node's round, `ε (challengeRound 0 n (Nat.zero_add n) c)`.
 
 **Round-by-round soundness** (`embedVerifier_rbrSoundnessUsing`, `rbrSoundness_of_embedVerifier`,
 `rbrSoundness_iff`). For a legacy verifier `V` and `ε : pSpec.ChallengeIdx → ℝ≥0`:
 
 - `V.rbrSoundness init impl langIn langOut ε` and
   `hcert : ∀ S : V.StateFunction init impl langIn langOut, StateTerminalCertificate S` give
-  `(embedVerifier V).rbrSoundnessUsing impl langIn (fun _ => langOut)
-  (plainChallengeImpl challengeQueryImpl) (fun c => ε (challengeRound 0 n _ c))`.
+  `(embedVerifier V).rbrSoundnessUsing world draw langIn langOut
+  (fun c => ε (challengeRound 0 n _ c))`.
 - The converse holds for every `init`, without a certificate.
 
 `embedStateFunction S hS` sends a legacy state function `S` with an all-state terminal
@@ -161,15 +164,14 @@ challenge draw.
 
 **Round-by-round knowledge soundness** (`embedVerifier_rbrKnowledgeSoundnessUsing`,
 `rbrKnowledgeSoundness_of_embedVerifier`, `rbrKnowledgeSoundness_iff`). The interaction-layer
-instance has input relation `fun stmt w => (stmt, w) ∈ relIn`, and output
-relation `fun _ _ t w => (t, w) ∈ relOut`, at the constant output witness family `fun _ => WitOut`.
+verifier and the legacy verifier use the same sets of pairs, `relIn : Set (StmtIn × WitIn)`
+and `relOut : Set (StmtOut × WitOut)`.
 
 - `V.rbrKnowledgeSoundness init impl relIn relOut ε` and a `KnowledgeTerminalCertificate` for
   every legacy knowledge state function give
-  `(embedVerifier V).rbrKnowledgeSoundnessUsing impl (fun stmt w => (stmt, w) ∈ relIn)
-  (fun _ _ t w => (t, w) ∈ relOut) (plainChallengeImpl challengeQueryImpl)
-  (fun c => ε (challengeRound 0 n _ c))`, for a nonempty state type `σ`. `embedKnowledgeStateFunction` uses
-  `WitMid (legacyPrefix sp hist).1` as the witness at a full prefix, and reindexes the legacy
+  `(embedVerifier V).rbrKnowledgeSoundnessUsing world draw relIn relOut
+  (fun c => ε (challengeRound 0 n _ c))`. The function `embedKnowledgeStateFunction` uses
+  `WitMid (legacyPrefix sp hist).1` as the witness at a full prefix and reindexes the legacy
   extractor `E` to give the interaction-layer extraction functions.
 - With `[Nonempty WitIn]`, the converse holds for every `init`. It does not transport extractors
   (departure 16).

@@ -57,8 +57,8 @@ and including the failed one.
   knowledge soundness gives measured Fiat–Shamir knowledge soundness for `E.toNARG`, with the
   same error and the budget above.
 * `Verifier.fiatShamir_knowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`: a locally
-  bounded measured knowledge state function gives measured Fiat–Shamir knowledge soundness with
-  error `(Q + k) * e` at query budget `Q`.
+  bounded measured knowledge state function gives measured Fiat–Shamir knowledge soundness
+  between the same sets of statement–witness pairs with error `(Q + k) * e` at query budget `Q`.
 -/
 
 @[expose] public section
@@ -374,51 +374,41 @@ theorem Verifier.fiatShamir_knowledgeSoundnessWithResources_of_sr
 
 /-- **Round-by-round knowledge soundness gives measured Fiat–Shamir knowledge soundness.** Under
 the premises of `Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_uniform` for
-the translated decoder, the extractor `(M.srExtractor decode).toNARG` makes the compiled verifier
-knowledge sound with error `(Q + k) * e` at every query budget `Q`. It returns the run of the
-named program `FiatShamir.extractorProgram readCost (M.srProgram decodeProgram)`, and every
+the translated decoder, the extractor `M.srExtractor.toNARG` makes the compiled verifier
+knowledge sound between the same relations with error `(Q + k) * e` at every query budget `Q`.
+It runs the program `FiatShamir.extractorProgram readCost M.srProgram`, and every
 completed path of that program costs at most
 
 ```text
-k • readCost + (decodeBound stmt + (leafBound + moves • stepBound + rootBound)).
+k • readCost + (leafBound + moves • stepBound + rootBound)
 ```
 
-The first term reads the `k` or fewer challenge entries from the verifier's log. The second is
-the cost of decoding and of the backward maps of `M`. -/
+The first term bounds the cost of reading up to `k` challenge entries from the verifier's log.
+The second bounds the cost of the backward maps of `M`. -/
 theorem Verifier.fiatShamir_knowledgeSoundnessWithResources_of_rbrKnowledgeSoundness
-    {inputRelation : Set (StmtIn × WitIn)} (D : Decoder) {W : StmtIn → Transcript protocol → Type}
-    {relOut : (stmt : StmtIn) → (tr : Transcript protocol) → StmtOut → W stmt tr → Prop}
+    {inputRelation : Set (StmtIn × WitIn)} (D : Decoder)
     {Kind : Type} [Finite Kind]
     {ε : ChallengeNode plainRoles protocol → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
-    {rootBound stepBound leafBound : Kind → ℕ} {decodeBound : StmtIn → Kind → ℕ} {moves : ℕ}
-    (M : MeasuredKnowledgeStateFunction Kind plainRoles protocol StmtIn W (fun _ => WitIn)
-      (fun stmt wit => (stmt, wit) ∈ inputRelation) (fun stmt tr wit =>
-        V.validAcceptance world.impl stmt tr (Set.ofPred fun t => relOut stmt tr t wit)))
+    {rootBound stepBound leafBound : Kind → ℕ} {moves : ℕ}
+    (M : MeasuredKnowledgeStateFunction Kind plainRoles protocol StmtIn
+      (fun _ _ => DecodedWit) (fun _ => WitIn) (fun stmt wit => (stmt, wit) ∈ inputRelation)
+      (fun stmt tr wit => V.validAcceptance world stmt tr {t | (t, wit) ∈ outputRelation}))
     (bounded : M.LocallyBounded (challengeQueryImpl plainRoles protocol) ε)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
-    (decode : ∀ stmt (tr : Transcript protocol), DecodedWit → Option (W stmt tr))
-    (decodeProgram : ∀ stmt tr, BudgetedProgram (decode stmt tr) (Kind → ℕ))
-    (hdecode : ∀ stmt tr, (decodeProgram stmt tr).budget ≤ decodeBound stmt)
     (hmoves : ∀ tr : Transcript protocol, (completeSpine plainRoles tr).length ≤ moves)
-    (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
-      (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr w = some d ∧
-        relOut stmt tr t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles protocol path).card ≤ k)
     (readCost : Kind → ℕ) :
     NARG.Verifier.knowledgeSoundnessWithResources V.fiatShamir (world.prod (.cached _)) counts
       inputRelation outputRelation D
-      (M.srExtractor (ambient := ambient) decode).toNARG
+      (M.srExtractor (ambient := ambient)).toNARG
       (fun Q => (Q + k : ℕ) * e)
-      (FiatShamir.extractorProgram readCost (M.srProgram decodeProgram))
-      (fun _ stmt => k • readCost +
-        (decodeBound stmt + (leafBound + moves • stepBound + rootBound))) :=
+      (FiatShamir.extractorProgram readCost M.srProgram)
+      (fun _ _ => k • readCost + (leafBound + moves • stepBound + rootBound)) :=
   V.fiatShamir_knowledgeSoundnessWithResources_of_sr world counts inputRelation D
     (Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_uniform
       (statement := FiatShamir.srClaim D) (witness := FiatShamir.srWitness D)
-      M bounded budget decode decodeProgram hdecode
-      hmoves hrel hcounts hε hcount)
+      M bounded budget hmoves hcounts hε hcount)
     (fun _ => monotone_const) (fun _ _ => Nat.zero_le _) (fun _ => Nat.zero_le _) hcount
 
 end Interactive

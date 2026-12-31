@@ -296,7 +296,7 @@ theorem coin_fiatShamir_soundness_withGrinding :
   rwa [two_mul_quarter] at h
 
 /-- The coin decoder for grinding uses the prover's output as the claim and the accepted
-statement as the witness. The terminal decoder maps that witness to `()`. -/
+statement as the witness. -/
 private def coinGroundDecoder :
     Extractor.OutputDecoder (protocol := ProtocolSpec.narg (Path coinGround))
       (roles := plainRoles) (ProverOut := fun _ => Nat) Nat Nat where
@@ -311,13 +311,12 @@ theorem coin_fiatShamir_knowledgeSoundnessWithExtractor_withGrinding :
       (coinVerifier.withGrinding coinCheck coinNonce).fiatShamir (counterWorld.prod (.cached _))
       (fun _ => True) boolRelation anyOutput 1
       (fun _ => coinGroundDecoder)
-      (coinKnowledge.srExtractorOfInserted (fun _ x => x.2) (DecodedWit := Nat)
-        fun _ _ _ => some ()).toNARG (1 / 2) := by
+      (coinKnowledge.srExtractorOfInserted (fun _ x => x.2)).toNARG (1 / 2) := by
   have h := coinVerifier.fiatShamir_knowledgeSoundnessWithExtractor_withGrinding counterWorld
     (fun _ => True) (fun _ => coinGroundDecoder) (inputRelation := boolRelation)
-    (outputRelation := anyOutput) (W := fun _ _ => Unit) (relOut := fun _ _ _ _ => True)
+    (outputRelation := anyOutput)
     coinKnowledge coinKnowledge_locallyBounded_uniform
-    (fun _ _ _ => some ()) (fun _ _ _ _ _ _ => ⟨(), rfl, trivial⟩) (fun _ => trivial)
+    (fun _ => trivial)
     coin_grindError card_challengeNodesOn_coin_le 1
   rwa [two_mul_quarter] at h
 
@@ -327,9 +326,9 @@ example : NARG.Verifier.knowledgeSoundness
     (fun _ => True) boolRelation anyOutput (fun _ => coinGroundDecoder)
     (fun q => (q + 1 : ℕ) * (1 / 4)) :=
   coinVerifier.fiatShamir_knowledgeSoundness_withGrinding counterWorld (fun _ => True)
-    (fun _ => coinGroundDecoder) (W := fun _ _ => Unit) (relOut := fun _ _ _ _ => True)
-    coin_rbrKnowledgeSoundness_uniform (fun _ _ _ => some ())
-    (fun _ _ _ _ _ _ => ⟨(), rfl, trivial⟩) (fun _ => trivial) coin_grindError
+    (fun _ => coinGroundDecoder)
+    coin_rbrKnowledgeSoundness_uniform
+    (fun _ => trivial) coin_grindError
     card_challengeNodesOn_coin_le
 
 -- The nonce search lemma holds for the sampler of `coinGround` declared above, which this file's
@@ -355,16 +354,14 @@ private def runQueryFree {ι : Type} {spec : OracleSpec ι} {α : Type}
   simulateQ (⟨fun _ => none⟩ : QueryImpl spec Option) oa.run
 
 /-- Extraction with `coinKnowledge` along a transcript with grinding, from the output witness
-`()`, at the false statement. -/
+`0`, at the false statement. -/
 def coinGroundExtract (tr : Transcript coinGround) : Option Unit :=
-  coinKnowledge.extractOfInserted (fun _ x => x.2) (DecodedWit := Unit)
-    (fun _ _ _ => some ()) false tr ()
+  coinKnowledge.extractOfInserted (fun _ x => x.2) false tr 0
 
 /-- The Fiat–Shamir extractor of `coin_fiatShamir_knowledgeSoundnessWithExtractor_withGrinding`. -/
 def coinGroundExtractor : Extractor.StraightLine (counter + keyedChallengeSpec Bool coinGround)
     (ProtocolSpec.narg (Path coinGround)) Bool Unit Nat :=
-  (coinKnowledge.srExtractorOfInserted (fun _ x => x.2) (DecodedWit := Nat)
-    fun _ _ _ => some ()).toNARG
+  (coinKnowledge.srExtractorOfInserted (fun _ x => x.2)).toNARG
 
 /-- A knowledge state function of the coin protocol whose extracted witness depends on the
 transcript: the input witness is the output witness exclusive-or the challenge. Its state is
@@ -383,17 +380,15 @@ def coinXorKnowledge : KnowledgeStateFunction plainRoles coin Bool (fun _ _ => B
   proverMove _ _ _ _ _ _ _ := trivial
   fullTranscript _ _ _ _ _ := trivial
 
-/-- Extraction with `coinXorKnowledge` after grinding: the decoder returns the output witness `w`,
-and the extractor returns `w` exclusive-or the challenge of the transcript without grinding. -/
+/-- Extraction with `coinXorKnowledge` after grinding returns the output witness `w`
+exclusive-or the challenge of the transcript without grinding. -/
 def coinXorExtract (tr : Transcript coinGround) (w : Bool) : Option Bool :=
-  coinXorKnowledge.extractOfInserted (fun _ x => x.2) (DecodedWit := Bool)
-    (fun _ _ out => some out) false tr w
+  coinXorKnowledge.extractOfInserted (fun _ x => x.2) false tr w
 
 /-- The Fiat–Shamir extractor built from `coinXorKnowledge`. -/
 def coinXorExtractor : Extractor.StraightLine (counter + keyedChallengeSpec Bool coinGround)
     (ProtocolSpec.narg (Path coinGround)) Bool Bool Bool :=
-  (coinXorKnowledge.srExtractorOfInserted (fun _ x => x.2) (DecodedWit := Bool)
-    fun _ _ out => some out).toNARG
+  (coinXorKnowledge.srExtractorOfInserted (fun _ x => x.2)).toNARG
 
 -- The extracted witness follows the challenge and ignores the nonce and the word.
 /-- info: [some false, some true, some true, some false] -/

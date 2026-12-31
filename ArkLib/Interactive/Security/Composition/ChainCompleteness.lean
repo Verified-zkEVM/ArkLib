@@ -199,7 +199,7 @@ def Complete :
   | _, _, .cons protocol V _ _, _, _, .cons (relMid := relMid) rel P next, ε =>
     ∃ ε₀ ε', ε₀ + ε' ≤ ε ∧
       (∀ challenges : QueryImpl (challengeSpec oracleRoles protocol) ProbComp,
-        (stage V P).completeness (.ofStateless challenges) rel relMid ε₀) ∧
+        (stage V P).completenessUsing challenges rel relMid ε₀) ∧
       ∀ path, (next path).Complete ε'
 
 /-- A chain with a first stage is complete with `ε₀ + ε'` when the stage is complete with `ε₀` for
@@ -215,7 +215,7 @@ theorem complete_cons {StmtIn : Type}
     (P : OracleProver protocol StmtIn B Win StmtMid middle Wmid)
     (next : (path : Path protocol) → Provers final (rest path) Wmid relMid) {ε₀ ε' : ℝ≥0∞}
     (hstage : ∀ challenges : QueryImpl (challengeSpec oracleRoles protocol) ProbComp,
-      (stage V P).completeness (.ofStateless challenges) rel relMid ε₀)
+      (stage V P).completenessUsing challenges rel relMid ε₀)
     (hnext : ∀ path, (next path).Complete ε') :
     (Provers.cons (V := V) (draw := draw) rel P next).Complete (ε₀ + ε') := by
   rw [Complete]
@@ -251,7 +251,7 @@ hands over the input witness. -/
 theorem nil_completeness (final : Set ((StmtOut × outputOracles.Data) × Wfin))
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles
       (StageChain.nil (StmtIn := StmtOut) outputOracles).protocolSpec)) :
-    ((Provers.nil (final := final)).reduction ⟨⟩).completeness oracle
+    ((Provers.nil (final := final)).reduction ⟨⟩).completenessWithOracle oracle
       final final 0 := by
   let : MeasurableSpace (Outcome oracleRoles
     (StageChain.nil (StmtIn := StmtOut) outputOracles).protocolSpec
@@ -277,7 +277,7 @@ theorem completeness {StmtIn : Type} {B : OracleBundle}
     {rel : Set ((StmtIn × B.Data) × Win)} (Ps : Provers final c Win rel) :
     ∀ (e : c.Compatibility) {ε : ℝ≥0∞}, Ps.Complete ε →
       ∀ (challenges : QueryImpl (challengeSpec oracleRoles c.protocolSpec) ProbComp),
-        (Ps.reduction e).completeness (.ofStateless challenges) Ps.relIn Ps.output ε := by
+        (Ps.reduction e).completenessUsing challenges Ps.relIn Ps.output ε := by
   induction Ps with
   | nil =>
     intro _ ε _ challenges
@@ -341,7 +341,7 @@ theorem completeness_append {ε₁ ε₂ : ℝ≥0∞} (Ps₁ : Provers relMid c
     (e : (c₁.append c₂).chain.Compatibility)
     (challenges : QueryImpl (challengeSpec oracleRoles (c₁.append c₂).chain.protocolSpec)
       ProbComp) :
-    ((Ps₁.append Ps₂).reduction e).completeness (.ofStateless challenges) rel final
+    ((Ps₁.append Ps₂).reduction e).completenessUsing challenges rel final
       (ε₁ + ε₂) :=
   (Ps₁.append Ps₂).completeness e (complete_append Ps₁ Ps₂ h₁ h₂) challenges
 

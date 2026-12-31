@@ -91,9 +91,10 @@ example {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly0) {StmtIn : Type
     (protocol : FreeM P Unit) {W : StmtIn → Generic.Transcript roles protocol → Type}
     (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
     (validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop)
-    (draw : PrefixDraw roles ProbComp protocol) (ε : PrefixError roles protocol)
-    (h : rbrKnowledgeSoundnessPrefixDraw roles protocol relIn validOutput draw ε) :
-    rbrKnowledgeSoundnessPrefixDraw roles protocol relIn validOutput draw ε := h
+    (draw : QueryImpl (challengeSpec roles protocol) ProbComp)
+    (ε : ChallengeNode roles protocol → ℝ≥0∞)
+    (h : rbrKnowledgeSoundnessUsing roles protocol relIn validOutput draw ε) :
+    rbrKnowledgeSoundnessUsing roles protocol relIn validOutput draw ε := h
 
 /-! ### Generic code at a large polynomial -/
 

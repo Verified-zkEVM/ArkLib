@@ -17,18 +17,19 @@ public import ArkLib.ProofSystem.Binius.BinaryBasefold.Knowledge.FinalValue
 This file proves round-by-round knowledge soundness of the closing steps of Binary Basefold
 ([DP24], Construction 4.12, and Proposition 4.24 for the bound). After the last block, the verifier
 checks the final claim `s' = eq̃(r, r') · c`, sends `γ` points of `B_{ℓ+R}` and runs the query
-phase on the committed words (`closingSteps`, in `Protocol.lean`). The relation before the
-closing steps is `finalKnowledgeRel r`, whose witness is `Unit`. Numbered references are to the
-May 2026 revision of [DP24] (ePrint 2024/504). The plan is in
+phase on the committed words (`closingSteps`, in `Protocol.lean`). The input language is
+`finalKnowledgeLanguage r`. Pairing each input in this language with the witness `()` gives
+`finalKnowledgeRel r`. Numbered references are to the May 2026 revision of [DP24]
+(ePrint 2024/504). The plan is in
 `docs/design/interaction-rebuild/D18-binary-basefold.md`, section 7.4, item 4.
 
 Round-by-round soundness suffices because the witness is `Unit` on both sides
 (`Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`). It comes from one bad event at the query
 challenge (`ClosingBadEvent`): the claim check passes and every query check passes at every point.
-Outside `finalKnowledgeRel r`, either the claim check fails, and the event is empty, or no block has
-a folding bad event and the words are not consistent with `c`. In the second case the bridge's
-`prob_all_queryChecks_le` bounds one point by `1/2 + 1/(2 · 2^R)`, and the `γ` points are
-independent.
+Outside `finalKnowledgeLanguage r`, either the claim check fails and the event is empty, or no
+block has a folding bad event and the words are not consistent with `c`. In the second case,
+`prob_all_queryChecks_le` bounds the probability for one point by `1/2 + 1/(2 · 2^R)`, and the
+`γ` points are independent.
 
 `prob_all_queryChecks_le` states its hypotheses on the legacy oracles `legacyOracles w` and the
 legacy statement `legacyFinalStatement r' s c`. `finalSumcheckOracleConsistent_iff` translates the
@@ -44,18 +45,18 @@ consistency hypothesis. `hasIncrementalBadEvent_legacyOracles_iff`, with the leg
 
 * `hasIncrementalBadEvent_legacyOracles_iff`: the legacy incremental bad event of `legacyOracles w`
   at the final frontier is `HasFoldingBadEvent k ϑ`.
-* `prob_closingBadEvent_le`: outside `finalKnowledgeRel r`, the bad event has probability at most
-  `(1/2 + 1/(2 · 2^R))^γ`.
-* `closingSteps_rbrSoundness`, `closingSteps_rbrKnowledgeSoundness`: the closing steps are
-  round-by-round sound and round-by-round knowledge sound from `finalKnowledgeRel r`, with the
-  error `(1/2 + 1/(2 · 2^R))^γ`.
+* `prob_closingBadEvent_le` bounds the probability of the bad event by `(1/2 + 1/(2 · 2^R))^γ`
+  when `(x, ()) ∉ finalKnowledgeRel r`.
+* `closingSteps_rbrSoundness` proves round-by-round soundness from `finalKnowledgeLanguage r`
+  to `Set.univ` with error `(1/2 + 1/(2 · 2^R))^γ`.
+* `closingSteps_rbrKnowledgeSoundness` proves round-by-round knowledge soundness from
+  `finalKnowledgeRel r` to `Set.univ.unitRelation` with the same error.
 
 ## Implementation notes
 
 * **The output relation.** `basefold` outputs `()` with no oracles. The output relation holds
-  everywhere, and the output language is `Set.univ`, as in FRI's `queryRound_rbrSoundness`. The
-  relation has the form `fun _ _ => relOut` with `relOut := fun _ _ => True` that the composition
-  lemmas take.
+  everywhere. The output language is `Set.univ`, as in FRI's `queryRound_rbrSoundness`, and the
+  composition lemmas use `Set.univ.unitRelation`.
 * **The legacy index.** The legacy statements place block `j` at `j · ϑ`, and the relations at
   `ϑ · j`. A private adapter of the legacy `incrementalFoldingBadEvent_congr` transports the legacy
   incremental bad event along equal index values.
@@ -204,7 +205,7 @@ def closingBadEvents (r : Fin (ϑ * (k + 1)) → L) (R γ : ℕ)
   .oracleChallenge (ClosingBadEvent β r R γ x) fun _ => .done
 
 /-- **The bound on the query challenge** (D18, section 7.4, item 4).
-Outside `finalKnowledgeRel r`, the bad event of the query challenge has probability at most
+If `(x, ()) ∉ finalKnowledgeRel r`, the bad event of the query challenge has probability at most
 `(1/2 + 1/(2 · 2^R))^γ`. If the claim check fails, the event is empty. Otherwise no block has a
 folding bad event, and the words are not consistent with `c`. Through
 `hasIncrementalBadEvent_legacyOracles_iff` and `finalSumcheckOracleConsistent_iff`, these are the
@@ -212,7 +213,7 @@ two hypotheses of `prob_all_queryChecks_le`, which bounds one point by `1/2 + 1/
 `γ` points are independent (`Probability.prob_uniform_pi_mem_finset_eq`). -/
 theorem prob_closingBadEvent_le (hbasis : ∀ j : Fin d, β j = β' j) (r : Fin (ϑ * (k + 1)) → L)
     (γ : ℕ) (x : (L × (Fin (ϑ * (k + 1)) → L) × L) × (Fin (k + 1) → L → L))
-    (hx : ¬ finalKnowledgeRel 𝔽q β' hrate r x ()) :
+    (hx : (x, ()) ∉ finalKnowledgeRel 𝔽q β' hrate r) :
     Pr{let v ← $ᵗ (Fin γ → Fin (ϑ * (k + 1) + R) → Fin 2)}[ClosingBadEvent β r R γ x v] ≤
       closingError R γ := by
   classical
@@ -237,15 +238,15 @@ theorem prob_closingBadEvent_le (hbasis : ∀ j : Fin d, β j = β' j) (r : Fin 
       prEvent_const_of_not _ not_false]
     exact zero_le
 
-/-- **Round-by-round soundness of the closing steps**, from the statements and words that satisfy
-`finalKnowledgeRel r` to every output, with the uniform sampler and the error
-`(1/2 + 1/(2 · 2^R))^γ` at the query challenge. An accepted run passes the claim check and every
-check of the query phase (`eval_closingSteps`), which is the bad event `ClosingBadEvent`, and
-`prob_closingBadEvent_le` bounds it. -/
+/-- **Round-by-round soundness of the closing steps**, from `finalKnowledgeLanguage r` to
+`Set.univ`, with the uniform sampler and error `(1/2 + 1/(2 · 2^R))^γ` at the query challenge.
+An accepted run passes the claim check and every query check (`eval_closingSteps`).
+For inputs outside the language, `prob_closingBadEvent_le` bounds the probability of this
+event (`ClosingBadEvent`). -/
 theorem closingSteps_rbrSoundness (hbasis : ∀ j : Fin d, β j = β' j) (r : Fin (ϑ * (k + 1)) → L)
     (γ : ℕ) :
     (oracleVerifier (closingSteps β (k := k) r R γ)).rbrSoundness
-      {x | finalKnowledgeRel 𝔽q β' hrate r x ()} Set.univ
+      (finalKnowledgeLanguage 𝔽q β' hrate r) Set.univ
       (fun _ => closingError R γ) := by
   refine oracleVerifier_rbrSoundnessUsing_of_badEvents _ _ _ _ _ (closingBadEvents β r R γ)
     (fun x hx => ⟨prob_closingBadEvent_le 𝔽q β' hrate β hbasis r γ x hx, fun _ _ => trivial⟩)
@@ -266,7 +267,7 @@ closing steps are round-by-round knowledge sound from `finalKnowledgeRel r`, who
 theorem closingSteps_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j)
     (r : Fin (ϑ * (k + 1)) → L) (γ : ℕ) :
     (oracleVerifier (closingSteps β (k := k) r R γ)).rbrKnowledgeSoundness
-      (finalKnowledgeRel 𝔽q β' hrate r) (fun _ _ _ (_ : Unit) => True)
+      (finalKnowledgeRel 𝔽q β' hrate r) Set.univ.unitRelation
       (fun _ => closingError R γ) :=
   Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing
     (closingSteps_rbrSoundness 𝔽q β' hrate β hbasis r γ)

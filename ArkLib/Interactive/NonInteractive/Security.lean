@@ -92,9 +92,9 @@ def knowledgeSoundnessWithExtractor
       StmtOut DecodedWit)
     (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn DecodedWit)
     (ε : ℝ≥0∞) : Prop :=
-  Interactive.Verifier.knowledgeSoundnessWithExtractor V world
+  Interactive.Verifier.knowledgeSoundnessWithExtractor V world inputRelation outputRelation
     (fun adv : BoundedProver ambient StmtIn ProofType ProverOut counts queryBound => adv.val)
-    inputRelation outputRelation decoder E ε
+    decoder E ε
 
 /-- One straight-line extractor achieves the given error bound at every adversary query budget.
 The existential imposes no computational resource bound on the extractor. -/

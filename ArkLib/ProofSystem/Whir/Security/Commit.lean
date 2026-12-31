@@ -42,10 +42,11 @@ relation that forgets the new word.
 
 ## Implementation notes
 
-* **Relations.** For `commit` the output relation is `fun out w => rel (out.1, out.2.1) w`. The
-  output statement is the input statement, and `out.2.1` is the old oracle data. For
-  `commitOverflow` it is `fun out w => rel (out.1.1, out.2.1) (Fin.append w out.1.2)`. The output
-  statement is the input statement with the high part `out.1.2`.
+* **Relations.** Both stages start from the set `rel`. For `commit`, an output pair
+  `(out, w)` belongs to the output relation if `((out.1, out.2.1), w) ∈ rel` holds. The output
+  statement is the input statement, and `out.2.1` is the old oracle data. For `commitOverflow`,
+  the condition is `((out.1.1, out.2.1), Fin.append w out.1.2) ∈ rel`. The output statement pairs
+  the input statement with the high part `out.1.2`.
 * **Leaf of the overflow stage.** The leaf is `fun _ tr w => Fin.append w tr.2.1`, built from the
   clear message of the transcript. Positive overflow, `0 < ℓ`, needs the clear high part to rebuild
   the witness: the output witness has `2 ^ (k' + c')` coefficients and the input witness has `ℓ`
@@ -95,35 +96,43 @@ theorem append_lowPart_highPart {n ℓ : ℕ} (m : Fin (n + ℓ) → F) :
 
 /-! ## The commit stage -/
 
+/-- The set of output pairs that keep the input statement, old oracle data and witness.
+The new word plays no role in the test. -/
+def commitOutRel {X W : Type} {B : OracleBundle} (k' : ℕ) (rel : Set ((X × B.Data) × W)) :
+    Set ((X × (B.sum (wordSlot F ι' k').bundle).Data) × W) :=
+  (fun q => ((q.1.1, q.1.2.1), q.2)) ⁻¹' rel
+
 /-- **The state function of `commit`**: the bad-event state function with no bad event. It carries
 the witness back unchanged. The witness type `W` is arbitrary: it can be the prover's message, a
 message paired with auxiliary evidence, or `Unit` for a relation on the statement alone. The input
-relation `rel` holds at the witness, and the output relation `fun out w => rel (out.1, out.2.1) w`
-asks the same of the output witness at the statement and the old oracle data. -/
+relation contains the pairs that satisfy `rel`. The output relation contains `(out, w)` exactly
+when `((out.1, out.2.1), w) ∈ rel` holds at the statement and the old oracle data. -/
 def commitKnowledgeStateFunction {X : Type} {B : OracleBundle} {W : Type}
-    (C' : EvaluableCode F c' ι') (k' : ℕ) (rel : X × B.Data → W → Prop) :
+    (C' : EvaluableCode F c' ι') (k' : ℕ) (rel : Set ((X × B.Data) × W)) :
     (oracleVerifier (commit (B := B) C' k')).KnowledgeStateFunction
-      (W := fun _ _ => W) rel (fun _ _ out w => rel (out.1, out.2.1) w) :=
-  badEventsKnowledgeStateFunction (commit (B := B) C' k') rel
-    (fun out w => rel (out.1, out.2.1) w) (fun _ => .oracle fun _ => .done) (fun _ _ w => w)
+      rel (commitOutRel (B := B) (F := F) (ι' := ι') k' rel) :=
+  badEventsKnowledgeStateFunction (commit (B := B) C' k')
+    rel
+    (commitOutRel (B := B) (F := F) (ι' := ι') k' rel)
+    (fun _ => .oracle fun _ => .done) (fun _ _ w => w)
     (fun _ _ _ _ h => Or.inl h)
 
 /-- **The extractor of `commit`** is the identity: along every transcript it returns the output
 witness. -/
 theorem commitKnowledgeStateFunction_extractAlong {X : Type} {B : OracleBundle} {W : Type}
-    (C' : EvaluableCode F c' ι') (k' : ℕ) (rel : X × B.Data → W → Prop)
+    (C' : EvaluableCode F c' ι') (k' : ℕ) (rel : Set ((X × B.Data) × W))
     (x : X × B.Data) (tr : OracleTranscript (commitSpec F ι' k')) (w : W) :
     (commitKnowledgeStateFunction C' k' rel).extractAlong x tr w = some w := by
   unfold commitKnowledgeStateFunction
   rw [badEventsKnowledgeStateFunction_extractAlong]
 
 /-- **Round-by-round knowledge soundness of `commit`**, from any relation `rel` on any witness
-type `W` to the relation `fun out w => rel (out.1, out.2.1) w`, with the uniform sampler and error
+type `W` to `commitOutRel`, with the uniform sampler and error
 `0`. The stage has no challenge and no check, and the extractor is the identity. -/
 theorem commit_rbrKnowledgeSoundness {X : Type} {B : OracleBundle} {W : Type}
-    (C' : EvaluableCode F c' ι') (k' : ℕ) (rel : X × B.Data → W → Prop) :
+    (C' : EvaluableCode F c' ι') (k' : ℕ) (rel : Set ((X × B.Data) × W)) :
     (oracleVerifier (commit (B := B) C' k')).rbrKnowledgeSoundness rel
-      (fun _ _ out w => rel (out.1, out.2.1) w)
+      (commitOutRel (B := B) (F := F) (ι' := ι') k' rel)
       (fun _ => 0) := by
   refine (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨commitKnowledgeStateFunction C' k' rel, ?_⟩
@@ -133,18 +142,28 @@ theorem commit_rbrKnowledgeSoundness {X : Type} {B : OracleBundle} {W : Type}
 
 /-! ## The commit stage with overflow -/
 
+/-- The set of output pairs that keep the input statement and old oracle data and append
+the public high coefficients to the low coefficients of the witness. -/
+def commitOverflowOutRel {X : Type} {B : OracleBundle} (k' c' ℓ : ℕ)
+    (rel : Set ((X × B.Data) × (Fin (2 ^ (k' + c') + ℓ) → F))) :
+    Set (((X × (Fin ℓ → F)) × (B.sum (wordSlot F ι' k').bundle).Data) ×
+      (Fin (2 ^ (k' + c')) → F)) :=
+  (fun q => ((q.1.1.1, q.1.2.1), Fin.append q.2 q.1.1.2)) ⁻¹' rel
+
 /-- **The state function of `commitOverflow`**: the bad-event state function with no bad event.
-The output relation is `fun out w => rel (out.1.1, out.2.1) (Fin.append w out.1.2)`: the output
-witness `w` is the low part, and the clear high part `out.1.2` completes it to the message that
-`rel` is asked of. The leaf appends the high part of the transcript to the output witness. -/
+An output pair `(out, w)` belongs to the output relation if
+`((out.1.1, out.2.1), Fin.append w out.1.2) ∈ rel` holds. The leaf appends the clear high part
+`out.1.2` to the low part `w` to recover the message. -/
 def commitOverflowKnowledgeStateFunction {X : Type} {B : OracleBundle}
     (C' : EvaluableCode F c' ι') (k' ℓ : ℕ)
-    (rel : X × B.Data → (Fin (2 ^ (k' + c') + ℓ) → F) → Prop) :
+    (rel : Set ((X × B.Data) × (Fin (2 ^ (k' + c') + ℓ) → F))) :
     (oracleVerifier (commitOverflow (B := B) C' k' ℓ)).KnowledgeStateFunction
-      (W := fun _ _ => Fin (2 ^ (k' + c')) → F) rel
-      (fun _ _ out w => rel (out.1.1, out.2.1) (Fin.append w out.1.2)) :=
-  badEventsKnowledgeStateFunction (commitOverflow (B := B) C' k' ℓ) rel
-    (fun out w => rel (out.1.1, out.2.1) (Fin.append w out.1.2))
+      (WitOut := Fin (2 ^ (k' + c')) → F)
+      rel
+      (commitOverflowOutRel (B := B) (ι' := ι') k' c' ℓ rel) :=
+  badEventsKnowledgeStateFunction (commitOverflow (B := B) C' k' ℓ)
+    rel
+    (commitOverflowOutRel (B := B) (ι' := ι') k' c' ℓ rel)
     (fun _ => .oracle fun _ => .message fun _ => .done) (fun _ tr w => Fin.append w tr.2.1)
     (fun _ _ _ _ h => Or.inl h)
 
@@ -152,7 +171,7 @@ def commitOverflowKnowledgeStateFunction {X : Type} {B : OracleBundle}
 output witness. -/
 theorem commitOverflowKnowledgeStateFunction_extractAlong {X : Type} {B : OracleBundle}
     (C' : EvaluableCode F c' ι') (k' ℓ : ℕ)
-    (rel : X × B.Data → (Fin (2 ^ (k' + c') + ℓ) → F) → Prop) (x : X × B.Data)
+    (rel : Set ((X × B.Data) × (Fin (2 ^ (k' + c') + ℓ) → F))) (x : X × B.Data)
     (tr : OracleTranscript (commitOverflowSpec F ι' k' ℓ)) (w : Fin (2 ^ (k' + c')) → F) :
     (commitOverflowKnowledgeStateFunction C' k' ℓ rel).extractAlong x tr w =
       some (Fin.append w tr.2.1) := by
@@ -163,7 +182,7 @@ theorem commitOverflowKnowledgeStateFunction_extractAlong {X : Type} {B : Oracle
 transcript of a message `m`, with the output witness `lowPart m`, the extractor returns `m`. -/
 theorem commitOverflowKnowledgeStateFunction_extractAlong_honest {X : Type} {B : OracleBundle}
     (C' : EvaluableCode F c' ι') (k' ℓ : ℕ)
-    (rel : X × B.Data → (Fin (2 ^ (k' + c') + ℓ) → F) → Prop) (x : X × B.Data)
+    (rel : Set ((X × B.Data) × (Fin (2 ^ (k' + c') + ℓ) → F))) (x : X × B.Data)
     (m : Fin (2 ^ (k' + c') + ℓ) → F) :
     (commitOverflowKnowledgeStateFunction C' k' ℓ rel).extractAlong x
       ⟨C'.interleavedWord k' (lowPart m), ⟨highPart m, ⟨⟩⟩⟩ (lowPart m) = some m := by
@@ -171,13 +190,13 @@ theorem commitOverflowKnowledgeStateFunction_extractAlong_honest {X : Type} {B :
   exact congrArg some (append_lowPart_highPart m)
 
 /-- **Round-by-round knowledge soundness of `commitOverflow`**, from any relation `rel` on the
-message to the relation `fun out w => rel (out.1.1, out.2.1) (Fin.append w out.1.2)`, with the
+message to `commitOverflowOutRel`, with the
 uniform sampler and error `0`. The stage has no challenge and no check. -/
 theorem commitOverflow_rbrKnowledgeSoundness {X : Type} {B : OracleBundle}
     (C' : EvaluableCode F c' ι') (k' ℓ : ℕ)
-    (rel : X × B.Data → (Fin (2 ^ (k' + c') + ℓ) → F) → Prop) :
+    (rel : Set ((X × B.Data) × (Fin (2 ^ (k' + c') + ℓ) → F))) :
     (oracleVerifier (commitOverflow (B := B) C' k' ℓ)).rbrKnowledgeSoundness rel
-      (fun _ _ out w => rel (out.1.1, out.2.1) (Fin.append w out.1.2))
+      (commitOverflowOutRel (B := B) (ι' := ι') k' c' ℓ rel)
       (fun _ => 0) := by
   refine (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨commitOverflowKnowledgeStateFunction C' k' ℓ rel, ?_⟩

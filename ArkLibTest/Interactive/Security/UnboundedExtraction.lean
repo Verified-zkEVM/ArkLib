@@ -13,7 +13,7 @@ import ArkLibTest.Interactive.Choreo.Extraction
 ## The measured contract at budget zero
 
 Relation soundness gives the whole measured contract
-(`Verifier.nonAdaptiveKnowledgeSoundnessWithResources`) at budget `0`, for the extractor
+(`Verifier.nonAdaptiveKnowledgeSoundnessWithResourcesWithOracle`) at budget `0`, for the extractor
 `Extractor.StraightLine.choose` and a program without operations. The contract is evidence only for
 a named extractor and program with a reviewed instruction set. It does not by itself establish
 efficient extraction.
@@ -66,11 +66,13 @@ theorem nonAdaptiveKnowledgeSoundnessWithResources_choose_of_relationSoundness
     (injective : Function.Injective embedding.onQuery)
     (h : (V.nonAdaptiveModel (ProverOut := ProverOut) oracle embedding lawful
       injective).relationSoundness inputRelation outputRelation (fun _ => D.judgement) ε) :
-    V.nonAdaptiveKnowledgeSoundnessWithResources oracle inputRelation outputRelation D
-      (Extractor.StraightLine.choose inputRelation) ε
-      (chooseProgram (Kind := Kind) inputRelation) (fun _ _ => 0) embedding lawful injective :=
-  ⟨V.nonAdaptiveKnowledgeSoundnessWithExtractor_choose_of_relationSoundness oracle D embedding
-    lawful injective h, fun _ _ _ _ _ => rfl, fun _ _ => MeasuredProgram.costAtMost_ofFun _⟩
+    (V.liftWorld embedding).nonAdaptiveKnowledgeSoundnessWithResourcesWithOracle oracle
+      inputRelation outputRelation D (Extractor.StraightLine.choose inputRelation) ε
+      (chooseProgram (Kind := Kind) inputRelation) (fun _ _ => 0) := by
+  rw [← Verifier.nonAdaptiveModel_liftWorld V oracle embedding lawful injective] at h
+  exact ⟨Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor_choose_of_relationSoundness
+    (V.liftWorld embedding) oracle D h, fun _ _ _ _ _ => rfl,
+    fun _ _ => MeasuredProgram.costAtMost_ofFun _⟩
 
 /--
 info: 'Interactive.Verifier.nonAdaptiveKnowledgeSoundness_iff_relationSoundness' depends on
@@ -103,9 +105,10 @@ theorem nonAdaptiveKnowledgeSoundness_of_nonAdaptiveSoundness
     {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × DecodedWit)}
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) StmtOut
       DecodedWit) {ε : ℝ≥0∞}
-    (h : V.nonAdaptiveSoundness oracle inputRelation.language outputRelation.language ε) :
-    V.nonAdaptiveKnowledgeSoundness oracle inputRelation outputRelation D ε :=
-  (V.nonAdaptiveKnowledgeSoundness_iff_relationSoundness oracle D _ _ _).mpr
+    (h : V.nonAdaptiveSoundnessWithOracle oracle
+      inputRelation.language outputRelation.language ε) :
+    V.nonAdaptiveKnowledgeSoundnessWithOracle oracle inputRelation outputRelation D ε :=
+  (V.nonAdaptiveKnowledgeSoundness_iff_relationSoundness oracle D).mpr
     (AdversaryModel.relationSoundness_of_soundness (fun _ => rfl) (h ProverOut))
 
 section Sumcheck
@@ -188,10 +191,10 @@ theorem model_outcome_constProver {event : Set (Unit × Obs)} (h : ((), accepted
 /-- **Rejected case.** The input has no witness, the verifier accepts and the decoded witness is
 valid. No extractor gives knowledge soundness with an error below one. -/
 theorem not_knowledgeSoundness_of_valid {ε : ℝ≥0∞} (hε : ε < 1) :
-    ¬ acceptAll.nonAdaptiveKnowledgeSoundness oracle (∅ : Set (Unit × Empty)) onlyTrue
+    ¬ acceptAll.nonAdaptiveKnowledgeSoundnessWithOracle oracle (∅ : Set (Unit × Empty)) onlyTrue
       (constDecoder (some true)) ε := by
   intro h
-  have hle := (acceptAll.nonAdaptiveKnowledgeSoundness_iff_relationSoundness oracle _ _ _ _).mp h
+  have hle := (acceptAll.nonAdaptiveKnowledgeSoundness_iff_relationSoundness oracle _).mp h
     constProver
   refine not_le_of_gt hε (Eq.trans_le (model_outcome_constProver ?_).symm hle)
   exact ⟨(Set.not_mem_language_iff _ _).mpr fun wit => wit.elim, (), rfl, true, rfl, rfl⟩
@@ -202,16 +205,16 @@ theorem not_transcriptOnly_knowledgeSoundness_of_valid {ε : ℝ≥0∞} (hε : 
       (fun _ => (constDecoder (some true)).judgement)
       (nonAdaptiveTranscriptOnly Empty acceptAll oracle (constDecoder (some true))) ε := fun h =>
   not_knowledgeSoundness_of_valid hε
-    ((acceptAll.nonAdaptiveKnowledgeSoundness_iff_relationSoundness oracle _ _ _ _).mpr
+    ((acceptAll.nonAdaptiveKnowledgeSoundness_iff_relationSoundness oracle _).mpr
       ((acceptAll.nonAdaptiveTranscriptOnly_knowledgeSoundness_iff_relationSoundness oracle _ _ _
         _).mp h))
 
 /-- **Accepted case.** The game is the same, but the decoded witness is missing or invalid.
 Knowledge soundness then holds with error `0`. -/
 theorem knowledgeSoundness_of_not_valid {decoded : Option Bool} (hdecoded : decoded ≠ some true) :
-    acceptAll.nonAdaptiveKnowledgeSoundness oracle (∅ : Set (Unit × Empty)) onlyTrue
+    acceptAll.nonAdaptiveKnowledgeSoundnessWithOracle oracle (∅ : Set (Unit × Empty)) onlyTrue
       (constDecoder decoded) 0 := by
-  refine (acceptAll.nonAdaptiveKnowledgeSoundness_iff_relationSoundness oracle _ _ _ _).mpr
+  refine (acceptAll.nonAdaptiveKnowledgeSoundness_iff_relationSoundness oracle _).mpr
     fun adv => le_of_eq ?_
   convert measure_empty (μ := model.outcome adv) using 2
   refine Set.eq_empty_of_forall_notMem ?_
@@ -250,9 +253,10 @@ theorem relationSoundness_onlyTrue : model.relationSoundness onlyTrue onlyTrue
   exact hfalse ((Set.mem_language_iff _ _).mpr ⟨true, rfl⟩)
 
 /-- The choice extractor meets the measured contract at error and budget `0`. -/
-example : acceptAll.nonAdaptiveKnowledgeSoundnessWithResources oracle onlyTrue onlyTrue
-    (constDecoder (some true)) (Extractor.StraightLine.choose onlyTrue) 0
-    (chooseProgram (Kind := Unit) onlyTrue) (fun _ _ => 0) :=
+example :
+    acceptAll.nonAdaptiveKnowledgeSoundnessWithResourcesWithOracle oracle onlyTrue onlyTrue
+      (constDecoder (some true)) (Extractor.StraightLine.choose onlyTrue) 0
+      (chooseProgram (Kind := Unit) onlyTrue) (fun _ _ => 0) :=
   nonAdaptiveKnowledgeSoundnessWithResources_choose_of_relationSoundness acceptAll oracle _ _ _ _
     relationSoundness_onlyTrue
 
@@ -263,7 +267,7 @@ def failing : Extractor.StraightLine ([]ₒ : OracleSpec PEmpty) ProtocolSpec.do
 /-- **A named extractor is constrained without a cost bound.** For the same game and relations,
 the extractor that always fails is not a knowledge extractor at any error below one. -/
 theorem not_knowledgeSoundnessWithExtractor_failing {ε : ℝ≥0∞} (hε : ε < 1) :
-    ¬ acceptAll.nonAdaptiveKnowledgeSoundnessWithExtractor oracle onlyTrue onlyTrue
+    ¬ acceptAll.nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle oracle onlyTrue onlyTrue
       (constDecoder (some true)) failing ε := by
   intro h
   let : MeasurableSpace (Obs × Option Bool) := ⊤

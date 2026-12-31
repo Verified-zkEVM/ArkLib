@@ -180,7 +180,7 @@ theorem roundWith_completeness (k : ℕ) (hC : ∀ x : S.Stmt (k + 1), C.Lawful 
     {W : Type} (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop)
     (hinv : S.IsFixInvariant inv)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles C.roundProtocolSpec)) :
-    (Choreo.oracleReduction (S.roundWith C k W)).completeness oracle
+    (Choreo.oracleReduction (S.roundWith C k W)).completenessWithOracle oracle
       (S.relation inv (k + 1)) (S.relation inv k) 0 :=
   (S.roundWith_perfectlyComplete C k hC inv hinv).completeness oracle
 

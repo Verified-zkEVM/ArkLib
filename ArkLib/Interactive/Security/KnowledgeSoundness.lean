@@ -34,9 +34,13 @@ oracle notions `Verifier.nonAdaptiveKnowledgeSoundness` and
 (`Security/Adaptive.lean`) is the adaptive notion, in which the prover chooses the statement.
 `Verifier.nonAdaptiveKnowledgeSoundness_of_knowledgeSoundness` shows that the adaptive notion,
 stated for every adaptive prover with a decoder that does not depend on the statement, implies
-the non-adaptive one with the same error. It needs a lawful, injective embedding, and the
-non-adaptive side pairs the world oracle with fresh uniform challenges. ArkLib has no adaptive
-model for oracle verifiers, so `OracleVerifier.knowledgeSoundness` is not defined.
+the non-adaptive one with the same error and fresh uniform challenges. ArkLib has no adaptive
+model for oracle verifiers.
+
+For a plain verifier, pass the ambient oracle `world` after `V`. The default draw is uniform.
+Append `Using` to supply a draw after `world`, or `WithOracle` to pass one joint oracle for
+ambient and challenge queries. For a verifier over a smaller specification, use
+`V.liftWorld embedding` before applying the notion.
 
 ## From the paper to the Lean definition
 
@@ -206,47 +210,135 @@ theorem AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff
 
 section NonAdaptivePlain
 
-variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
+variable {ι : Type} {ambient : OracleSpec ι}
   {protocol : ProtocolSpec} {StmtIn WitIn : Type} {StmtOut DecodedWit : Type} {ProverOut :
     Transcript protocol → Type}
 
 /-- Non-adaptive knowledge soundness for a given straight-line extractor. Validity and extraction
 use the same witness decoder. -/
-abbrev Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor
-    (V : Verifier verifierSpec protocol StmtIn StmtOut)
+abbrev Verifier.nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle
+    (V : Verifier ambient protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × DecodedWit))
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       StmtOut DecodedWit)
-    (E : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit) (ε : ℝ≥0∞)
-    (embedding : verifierSpec ⊂ₒ ambient := by
-      first | exact OracleSpec.SubSpec.identity _ | infer_instance)
-    (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding := by
-      first | exact OracleSpec.SubSpec.identity_lawful _ | infer_instance)
-    (injective : Function.Injective embedding.onQuery := by
-      first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
-    Prop :=
+    (E : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit)
+      (ε : ℝ≥0∞) : Prop :=
   AdversaryModel.knowledgeSoundnessWithExtractor _ inputRelation outputRelation
-    (fun _ => D.judgement) (nonAdaptiveStraightLine WitIn V oracle D embedding lawful injective) E ε
+    (fun _ => D.judgement) (nonAdaptiveStraightLine WitIn V oracle D) E ε
+
+/-- Knowledge soundness for extractor `E` with challenge draw `draw`. -/
+abbrev Verifier.nonAdaptiveKnowledgeSoundnessWithExtractorUsing
+    (V : Verifier ambient protocol StmtIn StmtOut)
+    (world : StatefulOracle unifSpec ambient)
+    (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp)
+    (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × DecodedWit))
+    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
+      StmtOut DecodedWit)
+    (E : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit)
+      (ε : ℝ≥0∞) : Prop :=
+  V.nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle (world.prod (.ofStateless draw))
+    inputRelation outputRelation D E ε
+
+/-- Knowledge soundness for extractor `E` with fresh uniform challenges. -/
+abbrev Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor
+    [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
+    (V : Verifier ambient protocol StmtIn StmtOut)
+    (world : StatefulOracle unifSpec ambient)
+    (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × DecodedWit))
+    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
+      StmtOut DecodedWit)
+    (E : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit)
+      (ε : ℝ≥0∞) : Prop :=
+  V.nonAdaptiveKnowledgeSoundnessWithExtractorUsing world (challengeQueryImpl plainRoles protocol)
+    inputRelation outputRelation D E ε
 
 /-- Non-adaptive knowledge soundness with one straight-line extractor for every tagged prover.
 Validity and extraction use the same witness decoder. -/
-abbrev Verifier.nonAdaptiveKnowledgeSoundness
-    (V : Verifier verifierSpec protocol StmtIn StmtOut)
+abbrev Verifier.nonAdaptiveKnowledgeSoundnessWithOracle
+    (V : Verifier ambient protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × DecodedWit))
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       StmtOut DecodedWit)
-    (ε : ℝ≥0∞)
-    (embedding : verifierSpec ⊂ₒ ambient := by
-      first | exact OracleSpec.SubSpec.identity _ | infer_instance)
-    (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding := by
-      first | exact OracleSpec.SubSpec.identity_lawful _ | infer_instance)
-    (injective : Function.Injective embedding.onQuery := by
-      first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
-    Prop :=
+    (ε : ℝ≥0∞) : Prop :=
   AdversaryModel.knowledgeSoundness _ inputRelation outputRelation (fun _ => D.judgement)
-    (nonAdaptiveStraightLine WitIn V oracle D embedding lawful injective) ε
+    (nonAdaptiveStraightLine WitIn V oracle D) ε
+
+/-- Non-adaptive knowledge soundness with challenge draw `draw`. -/
+abbrev Verifier.nonAdaptiveKnowledgeSoundnessUsing
+    (V : Verifier ambient protocol StmtIn StmtOut)
+    (world : StatefulOracle unifSpec ambient)
+    (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp)
+    (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × DecodedWit))
+    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
+      StmtOut DecodedWit)
+    (ε : ℝ≥0∞) : Prop :=
+  V.nonAdaptiveKnowledgeSoundnessWithOracle (world.prod (.ofStateless draw))
+    inputRelation outputRelation D ε
+
+/-- Non-adaptive knowledge soundness with fresh uniform challenges. -/
+abbrev Verifier.nonAdaptiveKnowledgeSoundness
+    [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
+    (V : Verifier ambient protocol StmtIn StmtOut)
+    (world : StatefulOracle unifSpec ambient)
+    (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × DecodedWit))
+    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
+      StmtOut DecodedWit)
+    (ε : ℝ≥0∞) : Prop :=
+  V.nonAdaptiveKnowledgeSoundnessUsing world (challengeQueryImpl plainRoles protocol)
+    inputRelation outputRelation D ε
+
+/-- A fixed straight-line extractor gives non-adaptive knowledge soundness exactly when, for
+each statement and prover, the probability of a valid decoded output with no valid extracted
+input witness is at most `ε`. The extraction game preserves the outcome distribution and the
+straight-line interface assigns zero cost. -/
+theorem Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff
+    (V : Verifier ambient protocol StmtIn StmtOut)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
+    (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × DecodedWit))
+    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
+      StmtOut DecodedWit)
+    (E : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit) (ε : ℝ≥0∞) :
+    V.nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle oracle
+      inputRelation outputRelation D E ε ↔
+      ∀ stmt (prover : ProverStrategy (unifSpec + ambient) protocol ProverOut),
+        letI : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut × Option WitIn) := ⊤
+        𝒟[oracle.experiment (extractionGame V D.witness E stmt prover)]
+          {(obs, extracted) | D.judgement.valid outputRelation obs ∧
+            ∀ wit ∈ extracted, (stmt, wit) ∉ inputRelation} ≤ ε := by
+  simp only [Verifier.nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle,
+    nonAdaptiveStraightLine, Verifier.nonAdaptiveModel,
+    AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff]
+  constructor
+  · exact fun h stmt prover => (h stmt prover).2.2
+  · intro h stmt prover
+    have hm := nonAdaptiveStraightLine_marginal WitIn V oracle D.witness E stmt prover
+      (OracleSpec.SubSpec.identity ambient)
+    exact ⟨hm, le_rfl, h stmt prover⟩
+
+/-- Lifting a verifier preserves knowledge soundness for each fixed extractor. The runs and
+extraction experiments agree for every statement and prover, including their marginals. -/
+theorem Verifier.nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle_liftWorld_iff
+    {κ : Type} {verifierSpec : OracleSpec κ}
+    (V : Verifier verifierSpec protocol StmtIn StmtOut)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
+    (embedding : verifierSpec ⊂ₒ ambient)
+    (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding)
+    (injective : Function.Injective embedding.onQuery)
+    (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × DecodedWit))
+    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
+      StmtOut DecodedWit)
+    (E : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit) (ε : ℝ≥0∞) :
+    (V.liftWorld embedding).nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle oracle
+        inputRelation outputRelation D E ε ↔
+      AdversaryModel.knowledgeSoundnessWithExtractor _ inputRelation outputRelation
+        (fun _ => D.judgement) (nonAdaptiveStraightLine WitIn V oracle D embedding lawful injective)
+        E ε := by
+  unfold Verifier.nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle
+  simp only [nonAdaptiveStraightLine, Verifier.nonAdaptiveModel,
+    AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff,
+    Verifier.runWithCoins_liftWorld, extractionGame_liftWorld]
 
 end NonAdaptivePlain
 
@@ -261,6 +353,9 @@ its output oracles. A run of `V.toPlain` queries the challenge at a plain node, 
 node. The output decoder and the extractor read each plain transcript as an oracle transcript
 (`Extractor.OutputDecoder.toPlain`, `Extractor.OracleStraightLine.toPlain`).
 
+Both oracle notions draw fresh uniform challenges. Append `Using` to supply a draw or
+`WithOracle` to supply a stateful challenge oracle. In both cases the argument follows `V`.
+
 The lemmas `nonAdaptiveKnowledgeSoundnessWithExtractor_iff` and `nonAdaptiveKnowledgeSoundness_iff`
 state the non-adaptive notions for the extraction games of `V` itself
 (`OracleVerifier.nonAdaptiveStraightLine`).
@@ -272,11 +367,11 @@ variable {protocol : OracleProtocolSpec} {StmtIn WitIn : Type} {StmtOut DecodedW
   {inputOracles outputOracles : OracleBundle} {ProverOut : OracleTranscript protocol → Type}
 
 /-- Non-adaptive knowledge soundness for a given straight-line oracle extractor:
-`Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor` for `V.toPlain`, with the challenge at each
-plain node drawn by `oracle` at the erased node, and with the decoder and the extractor read on
+`Verifier.nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle` for `V.toPlain`, with each
+plain challenge drawn by `oracle` at the erased node. The decoder and extractor read
 plain transcripts. Validity and extraction use the same witness decoder.
 `nonAdaptiveKnowledgeSoundnessWithExtractor_iff` states it for the extraction games of `V`. -/
-abbrev nonAdaptiveKnowledgeSoundnessWithExtractor
+abbrev nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
@@ -285,16 +380,42 @@ abbrev nonAdaptiveKnowledgeSoundnessWithExtractor
       (Output StmtOut outputOracles) DecodedWit)
     (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn DecodedWit)
     (ε : ℝ≥0∞) : Prop :=
-  V.toPlain.nonAdaptiveKnowledgeSoundnessWithExtractor
+  V.toPlain.nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle
     (oracle.route (OracleProtocolSpec.routeChallenges protocol)) inputRelation outputRelation
     D.toPlain E.toPlain ε
 
+/-- Non-adaptive knowledge soundness for extractor `E` with the supplied challenge draw `draw`. -/
+abbrev nonAdaptiveKnowledgeSoundnessWithExtractorUsing
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (outputRelation : Set (Output StmtOut outputOracles × DecodedWit))
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+      (Output StmtOut outputOracles) DecodedWit)
+    (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn DecodedWit)
+    (ε : ℝ≥0∞) : Prop :=
+  V.nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle (.ofStateless draw)
+    inputRelation outputRelation D E ε
+
+/-- Non-adaptive knowledge soundness for extractor `E` with fresh uniform challenges. -/
+abbrev nonAdaptiveKnowledgeSoundnessWithExtractor
+    [∀ c, SampleableType (challengeSpec oracleRoles protocol c)]
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (outputRelation : Set (Output StmtOut outputOracles × DecodedWit))
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+      (Output StmtOut outputOracles) DecodedWit)
+    (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn DecodedWit)
+    (ε : ℝ≥0∞) : Prop :=
+  V.nonAdaptiveKnowledgeSoundnessWithExtractorUsing (challengeQueryImpl oracleRoles protocol)
+    inputRelation outputRelation D E ε
+
 /-- Non-adaptive knowledge soundness with one straight-line extractor for every tagged prover:
-`Verifier.nonAdaptiveKnowledgeSoundness` for `V.toPlain`, with the challenge at each plain node
+`Verifier.nonAdaptiveKnowledgeSoundnessWithOracle` for `V.toPlain`, with each plain challenge
 drawn by `oracle` at the erased node, and with the decoder read on plain transcripts. Validity
 and extraction use the same witness decoder. `nonAdaptiveKnowledgeSoundness_iff` states it with one
 straight-line oracle extractor for the extraction games of `V`. -/
-abbrev nonAdaptiveKnowledgeSoundness
+abbrev nonAdaptiveKnowledgeSoundnessWithOracle
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
@@ -302,9 +423,32 @@ abbrev nonAdaptiveKnowledgeSoundness
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (Output StmtOut outputOracles) DecodedWit)
     (ε : ℝ≥0∞) : Prop :=
-  V.toPlain.nonAdaptiveKnowledgeSoundness
+  V.toPlain.nonAdaptiveKnowledgeSoundnessWithOracle
     (oracle.route (OracleProtocolSpec.routeChallenges protocol)) inputRelation outputRelation
     D.toPlain ε
+
+/-- One extractor works for all provers when `draw` supplies the challenges. -/
+abbrev nonAdaptiveKnowledgeSoundnessUsing
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (outputRelation : Set (Output StmtOut outputOracles × DecodedWit))
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+      (Output StmtOut outputOracles) DecodedWit)
+    (ε : ℝ≥0∞) : Prop :=
+  V.nonAdaptiveKnowledgeSoundnessWithOracle (.ofStateless draw) inputRelation outputRelation D ε
+
+/-- One extractor works for all provers under fresh uniform challenges. -/
+abbrev nonAdaptiveKnowledgeSoundness
+    [∀ c, SampleableType (challengeSpec oracleRoles protocol c)]
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (outputRelation : Set (Output StmtOut outputOracles × DecodedWit))
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+      (Output StmtOut outputOracles) DecodedWit)
+    (ε : ℝ≥0∞) : Prop :=
+  V.nonAdaptiveKnowledgeSoundnessUsing (challengeQueryImpl oracleRoles protocol)
+    inputRelation outputRelation D ε
 
 /-- Non-adaptive knowledge soundness of an oracle verifier for a given extractor is
 `AdversaryModel.knowledgeSoundnessWithExtractor` for the non-adaptive straight-line interface of
@@ -318,11 +462,12 @@ theorem nonAdaptiveKnowledgeSoundnessWithExtractor_iff
       (Output StmtOut outputOracles) DecodedWit)
     (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn DecodedWit)
     (ε : ℝ≥0∞) :
-    V.nonAdaptiveKnowledgeSoundnessWithExtractor oracle inputRelation outputRelation D E ε ↔
+    V.nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle oracle
+      inputRelation outputRelation D E ε ↔
       AdversaryModel.knowledgeSoundnessWithExtractor _ inputRelation outputRelation
         (fun _ => D.judgement) (V.nonAdaptiveStraightLine WitIn oracle D) E ε := by
-  simp only [nonAdaptiveKnowledgeSoundnessWithExtractor,
-    Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor,
+  simp only [nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle,
+    Verifier.nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle,
     Interactive.nonAdaptiveStraightLine, Verifier.nonAdaptiveModel,
     OracleVerifier.nonAdaptiveStraightLine, OracleVerifier.nonAdaptiveModel,
     AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff]
@@ -350,7 +495,7 @@ theorem nonAdaptiveKnowledgeSoundness_iff
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (Output StmtOut outputOracles) DecodedWit)
     (ε : ℝ≥0∞) :
-    V.nonAdaptiveKnowledgeSoundness oracle inputRelation outputRelation D ε ↔
+    V.nonAdaptiveKnowledgeSoundnessWithOracle oracle inputRelation outputRelation D ε ↔
       AdversaryModel.knowledgeSoundness _ inputRelation outputRelation (fun _ => D.judgement)
         (V.nonAdaptiveStraightLine WitIn oracle D) ε := by
   constructor

@@ -29,9 +29,9 @@ challenges `2` and `7`, the coefficients `ρ = (2, 3, 5)` and the column challen
   accepted run.
 * **The expansion.** `rfl` checks the expansion of `spartan` into `Choreo.bind` of the stages.
 * **The security theorems.** The examples instantiate the security theorems at this instance.
-  The knowledge-soundness example uses `unitDecoder` at the error `13 / 17`, which is below `1`.
+  Both knowledge soundness examples use the error `13 / 17`, which is below `1`.
   A check with `Lean.collectAxioms` confirms that the round-by-round knowledge soundness theorem,
-  the extractor theorem and the knowledge soundness theorem use no axiom beyond `propext`,
+  the extractor theorem and both knowledge soundness theorems use no axiom beyond `propext`,
   `Classical.choice` and `Quot.sound`.
 -/
 
@@ -140,12 +140,12 @@ def checks (w : R1CS.Witness F pp.toSizeR1CS) : List (String × Bool) :=
 #eval (checks bad).head? == some ("sum", false) && (run bad).2.2.isNone
 
 /-- The witness `(3, 8)` violates R1CS for the matrices of the instance. -/
-example : ¬ r1csRelation F pp (x, encodeMatrices M) bad := by
+example : ((x, encodeMatrices M), bad) ∉ r1csRelation F pp := by
   rw [r1csRelation_encodeMatrices]
   decide
 
 /-- The satisfying witness is in the input relation. -/
-example : r1csRelation F pp (x, encodeMatrices M) good := by
+example : ((x, encodeMatrices M), good) ∈ r1csRelation F pp := by
   rw [r1csRelation_encodeMatrices]
   decide
 
@@ -174,9 +174,10 @@ calls the extractor on every accepting run. -/
 def unitDecoder : Extractor.OutputDecoder (roles := oracleRoles)
     (protocol := spartanProtocolSpec F pp)
     (ProverOut := ProverOut)
-    (OracleVerifier.Output Unit OracleBundle.empty) Unit where
-  claim _ out := some out.1
-  witness _ _ _ := some ()
+    (OracleVerifier.Output Unit OracleBundle.empty) Unit :=
+  { Extractor.OutputDecoder.unit (roles := oracleRoles) (protocol := spartanProtocolSpec F pp)
+      (ProverOut := ProverOut) (StmtOut := OracleVerifier.Output Unit OracleBundle.empty) with
+    claim := fun _ out => some out.1 }
 
 /-- Run the straight-line extractor of Spartan on the instance and the transcript of the run
 with the witness `w`. It draws no coins, and the handler `coins` is never asked. -/
@@ -206,26 +207,21 @@ example : spartanAfterWitness F pp = fun x =>
 
 /-! ### The security theorems -/
 
-example : Choreo.PerfectlyComplete (spartan F pp) {q | r1csRelation F pp q.1 q.2} Set.univ :=
+example : Choreo.PerfectlyComplete (spartan F pp) (r1csRelation F pp) Set.univ :=
   spartan_perfectlyComplete F pp
 
-example : ∃ E : KnowledgeStateFunction oracleRoles (spartanProtocolSpec F pp)
-      (R1CS.Statement F pp.toSizeR1CS × (matrixOracle F pp pp.ℓ_m).Data) (fun _ _ => Unit)
-      (fun _ => R1CS.Witness F pp.toSizeR1CS) (r1csRelation F pp)
-      (fun stmt tr _ => (Choreo.oracleVerifier (spartan F pp)).validAcceptance stmt tr
-        {out | out ∈ Set.univ}),
+example : ∃ E : (Choreo.oracleVerifier (spartan F pp)).KnowledgeStateFunction
+      (WitOut := Unit) (r1csRelation F pp) Set.univ,
     E.LocallyBounded ⟨Choreo.uniformDraw (spartanProtocolSpec F pp)⟩ (spartanError F pp) ∧
     ∀ stmt tr, E.extractAlong stmt tr () = some (spartanExtract tr) :=
   spartan_extractAlong F pp
 
-example : (Choreo.oracleVerifier (spartan F pp)).rbrKnowledgeSoundness (r1csRelation F pp)
-    (fun _ _ out (_ : Unit) => out ∈ Set.univ)
-    (spartanError F pp) :=
+example : (Choreo.oracleVerifier (spartan F pp)).rbrKnowledgeSoundness
+    (WitOut := Unit) (r1csRelation F pp) Set.univ (spartanError F pp) :=
   spartan_rbrKnowledgeSoundness F pp
 
 example : (Choreo.oracleVerifier (spartan F pp)).nonAdaptiveSoundness
-    (.ofStateless ⟨Choreo.uniformDraw (spartanProtocolSpec F pp)⟩)
-    {q | ∃ w, r1csRelation F pp q w} Set.univ
+    (r1csRelation F pp).language Set.univ
     (((4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=
   spartan_nonAdaptiveSoundness F pp
 
@@ -244,15 +240,22 @@ example : (13 / 17 : ℝ≥0∞) < 1 := by
 straight-line extractor and error `13 / 17`. The runs in which the verifier accepts and the
 first-message table fails R1CS for the instance have probability at most `13 / 17`. -/
 example : (Choreo.oracleVerifier (spartan F pp)).nonAdaptiveKnowledgeSoundnessWithExtractor
-    (.ofStateless ⟨Choreo.uniformDraw (spartanProtocolSpec F pp)⟩)
-    {q | r1csRelation F pp q.1 q.2} Set.univ unitDecoder (spartanStraightLineExtractor F pp)
+    (r1csRelation F pp) Set.univ unitDecoder (spartanStraightLineExtractor F pp)
     (13 / 17) := by
   rw [← error_eq]
   exact spartan_nonAdaptiveKnowledgeSoundnessWithExtractor F pp unitDecoder
 
--- The three theorems rest on the standard axioms only. The check accepts any subset of them.
+/-- The unit decoder gives the same error bound without requiring a prover claim. -/
+example : (Choreo.oracleVerifier (spartan F pp)).nonAdaptiveKnowledgeSoundness
+    (r1csRelation F pp) Set.univ (Extractor.OutputDecoder.unit (ProverOut := ProverOut))
+    (13 / 17) := by
+  rw [← error_eq]
+  exact spartan_nonAdaptiveKnowledgeSoundness F pp
+
+-- The security theorems rest on the standard axioms only. The check accepts any subset of them.
 run_cmd do
   for decl in [``Spartan.spartan_rbrKnowledgeSoundness, ``Spartan.spartan_extractAlong,
+      ``Spartan.spartan_nonAdaptiveKnowledgeSoundness,
       ``Spartan.spartan_nonAdaptiveKnowledgeSoundnessWithExtractor] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

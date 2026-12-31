@@ -846,7 +846,8 @@ example : PerfectlyComplete (whir config) (honestRel E.toEvaluableCode 0 2) clos
 /-- The composed round-by-round guarantee applies with the two-point input relation. -/
 example :
     (oracleVerifier (whir config)).rbrKnowledgeSoundness
-      (whirInRel E.toEvaluableCode 0 2) (fun _ _ => whirOutRel config.close.terminalMode)
+      (whirInRel E.toEvaluableCode 0 2)
+      (whirOutRel config.close.terminalMode)
       (whirRbrError config bounds zeroErrors) :=
   whir_rbrKnowledgeSoundness config bounds zeroErrors secure
 

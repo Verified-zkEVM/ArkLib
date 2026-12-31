@@ -139,21 +139,33 @@ variable (C' : EvaluableCode F c' ι') (k' A' : ℕ) (gword : X × B.Data → ι
   (claims : X × B.Data → List (LinearClaim F (k' + c'))) (C₀ : EvaluableCode F (k' + c') ι)
   (A : ℕ) (vword : X × B.Data → ι → F)
 
-/-- **The input relation of `positions`.** Either the message `m` of the next level is a candidate
-for the new word, satisfies every pending claim, and is close to the virtual old word with
-threshold `A`, or two distinct candidates for the new word each satisfy every pending claim
-(`MultiCandidate`). -/
-def positionsInRel : X × B.Data → (Fin (2 ^ (k' + c')) → F) → Prop :=
-  fun x m =>
-    (CandidateRel C' k' A' gword claims x m ∧ CloseTo C₀ A (vword x) m) ∨
-      MultiCandidate C' k' A' gword claims x
+/-- The set of input pairs for the position draw. Either the message is a candidate
+for the new word, satisfies every pending claim and is close to the virtual old word at
+threshold `A`, or two distinct candidates satisfy every pending claim (`MultiCandidate`). -/
+def positionsInRel : Set ((X × B.Data) × (Fin (2 ^ (k' + c')) → F)) :=
+  {q | (q ∈ CandidateRel C' k' A' gword claims ∧ CloseTo C₀ A (vword q.1) q.2) ∨
+    MultiCandidate C' k' A' gword claims q.1}
 
-/-- **The output relation of `positions`.** The message satisfies the pending claims, belongs
-to the candidate list and agrees with the virtual word at every sampled position. -/
-def positionsOutRel : (X × List ι) × B.Data → (Fin (2 ^ (k' + c')) → F) → Prop :=
-  fun out m =>
-    CandidateRel C' k' A' gword claims (out.1.1, out.2) m ∧
-      ∀ p ∈ out.1.2, C₀.enc m p = vword (out.1.1, out.2) p
+@[simp]
+theorem mem_positionsInRel_iff (x : X × B.Data) (m : Fin (2 ^ (k' + c')) → F) :
+    (x, m) ∈ positionsInRel C' k' A' gword claims C₀ A vword ↔
+      ((x, m) ∈ CandidateRel C' k' A' gword claims ∧ CloseTo C₀ A (vword x) m) ∨
+        MultiCandidate C' k' A' gword claims x :=
+  Iff.rfl
+
+/-- The set of output pairs whose message satisfies the pending claims, belongs to
+the candidate list and agrees with the virtual word at every sampled position. -/
+def positionsOutRel : Set (((X × List ι) × B.Data) × (Fin (2 ^ (k' + c')) → F)) :=
+  {q | ((q.1.1.1, q.1.2), q.2) ∈ CandidateRel C' k' A' gword claims ∧
+    ∀ p ∈ q.1.1.2, C₀.enc q.2 p = vword (q.1.1.1, q.1.2) p}
+
+omit [Fintype ι] in
+@[simp]
+theorem mem_positionsOutRel_iff (x : (X × List ι) × B.Data) (m : Fin (2 ^ (k' + c')) → F) :
+    (x, m) ∈ positionsOutRel C' k' A' gword claims C₀ vword ↔
+      ((x.1.1, x.2), m) ∈ CandidateRel C' k' A' gword claims ∧
+        ∀ p ∈ x.1.2, C₀.enc m p = vword (x.1.1, x.2) p :=
+  Iff.rfl
 
 /-- **The input relation of `positions` is `oodOutRel` with `keep := CloseTo`.** When the statement
 is the list of pending claims and the words are read from the oracle data, the input relation of the
@@ -183,7 +195,7 @@ message `m'` is the only candidate that satisfies the pending claims, `m'` is no
 virtual old word, and the encoding of `m'` agrees with the virtual old word on every position of
 `O.order ch`. The sample then misses every position at which `m'` is exposed. -/
 def positionsChalBad (x : X × B.Data) (ch : C) : Prop :=
-  ∃ m', UniqueCandidateRel C' k' A' gword claims x m' ∧
+  ∃ m', (x, m') ∈ UniqueCandidateRel C' k' A' gword claims ∧
     ¬ CloseTo C₀ A (vword x) m' ∧ ∀ p ∈ O.order ch, C₀.enc m' p = vword x p
 
 /-- **The bad events of `positions`.** The only node is the challenge of the sampler. -/
@@ -206,10 +218,9 @@ variable [Fintype F] [DecidableEq F] [Fintype ι] [Fintype ι'] {C : Type}
 has a second candidate satisfying the pending claims, or witnesses a miss. -/
 theorem positions_knowledgeTerminal (x : X × B.Data)
     (tr : OracleTranscript (positionsSpec C)) (w : Fin (2 ^ (k' + c')) → F)
-    (hout : positionsOutRel C' k' A' gword claims C₀ vword
-      (((positions (B := B) (W := Fin (2 ^ (k' + c')) → F) O x.1).eval x.2 tr).2.1,
-        ((positions (B := B) (W := Fin (2 ^ (k' + c')) → F) O x.1).eval x.2 tr).2.2) w) :
-    positionsInRel C' k' A' gword claims C₀ A vword x w ∨
+    (hout : (((positions (B := B) (W := Fin (2 ^ (k' + c')) → F) O x.1).eval x.2 tr).2, w) ∈
+      positionsOutRel C' k' A' gword claims C₀ vword) :
+    (x, w) ∈ positionsInRel C' k' A' gword claims C₀ A vword ∨
       (positionsBadEvents O C' k' A' gword claims C₀ A vword x).Occurs tr := by
   obtain ⟨ch, ⟨⟩⟩ := tr
   rw [eval_positions] at hout
@@ -226,9 +237,8 @@ bad-event state function of `positionsBadEvents`, whose leaf is the identity. -/
 def positionsKnowledgeStateFunction :
     (oracleVerifier
       (positions (X := X) (B := B) (W := Fin (2 ^ (k' + c')) → F) O)).KnowledgeStateFunction
-      (W := fun _ _ => Fin (2 ^ (k' + c')) → F)
       (positionsInRel C' k' A' gword claims C₀ A vword)
-      (fun _ _ => positionsOutRel C' k' A' gword claims C₀ vword) :=
+      (positionsOutRel C' k' A' gword claims C₀ vword) :=
   badEventsKnowledgeStateFunction
     (positions (X := X) (B := B) (W := Fin (2 ^ (k' + c')) → F) O)
     (positionsInRel C' k' A' gword claims C₀ A vword)
@@ -296,7 +306,7 @@ theorem positions_rbrKnowledgeSoundness {ε : ℝ≥0∞}
     (oracleVerifier
       (positions (X := X) (B := B) (W := Fin (2 ^ (k' + c')) → F) O)).rbrKnowledgeSoundness
       (positionsInRel C' k' A' gword claims C₀ A vword)
-      (fun _ _ => positionsOutRel C' k' A' gword claims C₀ vword)
+      (positionsOutRel C' k' A' gword claims C₀ vword)
       (fun _ => ε) :=
   oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
     (positionsBadEvents O C' k' A' gword claims C₀ A vword) (fun _ _ w => w)
@@ -310,17 +320,24 @@ end StateFunction
 
 section Reply
 
-variable {c : ℕ} (C₀ : EvaluableCode F c ι) (rel : List ι × B.Data → (Fin (2 ^ c) → F) → Prop)
+variable {c : ℕ} (C₀ : EvaluableCode F c ι)
+  (rel : Set ((List ι × B.Data) × (Fin (2 ^ c) → F)))
+
+/-- A reply pair belongs to `replyOutRel rel` exactly when its positions, oracle data and
+witness belong to `rel`, whatever the announced symbols. -/
+def replyOutRel : Set (((List ι × List F) × B.Data) × (Fin (2 ^ c) → F)) :=
+  (fun q => ((q.1.1.1, q.1.2), q.2)) ⁻¹' rel
 
 /-- **The state function of `reply`**: the bad-event state function with no bad event. The input
-relation is `rel`, and the output relation `fun out w => rel (out.1.1, out.2) w` asks the same of
+relation is `rel`. The output relation `replyOutRel rel` tests
 the positions and the oracle data of the output. The announced symbols `out.1.2` are dropped. The
 extractor is the identity. -/
 def replyKnowledgeStateFunction :
     (oracleVerifier (reply (B := B) C₀)).KnowledgeStateFunction
-      (W := fun _ _ => Fin (2 ^ c) → F) rel (fun _ _ out w => rel (out.1.1, out.2) w) :=
-  badEventsKnowledgeStateFunction (reply (B := B) C₀) rel
-    (fun out w => rel (out.1.1, out.2) w) (fun _ => .message fun _ => .done) (fun _ _ w => w)
+      rel (replyOutRel rel) :=
+  badEventsKnowledgeStateFunction (reply (B := B) C₀)
+    rel
+    (replyOutRel rel) (fun _ => .message fun _ => .done) (fun _ _ w => w)
     (fun _ _ _ _ h => Or.inl h)
 
 /-- **The extractor of `reply` is the identity**: along every transcript it returns the output
@@ -343,7 +360,7 @@ the relation that forgets the announced symbols, with the uniform sampler and er
 has no challenge and no check, and the extractor is the identity. -/
 theorem reply_rbrKnowledgeSoundness :
     (oracleVerifier (reply (B := B) C₀)).rbrKnowledgeSoundness rel
-      (fun _ _ out w => rel (out.1.1, out.2) w) (fun _ => 0) :=
+      (replyOutRel rel) (fun _ => 0) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨replyKnowledgeStateFunction C₀ rel,
       replyKnowledgeStateFunction_locallyBounded C₀ rel⟩

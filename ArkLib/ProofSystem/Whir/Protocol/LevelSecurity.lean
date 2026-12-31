@@ -75,12 +75,19 @@ def FoldingRound.foldTo {c : ℕ} (R : FoldingRound F ι c) (z : F) (j : ℕ)
     (hist : List (R.PreChal × R.Chal)) {n : ℕ} (col : Fin (2 ^ n) → F) : Fin (2 ^ j) → F :=
   R.foldToRev z j hist.reverse col
 
-/-- **The candidate relation of a committed word.** The message is a candidate with threshold `A`
+/-- The set of pairs where the message is a candidate with threshold `A`
 for the word of the oracle under the code `C` with `k` row bits, and the claim of the statement
 holds on it. -/
 def wordRel {n : ℕ} (C : EvaluableCode F n ι) (k A : ℕ) :
-    LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data → (Fin (2 ^ (k + n)) → F) → Prop :=
+    Set ((LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data) × (Fin (2 ^ (k + n)) → F)) :=
   CandidateRel C k A (B := (wordSlot F ι k).bundle) (fun x => x.2) (fun x => [x.1])
+
+omit [DecidableEq ι] in
+@[simp]
+theorem mem_wordRel_iff {n : ℕ} (C : EvaluableCode F n ι) (k A : ℕ)
+    (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data) (m : Fin (2 ^ (k + n)) → F) :
+    (x, m) ∈ wordRel C k A ↔ m ∈ candidates C k A x.2 ∧ AllHold [x.1] m :=
+  Iff.rfl
 
 /-- Numerical estimates used only in the level security argument. -/
 structure LevelEstimates where
@@ -550,10 +557,11 @@ private theorem levelCompat {e : StageErrors} (h : LevelSecurity L P e) (i : Fin
 private theorem levelOutput {e : StageErrors} (h : LevelSecurity L P e)
     (fs : FoldStmt L.R (k' + c')) (o : (wordSlot F ι k).bundle.Data)
     (w : Fin (2 ^ (k' + c')) → F) (len : fs.history.length = k)
-    (hout : sampleInput L.R C₀ (P.thr 0) (foldedColumn L) (fs, o) w) :
-    foldLoopOutRel L.R P.E (P.thr 0) (levelWord L 0) (fs, o) w := by
+    (hout : ((fs, o), w) ∈ sampleInput L.R C₀ (P.thr 0) (foldedColumn L)) :
+    ((fs, o), w) ∈ foldLoopOutRel L.R P.E (P.thr 0) (levelWord L 0) := by
   refine ⟨?_, ?_⟩
-  · change castMsg _ w ∈ candidates _ _ _ (fun y => L.R.foldTo (L.dom y) 0 fs.history (o y))
+  · change castMsg (Nat.zero_add (k' + c')).symm w ∈
+      candidates P.E.toEvaluableCode 0 (P.thr 0) (fun y => L.R.foldTo (L.dom y) 0 fs.history (o y))
     simp_rw [show ∀ y, L.R.foldTo (L.dom y) 0 fs.history (o y) =
         fun _ => L.R.foldList (L.dom y) fs.history (o y) from
       fun y => funext (foldTo_zero L.R _ _ _ len)]
@@ -578,8 +586,8 @@ private def ordinaryLoop :=
 which identifies the last partial fold with the column used by the read stage. -/
 @[no_expose] def levelFoldKnowledgeStateFunction :
     (oracleVerifier fun cl => foldLoop (B := (wordSlot F ι k).bundle) L.R k ⟨cl, []⟩
-      ).KnowledgeStateFunction (W := fun _ _ => Fin (2 ^ (k' + c')) → F) (wordRel C₀ k Ain)
-        (fun _ _ => sampleInput L.R C₀ (P.thr 0) (foldedColumn L)) := by
+      ).KnowledgeStateFunction (wordRel C₀ k Ain)
+      (sampleInput L.R C₀ (P.thr 0) (foldedColumn L)) := by
   refine ((KnowledgeStateFunction.comapFamily (fun _ : Unit => ordinaryLoop L P mark hs)
     (fun _ : LinearClaim F (k + (k' + c')) × (wordSlot F ι k).bundle.Data => ())
     (fun x => (⟨x.1, []⟩, x.2))).weakenInput ?_).restrictOutput ?_
@@ -588,10 +596,10 @@ which identifies the last partial fold with the column used by the read stage. -
     have heq : levelWord L k (⟨x.1, []⟩, x.2) = x.2 := by
       funext y i
       simp [levelWord, foldWord, FoldingRound.foldTo, FoldingRound.foldToRev]
-    change foldRel L.R P.E k (P.thr k) (levelWord L k) (⟨x.1, []⟩, x.2) w at hw
-    unfold foldRel CandidateRel at hw
-    rw [heq, show P.thr k = Ain by simp [LevelBounds.thr, foldThr], h.encoding] at hw
-    exact hw
+    have hm := (mem_foldRel_iff (B := (wordSlot F ι k).bundle) L.R P.E k (P.thr k)
+      (levelWord L k) (⟨x.1, []⟩, x.2) w).mp hw
+    rw [heq, show P.thr k = Ain by simp [LevelBounds.thr, foldThr], h.encoding] at hm
+    exact hm
   · intro x tr w hout
     obtain ⟨_, h⟩ := hs
     rw [oracleVerifier_validAcceptance_iff, eval_foldLoop] at hout ⊢
@@ -642,8 +650,8 @@ to the new one. The commitment retains the folded claim and the old oracle. -/
     (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Aout)
     (mark : ℕ → ℝ≥0∞ → Prop) (hsec : ∃ e, LevelSecurity L P e) :
     (oracleVerifier (levelStep L)).KnowledgeStateFunction
-      (W := fun _ _ => Fin (2 ^ (k' + c')) → F) (wordRel C₀ k Ain)
-      (fun _ _ => wordRel C' k' Aout) :=
+      (wordRel C₀ k Ain)
+      (wordRel C' k' Aout) :=
   bindKnowledgeStateFunction (fun cl => foldLoop L.R k ⟨cl, []⟩) _
     (levelFoldKnowledgeStateFunction L P mark hsec) <|
   bindKnowledgeStateFunction (commit C' k') _
@@ -738,7 +746,7 @@ theorem levelStep_rbrKnowledgeSoundness [LinearOrder ι] (L : LevelSpec F k k' C
     [HasUniformChallenges (levelSpec L)] (P : LevelBounds L Ain Aout)
     (e : StageErrors) (hsec : LevelSecurity L P e) :
     (oracleVerifier (levelStep L)).rbrKnowledgeSoundness (wordRel C₀ k Ain)
-      (fun _ _ => wordRel C' k' Aout) (levelRbrError L P e) := by
+      (wordRel C' k' Aout) (levelRbrError L P e) := by
   exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨levelStepKnowledgeStateFunction L P e.mark ⟨e, hsec⟩,
       levelStepKnowledgeStateFunction_locallyBounded L P e hsec⟩

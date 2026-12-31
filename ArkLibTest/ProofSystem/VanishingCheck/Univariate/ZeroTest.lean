@@ -194,7 +194,7 @@ theorem error_eq : ((4 : ℕ) : ℝ≥0∞) / Fintype.card F = 4 / 13 := by
   rw [ZMod.card]
   norm_num
 
-example : Choreo.PerfectlyComplete (zeroTest P D₁) {x | x.1 ∈ P.language D₁.points} Set.univ :=
+example : Choreo.PerfectlyComplete (zeroTest P D₁) (P.language D₁.points).unitRelation Set.univ :=
   zeroTest_perfectlyComplete P D₁
 
 example : (Choreo.oracleVerifier (zeroTest P D₂)).rbrSoundness (P.language D₂.points) Set.univ
@@ -203,8 +203,7 @@ example : (Choreo.oracleVerifier (zeroTest P D₂)).rbrSoundness (P.language D�
   exact zeroTest_rbrSoundness P D₂ card₂
 
 example : (Choreo.oracleVerifier (zeroTest P D₁)).nonAdaptiveKnowledgeSoundness
-    (.ofStateless ⟨Choreo.uniformDraw _⟩)
-    {q : (Unit × CPolynomial.DegreeLT F 5) × Unit | q.1 ∈ P.language D₁.points} Set.univ
+    (P.language D₁.points).unitRelation Set.univ
     (Extractor.OutputDecoder.unit (ProverOut := fun _ => Unit)) (4 / 13) := by
   rw [← error_eq]
   exact zeroTest_nonAdaptiveKnowledgeSoundness P D₁ card₁

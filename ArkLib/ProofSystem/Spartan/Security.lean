@@ -18,9 +18,10 @@ for R1CS, and that it is sound and knowledge sound with error
 theorems of the stages with `Choreo.PerfectlyComplete.bind`, `Choreo.rbrSoundnessUsing_bind` and
 `Choreo.attachWitness_bind_extractAlong`. No proof unfolds the whole script.
 
-The input relation `Spartan.r1csRelation` holds at `((x, M), w)` when the witness `w` satisfies
-the R1CS instance with public input `x` and the matrices that the tables `M` present. The proof
-splits Spartan after step 1, in which the prover sends its witness as an oracle:
+`FirstSumcheck.lean` defines both the input relation `Spartan.r1csRelation` and the language
+`Spartan.r1csLanguage` after step 1. The proof splits Spartan at this step, where the prover
+sends the witness `w` as an oracle. The claim `(x, (M, w))` belongs to the language exactly
+when `((x, M), w)` belongs to the input relation.
 
 * Step 1 is knowledge sound with error `0` (`Choreo.attachWitness_rbrKnowledgeSoundnessUsing`). Its
   extractor reads the witness from the oracle message.
@@ -38,13 +39,12 @@ message (`Spartan.spartan_extractAlong`).
 Along every path the errors sum to `(4 ℓ_m + 2 ℓ_n + 1) / |R|`, the bound of `Spartan.totalError`
 (`Spartan.error_ledger`). Soundness follows by
 `Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le`. Knowledge soundness follows by
-`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing`, with the
+`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness_le`, with the
 straight-line extractor `Spartan.spartanStraightLineExtractor`, which returns
 `Spartan.spartanExtract`.
 
 ## Main definitions
 
-* `Spartan.r1csRelation`: the input relation of Spartan.
 * `Spartan.spartanAfterWitnessError`, `Spartan.spartanError`: the round-by-round errors of the
   part after step 1 and of the whole protocol.
 * `Spartan.spartanStraightLineExtractor`: the straight-line extractor, which draws no coins and
@@ -52,6 +52,8 @@ straight-line extractor `Spartan.spartanStraightLineExtractor`, which returns
 
 ## Main statements
 
+* `Spartan.r1csRelation_encodeMatrices`: for the tables of given matrices, the input relation
+  agrees with the R1CS relation for those matrices.
 * `Spartan.spartan_perfectlyComplete`: perfect completeness from `r1csRelation`.
 * `Spartan.spartanAfterWitness_rbrSoundness`: round-by-round soundness of steps 2 to 7, from
   `r1csLanguage`.
@@ -63,6 +65,8 @@ straight-line extractor `Spartan.spartanStraightLineExtractor`, which returns
   `r1csRelation`, as a corollary.
 * `Spartan.sum_spartanError_le`: the errors along a path sum to `(4 ℓ_m + 2 ℓ_n + 1) / |R|`.
 * `Spartan.spartan_nonAdaptiveSoundness`: soundness with that error.
+* `Spartan.spartan_nonAdaptiveKnowledgeSoundness`: knowledge soundness with the unit decoder
+  and the same error.
 * `Spartan.spartan_nonAdaptiveKnowledgeSoundnessWithExtractor`: non-adaptive knowledge soundness
   with that error and the extractor `Spartan.spartanStraightLineExtractor`.
 
@@ -86,28 +90,18 @@ open scoped ENNReal NNReal
 open CPoly Interactive Interaction OracleComp PFunctor FreeM Sumcheck
   Sumcheck.Summand
 
-/-! ### The input relation -/
+/-! ### The input relation on encoded matrices -/
 
 section Relation
 
-variable (R : Type) [CommRing R] [DecidableEq R] (pp : PublicParams)
-
-/-- **The input relation of Spartan.** The relation holds at `((x, M), w)` when the witness `w`
-satisfies the R1CS instance with public input `x` and the matrices that the tables `M` present
-(`decodeMatrices`). -/
-def r1csRelation (input : R1CS.Statement R pp.toSizeR1CS × (matrixOracle R pp pp.ℓ_m).Data)
-    (w : R1CS.Witness R pp.toSizeR1CS) : Prop :=
-  R1CS.relation R pp.toSizeR1CS input.1 (decodeMatrices input.2) w
-
-variable {R pp}
+variable {R : Type} [CommRing R] [DecidableEq R] {pp : PublicParams}
 
 /-- **The relation on encoded matrices.** For the tables `encodeMatrices M` of given matrices `M`,
-`r1csRelation` is the R1CS relation of `M`. -/
+the input relation `r1csRelation` from `FirstSumcheck.lean` is the R1CS relation of `M`. -/
 theorem r1csRelation_encodeMatrices (x : R1CS.Statement R pp.toSizeR1CS)
     (M : ∀ i, R1CS.OracleStatement R pp.toSizeR1CS i) (w : R1CS.Witness R pp.toSizeR1CS) :
-    r1csRelation R pp (x, encodeMatrices M) w ↔ R1CS.relation R pp.toSizeR1CS x M w := by
-  unfold r1csRelation
-  rw [decodeMatrices_encodeMatrices]
+    ((x, encodeMatrices M), w) ∈ r1csRelation R pp ↔ R1CS.relation R pp.toSizeR1CS x M w := by
+  rw [mem_r1csRelation_iff, decodeMatrices_encodeMatrices]
 
 end Relation
 
@@ -216,7 +210,7 @@ composes the completeness of the zero-check round, the first Sum-check, `rowValu
 the checked second Sum-check, all with the invariant `⊤`. -/
 theorem spartanAfterWitness_perfectlyComplete :
     Choreo.PerfectlyComplete (spartanAfterWitness R pp)
-      {q | q.1 ∈ (residualSummand R pp).zeroCheckLanguage pp.ℓ_m} Set.univ := by
+      ((residualSummand R pp).zeroCheckLanguage pp.ℓ_m).unitRelation Set.univ := by
   have h₁ := (residualSummand R pp).drawEqPoint_perfectlyComplete pp.ℓ_m
     (W := Unit) ⊤
   rw [zeroCheckRelation_top] at h₁
@@ -240,9 +234,10 @@ theorem spartanAfterWitness_perfectlyComplete :
 `r1csRelation` to `r1csLanguage` (`mem_zeroCheckLanguage_residualSummand_iff`), and the later
 steps by `spartanAfterWitness_perfectlyComplete`. -/
 theorem spartan_perfectlyComplete :
-    Choreo.PerfectlyComplete (spartan R pp) {q | r1csRelation R pp q.1 q.2} Set.univ := by
+    Choreo.PerfectlyComplete (spartan R pp) (r1csRelation R pp) Set.univ := by
   rw [spartan_eq_bind]
   exact (Choreo.attachWitness_perfectlyComplete
+    (rel := fun stmt w => (stmt, w) ∈ r1csRelation R pp)
     (L := (residualSummand R pp).zeroCheckLanguage pp.ℓ_m)
     fun x d w h => (mem_zeroCheckLanguage_residualSummand_iff R pp x d w).mpr h).bind
     (spartanAfterWitness_perfectlyComplete R pp)
@@ -318,7 +313,7 @@ is in `r1csLanguage`. -/
 private theorem r1csRelation_of_mem (x : R1CS.Statement R pp.toSizeR1CS)
     (d : (matrixOracle R pp pp.ℓ_m).Data) (w : R1CS.Witness R pp.toSizeR1CS)
     (h : (x, (d, w)) ∈ (residualSummand R pp).zeroCheckLanguage pp.ℓ_m) :
-    r1csRelation R pp (x, d) w :=
+    ((x, d), w) ∈ r1csRelation R pp :=
   (mem_zeroCheckLanguage_residualSummand_iff R pp x d w).mp h
 
 /-- **Round-by-round soundness of Spartan**, with the error `spartanError`, when `R` is a finite
@@ -327,15 +322,17 @@ R1CS, the verifier accepts only after a bad challenge. Step 1 is sound with erro
 (`Choreo.attachWitness_rbrSoundnessUsing`), and the later steps by
 `spartanAfterWitness_rbrSoundness`. -/
 theorem spartan_rbrSoundness :
-    (Choreo.oracleVerifier (spartan R pp)).rbrSoundness {q | ∃ w, r1csRelation R pp q w} Set.univ
+    (Choreo.oracleVerifier (spartan R pp)).rbrSoundness (r1csRelation R pp).language Set.univ
       (spartanError R pp) := by
   have h₂ := spartanAfterWitness_rbrSoundness R pp
   rw [← zeroCheckLanguage_residualSummand] at h₂
   have h := Choreo.rbrSoundnessUsing_bind (Choreo.attachWitness (witnessInterface R pp))
     (spartanAfterWitness R pp)
-    (Choreo.attachWitness_rbrSoundnessUsing (fun x d w h => ⟨w, r1csRelation_of_mem R pp x d w h⟩)
+    (Choreo.attachWitness_rbrSoundnessUsing (rel := fun stmt w => (stmt, w) ∈ r1csRelation R pp)
+      (fun x d w h => ⟨w, r1csRelation_of_mem R pp x d w h⟩)
       ⟨Choreo.uniformDraw _⟩) h₂
   rw [spartan_eq_bind, Choreo.rbrSoundness_iff_uniformDraw, Choreo.uniformDraw_append]
+  simp only [← Set.mem_language_iff] at h
   exact h
 
 /-- **Soundness of Spartan**, with error `(4 ℓ_m + 2 ℓ_n + 1) / |R|`, when `R` is a finite field
@@ -344,8 +341,7 @@ every prover makes the verifier accept with at most this probability. The errors
 `spartan_rbrSoundness` sum to this bound along every path (`sum_spartanError_le`). -/
 theorem spartan_nonAdaptiveSoundness :
     (Choreo.oracleVerifier (spartan R pp)).nonAdaptiveSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩)
-      {q | ∃ w, r1csRelation R pp q w} Set.univ
+      (r1csRelation R pp).language Set.univ
       (((4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
   Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le (spartan_rbrSoundness R pp)
     (sum_spartanError_le R pp)
@@ -360,18 +356,15 @@ The state function is that of `Choreo.attachWitness_bind_extractAlong`: the cert
 (`Choreo.attachWitnessCert`) followed by the knowledge state function of the round-by-round
 soundness of the later steps (`spartanAfterWitness_rbrSoundness`). -/
 theorem spartan_extractAlong :
-    ∃ F : KnowledgeStateFunction oracleRoles (spartanProtocolSpec R pp)
-        (R1CS.Statement R pp.toSizeR1CS × (matrixOracle R pp pp.ℓ_m).Data) (fun _ _ => Unit)
-        (fun _ => R1CS.Witness R pp.toSizeR1CS) (r1csRelation R pp)
-        (fun stmt tr _ => (Choreo.oracleVerifier (spartan R pp)).validAcceptance stmt tr
-          {out | out ∈ Set.univ}),
+    ∃ F : (Choreo.oracleVerifier (spartan R pp)).KnowledgeStateFunction
+        (WitOut := Unit) (r1csRelation R pp) Set.univ,
       F.LocallyBounded ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩ (spartanError R pp) ∧
       ∀ stmt tr, F.extractAlong stmt tr () = some (spartanExtract tr) := by
   have h₂ := spartanAfterWitness_rbrSoundness R pp
   rw [← zeroCheckLanguage_residualSummand] at h₂
   rw [spartan_eq_bind, Choreo.uniformDraw_append]
   exact Choreo.attachWitness_bind_extractAlong (spartanAfterWitness R pp)
-    (r1csRelation_of_mem R pp) _ h₂
+    (rel := fun stmt w => (stmt, w) ∈ r1csRelation R pp) (r1csRelation_of_mem R pp) _ h₂
 
 /-- **Round-by-round knowledge soundness of Spartan**, from `r1csRelation`, with the error
 `spartanError`, when `R` is a finite field and the challenges are uniform. Step 1 is knowledge
@@ -380,11 +373,24 @@ sound with error `0`, with the extractor that reads the witness from the oracle 
 (`spartanAfterWitness_rbrSoundness`), which gives knowledge soundness with witness `Unit`. The
 theorem forgets the extractor of `spartan_extractAlong`. -/
 theorem spartan_rbrKnowledgeSoundness :
-    (Choreo.oracleVerifier (spartan R pp)).rbrKnowledgeSoundness (r1csRelation R pp)
-      (fun _ _ out (_ : Unit) => out ∈ Set.univ)
-      (spartanError R pp) := by
+    (Choreo.oracleVerifier (spartan R pp)).rbrKnowledgeSoundness (r1csRelation R pp) Set.univ
+      (WitOut := Unit) (spartanError R pp) := by
   obtain ⟨F, hF, -⟩ := spartan_extractAlong R pp
   exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff _ _ _ _ _).mpr ⟨F, hF⟩
+
+/-- **Knowledge soundness of Spartan.** Over a finite field with fresh uniform challenges,
+there is a straight-line extractor such that for every prover and every instance `(x, M)`, the
+probability that the verifier accepts but the extractor fails to return a satisfying R1CS
+witness is at most `(4 ℓ_m + 2 ℓ_n + 1) / |R|`. The unit decoder calls for extraction on every
+accepting run, regardless of the prover's output. -/
+theorem spartan_nonAdaptiveKnowledgeSoundness
+    {ProverOut : OracleTranscript (spartanProtocolSpec R pp) → Type} :
+    (Choreo.oracleVerifier (spartan R pp)).nonAdaptiveKnowledgeSoundness
+      (r1csRelation R pp) Set.univ (Extractor.OutputDecoder.unit (ProverOut := ProverOut))
+      (((4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
+  OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness_le
+    (spartan_rbrKnowledgeSoundness R pp) (Extractor.OutputDecoder.unit (ProverOut := ProverOut))
+    (sum_spartanError_le R pp)
 
 /-- **Knowledge soundness of Spartan**, with the straight-line extractor
 `spartanStraightLineExtractor` and error `(4 ℓ_m + 2 ℓ_n + 1) / |R|`, when `R` is a finite field
@@ -396,31 +402,34 @@ error. With a decoder that returns an output witness on every accepted run, the 
 accepting run whose first-message table fails `r1csRelation`.
 
 The proof applies
-`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing` to the
-knowledge state function of `spartan_extractAlong`, with the output-witness decoder that returns
-`()`. That state function returns `spartanExtract tr` along every transcript `tr`. The extractor of
-the implication is therefore `spartanStraightLineExtractor`. The path sums of `spartanError` are at
-most the error by `sum_spartanError_le`. -/
+`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness_le` to the
+knowledge state function of `spartan_extractAlong` at the output witness type of `D`. The state
+function ignores that witness and returns `spartanExtract tr` along every transcript.
+The implication therefore gives `spartanStraightLineExtractor`. The lemma `sum_spartanError_le`
+bounds the sum of `spartanError` along each path. -/
 theorem spartan_nonAdaptiveKnowledgeSoundnessWithExtractor
     {ProverOut : OracleTranscript (spartanProtocolSpec R pp) → Type} {DecodedWit : Type}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (OracleVerifier.Output Unit OracleBundle.empty) DecodedWit) :
     (Choreo.oracleVerifier (spartan R pp)).nonAdaptiveKnowledgeSoundnessWithExtractor
-      (.ofStateless ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩)
-      {q | r1csRelation R pp q.1 q.2} Set.univ D (spartanStraightLineExtractor R pp)
+      (r1csRelation R pp) Set.univ D (spartanStraightLineExtractor R pp)
       (((4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
   obtain ⟨F, hF, hext⟩ := spartan_extractAlong R pp
-  have h := OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing
-    (V := Choreo.oracleVerifier (spartan R pp)) (inputRelation := {q | r1csRelation R pp q.1 q.2})
-    (outputRelation := Set.univ) (relOut := fun _ _ out (_ : Unit) => out ∈ Set.univ) F hF D
-    (fun _ _ _ => some ()) fun _ _ _ _ _ _ _ _ => ⟨(), rfl, trivial⟩
-  have hE : F.oracleStraightLineExtractor (fun _ _ _ => some ()) =
+  let K : (Choreo.oracleVerifier (spartan R pp)).KnowledgeStateFunction
+      (WitOut := DecodedWit) (r1csRelation R pp) Set.univ :=
+    (F.comap (W' := fun _ _ => DecodedWit) (WitIn' := fun _ => R1CS.Witness R pp.toSizeR1CS)
+      (validOutput' := fun stmt tr _ => (Choreo.oracleVerifier (spartan R pp)).validAcceptance
+        stmt tr Set.univ) id (fun _ w => w) (fun _ _ _ => ()) (fun _ _ _ h => h)).weakenInput
+      fun _ _ ⟨_, hv, rfl⟩ => hv
+  have hE : K.oracleStraightLineExtractor =
       spartanStraightLineExtractor R pp (DecodedWit := DecodedWit) := by
     funext stmt tr out
-    simp [KnowledgeStateFunction.oracleStraightLineExtractor, spartanStraightLineExtractor, hext]
-  rw [hE, OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff] at h
-  rw [OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff]
-  exact AdversaryModel.knowledgeSoundnessWithExtractor_mono h (iSup_le (sum_spartanError_le R pp))
+    unfold K KnowledgeStateFunction.oracleStraightLineExtractor spartanStraightLineExtractor
+    erw [KnowledgeStateFunction.extractAlong_weakenInput, KnowledgeStateFunction.extractAlong_comap,
+      hext, Option.map_some]
+  rw [← hE]
+  exact OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness_le
+    K hF D (sum_spartanError_le R pp)
 
 end Soundness
 

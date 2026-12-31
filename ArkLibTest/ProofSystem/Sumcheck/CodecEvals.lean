@@ -305,8 +305,8 @@ theorem nodeWeight_boolean_zero : (Rule.grid D).nodeWeight nodes01 0 = 1 := by
 example (n : ℕ)
     (oracle : StatefulOracle unifSpec
       (challengeSpec oracleRoles ((Codec.evals nodes0Infty).sumcheckProtocolSpec n))) :
-    (Choreo.oracleReduction (S.sumcheckWith D (Codec.evals nodes0Infty) n)).completeness oracle
-      (S.relation D (W := Unit) ⊤ n) (S.relation D ⊤ 0) 0 :=
+    (Choreo.oracleReduction (S.sumcheckWith D (Codec.evals nodes0Infty) n)).completenessWithOracle
+      oracle (S.relation D (W := Unit) ⊤ n) (S.relation D ⊤ 0) 0 :=
   S.sumcheckWith_evals_completeness D injective_nodes0Infty n ⊤ IsFixInvariant.top oracle
 
 /-- **Completeness of the loop with `evalsOmit` at `(0, 1)` omitting the value at `0`**: the
@@ -314,8 +314,8 @@ Boolean rule's weight on that value is `1`. -/
 example (n : ℕ)
     (oracle : StatefulOracle unifSpec
       (challengeSpec oracleRoles ((Codec.evalsOmit nodes01 0).sumcheckProtocolSpec n))) :
-    (Choreo.oracleReduction (S.sumcheckWith D (Codec.evalsOmit nodes01 0) n)).completeness oracle
-      (S.relation D (W := Unit) ⊤ n) (S.relation D ⊤ 0) 0 :=
+    (Choreo.oracleReduction (S.sumcheckWith D (Codec.evalsOmit nodes01 0) n)).completenessWithOracle
+      oracle (S.relation D (W := Unit) ⊤ n) (S.relation D ⊤ 0) 0 :=
   S.sumcheckWith_evalsOmit_completeness D injective_nodes01 (by rw [nodeWeight_boolean_zero]; simp)
     n ⊤ IsFixInvariant.top oracle
 

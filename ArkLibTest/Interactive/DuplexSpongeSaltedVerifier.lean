@@ -121,9 +121,9 @@ of the oracle verifier passes to the plain verifier (`toPlain_rbrKnowledgeSoundn
 gives round-by-round soundness. -/
 private theorem plain_rbrSoundness (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1}))
     [Nonempty world.State] :
-    plainVerifier.rbrSoundness world.impl (Sc.language ![0, 1] 2) (Sc.language ![0, 1] 0)
+    plainVerifier.rbrSoundness world (Sc.language ![0, 1] 2) (Sc.language ![0, 1] 0)
       (fun c => sumcheckRbrError (ZMod 17) 1 2 c.erase) := by
-  have hk := toPlain_rbrKnowledgeSoundness (W := fun _ _ => Unit)
+  have hk := toPlain_rbrKnowledgeSoundness
       (oracleVerifier (Sc.sumcheck ![0, 1] 2)) world
       (Sc.sumcheck_rbrKnowledgeSoundness ![0, 1] 2)
   exact rbrSoundnessUsing_of_rbrKnowledgeSoundnessUsing_unit hk

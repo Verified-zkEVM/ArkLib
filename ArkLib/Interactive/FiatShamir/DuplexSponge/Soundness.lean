@@ -214,7 +214,7 @@ theorem Verifier.duplexSpongeFiatShamir_soundness_of_rbrSoundness
     (ambientCounts : ι → Prop) [DecidablePred ambientCounts]
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut) (Q : ℕ)
     {ε : ChallengeNode plainRoles schedule.toProtocol → ℝ≥0∞}
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage ε) :
+    (h : V.rbrSoundness world inputLanguage outputLanguage ε) :
     (Verifier.duplexSpongeFiatShamir V (StaticCodec.toCodec schedule sc) δ).soundness
       (idealWorldWith (StmtIn := StmtIn) (U := U) world).toStatefulOracle
       (publicQueryCountsWith (ι := ι) (StmtIn := StmtIn) (U := U) ambientCounts)
@@ -242,7 +242,7 @@ theorem Verifier.duplexSpongeFiatShamir_soundness_of_rbrSoundness_uniform
     (ambientCounts : ι → Prop) [DecidablePred ambientCounts]
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut) (Q k : ℕ) (e : ℝ≥0∞)
     {ε : ChallengeNode plainRoles schedule.toProtocol → ℝ≥0∞}
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage ε) (hε : ∀ c, ε c ≤ e)
+    (h : V.rbrSoundness world inputLanguage outputLanguage ε) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles schedule.toProtocol path).card ≤ k) :
     (Verifier.duplexSpongeFiatShamir V (StaticCodec.toCodec schedule sc) δ).soundness
       (idealWorldWith (StmtIn := StmtIn) (U := U) world).toStatefulOracle

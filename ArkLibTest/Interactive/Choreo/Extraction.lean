@@ -20,14 +20,12 @@ straight-line extractor of that function on concrete outcomes.
    message. The extracted witness is a square root of the claim exactly when the output claim is
    in `committedLang`.
 3. Non-adaptive knowledge soundness of the first step with this extractor and error `0`
-   (`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing`).
-4. Measured extraction for the first step. Stage programs over the instruction kinds `Instr`
-   count one `read` at the step, and a decoder program counts one `decode`. When decoding
-   succeeds, `straightLineProgram` returns the sent message and charges both kinds within its
-   budget. When a charged decoder finds no witness, it returns `none`, charges the decoding and
-   runs no stage program. The measured Choreo theorem
+   (`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness_le`).
+4. Measured extraction for the first step. The program charges one `read` for the message.
+   Separate runtime checks compose that program with a charged decoder and verify that a
+   failed decoding skips extraction. The measured Choreo theorem
    (`Choreo.nonAdaptiveKnowledgeSoundnessWithResources_of_locallyBounded`) gives knowledge
-   soundness with error `0`, the program that the extractor runs, and that budget.
+   soundness with error `0` and bounds the cost of the extractor.
 5. Non-adaptive knowledge soundness of the toy protocol from its round-by-round statement, for the
    oracle verifier (`Choreo.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness`) and for the
    plain verifier (`Verifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform`).
@@ -78,12 +76,11 @@ abbrev unitDecoder : Extractor.OutputDecoder (roles := oracleRoles)
     (OracleVerifier.Output F (Committed F)) Unit :=
   Extractor.OutputDecoder.unit
 
-/-- The straight-line extractor of `commitKnowledge`, which decodes every output witness to
-`()`. -/
+/-- The straight-line extractor of `commitKnowledge` uses the unit witness. -/
 abbrev commitExtractor :
     Extractor.OracleStraightLine (commitProtocolSpec F) (F × OracleBundle.empty.Data) F
       Unit :=
-  (commitKnowledge (F := F)).oracleStraightLineExtractor fun _ _ _ => some ()
+  (commitKnowledge (F := F)).oracleStraightLineExtractor
 
 /-- The transcript in which the prover sends `w`. -/
 def sent (w : F) : OracleTranscript (commitProtocolSpec F) := ⟨w, ⟨⟩⟩
@@ -104,7 +101,7 @@ def runOutcome (x w : F) : Outcome oracleRoles (commitProtocolSpec F) (fun _ => 
 -- On the claim `9` the prover sends `3`. Extraction returns `3`, a square root of `9`.
 /-- info: some 3 -/
 #guard_msgs in
-#eval (commitKnowledge (F := ZMod 17)).extractOutcome unitDecoder (fun _ _ _ => some ()) (9, ())
+#eval (commitKnowledge (F := ZMod 17)).extractOutcome unitDecoder (9, ())
   (runOutcome 9 3)
 
 -- On the claim `9` the prover sends `5`. Extraction returns `5`, which is not a square root of
@@ -112,13 +109,13 @@ def runOutcome (x w : F) : Outcome oracleRoles (commitProtocolSpec F) (fun _ => 
 -- does not satisfy the output relation.
 /-- info: some 5 -/
 #guard_msgs in
-#eval (commitKnowledge (F := ZMod 17)).extractOutcome unitDecoder (fun _ _ _ => some ()) (9, ())
+#eval (commitKnowledge (F := ZMod 17)).extractOutcome unitDecoder (9, ())
   (runOutcome 9 5)
 
 -- A rejected outcome gives no witness.
 /-- info: none -/
 #guard_msgs in
-#eval (commitKnowledge (F := ZMod 17)).extractOutcome unitDecoder (fun _ _ _ => some ()) (9, ())
+#eval (commitKnowledge (F := ZMod 17)).extractOutcome unitDecoder (9, ())
   ⟨sent 3, (), none⟩
 
 /-- The extractor draws no coins: on the transcript where the prover sends `w`, it returns `w`. -/
@@ -128,7 +125,7 @@ example (x w : F) : (commitExtractor (x, ()) (sent w) ()).run = pure (some w) :=
 /-- The extracted witness is a square root of the claim exactly when the output claim of the run
 is in `committedLang`. -/
 example (x w : F) :
-    (∀ wit ∈ (commitKnowledge (F := F)).extractOutcome unitDecoder (fun _ _ _ => some ()) (x, ())
+    (∀ wit ∈ (commitKnowledge (F := F)).extractOutcome unitDecoder (x, ())
       (runOutcome x w), squareRel (x, ()) wit) ↔ (x, ((), w)) ∈ committedLang := by
   change (∀ wit, some w = some wit → wit * wit = x) ↔ w * w = x
   exact ⟨fun h => h w rfl, fun h _ hw => Option.some.inj hw ▸ h⟩
@@ -144,25 +141,18 @@ theorem commitStep_nonAdaptiveKnowledgeSoundnessWithExtractor
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (OracleVerifier.Output F (Committed F)) Unit) :
     (oracleVerifier (commitStep (F := F))).nonAdaptiveKnowledgeSoundnessWithExtractor
-      (.ofStateless ⟨uniformDraw (commitProtocolSpec F)⟩) {z | squareRel z.1 z.2}
-      {z | z.1 ∈ committedLang} D commitExtractor 0 := by
-  have h := OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing
+      {z | squareRel z.1 z.2}
+      committedLang.unitRelation D commitExtractor 0 :=
+  OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness_le
     (V := oracleVerifier (commitStep (F := F))) (inputRelation := {z | squareRel z.1 z.2})
-    (outputRelation := {z | z.1 ∈ committedLang})
-    (relOut := fun _ _ out _ => out ∈ committedLang) commitKnowledge commitKnowledge_bounded D
-    (fun _ _ _ => some ()) fun _ _ _ _ _ _ _ hw => ⟨(), rfl, hw⟩
-  rw [OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff] at h ⊢
-  exact AdversaryModel.knowledgeSoundnessWithExtractor_mono h
-    (iSup_le fun _ => (Finset.sum_eq_zero fun _ _ => rfl).le)
+    (outputRelation := committedLang.unitRelation) commitKnowledge commitKnowledge_bounded D
+    fun _ => (Finset.sum_eq_zero fun _ _ => rfl).le
 
 /-! ### 4. Measured extraction for the first step
 
-The extractor of the first step counts two kinds of instruction: reading the message at the step,
-and decoding the output witness. Named programs for the stage maps and the decoder make the
-extractor `commitExtractor` the run of a measured program, and the measured Choreo theorem bounds
-its cost. The runtime tests call `straightLineProgram` itself and check which programs run: a
-program that charged nothing, or that ran the stage programs after decoding failed, would fail
-them. -/
+The extractor reads the message at the step. The measured Choreo theorem bounds its cost.
+The runtime tests also compose the extractor with an independent decoder program. Successful
+decoding runs the stage programs, while failed decoding skips them. -/
 
 /-- The instructions that the measured extractor of the first step counts. -/
 inductive Instr
@@ -225,15 +215,13 @@ def commitDecodeProgram (_ : F × OracleBundle.empty.Data)
 abbrev commitProgram :
     Extractor.StraightLineProgram oracleRoles (commitProtocolSpec F) (F × OracleBundle.empty.Data) F
       Unit (Instr → ℕ) :=
-  fun stmt tr => ((commitMeasured (F := F)).straightLineProgram commitDecodeProgram stmt tr).program
+  fun stmt tr => ((commitMeasured (F := F)).straightLineProgram stmt tr).program
 
-/-- The budget of the measured Choreo theorem for the first step: the decoding budget, plus the
-leaf bound `0`, one `read` per move, and the root bound `0`. -/
-def commitBudget (stmt : F × OracleBundle.empty.Data)
+/-- The extractor charges one `read` per move. -/
+def commitBudget (_ : F × OracleBundle.empty.Data)
     (tr : OracleTranscript (commitProtocolSpec F)) :
     Instr → ℕ :=
-  (commitDecodeProgram stmt tr).budget +
-    (0 + (completeSpine oracleRoles tr).length • Pi.single .read 1 + 0)
+  0 + (completeSpine oracleRoles tr).length • Pi.single .read 1 + 0
 
 /-- The charge of the execution path that the answers of a measured program pick on an input. -/
 def runCost {A B : Type} (M : PFunctor.FreeM.MeasuredProgram A B (Instr → ℕ)) (a : A) :
@@ -247,31 +235,31 @@ def failingDecodeProgram (_ : F × OracleBundle.empty.Data)
     PFunctor.FreeM.BudgetedProgram (fun _ : Unit => (none : Option Unit)) (Instr → ℕ) :=
   instruction .decode _
 
-/-- The program of `commitMeasured` with the failing decoder `failingDecodeProgram`. -/
-abbrev failingProgram :
-    Extractor.StraightLineProgram oracleRoles (commitProtocolSpec F) (F × OracleBundle.empty.Data) F
-      Unit (Instr → ℕ) :=
-  fun stmt tr =>
-    ((commitMeasured (F := F)).straightLineProgram failingDecodeProgram stmt tr).program
+/-- The composed program runs extraction only when the separate decoder succeeds. -/
+def withDecoder (stmt : F × OracleBundle.empty.Data) (tr : OracleTranscript (commitProtocolSpec F))
+    {f : Unit → Option Unit} (D : FreeM.BudgetedProgram f (Instr → ℕ)) :=
+  ((((commitMeasured (F := F)).straightLineProgram stmt tr).optionBind
+    fun _ => Nat.zero_le _).comp D).program
 
-/-- When decoding succeeds on the transcript where the prover sends `w`, `straightLineProgram`
-returns `w`, charges at least one `decode` and at least one `read` instruction, and fits
+/-- Successful decoding and extraction each charge one instruction. The extractor alone fits
 `commitBudget`. -/
 def decodeSucceeds [DecidableEq F] (stmt : F × OracleBundle.empty.Data) (w : F) : Bool :=
-  let cost := runCost (commitProgram stmt (sent w)) ()
-  decide ((commitProgram stmt (sent w)).run () = some w) && decide (0 < cost .decode) &&
-    decide (0 < cost .read) && decide (∀ k, cost k ≤ commitBudget stmt (sent w) k)
+  let tr := sent w
+  let program := withDecoder stmt tr (commitDecodeProgram stmt tr)
+  let cost := runCost program ()
+  let extraction := runCost (commitProgram stmt tr) ()
+  decide (program.run () = some w) && decide (cost .decode = 1) && decide (cost .read = 1) &&
+    decide (extraction .decode = 0) && decide (extraction .read = 1) &&
+    decide (∀ k, extraction k ≤ commitBudget stmt tr k)
 
-/-- When the decoder spends its instruction and returns `none`, `straightLineProgram` returns
-`none`, charges the same `decode` instructions as a successful decoder, and runs no stage
-program: it charges no `read` instruction. -/
+/-- A failed decoding costs one instruction and skips the read. -/
 def decodeFails (stmt : F × OracleBundle.empty.Data) (w : F) : Bool :=
-  let cost := runCost (failingProgram stmt (sent w)) ()
-  decide ((failingProgram stmt (sent w)).run () = none) &&
-    decide (cost .decode = (runCost (commitProgram stmt (sent w)) ()) .decode) &&
-    decide (cost .read = 0)
+  let tr := sent w
+  let program := withDecoder stmt tr (failingDecodeProgram stmt tr)
+  let cost := runCost program ()
+  decide (program.run () = none) && decide (cost .decode = 1) && decide (cost .read = 0)
 
--- The prover sends `3` on the claim `9` over `ZMod 17`. With the decoder of `commitKnowledge`,
+-- The prover sends `3` on the claim `9` over `ZMod 17`. With successful decoding,
 -- both the decoder and the stage program charge an instruction.
 /-- info: true -/
 #guard_msgs in
@@ -300,13 +288,12 @@ theorem commitStep_nonAdaptiveKnowledgeSoundnessWithResources
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (OracleVerifier.Output F (Committed F)) Unit) :
     (oracleVerifier (commitStep (F := F))).nonAdaptiveKnowledgeSoundnessWithResources
-      (.ofStateless ⟨uniformDraw (commitProtocolSpec F)⟩) {z | squareRel z.1 z.2}
-      {z | z.1 ∈ committedLang} D commitExtractor 0 commitProgram commitBudget := by
+      {z | squareRel z.1 z.2}
+      committedLang.unitRelation D commitExtractor 0 commitProgram commitBudget := by
   have h := nonAdaptiveKnowledgeSoundnessWithResources_of_locallyBounded (k := 0) (e := 0)
-    (inputRelation := {z | squareRel z.1 z.2}) (outputRelation := {z | z.1 ∈ committedLang})
-    (relOut := fun _ _ out _ => out ∈ committedLang) _ D commitMeasured commitKnowledge_bounded
-    commitStages_budgetAtMost (fun _ _ _ => some ()) commitDecodeProgram
-    (fun _ _ _ _ _ _ _ hw => ⟨(), rfl, hw⟩) (fun _ => le_rfl) fun ⟨b, path⟩ =>
+    (inputRelation := {z | squareRel z.1 z.2}) (outputRelation := committedLang.unitRelation)
+    _ D commitMeasured commitKnowledge_bounded
+    commitStages_budgetAtMost (fun _ => le_rfl) fun ⟨b, path⟩ =>
       (card_challengeNodesOn_sender (roles := oracleRoles) (a := OraclePos.oracle F _)
         (next := fun _ => OracleProtocolSpec.done) rfl b path).le
   rw [zero_nsmul] at h
@@ -324,12 +311,11 @@ theorem toy_nonAdaptiveKnowledgeSoundness
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (OracleVerifier.Output (F × F) (Committed F)) Unit) :
     (oracleVerifier (toy (F := F))).nonAdaptiveKnowledgeSoundness
-      (.ofStateless ⟨uniformDraw (toyProtocolSpec F)⟩) {z | squareRel z.1 z.2} {z | z.1 ∈ outLang} D
-      0 :=
+      {z | squareRel z.1 z.2}
+      outLang.unitRelation D 0 :=
   AdversaryModel.knowledgeSoundness_mono
-    (nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness (W := fun _ _ => Unit)
-      (relOut := fun _ _ out _ => out ∈ outLang) _ D toy_rbrKnowledgeSoundness_uniform
-      (fun _ _ _ => some ()) (fun _ _ _ _ _ _ _ hw => ⟨(), rfl, hw⟩) toy_error_le
+    (nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness _ D toy_rbrKnowledgeSoundness_uniform
+      toy_error_le
       toy_card_challengeNodesOn)
     (by simp)
 
@@ -342,14 +328,12 @@ theorem toy_toPlain_nonAdaptiveKnowledgeSoundness
     {ProverOut : Transcript (toyProtocolSpec F).toPlain → Type}
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       (OracleVerifier.Output (F × F) (Committed F)) Unit) :
-    (oracleVerifier (toy (F := F))).toPlain.nonAdaptiveKnowledgeSoundness
-      (world.prod (.ofStateless (challengeQueryImpl plainRoles (toyProtocolSpec F).toPlain)))
-      {z | squareRel z.1 z.2} {z | z.1 ∈ outLang} D 0 :=
+    (oracleVerifier (toy (F := F))).toPlain.nonAdaptiveKnowledgeSoundness world
+      {z | squareRel z.1 z.2} outLang.unitRelation D 0 :=
   AdversaryModel.knowledgeSoundness_mono
     (Verifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform (k := 1) (e := 0)
-      (toPlain_rbrKnowledgeSoundness (W := fun _ _ => Unit)
-        (relOut := fun _ _ out _ => out ∈ outLang) _ world toy_rbrKnowledgeSoundness_uniform)
-      D (fun _ _ _ => some ()) (fun _ _ _ _ _ _ _ hw => ⟨(), rfl, hw⟩)
+      (world := world) (toPlain_rbrKnowledgeSoundness _ world toy_rbrKnowledgeSoundness_uniform)
+      D
       (fun c => toy_error_le c.erase)
       (fun path => (OracleProtocolSpec.card_challengeNodesOn_pathOfPlain _ path).trans_le
         (toy_card_challengeNodesOn _)))
@@ -381,16 +365,12 @@ theorem sumcheck_nonAdaptiveKnowledgeSoundness
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (OracleVerifier.Output (ZMod 17 × Unit) ((oracleSummand (ZMod 17) 1).Oracle 0)) Unit) :
     (oracleVerifier ((oracleSummand (ZMod 17) 1).sumcheck ![0, 1] 2)).nonAdaptiveKnowledgeSoundness
-      (.ofStateless ⟨uniformDraw sumcheckTwo⟩)
-      {z : _ × Unit | z.1 ∈ (oracleSummand (ZMod 17) 1).language ![0, 1] 2}
-      {z : _ × Unit | z.1 ∈ (oracleSummand (ZMod 17) 1).language ![0, 1] 0} D (2 / 17) := by
+      ((oracleSummand (ZMod 17) 1).language ![0, 1] 2).unitRelation
+      ((oracleSummand (ZMod 17) 1).language ![0, 1] 0).unitRelation D (2 / 17) := by
   refine AdversaryModel.knowledgeSoundness_mono
     (nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness (p := sumcheckTwo)
-      (W := fun _ _ => Unit)
-      (relOut := fun _ _ out _ => out ∈ (oracleSummand (ZMod 17) 1).language ![0, 1] 0)
       (k := 2) (e := 1 / 17) _ D
       ((oracleSummand (ZMod 17) 1).sumcheck_rbrKnowledgeSoundness ![0, 1] 2)
-      (fun _ _ _ => some ()) (fun _ _ _ _ _ _ _ hw => ⟨(), rfl, hw⟩)
       (fun c => (sumcheckRbrError_le (ZMod 17) 1 2 c).trans_eq ?_) ?_) ?_
   · simp [ZMod.card]
   · refine fun path => (card_challengeNodesOn_repeatDownProtocolSpec_le 2 OracleProtocolSpec.done
@@ -485,6 +465,11 @@ namespace Interactive.OracleVerifier
 run_cmd do
   for decl in [``nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing_uniform,
       ``nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing,
+      ``nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing_le,
+      ``nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness_le,
+      ``nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_le,
+      ``nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness_le,
+      ``nonAdaptiveSoundnessWithOracle_mono,
       ``nonAdaptiveKnowledgeSoundnessWithResources.nonAdaptiveKnowledgeSoundnessWithExtractor] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

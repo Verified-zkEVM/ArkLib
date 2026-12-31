@@ -102,20 +102,22 @@ source definitions, implemented results, proposed bridges and unanswered design 
   31.2.1 and 31.3.1 with `t = Q` (`Verifier.srSoundness_of_rbrSoundness_uniform`,
   `Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform`), and a finer bound with
   per-node errors. The bounds correspond to the cited theorems, but no theorem derives the
-  cited theorems from them. The knowledge theorems also need a compatibility premise `hrel` on
-  the terminal decoder. A deterministic extractor of the prover-message form of Construction
-  31.3.2 is covered by
-  `Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness_of_factors` under its
-  `factors` premise. Whenever decoding succeeds and the verifier accepts with an output related to
-  the decoded witness, backward extraction must equal a given function of the statement and the
-  prover messages alone.
+  cited theorems from them. The game and the knowledge state function `F` share
+  `outputRelation` and the fixed witness type `DecodedWit`. `KnowledgeStateFunction.srExtractor`
+  runs backward extraction directly on the witness from the payload reader.
+  `Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness_of_factors` covers a
+  deterministic extractor of the prover-message form of Construction 31.3.2 under its `factors`
+  premise. For every statement, transcript and witness `w` for which the verifier can accept an
+  output `t` from some world state with `(t, w) ∈ outputRelation`, backward extraction on `w`
+  must equal a given function of the statement and prover messages alone.
 - The fixed-round module that modeled salted moves for oracle protocols was removed on
   December 12, 2026. It extracted backward along the transcript and proved, for its own game, the
   probability bound that corresponds to Theorem 31.3.1. It did not prove the extractor's running
   time, which Definition 23.2.3 requires. Its closed-oracle variant, in which the verifier's
   output includes output oracle data, has a partial counterpart: oracle verifiers enter the tree
   game through `OracleVerifier.toPlain`, and `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness`
-  covers oracle protocols with uniform challenges and no world oracle. The
+  covers oracle protocols with uniform challenges. The plain verifier takes any `world`
+  over the empty oracle specification with `[Nonempty world.State]`. The
   [correspondence note][sr-note] records both.
 
 - The [design roadmap](../../design/05-roadmap.md) lists the remaining interaction-layer work.
