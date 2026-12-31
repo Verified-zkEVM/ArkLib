@@ -14,6 +14,8 @@ This directory contains various utility scripts for the ArkLib project.
 - **`update-lib.sh`** - Update ArkLib.lean with all imports from source files, followed by the
   umbrella's long-file exemption `set_option linter.style.longFile 0`
 - **`check-imports.sh`** - Check whether `ArkLib.lean` is up to date with all tracked source modules
+- **[`check-legacy-imports.py`](#legacy-imports)** - Reject new legacy importers and stale allowlist entries
+- **`test-legacy-imports.py`** - Test the legacy import checker in temporary Git repositories
 - **`check-warning-log.py`** - Fail on scoped warning classes found in a captured build log
 - **`AxiomSweep.lean`** (`lake exe axiomsweep`) - Kernel-level axiom/`sorry` accounting and
   the zero-debt gate; see "Axiom Sweep" below
@@ -186,6 +188,29 @@ lake exe lint-style
 # Test the build-time suppression plugin against accepted and rejected syntax fixtures
 ./scripts/test-lint-plugin.sh
 
+```
+
+### Legacy imports
+
+Use `ArkLib/Interactive/` for new code. The [roadmap](../ROADMAP.md#priority-replace-the-legacy-layer)
+explains the migration rule. The Check Imports workflow and `validate.sh` run both commands below.
+
+```bash
+uv run --no-project --python 3.12 python ./scripts/test-legacy-imports.py
+uv run --no-project --python 3.12 python ./scripts/check-legacy-imports.py
+```
+
+The checker scans tracked Lean files for direct imports of `ArkLib.OracleReduction` or its
+submodules. It exempts `ArkLib/OracleReduction/` and `ArkLibTest/OracleReduction/`. It reports
+each unlisted importer and each missing file or former importer on the
+[allowlist](legacy_import_allowlist.txt), then exits with status 1 if it finds any.
+
+After removing the last legacy import from a file or deleting the file, run the following
+command and commit the updated allowlist. It removes stale paths and never adds entries.
+Keep the paths relative to the repository root, sorted one per line. Use `#` for comments.
+
+```bash
+uv run --no-project --python 3.12 python ./scripts/check-legacy-imports.py --prune
 ```
 
 ### Check Docs Integrity

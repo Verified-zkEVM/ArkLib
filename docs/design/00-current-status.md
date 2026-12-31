@@ -1,6 +1,9 @@
 # Current status
 
-**Last reviewed:** 2026-11-04. **Scope:** the supported dependency baseline, what the interaction
+**Last reviewed:** 2026-12-31 for protocol coverage in the
+[legacy layer](#legacy-oracle-reduction-layer), 2026-11-04 for the rest of this page.
+
+**Scope:** the supported dependency baseline, what the interaction
 layer (`ArkLib/Interactive/`) provides on `main`, and the legacy-layer results that
 bear on it. The
 [README](../../README.md#two-layers) gives an overview of the two layers,
@@ -562,9 +565,10 @@ only, an upstream limit of VCVio's `ProbComp` that the module docstring of
 
 ## Legacy oracle-reduction layer
 
-`ArkLib/OracleReduction/` uses `ProtocolSpec n`. The protocol developments on `main` (FRI, Binius,
-ring switching, Hachi and others) use this layer; their status is on the public
-[roadmap](../../ROADMAP.md). The following legacy results matter for interaction-layer design.
+`ArkLib/OracleReduction/` uses `ProtocolSpec n`. FRI, batched FRI and the Binary Basefold block
+have both legacy and interaction-layer versions. FRI-Binius, ring switching and Hachi still
+use the legacy layer. The public [roadmap](../../ROADMAP.md) lists the security results for
+each protocol. The following legacy results matter for interaction-layer design.
 
 - **One round-by-round notion.** `Verifier.rbrSoundness` and `Verifier.rbrKnowledgeSoundness`
   in `Security/RoundByRound.lean` bound the bad event at every fixed transcript prefix. The
@@ -589,10 +593,9 @@ ring switching, Hachi and others) use this layer; their status is on the public
   round-by-round knowledge soundness for binary and finite chains. `Security/GuardedBridges.lean`
   and `Security/GuardedSoundness.lean` derive ordinary knowledge soundness and soundness from
   round-by-round guarantees of a guarded verifier, with the sum of the per-challenge errors.
-- **End-to-end protocols.** Binary Basefold, FRI-Binius and the full Sumcheck
-  reduction obtain ordinary knowledge soundness through these guarded interfaces; their theorems
-  and error bounds are on the public [roadmap](../../ROADMAP.md). For interaction-layer design, they
-  fix the statements and errors that a port must reproduce or relate to.
+- **End-to-end protocols.** The legacy proofs for Binary Basefold, FRI-Binius and the full
+  Sumcheck reduction use these guarded interfaces to derive ordinary knowledge soundness.
+  The public [roadmap](../../ROADMAP.md) lists their theorems and error bounds for reference.
 - **Retired.** The legacy state-restoration definitions (#1409) and the duplex-sponge
   Fiat–Shamir skeleton (#1368) were removed. The legacy single-salt game of
   `OracleReduction/InteractiveProof/StateRestorationSoundness.lean` remains, and

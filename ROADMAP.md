@@ -14,43 +14,31 @@ whose core (`ArkLib/Interactive/`) is meant to replace it.
 [Limitations of the legacy layer](docs/design/legacy-layer-limitations.md) explains why the
 replacement is needed.
 
-The legacy layer is sorry-free and reasonably stable. Every protocol and commitment scheme under
-[Complete](#complete) is formalized in it, with sequential composition, context lifting
-(`liftContext`, in [`OracleReduction/LiftContext/`](ArkLib/OracleReduction/LiftContext/)) and
-the [legacy security notions](#framework). The interaction layer is not yet ready to replace it:
-it has generic execution, composition, context lifting and security theory, and one protocol,
-Sum-check ([`ProofSystem/Sumcheck/`](ArkLib/ProofSystem/Sumcheck/)).
+On 2026-12-31, ArkLib adopted the **native-only rule** from the 2026-12-11 update to
+[issue #1410](https://github.com/Verified-zkEVM/ArkLib/issues/1410) for every protocol.
+Port each legacy protocol to the interaction layer and prove its security there, or delete it.
+Deleting legacy code requires no proof of correspondence with the native version.
 
-Developing the interaction layer is now the project's priority. The migration has three stages.
+1. Delete dead code, legacy Fiat–Shamir and the `Interactive/Legacy/` bridge.
+2. Fill the gaps in native FRI and batched FRI. Port the toy problem and the remaining parts
+   of Binius (generic Basefold components, ring switching and FRI-Binius). Port Hachi after
+   implementing native transcript trees and coordinate-wise special soundness (#1410).
+3. Delete `ArkLib/OracleReduction/`.
 
-1. **Feature parity.** Give the interaction layer every framework feature that the legacy
-   protocols use. Context lifting now has a counterpart
-   ([`Interactive/LiftContext.lean`](ArkLib/Interactive/LiftContext.lean); see
-   [lift-context.md](docs/design/interaction-layer/lift-context.md)). The
-   [design roadmap](docs/design/05-roadmap.md) sequences the remaining work.
-2. **Port protocols one at a time, each with a proved equivalence.** For each ported protocol,
-   prove a theorem that relates the legacy protocol, embedded into the interaction layer, to the
-   interaction-layer protocol, so that the port is checked to be faithful. Sum-check was the
-   first instance. Its compatibility verifier, whose run equalled the run of the embedded legacy
-   verifier, was removed with the rest of the old interaction-layer Sum-check. The
-   Sum-check in [`Sumcheck/`](ArkLib/ProofSystem/Sumcheck/) replaced it, and no
-   theorem relates the Sum-check to the legacy verifier yet. `ArkLib/Interactive/Legacy/` embeds individual
-   legacy protocols, provers, verifiers and oracle verifiers into the core, but no general
-   embedding of the legacy `OracleReduction` layer into the core exists yet. Spartan and Plonk
-   are exceptions to this stage. ArkLib implements Spartan independently in
-   [`Spartan/`](ArkLib/ProofSystem/Spartan/), as
-   [D19](docs/design/interaction-rebuild/D19-spartan.md) describes, and proves its security
-   there. No theorem relates it to the legacy Spartan. ArkLib then deleted the
-   legacy Spartan. Likewise, ArkLib implements Plonk in [`Plonk/`](ArkLib/ProofSystem/Plonk/), as
-   [D20](docs/design/interaction-rebuild/D20-plonk.md) describes, and deleted the legacy Plonk
-   reductions.
-3. **Delete the legacy layer.** Once the protocols are ported, delete the legacy layer as a whole.
-   The interaction layer's core does not import the legacy layer: `OracleInterface` and the
-   generic preliminaries that both layers use live in [`ArkLib/Relation/`](ArkLib/Relation/).
-   The modules under `ArkLib/Interactive/` that still import `ArkLib/OracleReduction/` compare
-   the two layers by design: the legacy embeddings in `Interactive/Legacy/` and
-   `Interactive/Security/LegacyZeroKnowledge.lean`. Under `ProofSystem/Sumcheck/`, only the legacy
-   specification `Spec/` imports it.
+The interaction layer supports execution, composition,
+[context lifting](docs/design/interaction-layer/lift-context.md) and security proofs.
+Native protocols and components include Sum-check, FRI, batched FRI, the
+Binary Basefold block, [Spartan](docs/design/interaction-rebuild/D19-spartan.md),
+[Plonk](docs/design/interaction-rebuild/D20-plonk.md), WHIR, `VanishingCheck` and `Batching`.
+ArkLib has deleted the legacy versions of Spartan and Plonk. Spartan, Plonk and KZG have no
+legacy dependencies.
+
+Under `ArkLib/Interactive/`, the bridge and `Security/LegacyZeroKnowledge.lean` import legacy
+definitions. Three modules under `FiatShamir/DuplexSponge/` also import from the legacy directory.
+`Soundness/VerifierQueryBound` and `ZeroKnowledge/HonestBudget` import `QueryBounds`, and
+`ZeroKnowledge/CapacityForestBound` imports `Permutation.CapacityBounds`. Neither bounds module
+depends on the legacy model. A separate PR moves both out of the legacy directory.
+Under `ProofSystem/Sumcheck/`, only the legacy specification in `Spec/` imports the legacy layer.
 
 Until the port is complete, ArkLib makes no backward-compatibility guarantees and does not
 promise deprecation periods; see the [compatibility policy](CONTRIBUTING.md#compatibility-policy).
@@ -67,7 +55,8 @@ and remaining proof gaps in detail.
 
 The following protocols have formal specifications and the security results listed below.
 Executable implementations are available for selected protocols; each entry names them. Unless an
-entry says so, the specification is not claimed to be executable.
+entry says so, the specification is not claimed to be executable. The legacy versions of FRI,
+batched FRI and Binary Basefold remain in the tree pending removal.
 
 - **Sum-check** ([`ProofSystem/Sumcheck/`](ArkLib/ProofSystem/Sumcheck/)). In the legacy
   layer: `Sumcheck.Spec.oracleReduction_perfectCompleteness`;
@@ -84,21 +73,27 @@ entry says so, the specification is not claimed to be executable.
   Sum-check and the zero-check (`Summand.checkedSumcheck`, `Summand.zeroCheck`) have the same four
   theorems. Its verifier and honest prover are computable;
   `lake exe sumcheck-runtime` runs them over `ZMod 17` with CompPoly messages and inputs.
-- **FRI** ([`ProofSystem/Fri/`](ArkLib/ProofSystem/Fri/)): perfect and noisy-input completeness,
-  soundness, round-by-round soundness, and knowledge soundness for a named straightline
-  extractor: `Fri.Spec.perfect_completeness`, `Fri.Spec.soundness` and
+- **FRI** ([`ProofSystem/Fri/`](ArkLib/ProofSystem/Fri/)). In the interaction layer,
+  `Fri.fri_rbrKnowledgeSoundness` proves round-by-round knowledge soundness.
+  The legacy specification includes perfect and noisy-input completeness, soundness,
+  round-by-round soundness and knowledge soundness for a named straight-line extractor.
+  See `Fri.Spec.perfect_completeness`, `Fri.Spec.soundness` and
   `Fri.Spec.knowledge_soundness_with`. `Fri.Spec.knowledgeSoundnessWithResources_extract`
   ([`Fri/Spec/MeasuredKnowledgeSoundness.lean`](ArkLib/ProofSystem/Fri/Spec/MeasuredKnowledgeSoundness.lean))
   bounds the extractor's operation counts; the
   [extractor-efficiency design](docs/design/03a-extractor-efficiency.md) states what such budgets
   do and do not certify.
-- **Batched FRI** ([`ProofSystem/BatchedFri/`](ArkLib/ProofSystem/BatchedFri/)): a batching round
-  followed by FRI. `BatchedFri.Spec.batchedFRI_perfectCompleteness`;
+- **Batched FRI** ([`Fri/Batched/`](ArkLib/ProofSystem/Fri/Batched/)). In the interaction layer,
+  `Fri.batchedFri_rbrKnowledgeSoundness` proves round-by-round knowledge soundness for a
+  batching round followed by FRI. The [legacy version](ArkLib/ProofSystem/BatchedFri/)
+  includes `BatchedFri.Spec.batchedFRI_perfectCompleteness` and
   `BatchedFri.Spec.batchedFRI_soundness`, with error the batching error plus the FRI error.
   Instances cover affine-space, power and multilinear generators.
-- **Binary Basefold** ([`ProofSystem/Binius/BinaryBasefold/`](ArkLib/ProofSystem/Binius/BinaryBasefold/)):
-  perfect completeness, round-by-round knowledge soundness and ordinary knowledge soundness of
-  the full protocol, with headline theorem
+- **Binary Basefold** ([`ProofSystem/Binius/BinaryBasefold/`](ArkLib/ProofSystem/Binius/BinaryBasefold/)).
+  In the interaction layer, `Binius.BinaryBasefold.basefold_rbrKnowledgeSoundness` proves
+  round-by-round knowledge soundness. The legacy version includes perfect completeness,
+  round-by-round knowledge soundness and ordinary knowledge soundness of the full protocol.
+  Its main theorem is
   `Binius.BinaryBasefold.FullBinaryBasefold.fullOracleReduction_perfectCompleteness_and_knowledgeSoundness`.
   The full oracle reduction is a noncomputable specification.
 - **Ring switching** ([`ProofSystem/RingSwitching/`](ArkLib/ProofSystem/RingSwitching/)): shared
@@ -225,8 +220,8 @@ entry says so, the specification is not claimed to be executable.
 
 ## In progress
 
-- **Rewinding knowledge soundness.** A shared rewinding engine with legacy-layer and
-  interaction-layer instances
+- **Rewinding knowledge soundness.** Implement the interaction-layer instance of VCVio's
+  planned rewinding engine
   ([#1410](https://github.com/Verified-zkEVM/ArkLib/issues/1410)).
 - **Akita.** A recursive lattice polynomial commitment with checkpoint extraction
   ([#1378](https://github.com/Verified-zkEVM/ArkLib/issues/1378)).
