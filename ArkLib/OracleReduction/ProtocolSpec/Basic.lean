@@ -56,13 +56,6 @@ def MessageIdx (pSpec : ProtocolSpec n) :=
 abbrev StartsWithProverMessage (pSpec : ProtocolSpec (n + 1)) : Prop :=
   pSpec.dir 0 = .P_to_V
 
-/-- A verifier message occurs strictly after this protocol step. -/
-def HasLaterVerifierMessage (p : ProtocolSpec n) (j : Fin n) : Prop :=
-  ∃ k : Fin n, j < k ∧ p.dir k = .V_to_P
-
-instance (p : ProtocolSpec n) (j : Fin n) : Decidable (HasLaterVerifierMessage p j) :=
-  inferInstanceAs (Decidable (∃ k : Fin n, j < k ∧ p.dir k = .V_to_P))
-
 /-- Subtype of `Fin n` for the indices corresponding to challenges in a protocol specification -/
 @[reducible, simp]
 def ChallengeIdx (pSpec : ProtocolSpec n) :=
@@ -346,16 +339,6 @@ end Instances
 
 variable {pSpec : ProtocolSpec n}
 
-/-- The prefix ending immediately after the last prover message; zero when there are none. -/
-def proverMessageEnd (pSpec : ProtocolSpec n) : Fin (n + 1) :=
-  ⟨Finset.univ.sup fun j : pSpec.MessageIdx => j.val.val + 1,
-    (Finset.sup_lt_iff n.succ_pos).2 fun j _ => Nat.succ_lt_succ j.val.isLt⟩
-
-/-- Every prover message belongs to the prefix ending at `proverMessageEnd`. -/
-theorem message_lt_proverMessageEnd (pSpec : ProtocolSpec n) (j : pSpec.MessageIdx) :
-    j.val.val < (proverMessageEnd pSpec).val :=
-  Finset.le_sup (f := fun j : pSpec.MessageIdx => j.val.val + 1) (Finset.mem_univ j)
-
 namespace MessagesUpTo
 
 variable {k : Fin (n + 1)}
@@ -364,11 +347,6 @@ variable {k : Fin (n + 1)}
 def take (j : Fin (k + 1)) (messages : MessagesUpTo k pSpec) :
     MessagesUpTo (j.castLE (by omega)) pSpec :=
   fun i => messages ⟨i.val.castLE (by simp; omega), i.property⟩
-
-/-- View a prefix containing every prover message as the full message tuple. -/
-def completeMessages (i : Fin (n + 1)) (messages : pSpec.MessagesUpTo i)
-    (h : ∀ j : pSpec.MessageIdx, j.val.val < i.val) : pSpec.Messages :=
-  fun j => messages ⟨⟨j.val.val, h j⟩, j.property⟩
 
 end MessagesUpTo
 
@@ -879,13 +857,11 @@ theorem disjointSubSpecOfChallengeReindex {k' : ℕ} {p' : ProtocolSpec k'}
 
 end ChallengeReindex
 
-/-- The oracle interface for state-restoration and (basic) Fiat-Shamir.
+/-- The oracle interface for state restoration and basic Fiat–Shamir.
 
-This is the version where we hash the input statement and the entire transcript up to
-the point of deriving a new challenge. To be precise:
-- The domain of the oracle is `Statement × pSpec.MessagesUpTo i.1.castSucc`
-- The range of the oracle is `pSpec.Challenge i`
-- The oracle just returns the challenge -/
+The key consists of the challenge index `i`, the statement context and the preceding prover
+messages. For a fixed `i`, the query has type `StmtIn × pSpec.MessagesUpTo i.val.castSucc`.
+The oracle returns the challenge of type `pSpec.Challenge i`. -/
 @[reducible, inline, specialize]
 def challengeOracleInterfaceSR (StmtIn : Type) (pSpec : ProtocolSpec n) :
     ∀ i, OracleInterface (pSpec.Challenge i) := fun i =>
@@ -893,16 +869,14 @@ def challengeOracleInterfaceSR (StmtIn : Type) (pSpec : ProtocolSpec n) :
     spec := fun _ => pSpec.Challenge i
     answer := fun c _ => c }
 
-/-- The oracle interface for Fiat-Shamir.
+/-- The verifier-message oracle for state restoration and basic Fiat–Shamir.
 
-This is the (inefficient) version where we hash the input statement and the entire transcript up to
-the point of deriving a new challenge. To be precise:
-- The domain of the oracle is `Statement × pSpec.MessagesUpTo i.1.castSucc`
-- The range of the oracle is `pSpec.Challenge i`
+Each key consists of the challenge index `i`, the statement context and the preceding prover
+messages. The response has type `pSpec.Challenge i`.
 
-Single-salt Fiat-Shamir and its state-restoration game instantiate the query context
-`Statement` with `StmtIn × Salt`. The salt is chosen by the prover and included in each query;
-the original IP verifier still receives only `StmtIn` and the protocol transcript. -/
+The single-salt state-restoration game uses `StmtIn × Salt` as the context `Statement`.
+The prover includes its chosen salt in each query. The original IP verifier receives only
+the statement and the protocol transcript. -/
 @[inline, reducible]
 def srVerifierMessageOracle (Statement : Type) {n : ℕ} (pSpec : ProtocolSpec n) :
     OracleSpec
@@ -949,8 +923,6 @@ def srChallengeQueryImpl' {Statement : Type} {pSpec : ProtocolSpec n} :
     QueryImpl (srVerifierMessageOracle Statement pSpec)
       (StateT (QueryImpl (srVerifierMessageOracle Statement pSpec) Id) ProbComp) where
   toFun q := fun f => pure (f q, f)
-
-alias fsChallengeQueryImpl' := srChallengeQueryImpl'
 
 /-- Query one state-restoration / Fiat-Shamir challenge, with the dependent response type kept
 behind a named wrapper so clients need not unfold the oracle-interface encoding. -/
