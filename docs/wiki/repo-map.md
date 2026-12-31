@@ -458,8 +458,9 @@ home_page/            site assets and assembled website root
   Complete-prefix conversion lemmas belong beside `ProtocolSpec.MessagesUpTo.completeMessages`.
   The reference executions support the completeness proofs.
 - The quantitative DSFS completeness hypotheses live in `FiatShamir/DecoderBias.lean` and
-  `DuplexSponge/Nondegeneracy.lean`. Its support lives in `DuplexSponge/QueryBounds.lean` and
-  `DuplexSponge/Permutation/CapacityBounds.lean`. The rate-block budget and capacity loss live in
+  `DuplexSponge/Nondegeneracy.lean`. The proof uses the shared bounds in
+  `ArkLib/Security/DuplexSponge/QueryBounds.lean` and
+  `ArkLib/Security/DuplexSponge/CapacityBounds.lean`. The rate-block budget and capacity loss live in
   `DuplexSponge/Completeness/ErrorBound.lean`. Generic permutation oracle specifications,
   conditioning, subdistribution, uniform restriction, programming, and comparison lemmas live
   in `ArkLib/Security/PermutationProgramming/`. The sponge imports the generic oracle
@@ -1036,15 +1037,16 @@ home_page/            site assets and assembled website root
   events along that split). The umbrella `Security/TranscriptTree.lean` re-exports both files.
   Both plain and coordinate-wise special soundness are instances of `Verifier.treeSpecialSound` for
   different shapes; neither special-soundness file imports the other.
-  `Security/CoordinateWiseSpecialSoundness/Layout.lean` defines the blocks and layouts of one vector
-  challenge (a star per block, a nested tree across blocks). `BlockStructure.lean` defines
+  `ArkLib/Security/CoordinateWise/Layout.lean` defines the blocks and layouts of one vector
+  challenge (a star per block, a nested tree across blocks). In the same directory,
+  `LayoutVecTree.lean`, `LayoutBlockFinder.lean` and `LayoutTreeFinder.lean` connect layouts to
+  VCVio's rewinding finders. The first reads a tree of a layout as a structured
+  `Rewinding.VecTree`. The second relates a block's stars, error and arity to VCVio's block
+  finder. The third runs VCVio's multi-round block finder on the blocks of a layout, with the
+  layout's error and leaf count as its error and cost.
+  In `OracleReduction/Security/CoordinateWiseSpecialSoundness/`, `BlockStructure.lean` defines
   `BlockCWSSStructure`, a layout per round, and maps `CWSSStructure` into it with the same tree
   shape. `BlockComposition.lean` appends such structures (`BlockCWSSStructure.append`).
-  `LayoutVecTree.lean`, `LayoutBlockFinder.lean` and `LayoutTreeFinder.lean` are the only files of
-  this folder that import the VCVio rewinding finder: the first reads a tree of a layout as a
-  structured `Rewinding.VecTree`, the second relates a block's stars, error and arity to VCVio's
-  block finder, and the third runs VCVio's multi-round block finder on the blocks of a layout, with
-  the layout's error and leaf count as its error and cost.
 - `Security/UnboundedExtraction.lean` records what `Verifier.knowledgeSoundness` means without
   an extractor cost bound: the classical selector `Extractor.Straightline.choose` makes it
   equivalent to `Verifier.relationSoundness` (`Verifier.knowledgeSoundness_iff_relationSoundness`).
@@ -1124,9 +1126,9 @@ home_page/            site assets and assembled website root
   equals the handler's answer.
 
   [sr-resources]: ../design/03a-extractor-efficiency.md#state-restoration-resource-contract
-- Coordinate-wise special soundness ([FMN24]/[NOZ26]) lives in
-  `Security/CoordinateWiseSpecialSoundness/`: `Combinatorics` defines the `SS(S, ℓ, k)`
-  combinatorics (`CoordEq`, `IsSpecialSoundFamily`), `Homogeneous` defines `CWSSStructure` and
+- `ArkLib/Security/CoordinateWise/Combinatorics.lean` defines the `SS(S, ℓ, k)` combinatorics
+  (`CoordEq`, `IsSpecialSoundFamily`) for coordinate-wise special soundness ([FMN24]/[NOZ26]).
+  In `Security/CoordinateWiseSpecialSoundness/`, `Homogeneous` defines `CWSSStructure` and
   `CWSSStructure.toShape`, and `Basic` defines both forms of the soundness notion, stated for
   `BlockCWSSStructure` (a layout per round; a homogeneous structure enters as
   `CWSSStructure.toBlock`, with the bridges `Verifier.coordinateWiseSpecialSoundWith_toBlock_iff`

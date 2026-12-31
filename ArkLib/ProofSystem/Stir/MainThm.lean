@@ -7,8 +7,8 @@ module
 
 public import ArkLib.Data.CodingTheory.ListDecodability
 public import ArkLib.Data.CodingTheory.ReedSolomon
-public import ArkLib.OracleReduction.VectorIOR
 public import ArkLib.ProofSystem.Stir.ProximityBound
+public import ArkLib.Relation.OracleInterface
 
 /-!
 # ArkLib.ProofSystem.Stir.MainThm
@@ -67,7 +67,7 @@ resolving this discrepancy.
 
 @[expose] public section
 
-open BigOperators Finset Code NNReal ReedSolomon VectorIOP OracleComp LinearCode STIR
+open BigOperators Finset Code NNReal ReedSolomon LinearCode STIR
 
 namespace StirIOP
 

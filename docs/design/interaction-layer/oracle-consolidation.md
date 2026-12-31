@@ -83,8 +83,8 @@ adoption of `OracleContext`, `OracleBundle.tensor`, `OracleBundle.ofSpec`, `Orac
 | `OraclePos` | Inductive, `ArkLib/Interactive/Signature.lean:46` | 11 / 4 | 57 | Protocol tree positions `message X`, `challenge C`, and `oracle X interface` (`Signature.lean:49`). Carries `OracleInterface X` directly on the position. |
 
 **Compatibility note on legacy `OracleInterfaces`.** The class `ProtocolSpec.OracleInterfaces`
-(`ArkLib/OracleReduction/ProtocolSpec/Basic.lean:657`) appears in only 2 files and 7 hits
-(`ArkLib/OracleReduction/ProtocolSpec/Basic.lean` and `ArkLib/OracleReduction/VectorIOR.lean:79`).
+now appears only in `ArkLib/OracleReduction/ProtocolSpec/Basic.lean`.
+ArkLib removed `VectorIOR` because no protocol used its definitions.
 It belongs to the legacy `OracleReduction/` layer and retires with that layer. Flattening
 `OracleInterface` does not break `OracleInterfaces` because `OracleInterfaces` stores `Option
 (OracleInterface (pSpec.Message i))` without accessing `toOC`.

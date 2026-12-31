@@ -25,11 +25,12 @@ public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Blo
 
   ## What is defined here
 
-  The combinatorics of `SS(S, ℓ, k)` (`CoordEq`, `IsSpecialSoundFamily`) is in
-  `Combinatorics.lean`, and the `CWSSStructure` of intrinsically valid per-round coordinate
-  decompositions `Challenge i ≃ Sᵢ^{ℓᵢ}` and soundness parameters `kᵢ`, with its shape
-  `CWSSStructure.toShape`, is in `Homogeneous.lean`. This file defines the predicates, for a
-  structure with a layout per round (`BlockCWSSStructure`, `BlockStructure.lean`); a homogeneous
+  `ArkLib/Security/CoordinateWise/Combinatorics.lean` defines the combinatorics of `SS(S, ℓ, k)`
+  (`CoordEq`, `IsSpecialSoundFamily`). `Homogeneous.lean` defines `CWSSStructure` and its shape
+  `CWSSStructure.toShape`. The structure records intrinsically valid per-round coordinate
+  decompositions `Challenge i ≃ Sᵢ^{ℓᵢ}` and soundness parameters `kᵢ`.
+  This file defines the predicates for a structure with a layout per round
+  (`BlockCWSSStructure`, `BlockStructure.lean`). A homogeneous
   structure `D` enters as `D.toBlock`, with the bridges
   `Verifier.coordinateWiseSpecialSound_toBlock_iff` and its siblings.
 

@@ -5,7 +5,7 @@ Authors: aryaethn, Quang Dao
 -/
 module
 
-public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Combinatorics
+public import ArkLib.Security.CoordinateWise.Combinatorics
 public import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Algebra.Order.BigOperators.GroupWithZero.Finset
 public import Mathlib.Data.NNRat.Defs
@@ -21,7 +21,7 @@ public import Mathlib.Data.NNRat.Defs
   Flat extraction is one block. Nested interpolation is one coordinate per block, and plain
   `k`-special soundness is one block with one coordinate. This file defines the data and the
   tree condition, with no protocol and no rewinding. The protocol-level structure is in
-  `CoordinateWiseSpecialSoundness.BlockStructure`.
+  `ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.BlockStructure`.
 
   ## Main definitions
 

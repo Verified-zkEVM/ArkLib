@@ -21,7 +21,8 @@ public import ToMathlib.Combinatorics.CoordinateWise
     coordinate.
 
   The structures and the special-soundness predicates built on them are in `Homogeneous.lean`,
-  `BlockStructure.lean` and `Basic.lean`.
+  `BlockStructure.lean` and `Basic.lean` under
+  `ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/`.
 
   ## References
 

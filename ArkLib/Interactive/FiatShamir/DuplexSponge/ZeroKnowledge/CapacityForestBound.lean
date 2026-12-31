@@ -7,7 +7,7 @@ module
 public import ArkLib.Security.PermutationProgramming.PermutationTrace
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.AbsorbTrace
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.LazyTable
-public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Permutation.CapacityBounds
+public import ArkLib.Security.DuplexSponge.CapacityBounds
 /-!
 # The chooser's capacity forest
 

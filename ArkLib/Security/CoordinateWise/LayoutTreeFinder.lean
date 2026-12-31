@@ -5,8 +5,8 @@ Authors: aryaethn
 -/
 module
 
-public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.LayoutBlockFinder
-public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.LayoutVecTree
+public import ArkLib.Security.CoordinateWise.LayoutBlockFinder
+public import ArkLib.Security.CoordinateWise.LayoutVecTree
 public import VCVio.CryptoFoundations.CoordinateFork.BlockTreeFinder
 
 /-!

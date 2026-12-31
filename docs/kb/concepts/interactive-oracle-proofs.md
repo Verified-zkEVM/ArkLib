@@ -203,7 +203,5 @@ separate results under `ArkLib/Interactive/`.
 
 - [Oracle interfaces](../../../ArkLib/Relation/OracleInterface.lean): how
   concrete data becomes query access.
-- [Vector IORs](../../../ArkLib/OracleReduction/VectorIOR.lean): the vector-message
-  specialization.
 - [BCS16](../papers/BCS16.md): the original vector-IOP reference and its ArkLib
   formalization status.

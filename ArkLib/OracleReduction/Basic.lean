@@ -50,9 +50,8 @@ We can then specialize our definition to obtain specific instantiations in the l
   - **Interactive Oracle Proofs** (IOPs) are a special kind of IORs where the output statement is
     Boolean (i.e. `accept/reject`), there is no oracle output statements, and the output witness is
     trivial.
-  - Further specialization of IOPs include **Vector IOPs**, **Polynomial IOPs**, and so on, are
-    defined in downstream files. Note that vector IOPs is the original definition of IOPs [BCS16],
-    while polynomial IOPs were later introduced in [BCG+19] and others.
+  - [BCS16] introduced IOPs as **Vector IOPs**. Later work, including [BCG+19], introduced
+    **Polynomial IOPs**.
   - **Interactive Proofs** (IPs) are a combination of IRs and IOPs.
   - **Non-Interactive Reductions** (for example, folding or accumulation schemes) are IRs with a
     single message from the prover.

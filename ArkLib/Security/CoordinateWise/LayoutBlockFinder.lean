@@ -5,7 +5,7 @@ Authors: aryaethn
 -/
 module
 
-public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Layout
+public import ArkLib.Security.CoordinateWise.Layout
 public import VCVio.CryptoFoundations.CoordinateFork.BlockFinder
 public import Mathlib.Data.NNRat.BigOperators
 
