@@ -838,7 +838,9 @@ private theorem support_bound (b : Base) [Fintype F] [SampleableType F] :
 a digit, row or binary constraint and any prover, the verifier passes both protocols with a true
 witness evaluation with probability at most the sum of the range and fusion numerators over the
 field size. The binary test reuses the last range point, so the proof splits on whether the
-binary constraint holds. This file states no round-by-round bound for `combined`. -/
+binary constraint holds. Each case has a round-by-round bound, the private `range_row_bound` and
+`support_bound`, but neither covers all of `combinedInput`, so this file states no public
+round-by-round bound for `combined`. -/
 theorem combined_nonAdaptiveSoundness (b : Base) [Fintype F] [SampleableType F] :
     (Choreo.oracleVerifier (combined m I V b)).nonAdaptiveSoundness (combinedInput m I V b)
       (output F k) (((Reduction.numerator k b + numerator I : ℕ) : ℝ≥0∞) / Fintype.card F) := by
