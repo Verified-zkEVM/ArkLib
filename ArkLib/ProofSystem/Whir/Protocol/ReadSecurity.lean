@@ -48,14 +48,22 @@ variable {F : Type} [Field F] [Fintype F] [DecidableEq F] {ι ι' : Type}
   (V : List (R.PreChal × R.Chal) → (readOracles F ι ι' k k').Data → ι → F)
   (replyMode : ReplyMode)
 
+/-- The set of reply inputs for a fixed read statement. Restore the statement alongside
+the sampled positions and keep the oracle data and message witness. -/
+def replyInRel (st : ReadStmt R) :
+    Set ((List ι × (readOracles F ι ι' k k').Data) × (Fin (2 ^ (k' + c')) → F)) :=
+  (fun q => (((st, q.1.1), q.1.2), q.2)) ⁻¹'
+    positionsOutRel (X := ReadStmt R) (B := readOracles F ι ι' k k') D k' A'
+      (fun y => y.2.2) (fun y => y.1.claims) C (fun y => V y.1.history y.2)
+
 /-- A reply extends the statement with the sampled positions and optionally the expected
 symbols. The positions relation depends only on the pending claims and history. -/
 def replyStageKnowledgeStateFunction :
     (oracleVerifier (replyStage (R := R) (B := readOracles F ι ι' k k') C replyMode)
-      ).KnowledgeStateFunction (W := fun _ _ => (Fin (2 ^ (k' + c')) → F))
-      (positionsOutRel (X := ReadStmt R) D k' A' (fun y => y.2.2) (fun y => y.1.claims) C
-        (fun y => V y.1.history y.2))
-      (fun _ _ => readInRel (B := readOracles F ι ι' k k') R D A' (fun y => y.2.2) C
+      ).KnowledgeStateFunction
+      (positionsOutRel (X := ReadStmt R) (B := readOracles F ι ι' k k') D k' A'
+        (fun y => y.2.2) (fun y => y.1.claims) C (fun y => V y.1.history y.2))
+      (readInRel (B := readOracles F ι ι' k k') R D A' (fun y => y.2.2) C
         (fun y => V y.1.history y.2)) := by
   cases replyMode with
   | none =>
@@ -63,9 +71,7 @@ def replyStageKnowledgeStateFunction :
       (fun _ => .done) (fun _ _ w => w) (fun _ _ _ _ h => .inl h)
   | announce =>
     let K := fun st : ReadStmt R => replyKnowledgeStateFunction (B := readOracles F ι ι' k k') C
-      (fun x w => positionsOutRel (X := ReadStmt R) (B := readOracles F ι ι' k k')
-        D k' A' (fun y => y.2.2) (fun y => y.1.claims) C (fun y => V y.1.history y.2)
-        ((st, x.1), x.2) w)
+      (replyInRel k R C D A' V st)
     refine (KnowledgeStateFunction.comapFamily K
       (fun x : (ReadStmt R × List ι) × (readOracles F ι ι' k k').Data => x.1.1)
       (fun x => (x.1.2, x.2))).restrictOutput ?_
@@ -87,9 +93,7 @@ theorem replyStageKnowledgeStateFunction_extractAlong
   | announce =>
     obtain ⟨syms, ⟨⟩⟩ := tr
     exact replyKnowledgeStateFunction_extractAlong (B := readOracles F ι ι' k k') C
-      (fun z w => positionsOutRel (X := ReadStmt R) (B := readOracles F ι ι' k k')
-        D k' A' (fun y => y.2.2) (fun y => y.1.claims) C (fun y => V y.1.history y.2)
-        ((x.1.1, z.1), z.2) w) (x.1.2, x.2) ⟨syms, ⟨⟩⟩ w
+      (replyInRel k R C D A' V x.1.1) (x.1.2, x.2) ⟨syms, ⟨⟩⟩ w
 
 omit [Fintype ι] in
 private theorem replyBound (x : (ReadStmt R × List ι) × (readOracles F ι ι' k k').Data)
@@ -103,14 +107,12 @@ private theorem replyBound (x : (ReadStmt R × List ι) × (readOracles F ι ι'
     trivial
   | announce =>
     unfold replyStageKnowledgeStateFunction
-    refine KnowledgeStateFunction.BoundedAtPrefixDraw.restrictOutput ?_
+    refine KnowledgeStateFunction.BoundedAt.restrictOutput ?_
     exact KnowledgeStateFunction.boundedAt_of_prEvent_eq _
       (draw := ⟨uniformDraw (replySpec F)⟩) (draw' := ⟨v.draw⟩)
       (fun c event => UniformChallenges.prEvent_draw_eq HasUniformChallenges.uniform v c event)
       (replyKnowledgeStateFunction_locallyBounded (B := readOracles F ι ι' k k') C
-        (fun z w => positionsOutRel (X := ReadStmt R) (B := readOracles F ι ι' k k')
-          D k' A' (fun y => y.2.2) (fun y => y.1.claims) C (fun y => V y.1.history y.2)
-          ((x.1.1, z.1), z.2) w) (x.1.2, x.2))
+        (replyInRel k R C D A' V x.1.1) (x.1.2, x.2))
 
 variable {Ch Idx Pos Seed : Type} {sampler : PositionSampler ι Pos}
   (S : OutOfDomainSample F (k' + c') Ch Idx) (idx : List Idx) (mode : OodMode)
@@ -143,18 +145,17 @@ def readPhase :
 
 variable (hi : 0 < mode.samples → CoversIdx idx)
   (hu : mode.samples = 0 → ∀ g, (candidates D k' A' g).card ≤ 1)
-  (K : (oracleVerifier read).KnowledgeStateFunction (W := fun _ _ => (Fin (2 ^ (k' + c')) → F))
-    (readInRel (B := readOracles F ι ι' k k') R D A' (fun y => y.2.2) C
+  (K : (oracleVerifier read).KnowledgeStateFunction
+      (readInRel (B := readOracles F ι ι' k k') R D A' (fun y => y.2.2) C
         (fun y => V y.1.history y.2))
-    (fun _ _ => readOutRel (B := readOracles F ι ι' k k') R D A' (fun y => y.2.2)))
+      (readOutRel (B := readOracles F ι ι' k k') R D A' (fun y => y.2.2)))
 
 /-- The sample stage establishes the position relation. The reply adapter retains the claims,
 and the column proof establishes the input relation of the selected batch schedule. -/
 def readPhaseKnowledgeStateFunction :
     (oracleVerifier (readPhase k R C replyMode S idx mode order read batchMode)
-      ).KnowledgeStateFunction (W := fun _ _ => (Fin (2 ^ (k' + c')) → F))
-      (sampleInput R C A V)
-      (fun _ _ => batchOutRel (O := (wordSlot F ι' k').bundle) D k' A' (fun y => y.2)) :=
+      ).KnowledgeStateFunction (sampleInput R C A V)
+      (batchOutRel (O := (wordSlot F ι' k').bundle) D k' A' (fun y => y.2)) :=
   bindKnowledgeStateFunction (oodStage S idx mode) _
     (oodStageKnowledgeStateFunction R C A V S idx D A' (fun y => y.2) mode hi
       (fun h o => hu h o.2)) <|

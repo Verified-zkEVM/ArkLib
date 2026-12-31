@@ -113,12 +113,12 @@ def OutputJudgement.ofOutcome {P : PFunctor.{uA, 0}}
     {roles : PFunctor.Lens P rolePoly} {protocol : FreeM P PUnit}
     {ProverOut : Generic.Transcript roles protocol → Type} {StmtOut WitOut : Type}
     (readStatement : ∀ tr, ProverOut tr → Option StmtOut)
-    (readWitness : ∀ obs : Outcome roles protocol ProverOut StmtOut, ∀ t,
+    (witness : ∀ obs : Outcome roles protocol ProverOut StmtOut, ∀ t,
       obs.2.2 = some t → Option WitOut) :
     OutputJudgement (Outcome roles protocol ProverOut StmtOut) StmtOut WitOut where
   verdict obs := obs.2.2
   proverStatement obs := readStatement obs.1 obs.2.1
-  witness := readWitness
+  witness := witness
 
 /-- The verifier accepts with an output statement `stmt`, and `stmt` with the outcome's output
 witness is in the relation `R`. `AdversaryModel.knowledgeSoundness` bounds the probability that
@@ -330,6 +330,19 @@ noncomputable def Verifier.nonAdaptiveModel {ι : Type} {ambient : OracleSpec ι
       𝒟[oracle.experiment (V.runWithCoins stmt adv embedding)])
     (fun _ _ => letI : MeasurableSpace (Outcome plainRoles protocol' ProverOut StmtOut) := ⊤
       evalDist_apply_univ_le_one _)
+
+/-- Lifting the verifier preserves the outcome distribution for each tagged prover. -/
+theorem Verifier.nonAdaptiveModel_liftWorld {ι κ : Type}
+    {verifierSpec : OracleSpec ι} {ambient : OracleSpec κ}
+    {protocol : ProtocolSpec} {StmtIn StmtOut : Type} {ProverOut : Transcript protocol → Type}
+    (V : Verifier verifierSpec protocol StmtIn StmtOut)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
+    (embedding : verifierSpec ⊂ₒ ambient)
+    (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding)
+    (injective : Function.Injective embedding.onQuery) :
+    (V.liftWorld embedding).nonAdaptiveModel (ProverOut := ProverOut) oracle =
+      V.nonAdaptiveModel oracle embedding lawful injective := by
+  simp only [Verifier.nonAdaptiveModel, Verifier.runWithCoins_liftWorld]
 
 /-- The non-adaptive model of an oracle verifier `V`: every prover of the protocol with uniform
 private coins is an adversary for a fixed input, a statement paired with the input oracle data. The

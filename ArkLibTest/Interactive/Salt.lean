@@ -146,29 +146,27 @@ theorem coin_fiatShamir_soundness_ignoreSalt :
     card_challengeNodesOn_coin_le
   rwa [one_mul_half] at h
 
-/-- The decoder of the compiled salted coin verifier: the accepted statement is the claim and the
-decoded witness, and the extractor's input witness is `()`. -/
+/-- The salted coin decoder uses the prover's output as the claim and the accepted statement
+as the witness. -/
 private def coinSaltedDecoder :
     Extractor.OutputDecoder (protocol := ProtocolSpec.narg (Path coinSalted))
-      (roles := plainRoles) (ProverOut := fun _ => Nat) (WitOut := fun _ => Unit) Nat Nat where
+      (roles := plainRoles) (ProverOut := fun _ => Nat) Nat Nat where
   claim _ n := some n
   witness _ t _ := some t
-  convert _ _ _ := ()
 
 /-- **Fiat–Shamir knowledge soundness of the salted coin verifier.** With no counted prover query,
 the extractor built from `coinKnowledge` meets the error `1 / 2` for the concrete decoder
 `coinSaltedDecoder`. -/
-theorem coin_fiatShamir_knowledgeSoundnessWith_ignoreSalt :
-    NARG.Verifier.knowledgeSoundnessWith (coinVerifier.ignoreSalt coinSaltTy).fiatShamir
+theorem coin_fiatShamir_knowledgeSoundnessWithExtractor_ignoreSalt :
+    NARG.Verifier.knowledgeSoundnessWithExtractor (coinVerifier.ignoreSalt coinSaltTy).fiatShamir
       (counterWorld.prod (.cached _)) (fun _ => True) boolRelation anyOutput 0
       (fun _ => coinSaltedDecoder)
-      (coinKnowledge.srExtractorOfInserted (fun _ x => x) (WitOut := fun _ _ => Unit)
-        fun _ _ _ => some ()).toNARG (1 / 2) := by
-  have h := coinVerifier.fiatShamir_knowledgeSoundnessWith_ignoreSalt (S := coinSaltTy)
+      (coinKnowledge.srExtractorOfInserted (fun _ x => x)).toNARG (1 / 2) := by
+  have h := coinVerifier.fiatShamir_knowledgeSoundnessWithExtractor_ignoreSalt (S := coinSaltTy)
     counterWorld (fun _ => True) (fun _ => coinSaltedDecoder) (inputRelation := boolRelation)
-    (outputRelation := anyOutput) (W := fun _ _ => Unit) (relOut := fun _ _ _ _ => True)
-    coinKnowledge coinKnowledge_locallyBounded_uniform (fun _ _ _ => some ())
-    (fun _ _ _ _ _ _ => ⟨(), rfl, trivial⟩) (fun _ => trivial) (fun _ => le_rfl)
+    (outputRelation := anyOutput)
+    coinKnowledge coinKnowledge_locallyBounded_uniform
+    (fun _ => trivial) (fun _ => le_rfl)
     card_challengeNodesOn_coin_le 0
   rwa [one_mul_half] at h
 
@@ -177,9 +175,9 @@ example : NARG.Verifier.knowledgeSoundness (coinVerifier.ignoreSalt coinSaltTy).
     (counterWorld.prod (.cached _)) (fun _ => True) boolRelation anyOutput
     (fun _ => coinSaltedDecoder) (fun q => (q + 1 : ℕ) * (1 / 2)) :=
   coinVerifier.fiatShamir_knowledgeSoundness_ignoreSalt counterWorld (fun _ => True)
-    (fun _ => coinSaltedDecoder) (W := fun _ _ => Unit) (relOut := fun _ _ _ _ => True)
-    coin_rbrKnowledgeSoundness_uniform (fun _ _ _ => some ())
-    (fun _ _ _ _ _ _ => ⟨(), rfl, trivial⟩) (fun _ => trivial) (fun _ => le_rfl)
+    (fun _ => coinSaltedDecoder)
+    coin_rbrKnowledgeSoundness_uniform
+    (fun _ => trivial) (fun _ => le_rfl)
     card_challengeNodesOn_coin_le
 
 end Coin
@@ -194,9 +192,9 @@ end Coin
 #print axioms keyedChallenge_ne_of_salt_ne
 #print axioms Verifier.fiatShamir_soundness_ignoreSalt
 #print axioms Verifier.fiatShamir_knowledgeSoundness_ignoreSalt
-#print axioms Verifier.fiatShamir_knowledgeSoundnessWith_ignoreSalt
+#print axioms Verifier.fiatShamir_knowledgeSoundnessWithExtractor_ignoreSalt
 #print axioms coin_fiatShamir_soundness_ignoreSalt
-#print axioms coin_fiatShamir_knowledgeSoundnessWith_ignoreSalt
+#print axioms coin_fiatShamir_knowledgeSoundnessWithExtractor_ignoreSalt
 #print axioms KnowledgeStateFunction.srExtractor_ofInserted
 
 end Interactive.Tests.Salt

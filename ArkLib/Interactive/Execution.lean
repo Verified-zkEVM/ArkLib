@@ -239,6 +239,16 @@ def Verifier.runWithCoins {ι κ : Type} {verifierSpec : OracleSpec ι} {ambient
     ((V.liftWorld embedding).verify stmt tr).run
   pure ⟨tr, out, verdict⟩
 
+/-- Lifting the verifier before a run uses the same world queries as passing the inclusion to
+`runWithCoins`. -/
+theorem Verifier.runWithCoins_liftWorld {ι κ : Type}
+    {verifierSpec : OracleSpec ι} {ambient : OracleSpec κ}
+    {protocol : ProtocolSpec} {StmtIn StmtOut : Type} {ProverOut : Transcript protocol → Type}
+    (V : Verifier verifierSpec protocol StmtIn StmtOut) (embedding : verifierSpec ⊂ₒ ambient)
+    (stmt : StmtIn) (p : ProverStrategy (unifSpec + ambient) protocol ProverOut) :
+    (V.liftWorld embedding).runWithCoins stmt p = V.runWithCoins stmt p embedding := by
+  simp only [Verifier.runWithCoins, Verifier.liftWorld_self]
+
 /-- Run a reduction on the input statement `stmt` and witness `wit`: the verifier's run
 against the honest prover `R.prover stmt wit`. -/
 def Reduction.runOutcome {ι : Type} {ambient : OracleSpec ι}

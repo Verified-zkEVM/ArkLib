@@ -116,20 +116,22 @@ entry says so, the specification is not claimed to be executable.
   error bound DP24 equation (43). The
   [consumer guide](docs/wiki/ring-switching-consumers.md) records the interfaces.
 - **Spartan** ([`ProofSystem/Spartan/`](ArkLib/ProofSystem/Spartan/)): Spartan
-  for R1CS on the interaction layer, written as one `protocol` block, `Spartan.spartan`, with
-  `Spartan.spartan_perfectlyComplete`, `Spartan.spartan_rbrKnowledgeSoundness`,
-  `Spartan.spartan_nonAdaptiveSoundness` and `Spartan.spartan_nonAdaptiveKnowledgeSoundness`, the last two with error
-  `(4 ℓ_m + 2 ℓ_n + 1) / |R|` over a finite field. The knowledge-soundness extractor is
-  `Spartan.spartanStraightLineExtractor`. The block takes power-of-two R1CS sizes. ArkLib
-  deleted the legacy seven-stage oracle reduction (`Spartan.oracleReduction`).
+  for R1CS on the interaction layer, written as one `protocol` block, `Spartan.spartan`.
+  `Spartan.spartan_perfectlyComplete` and `Spartan.spartan_rbrKnowledgeSoundness` use the set
+  of instance-witness pairs `Spartan.r1csRelation`. Over a finite field with uniform challenges,
+  `Spartan.spartan_nonAdaptiveSoundness` and `Spartan.spartan_nonAdaptiveKnowledgeSoundness`
+  give error `(4 ℓ_m + 2 ℓ_n + 1) / |R|`. The latter uses the unit decoder.
+  `Spartan.spartan_nonAdaptiveKnowledgeSoundnessWithExtractor` gives the same bound for any
+  decoder with `Spartan.spartanStraightLineExtractor`. The block takes power-of-two R1CS sizes.
+  ArkLib deleted the legacy seven-stage oracle reduction (`Spartan.oracleReduction`).
 - **Plonk** ([`ProofSystem/Plonk/`](ArkLib/ProofSystem/Plonk/)): the unblinded polynomial IOP
   of Plonk on the interaction layer, written as one `protocol` block, `Plonk.plonk`, for the wire
   relation `Plonk.wireRelation`, and `Plonk.plonkCircuit` for the circuit relation
   `Plonk.circuitRelation`. Over a finite field with `N` rows and uniform challenges:
   `Plonk.plonk_completeness`, with error `3N / |F|`; `Plonk.plonk_rbrKnowledgeSoundness`, with
   the error of each challenge node; `Plonk.plonk_nonAdaptiveSoundness` and
-  `Plonk.plonk_nonAdaptiveKnowledgeSoundnessWith`, with error `(7N - 3) / |F|`; and the same theorems for
-  `Plonk.plonkCircuit`. The prover, the verifier, the sampler and the extractors
+  `Plonk.plonk_nonAdaptiveKnowledgeSoundnessWithExtractor`, with error `(7N - 3) / |F|`; and the
+  same theorems for `Plonk.plonkCircuit`. The prover, the verifier, the sampler and the extractors
   `Plonk.plonkExtractor` and `Plonk.plonkCircuitExtractor` are executable.
 - **Toy problem** ([`ProofSystem/ToyProblem/`](ArkLib/ProofSystem/ToyProblem/)):
   `ToyProblem.Spec.oracleReduction_perfectCompleteness`;

@@ -18,8 +18,8 @@ This file checks the axioms of the state-restoration and Fiat–Shamir theorems 
 `ArkLib.Interactive.Choreo.MeasuredFiatShamir`, including their measured extractors. It also
 checks the conversion in `KnowledgeToPlain`, the bounds in `Moves`, the bad-event extractor and
 perfect completeness at one input (`Choreo.PerfectlyComplete.bind_at`). The executable test
-checks both outcomes of the decoder. The square-root script tests the measured transfer with
-one keyed query and zero error.
+checks both outcomes of a separate decoder composed with the measured extractor. The square-root
+script tests the measured transfer with one keyed query and zero error.
 -/
 
 /-! ### The leaf map of a composition
@@ -30,16 +30,14 @@ a check fails. -/
 
 open Interactive Interactive.Choreo Interaction in
 example {In Mid Out : OracleBundle} {StmtIn StmtMid StmtOut P Q R : Type}
-    {WitIn WitMid WitOut : Type} {relIn : StmtIn × In.Data → WitIn → Prop}
-    {relMid : OracleVerifier.Output StmtMid Mid → WitMid → Prop}
-    {relOut : OracleVerifier.Output StmtOut Out → WitOut → Prop}
+    {WitIn WitMid WitOut : Type} {relIn : Set ((StmtIn × In.Data) × WitIn)}
+    {relMid : Set (OracleVerifier.Output StmtMid Mid × WitMid)}
+    {relOut : Set (OracleVerifier.Output StmtOut Out × WitOut)}
     {p₁ p₂ : OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut p₂)
-    (F₁ : (oracleVerifier s₁).KnowledgeStateFunction (W := fun _ _ => WitMid) relIn
-      (fun _ _ => relMid))
-    (F₂ : (oracleVerifier s₂).KnowledgeStateFunction (W := fun _ _ => WitOut) relMid
-      (fun _ _ => relOut))
+    (F₁ : (oracleVerifier s₁).KnowledgeStateFunction relIn relMid)
+    (F₂ : (oracleVerifier s₂).KnowledgeStateFunction relMid relOut)
     (leaf₁ : StmtIn × In.Data → OracleTranscript p₁ → WitMid → WitIn)
     (leaf₂ : StmtMid × Mid.Data → OracleTranscript p₂ → WitOut → WitMid)
     (h₁ : ∀ x tr w, F₁.extractAlong x tr w = some (leaf₁ x tr w))
@@ -100,10 +98,13 @@ private def decode (_ : Unit) (_ : Transcript protocol.toPlain) (input : Option 
 private def evaluate (word : Bool) (input : Option Nat) : Option Nat × Nat :=
   let tr : Transcript protocol.toPlain := ⟨word, (2 : Fin 3), ()⟩
   let view : TranscriptAt plainRoles protocol.toPlain tr.path := ⟨tr, rfl⟩
-  let program := measured.plainSRProgram (ambient := ambient) (WitOut := fun _ _ => Option Nat)
-    (decode := decode) (fun x t => charged 3 (decode x t)) () tr.path view
-  let args : SRExtractor.ProgramInput ambient Unit protocol.toPlain
-    (fun _ _ => Option Nat) () tr.path := (input, [], [])
+  let extractor := measured.plainSRBudgetedProgram (ambient := ambient) () tr.path view
+  let prepare (w : Option Nat) :
+      Option (SRExtractor.ProgramInput ambient Unit protocol.toPlain Nat) :=
+    (decode () tr w).map fun y => (y, [], [])
+  let decoder := charged 3 prepare
+  let program := ((extractor.optionBind fun _ => Nat.zero_le _).comp decoder).program
+  let args := input
   let prepared := program.view args
   let executed := program.program prepared
   (program.run args, (Path.charge program.cost executed
@@ -127,8 +128,8 @@ private def root (_ : F × OracleBundle.empty.Data) (tr : OracleTranscript (toyP
   w
 
 private def cert :=
-  badEventsKnowledgeStateFunction (toy (F := F)) squareRel
-    (fun out (_ : Unit) => out ∈ outLang) (fun _ => BadEventTree.none _) root
+  badEventsKnowledgeStateFunction (toy (F := F)) {q | squareRel q.1 q.2}
+    outLang.unitRelation (fun _ => BadEventTree.none _) root
     fun _ tr _ _ h => by
       obtain ⟨w, c, ⟨⟩⟩ := tr
       exact .inl h
@@ -146,41 +147,38 @@ variable [SampleableType F]
     ChallengeNode plainRoles (toyProtocolSpec F).toPlain)) → Prop} [DecidablePred counts]
 
 -- The accepted output contains a square root. The challenge never causes a bad event.
--- This test charges only the single challenge lookup. Witness conversions are free.
+-- This test charges only the single challenge lookup. Extraction itself costs nothing.
 example
     {ProverOut : Transcript (ProtocolSpec.narg (FreeM.Path (toyProtocolSpec F).toPlain)) → Type}
     (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
     (D : F × OracleBundle.empty.Data → Extractor.OutputDecoder
       (protocol := ProtocolSpec.narg (FreeM.Path (toyProtocolSpec F).toPlain)) (roles := plainRoles)
-      (ProverOut := ProverOut) (WitOut := fun _ => Unit)
+      (ProverOut := ProverOut)
       (OracleVerifier.Output (F × F) (Committed F)) Unit)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     NARG.Verifier.knowledgeSoundnessWithResources
       (oracleVerifier (toy (F := F))).toPlain.fiatShamir (world.prod (.cached _))
-      counts {z | squareRel z.1 z.2} {z | z.1 ∈ outLang} D
-      (cert.plainSRExtractor (WitOut := fun _ _ => Unit) (fun _ _ _ => some ())).toNARG
+      counts {z | squareRel z.1 z.2} outLang.unitRelation D
+      cert.plainSRExtractor.toNARG
       (fun _ => 0)
       (FiatShamir.extractorProgram (fun (_ : Unit) => 1)
-        (measuredToy.plainSRProgram (WitOut := fun _ _ => Unit) (decode := fun _ _ _ => some ())
-          (fun _ _ => BudgetedProgram.ofFun _)))
+        measuredToy.plainSRProgram)
       (fun _ _ _ => 1) := by
   have hs := toPlain_fiatShamir_knowledgeSoundnessWithResources
-    (W := fun _ _ => Unit) (counts := counts) (errorAt := 0)
-    (inputRelation := {z | squareRel z.1 z.2}) (outputRelation := {z | z.1 ∈ outLang})
-    (relOut := fun _ _ out _ => out ∈ outLang)
-    (WitOut := fun _ => Unit) (oracleVerifier (toy (F := F))) world D cert measuredToy rfl
-    (locallyBounded_badEventsKnowledgeStateFunction toy squareRel
-      (fun out (_ : Unit) => out ∈ outLang) (fun _ => BadEventTree.none _) root
+    (counts := counts) (errorAt := 0)
+    (inputRelation := {z | squareRel z.1 z.2}) (outputRelation := outLang.unitRelation)
+    (DecodedWit := Unit) (oracleVerifier (toy (F := F))) world D cert measuredToy rfl
+    (locallyBounded_badEventsKnowledgeStateFunction toy {q | squareRel q.1 q.2}
+      outLang.unitRelation (fun _ => BadEventTree.none _) root
       (fun _ => BadEventTree.bounded_none _) (by
         rintro _ ⟨w, c, ⟨⟩⟩ _ _ h
         exact .inl h))
     root (by rintro _ ⟨w, c, ⟨⟩⟩ _; rfl)
     (rootBound := 0) (stepBound := 0) (leafBound := 0)
     ⟨fun _ => le_rfl, fun _ _ _ _ _ => le_rfl, fun _ _ _ => le_rfl⟩
-    (fun _ _ _ => some ()) (fun _ _ => BudgetedProgram.ofFun _)
-    (decodeBound := fun _ => 0) (fun _ _ => le_rfl) (moves := 2)
+    (moves := 2)
     (by rintro ⟨w, c, ⟨⟩⟩; exact le_rfl)
-    (fun _ _ _ _ _ h => ⟨(), rfl, h⟩) hcounts toy_card_challengeNodesOn (fun _ => 1)
+    hcounts toy_card_challengeNodesOn (fun _ => 1)
   simpa using! hs
 
 end MeasuredTransferTest
@@ -399,18 +397,18 @@ info: 'Interactive.MeasuredKnowledgeStateFunction.plainSRProgram_costAtMost' dep
 #print axioms Interactive.MeasuredKnowledgeStateFunction.plainSRProgram_costAtMost
 
 /--
-info: 'Interactive.Choreo.toPlain_srKnowledgeSoundnessWith' depends on axioms:
+info: 'Interactive.Choreo.toPlain_srKnowledgeSoundnessWithExtractor' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Interactive.Choreo.toPlain_srKnowledgeSoundnessWith
+#print axioms Interactive.Choreo.toPlain_srKnowledgeSoundnessWithExtractor
 
 /--
-info: 'Interactive.Choreo.toPlain_fiatShamir_knowledgeSoundnessWith' depends on axioms:
+info: 'Interactive.Choreo.toPlain_fiatShamir_knowledgeSoundnessWithExtractor' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Interactive.Choreo.toPlain_fiatShamir_knowledgeSoundnessWith
+#print axioms Interactive.Choreo.toPlain_fiatShamir_knowledgeSoundnessWithExtractor
 
 /--
 info: 'Interactive.Choreo.toPlain_srKnowledgeSoundnessWithResources' depends on axioms:

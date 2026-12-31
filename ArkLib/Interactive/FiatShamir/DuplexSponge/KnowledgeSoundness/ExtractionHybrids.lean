@@ -210,7 +210,7 @@ variable {δ : Nat} {schedule : StaticProtocol}
   [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ schedule.toProtocol))]
   [SampleableType U]
   [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ schedule.toProtocol) q)]
-  {ProverOut WitOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
+  {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
   {WitIn DecodedWit : Type}
 
 variable [∀ n, SampleableType (Vector U n)]
@@ -229,11 +229,11 @@ local notation "C" => StaticCodec.toCodec schedule sc
 
 variable (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles)
       (protocol := ProtocolSpec.narg (Proof U δ schedule.toProtocol)) (ProverOut := ProverOut)
-      (WitOut := WitOut) StmtOut DecodedWit)
+      StmtOut DecodedWit)
   (E : Extractor.StraightLine
     (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ schedule.toProtocol))
     (ProtocolSpec.narg (Path (saltedProtocol U δ schedule.toProtocol))) StmtIn WitIn
-        (saltedFamily WitOut))
+        DecodedWit)
 
 /-- Run the concrete trace's extractor tail from the final source cache. -/
 def nativeCacheExtractionTail (p : PrefixOutput)
@@ -332,7 +332,7 @@ theorem prEvent_idealExtraction_le_native
     (event : ExtractionOutput → Prop) :
     Pr{let z ← ((idealWorldWith (StmtIn := StmtIn) (U := U) world).toStatefulOracle.experiment
       (NARG.extractionProgram (Verifier.duplexSpongeFiatShamir V C δ)
-        (fun stmt => (D stmt).reader) (d2sExtractor C E) adv))}[event z] ≤
+        (fun stmt => (D stmt).witness) (d2sExtractor C E) adv))}[event z] ≤
       prEvent (world.init >>= fun a =>
         (simulateQ (gameImpl world.impl (trackedTotalImpl (δ := δ) C (uniformWordSource C)))
           (dsfsLoggedPrefix V C adv)).run (a, ⟨[], {}, ∅, false⟩) >>= fun z =>

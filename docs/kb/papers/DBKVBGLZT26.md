@@ -8,14 +8,28 @@ canonical_url: https://eprint.iacr.org/2026/1983
 source_metadata: ../sources/DBKVBGLZT26/metadata.yml
 status: seeded
 related_modules:
+  - ArkLib/Data/Probability/SharedPool.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean
+  - ArkLib/Data/Lattices/CyclotomicRing/SetupView.lean
+  - ArkLib/Data/Lattices/CyclotomicRing/SharedSetup.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean
+  - ArkLib/Data/Lattices/CyclotomicRing/NormBounds/MultiplicationNorm.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutVecTree.lean
+  - ArkLib/ProofSystem/VanishingCheck/DigitRange.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean
+  - ArkLib/ProofSystem/RingSwitching/Residue/Kernel.lean
+  - ArkLib/ProofSystem/RingSwitching/Residue/Recurrence.lean
+  - ArkLib/ProofSystem/RingSwitching/Residue/Soundness.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean
+  - ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Direct.lean
+  - ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Expanded.lean
+  - ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Verification.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean
   - ArkLib/Data/MvPolynomial/NestedEvaluationTree.lean
+  - ArkLib/Data/Lattices/CyclotomicRing/SubringEmbedding.lean
   - ArkLib/Data/MvPolynomial/VecTreeInterpolation.lean
+  - ArkLib/ProofSystem/RingSwitching/Lift/MixedDegree.lean
+  - ArkLib/ProofSystem/RingSwitching/Lift/PowerLadder.lean
 ---
 
 # DBKVBGLZT26
@@ -30,11 +44,42 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 
 ## What ArkLib Uses From This Paper
 
+- **Lemma 3.1 (19) (Euclidean product bounds) and the multiplication norm.** Over `ZMod q`
+  for a prime `q`, `Rq.negacyclicMatrix a` is the matrix `rot(a)` of Section 3.1, built from the
+  centered coefficients of `a`, and `vecNegacyclicMatrix v` is the stacked `rot(v)`.
+  `Rq.mulOpNorm` and `vecMulOpNorm` are the norms `‖·‖mul,2`, the Euclidean operator norms of
+  these matrices read in `ℝ`. The three bounds of (19) are `vecL2NormSq_scalarVecMul_le`,
+  `vecL2NormSq_scalarVecMul_le_mulOpNorm` and `vecL2NormSq_scalarVecMul_le_vecMulOpNorm`, with the
+  ring versions `Rq.l2NormSq_mul_le` of the first and `Rq.l2NormSq_mul_le_mulOpNorm` of the
+  second. They bound the squared centered `ℓ₂` norms. (18) is `Rq.lInftyNorm_mul_le` for ring
+  elements and `vecLInftyNorm_scalarVecMul_le` for vectors, whose hypothesis
+  `powTwoCyclotomic_hasMulLInftyBound` discharges. The paper takes `q` odd. The statements hold
+  for every prime `q`.
+- **Lemma 4.2 (1) and (2) (challenge-subring embedding).** For dimensions `2^β ≤ 2^α`,
+  `CyclotomicModulus.subringEmbedding` is the map (38), `Y ↦ X^{2^{α-β}}`, with `2^{α-β}` in the
+  role of `k h_car`. It is a ring homomorphism over every coefficient field, and
+  `isUnit_subringEmbedding` is part (1). The lemma's last sentence, that a unit of `S` stays a
+  unit after extending scalars to `S_E`, is `isUnit_extendScalars`: `extendScalars f β` applies a
+  field homomorphism `f : F →+* E` to each coefficient and is a ring homomorphism
+  (`extendScalarsHom`). `subringEmbedding_extendScalars` says that it commutes with the
+  embedding. Part (2) is `Rq.l1Norm_subringEmbedding`, `Rq.l2NormSq_subringEmbedding` (squared
+  `ℓ₂`) and `Rq.lInftyNorm_subringEmbedding`, for the centered norms over `ZMod q`.
 - **Corollary 10.11 (heterogeneous-coordinate CWSS accounting).** A round samples a tuple over
   sets `X_{i,u}` and needs `k_{i,u}` distinct values at coordinate `u`. ArkLib renders the star
   condition as `CoordinateWise.IsBlockSpecialSoundFamily`, one star with an alphabet and a
   threshold per coordinate as `CoordinateWise.Block`, and the two quantities of the corollary as
   `Block.arity` (`1 + ∑ u, (k u - 1)`) and `Block.error` (`∑ u, (k u - 1) / |X u|`).
+- **Lemma 10.34 (decoded Euclidean claims).** The two
+  [comparisons](../../../ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Verification.lean)
+  accept exactly the claims satisfying (184) under the digit, address, field identity
+  and schedule hypotheses. Both checks take the decoded claim and cap. `checkDirect`
+  compares the claim with a field sum. Lemma 6.3 places the cap and the bound (84)
+  below the modulus. The direct equivalence only needs (84) below the modulus because
+  `checkDirect` tests the claim itself against the modulus. `checkExpanded` takes
+  the base and the segment inner products. It reconstructs a signed integer, so it
+  can accept totals above the modulus and reject smaller congruent claims. Both checks
+  enforce the cap on the decoded claim. The caller supplies canonical decoding
+  and the proofs of the field identities. The error analysis in (185) is separate.
 - **Definition 10.12 and Lemma 10.14 (nested and mixed stages).** A round has a
   `CoordinateWise.Layout`, a sequence of blocks: a flat round is one block, a nested round is one
   coordinate per block (`Layout.nested`), and plain `k`-special soundness is one block with one
@@ -42,15 +87,62 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   below every prefix form a star of that block. `BlockCWSSStructure` gives every challenge round a
   layout, with the tree shape `BlockCWSSStructure.toShape`, the leaf count `treeSize` and the
   error sum `knowledgeError`.
+- **Lemma 7.3 and Theorem 7.4 (quotient-free checking).** The
+  [residue kernel](../../../ArkLib/ProofSystem/RingSwitching/Residue/Kernel.lean)
+  reduces each shifted multiplier before evaluation. Equation (118) accounts for
+  the wrap sign. The Lean proofs use dimensions `d = 2^α`. The kernel identity and
+  recurrence hold in any commutative ring with a ring homomorphism from the coefficient
+  field. With the quotient of the actual matrix product, the lifted defect
+  equals the reduced residual at every point, even for a false target. The
+  [soundness theorem](../../../ArkLib/ProofSystem/RingSwitching/Residue/Soundness.lean)
+  bounds the probability that all residuals vanish at a shared point. With a nonzero
+  residual and dimensions at most `D`, at most `D - 1` points pass. For nonempty `S`,
+  `uniform_error_le` bounds the passing fraction by `(D - 1) / |S|`. For empty `S`,
+  both sides are zero in Lean. The sampling theorem `pr_vanishes_le` requires a
+  sampleable set. For a uniform field point and `s` independent batching coordinates,
+  `pr_batch_eq_zero_le_of_mixed` gives `(D - 1 + s) / |F|` as in (122). Here `F` is
+  the challenge field. The caller supplies the reduced rows, a common coefficient
+  embedding and the slot map. Other slots may hold scalar residuals or padding.
+  The executable `batchValue` agrees with the equality weights in `BatchingRule.eqFold`.
+  Constructing the witness layout in (121) and proving the fused sum-check remain open.
+- **Lemma C.1 (residue kernel recurrence).**
+  [`kernelTable`](../../../ArkLib/ProofSystem/RingSwitching/Residue/Recurrence.lean)
+  evaluates the multiplier by Horner's method, then computes each successive weight
+  from the previous weight and one coefficient. For degree `d = 2^α` the scan produces
+  all `d` weights in order. Equations (262) and (263) require no division, so the
+  table also works at zero and at roots of the modulus. The proofs identify the
+  entries with the reduced shifts in Lemma 7.3. They do not count field operations.
 - **Lemma 10.13 (interpolation on a nested tree).** `MvPolynomial.NestedEvaluationTree` has an
   arity per level, and `Rewinding.VecTree.toNested` and `Rewinding.VecTree.eq_zero_of_vanishes`
   read the challenge tree of a VCVio rewinding finder as such a tree and give its zero test.
   `Layout.isTree_iff_vecTree` reads a tree of a layout as a structured `Rewinding.VecTree`.
+- **Lemma 7.1 (mixed-dimension ring switch).** The
+  [mixed-degree lift](../../../ArkLib/ProofSystem/RingSwitching/Lift/MixedDegree.lean)
+  uses a common coefficient ring and one embedding into the evaluation field. Each row has
+  its own presentation, degree and quotient. Honest quotients work at every point for true
+  rows. If a row of degree `d` is false, all rows can pass together at most `2d − 1` points,
+  provided each quotient is fixed before the challenge and has degree below its modulus.
+  The VCVio event bound is `(2D − 1)/|F|` for a common degree bound `D`. For a fixed
+  `LiftedWitness`, the same argument bounds the points passing `checkAt` for a false equation.
+  The [power ladder](../../../ArkLib/ProofSystem/RingSwitching/Lift/PowerLadder.lean) gives
+  the prefix formula in part (3) for widths that are powers of two. The caller still supplies
+  the commitment, shared witness addresses and batching protocol.
 
 ## Main ArkLib Touchpoints
 
+- [`ArkLib/Data/Probability/SharedPool.lean`](../../../ArkLib/Data/Probability/SharedPool.lean)
+  counts failing tapes, reads and ordered output tuples for a scan of independent uniform blocks.
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean)
   defines blocks and layouts, with the special layouts and their arities.
+- [`SetupView.split`](../../../ArkLib/Data/Lattices/CyclotomicRing/SetupView.lean) implements (35). Matrix
+  entries occupy a prefix in row-major order, with consecutive coefficients per entry.
+  Replacing a prefix with a fresh uniform matrix preserves the joint law of overlapping views.
+  [`SharedSetup.advantage_eq_sum`](../../../ArkLib/Data/Lattices/CyclotomicRing/SharedSetup.lean)
+  proves the probability claim of Lemma 10.20(i), equation (168), for any family of splits
+  into a matrix and a tail. One successful tag per run gives equality for the constructed
+  solvers. With expected reported cost at most `T`, discarding outputs above a positive
+  threshold `t` adds at most `T / t` once across all tags, as in (169). This bounds the
+  probability loss. A strict time limit, embedding cost and seed expansion remain open.
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean)
   defines the structure with a layout per round, and maps the homogeneous structure of
   [`FMN24`](FMN24.md) into it with the same tree shape (`CWSSStructure.toBlock_toShape`). The
@@ -60,6 +152,17 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   (`Verifier.coordinateWiseSpecialSoundWith_toBlock_iff`).
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutVecTree.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutVecTree.lean)
   reads a tree of a layout as a structured `Rewinding.VecTree`.
+- [Digit range](../../../ArkLib/ProofSystem/VanishingCheck/DigitRange.lean) pairs the
+  roots of the balanced alphabet as in (79). Products are evaluated at Boolean
+  positions before interpolation. For (80), one invalid digit bounds the passing
+  probability by the number of variables divided by the field size. When (80) holds on
+  every path and the two branches at each node have distinct labels, interpolation
+  gives the pointwise range statement in Lemma 10.37(i). For a sum-check input whose
+  Boolean evaluations are the weighted residuals, membership in `Sumcheck.sumcheckLang`
+  is equivalent to the claimed value of the range sum.
+  Under the same hypotheses over a prime field, each selected centered
+  digit has absolute value at most half the alphabet size. The individual sum-check stages
+  and their extraction costs remain open.
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean)
   relates a block to VCVio's block finder: a family of `1 + ∑ u, (k u - 1)` points is a star
   exactly when its image is a block star (`isBlockSpecialSoundFamily_iff_isBlockSpecialSound`),
@@ -70,6 +173,16 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   `LayoutVecTree.lean` and `LayoutTreeFinder.lean` it is one of the three files of the
   coordinate-wise special-soundness layer that import the VCVio rewinding finder. `CoordEq` is
   VCVio's `Function.DiffersOnlyAt`.
+- [Direct response norms](../../../ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Direct.lean)
+  use the digit bound in (84) to recover the integer square sum from (85).
+  [Digit-plane reconstruction](../../../ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Expanded.lean)
+  lifts the inner products on each segment using (87). The paper uses consecutive
+  segments. The Lean proofs allow any partition given by a segment map. Each pair of
+  distinct planes contributes twice. This yields the same square sum even when the
+  total exceeds the modulus. The results cover Lemmas 6.3 and 6.4 and Proposition 6.5
+  given the digit layout, range bounds and field identities. The correctness theorems
+  take field digits and bounds on their centered representatives. They recover the
+  energy of those representatives even if several encodings give the same residue.
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean)
   runs VCVio's multi-round block finder `OracleComp.blockTreeFinder` on the blocks of a layout
   (`Layout.treeFinder`). Its contract has the stars of the blocks as node predicate, `Layout.error`
@@ -82,14 +195,23 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   and
   [`ArkLib/Data/MvPolynomial/VecTreeInterpolation.lean`](../../../ArkLib/Data/MvPolynomial/VecTreeInterpolation.lean)
   hold the interpolation lemma and its bridge to the finders.
+- [`ArkLib/Data/Lattices/CyclotomicRing/NormBounds/MultiplicationNorm.lean`](../../../ArkLib/Data/Lattices/CyclotomicRing/NormBounds/MultiplicationNorm.lean)
+  defines the negacyclic matrices and the multiplication norms, and proves the Euclidean product
+  bounds by these norms.
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean)
   appends structures with layouts along protocol append (`BlockCWSSStructure.append`), with the
   shape of the append the append of the shapes (`BlockCWSSStructure.toShape_append`). It is ArkLib
   composition infrastructure for the structures with layouts, not a statement of the paper.
+- [`ArkLib/Data/Lattices/CyclotomicRing/SubringEmbedding.lean`](../../../ArkLib/Data/Lattices/CyclotomicRing/SubringEmbedding.lean)
+  embeds the power-of-two cyclotomic ring of dimension `2^β` into that of dimension `2^α`, for
+  `β ≤ α`, and extends its scalars along a field homomorphism.
 - Tests: `ArkLibTest/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean`,
   `ArkLibTest/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean`,
+  `ArkLibTest/Data/Lattices/CyclotomicRing/NormBounds/MultiplicationNorm.lean`,
   `ArkLibTest/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean`,
+  `ArkLibTest/Data/Lattices/CyclotomicRing/SubringEmbedding.lean`,
   `ArkLibTest/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean`,
+  `ArkLibTest/Data/Probability/SharedPool.lean`,
   `ArkLibTest/Data/MvPolynomial/VecTreeInterpolation.lean`.
 
 ## Version Notes
@@ -106,6 +228,12 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 
 ## Known Divergences From ArkLib
 
+- Lemma 10.1 gives each coordinate its own draw limit. The implementation's
+  [sparse challenge stream](https://github.com/LayerZero-Labs/akita/blob/b5cd0fb1736bcbfc7ce39d4f96d4a19095471f96/specs/sparse-challenge-stream.md#L181-L251)
+  uses one pool per fold group when filtering by operator norm. `Probability.SharedPool`
+  assumes independent uniform blocks and also bounds the mean number of reads.
+  If success within the pool has positive probability, equal multiplicities imply conditional
+  uniformity over ordered tuples. Unfiltered families do not use a pool.
 - `BlockCWSSStructure` is a temporary name. It coexists with `CWSSStructure` while the consumers
   of the latter move over. Then it takes the name `CWSSStructure`, and today's structure becomes
   `HomogeneousCWSSStructure`. The star family carries the temporary name
@@ -130,9 +258,18 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   which runs a prover on the challenges of a tree.
 - The bridge from `Layout.nested` to `Rewinding.VecTree.toNested`: the points of a nested layout
   are `Fin 1 → A b`, so the tree is transported along a round-wise equivalence first.
+- The closed forms of the multiplication norms in Section 3.1, `‖a‖mul,2 = max_t |a(ζ_t)|` and
+  `‖v‖mul,2 = max_t (Σ_j |v_j(ζ_t)|²)^{1/2}`, and the remark that multiplication by `a` on `n`
+  blocks has operator norm `‖a‖mul,2`: for `n > 0` the real block-diagonal matrix with `n` copies
+  of `rot(a)` has the same spectral norm as `rot(a)`. ArkLib proves only the bound
+  (`vecL2NormSq_scalarVecMul_le_mulOpNorm`). These are norms of real matrices with the multiplier
+  lifted to centered coefficients, before reduction modulo `q`.
 - Mixed trees with a Fiat–Shamir factor, and checkpoint extraction (Definitions 10.15 and 10.16,
   Theorem 10.17). Everything after the interpolation lemma is open; the design is tracked in
   [#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1472).
+- Lemma 4.2 (3): multiplication by `c` in the challenge subring `S` and by its image `ι(c)` in
+  the A ring have the same Euclidean operator norm. Over `ZMod q`, with `Rq.mulOpNorm`, this is
+  `Rq.mulOpNorm (subringEmbedding β α c) = Rq.mulOpNorm c` for `β ≤ α`, which is not proved.
 
 ## Source Access
 

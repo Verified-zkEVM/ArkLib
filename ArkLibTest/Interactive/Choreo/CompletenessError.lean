@@ -182,7 +182,7 @@ bounded by the errors that `combineDraw` combines from `0` on the first stage an
 second (`BadEventTree.bounded_append`). Every path meets one challenge node, and the largest path
 sum is therefore at most `1/3`. -/
 theorem toy_completeness :
-    (oracleReduction toy).completeness (.ofStateless ⟨uniformDraw toyProtocolSpec⟩)
+    (oracleReduction toy).completeness
     {_z | True} outRel
       3⁻¹ := by
   have hb : ∀ stmt w, (stmt, w) ∈ {_z : (Unit × OracleBundle.empty.Data) × ZMod 3 | True} →

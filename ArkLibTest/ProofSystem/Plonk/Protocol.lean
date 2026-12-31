@@ -208,7 +208,7 @@ result of the extractor. The extractors of PLONK draw no coins, and the empty li
 coin they might draw. -/
 def extractOnVerdict {W α : Type}
     (E : Extractor.OracleStraightLine (plonkProtocolSpec ix) ((Fin 1 → F) × OracleBundle.empty.Data)
-      W (fun _ => Unit))
+      W Unit)
     (tr : OracleTranscript (plonkProtocolSpec ix)) (verdict : Option α) : Option W :=
   match verdict with
   | none => none
@@ -394,14 +394,15 @@ run_cmd do
       ``Plonk.fingerprintBadEvents_bounded, ``Plonk.plonkAfterWitness_completeOutside,
       ``Plonk.plonk_completeOutside, ``Plonk.plonkBadEvents_bounded,
       ``Plonk.sum_plonkCompletenessError_le, ``Plonk.plonk_completeness,
-      ``Plonk.nonAdaptiveKnowledgeSoundnessWith_of_extractAlong,
-      ``Plonk.plonkDecoder_judgement_valid_iff,
-      ``Plonk.plonk_nonAdaptiveKnowledgeSoundnessWith, ``Plonk.plonk_nonAdaptiveKnowledgeSoundness,
+      ``Plonk.nonAdaptiveKnowledgeSoundnessWithExtractor_of_extractAlong,
+      ``Interactive.Extractor.OutputDecoder.unit_judgement_valid_univ_iff,
+      ``Plonk.plonk_nonAdaptiveKnowledgeSoundnessWithExtractor,
+      ``Plonk.plonk_nonAdaptiveKnowledgeSoundness,
       ``Plonk.exists_wireRelation_iff, ``Plonk.oracleVerifier_plonkCircuit,
       ``Plonk.plonk_completeness_circuit, ``Plonk.plonk_circuit_rbrSoundness,
       ``Plonk.plonk_circuit_nonAdaptiveSoundness, ``Plonk.plonk_circuit_extractAlong,
       ``Plonk.plonk_circuit_rbrKnowledgeSoundness,
-      ``Plonk.plonk_circuit_nonAdaptiveKnowledgeSoundnessWith,
+      ``Plonk.plonk_circuit_nonAdaptiveKnowledgeSoundnessWithExtractor,
       ``Plonk.plonk_circuit_nonAdaptiveKnowledgeSoundness] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

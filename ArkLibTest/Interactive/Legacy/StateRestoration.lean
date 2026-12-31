@@ -112,10 +112,9 @@ private abbrev saltedTree := saltedProtocol Unit srExample
 
 private def decoder (_ : Unit) : Extractor.OutputDecoder
     (roles := plainRoles) (protocol := ProtocolSpec.narg (Path saltedTree))
-    (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit) Bool Unit where
+    (ProverOut := fun _ => Unit) Bool Unit where
   claim _ _ := some true
   witness _ _ _ := some ()
-  convert _ _ := id
 
 /-- One legacy extractor with a bound at every budget gives Fiat–Shamir knowledge soundness
 with the same error function. -/
@@ -130,7 +129,7 @@ example (rel : Set (Unit × Unit)) (error : ℕ → ENNReal)
       rel IP.acceptRelation decoder error := by
   apply (Verifier.fiatShamir_knowledgeSoundness_iff_sr_uniform (protocol := saltedTree)
     (outputRelation := IP.acceptRelation) (ProverOut := fun _ => Unit)
-    (WitOut := fun _ => Unit) srEmptyWorld (embedSaltedVerifier Unit verifier)
+    (DecodedWit := Unit) srEmptyWorld (embedSaltedVerifier Unit verifier)
     (srCounts Unit Unit srExample) rel decoder error).mpr
   exact srKnowledgeSoundness_uniform_of_legacy legacyTable legacyUniform verifier rel error h
 
@@ -150,12 +149,12 @@ private theorem legacyKnowledge :
   simp [relationKSFailEvent_iff, IP.acceptRelation]
 
 example :
-    (embedSaltedVerifier Unit verifier).srKnowledgeSoundnessWith (Out := fun _ _ => Unit)
+    (embedSaltedVerifier Unit verifier).srKnowledgeSoundnessWithExtractor (Out := fun _ _ => Unit)
       srEmptyWorld (srCounts Unit Unit srExample) Set.univ
       IP.acceptRelation SROutcome.verdict
-      (fun _ _ _ _ _ => some ()) (fun _ _ _ => id)
+      (fun _ _ _ _ _ => some ())
       (embedSRExtractor (plainSRExtractor extractor)) 1 0 := by
-  apply srKnowledgeSoundnessWith_of_legacyPlain legacyTable legacyUniform
+  apply srKnowledgeSoundnessWithExtractor_of_legacyPlain legacyTable legacyUniform
   exact legacyKnowledge
 
 example : (raiseSRProver (lowerSRProver prover)).IsQueryBoundP
@@ -175,8 +174,8 @@ example : ∀ P : IP.SRProver Unit srExample (Salt := Unit),
       (pSpec := srExample) (StmtIn := Unit) (Salt := Unit) (oSpec := []ₒ))) 1 →
       IP.srKnowledgeSoundnessFailureProb legacyTable Set.univ verifier
         (plainSRExtractor extractor) P ≤ 0 :=
-  srKnowledgeSoundnessWith_to_legacy legacyTable legacyUniform verifier Set.univ
-    (plainSRExtractor extractor) 1 0 (srKnowledgeSoundnessWith_of_legacyPlain
+  srKnowledgeSoundnessWithExtractor_to_legacy legacyTable legacyUniform verifier Set.univ
+    (plainSRExtractor extractor) 1 0 (srKnowledgeSoundnessWithExtractor_of_legacyPlain
       legacyTable legacyUniform verifier Set.univ extractor 1 0 legacyKnowledge)
 
 /-- A Boolean challenge followed by a prover message with infinitely many possible values. -/

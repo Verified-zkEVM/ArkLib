@@ -108,7 +108,7 @@ theorem halfReduction_runOutcome (t : ℕ) (j : Fin (t + 1)) (h : 2 * j.val = t)
 state and every challenge sampler. -/
 theorem quarterReduction_completeness
     (oracle : StatefulOracle unifSpec (emptySpec + challengeSpec plainRoles zero)) :
-    quarterReduction.completeness oracle quarterInput halfInput 0 := by
+    quarterReduction.completenessWithOracle oracle quarterInput halfInput 0 := by
   let : MeasurableSpace (Outcome plainRoles zero (fun _ => ℕ × TaggedWitness) ℕ) := ⊤
   rintro n ⟨m, i⟩ ⟨(hm : m = n), (h : 4 * i.val = n)⟩
   subst hm
@@ -127,7 +127,7 @@ theorem quarterReduction_completeness
 and every challenge sampler. -/
 theorem halfReduction_completeness
     (oracle : StatefulOracle unifSpec (emptySpec + challengeSpec plainRoles zero)) :
-    halfReduction.completeness oracle halfInput anyOutput 0 := by
+    halfReduction.completenessWithOracle oracle halfInput anyOutput 0 := by
   let : MeasurableSpace (Outcome plainRoles zero (fun _ => ℕ × Unit) ℕ) := ⊤
   rintro t ⟨u, j⟩ ⟨(hu : u = t), (h : 2 * j.val = t)⟩
   subst hu
@@ -151,7 +151,7 @@ theorem quarterVerifier_verify_pure (n : ℕ) (tr : Transcript zero) :
 /-- Perfect completeness of the appended reduction, from the completeness of its two stages. -/
 theorem composed_completeness (challenges :
     QueryImpl (challengeSpec plainRoles (zero.append zeroSuffix)) ProbComp) :
-    composed.completeness ((StatefulOracle.mk _ (pure ()) impl).prod (.ofStateless challenges))
+    composed.completenessUsing (StatefulOracle.mk _ (pure ()) impl) challenges
       quarterInput anyOutput 0 := by
   have h := Reduction.append_completeness_of_pure (protocol₁ := zero) (protocol₂ := zeroSuffix)
     (ε₁ := 0) (ε₂ := 0) quarterReduction (fun _ => halfReduction) ⟨_, pure (), impl⟩ challenges

@@ -890,8 +890,9 @@ theorem binaryAffineExtract_eq_whirExtract (P : BinaryAffineParams F k N) (Ain :
 /-- The computable knowledge state function uses the joint marking predicate only in proofs. -/
 def binaryAffineKnowledgeStateFunction [CharP F 2] (P : BinaryAffineParams F k N)
     (Ain : ℕ) (cs : BinaryAffineCerts P) (h : BinaryAffineSecure P Ain cs) :
-    (oracleVerifier (binaryAffineWhir P)).KnowledgeStateFunction (W := fun _ _ => Unit)
-      (whirInRel N.code k Ain) (fun _ _ => whirOutRel P.close.terminalMode) :=
+    (oracleVerifier (binaryAffineWhir P)).KnowledgeStateFunction
+      (whirInRel N.code k Ain)
+      (whirOutRel P.close.terminalMode) :=
   whirKnowledgeStateFunction (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
     (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal
 
@@ -944,8 +945,9 @@ from `binaryAffineErrors`. Along every path these errors sum to at most
 `binaryAffineErrorSum` (`binaryAffineRbrError_sum_le`). -/
 theorem binaryAffine_rbrKnowledgeSoundness (P : BinaryAffineParams F k N) (Ain : ℕ)
     (cs : BinaryAffineCerts P) (h : BinaryAffineSecure P Ain cs) :
-    (oracleVerifier (binaryAffineWhir P)).rbrKnowledgeSoundness (whirInRel N.code k Ain)
-      (fun _ _ => whirOutRel P.close.terminalMode)
+    (oracleVerifier (binaryAffineWhir P)).rbrKnowledgeSoundness
+      (whirInRel N.code k Ain)
+      (whirOutRel P.close.terminalMode)
       (whirRbrError (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
         (binaryAffineErrors P Ain cs)) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
@@ -959,27 +961,27 @@ error `binaryAffineErrorSum`. Every execution path of the extractor program cost
 `whirExtractCostBound`. -/
 theorem binaryAffine_nonAdaptiveKnowledgeSoundnessWithResources (P : BinaryAffineParams F k N)
     (Ain : ℕ) (cs : BinaryAffineCerts P) (h : BinaryAffineSecure P Ain cs)
-    {ProverOut WitOut : OracleTranscript (whirSpec (binaryAffineWhirSpec P)) → Type}
+    {ProverOut : OracleTranscript (whirSpec (binaryAffineWhirSpec P)) → Type}
     {DecodedWit : Type}
     (outputRelation : Set (OracleVerifier.Output (LinearClaim F P.nf × (Fin (2 ^ P.nf) → F))
       (wordSlot F P.Nf.D.carrier P.kf).bundle × DecodedWit))
-    (houtRel : ∀ z ∈ outputRelation, whirOutRel P.close.terminalMode z.1 ())
+    (houtRel : ∀ z ∈ outputRelation, (z.1, ()) ∈ whirOutRel P.close.terminalMode)
     (dec : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) (OracleVerifier.Output (LinearClaim F P.nf × (Fin (2 ^ P.nf) → F))
+      (OracleVerifier.Output (LinearClaim F P.nf × (Fin (2 ^ P.nf) → F))
         (wordSlot F P.Nf.D.carrier P.kf).bundle) DecodedWit) :
     (oracleVerifier (binaryAffineWhir P)).nonAdaptiveKnowledgeSoundnessWithResources
-      (.ofStateless ⟨uniformDraw (whirSpec (binaryAffineWhirSpec P))⟩)
-      {z | whirInRel N.code k Ain z.1 z.2} outputRelation dec
+      (whirInRel N.code k Ain) outputRelation dec
       (whirStraightLineExtractor (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
         (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal)
       (binaryAffineErrorSum P Ain cs)
       (whirStraightLineProgram (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
         (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal)
       (fun _ tr => whirExtractCostBound (binaryAffineWhirSpec P) tr) :=
-  have h' := whir_nonAdaptiveKnowledgeSoundnessWithResources_le (binaryAffineWhirSpec P)
-    (binaryAffineBounds P Ain cs) (binaryAffineErrors P Ain cs)
-    (binaryAffineSecure_whirSecurity P h) outputRelation houtRel dec
-  ⟨AdversaryModel.knowledgeSoundnessWith_mono h'.1 (binaryAffineWhirErrorSum_le P Ain cs), h'.2⟩
+  OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources.mono
+    (whir_nonAdaptiveKnowledgeSoundnessWithResources_le (binaryAffineWhirSpec P)
+      (binaryAffineBounds P Ain cs) (binaryAffineErrors P Ain cs)
+      (binaryAffineSecure_whirSecurity P h) outputRelation houtRel dec)
+    (binaryAffineWhirErrorSum_le P Ain cs) fun _ _ => le_rfl
 
 omit [SampleableType F] [CharP F 2] in
 /-- **The state-restoration error of binary-field affine WHIR.** At query budget `Q`, the error
@@ -1017,22 +1019,22 @@ theorem binaryAffine_fiatShamir_knowledgeSoundness (P : BinaryAffineParams F k N
     {DecodedWit : Type}
     {outputRelation : Set (OracleVerifier.Output (LinearClaim F P.nf × (Fin (2 ^ P.nf) → F))
       (wordSlot F P.Nf.D.carrier P.kf).bundle × DecodedWit)}
-    (houtRel : ∀ z ∈ outputRelation, whirOutRel P.close.terminalMode z.1 ())
+    (houtRel : ∀ z ∈ outputRelation, (z.1, ()) ∈ whirOutRel P.close.terminalMode)
     {counts : ℕ ⊕ (PEmpty.{1} ⊕ ((LinearClaim F (k + n) × (wordSlot F N.D.carrier k).bundle.Data) ×
       ChallengeNode plainRoles (whirSpec (binaryAffineWhirSpec P)).toPlain)) → Prop}
     [DecidablePred counts]
-    {ProverOut WitOut : Transcript (ProtocolSpec.narg
+    {ProverOut : Transcript (ProtocolSpec.narg
       (FreeM.Path (whirSpec (binaryAffineWhirSpec P)).toPlain)) → Type}
     (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
     (dec : LinearClaim F (k + n) × (wordSlot F N.D.carrier k).bundle.Data →
       Extractor.OutputDecoder
         (protocol := ProtocolSpec.narg (FreeM.Path (whirSpec (binaryAffineWhirSpec P)).toPlain))
-        (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+        (roles := plainRoles) (ProverOut := ProverOut)
         (OracleVerifier.Output (LinearClaim F P.nf × (Fin (2 ^ P.nf) → F))
           (wordSlot F P.Nf.D.carrier P.kf).bundle) DecodedWit)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     NARG.Verifier.knowledgeSoundness (oracleVerifier (binaryAffineWhir P)).toPlain.fiatShamir
-      (world.prod (.cached _)) counts {z | whirInRel N.code k Ain z.1 z.2} outputRelation dec
+      (world.prod (.cached _)) counts (whirInRel N.code k Ain) outputRelation dec
       (whirSRError (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
         (binaryAffineErrors P Ain cs)) :=
   whir_fiatShamir_knowledgeSoundness (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
@@ -1050,7 +1052,7 @@ variable (P : BinaryAffineParams F k N) (Ain : ℕ) (cs : BinaryAffineCerts P)
   [DecidableEq (ExtractInput F N.D k n)]
   {DecodedWit : Type}
   {outputRelation : Set (ExtractOutput (binaryAffineWhirSpec P) × DecodedWit)}
-  (houtRel : ∀ z ∈ outputRelation, whirOutRel P.close.terminalMode z.1 ())
+  (houtRel : ∀ z ∈ outputRelation, (z.1, ()) ∈ whirOutRel P.close.terminalMode)
   {counts : ℕ ⊕ (PEmpty.{1} ⊕ (ExtractInput F N.D k n ×
     ChallengeNode plainRoles (whirSpec (binaryAffineWhirSpec P)).toPlain)) → Prop}
   [DecidablePred counts]
@@ -1070,14 +1072,10 @@ theorem binaryAffine_srKnowledgeSoundnessWithResources
       (ExtractOutput (binaryAffineWhirSpec P)) → Option (ExtractOutput (binaryAffineWhirSpec P))}
     {witness : ∀ stmt path,
       TranscriptAt plainRoles (whirSpec (binaryAffineWhirSpec P)).toPlain path →
-      ExtractOutput (binaryAffineWhirSpec P) → Payload stmt path → Option DecodedWit}
-    {WitOut : ExtractInput F N.D k n → FreeM.Path (whirSpec (binaryAffineWhirSpec P)).toPlain →
-      Type}
-    {readWitness : ∀ stmt path, ExtractOutput (binaryAffineWhirSpec P) → DecodedWit →
-      WitOut stmt path} :
+      ExtractOutput (binaryAffineWhirSpec P) → Payload stmt path → Option DecodedWit} :
     (oracleVerifier (binaryAffineWhir P)).toPlain.srKnowledgeSoundnessWithResources
       (Out := Payload) world counts
-      {z | whirInRel N.code k Ain z.1 z.2} outputRelation statement witness readWitness
+      (whirInRel N.code k Ain) outputRelation statement witness
       (whirSRExtractor (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
         (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal)
       (whirSRError (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
@@ -1093,17 +1091,17 @@ extractor has error `whirSRError` at every query budget `Q`. In addition to the 
 `whirMoveBudget` for `whirMoves` moves, it charges for at most `whirChallenges` reads from the
 verifier log. -/
 theorem binaryAffine_fiatShamir_knowledgeSoundnessWithResources
-    {ProverOut WitOut : Transcript (ProtocolSpec.narg
+    {ProverOut : Transcript (ProtocolSpec.narg
       (FreeM.Path (whirSpec (binaryAffineWhirSpec P)).toPlain)) → Type}
     (dec : ExtractInput F N.D k n →
       Extractor.OutputDecoder
         (protocol := ProtocolSpec.narg (FreeM.Path (whirSpec (binaryAffineWhirSpec P)).toPlain))
-        (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+        (roles := plainRoles) (ProverOut := ProverOut)
         (ExtractOutput (binaryAffineWhirSpec P)) DecodedWit)
     (readCost : CompPoly.ArithmeticCost) :
     NARG.Verifier.knowledgeSoundnessWithResources
       (oracleVerifier (binaryAffineWhir P)).toPlain.fiatShamir
-      (world.prod (.cached _)) counts {z | whirInRel N.code k Ain z.1 z.2} outputRelation dec
+      (world.prod (.cached _)) counts (whirInRel N.code k Ain) outputRelation dec
       (whirFiatShamirExtractor (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
         (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal)
       (whirSRError (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)

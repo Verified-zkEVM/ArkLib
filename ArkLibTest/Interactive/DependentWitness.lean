@@ -87,7 +87,7 @@ theorem halfReduction_runOutcome (n : ℕ) (i : Fin (n + 1)) (h : 2 * i.val = n)
 
 /-- Perfect completeness without a witness converter: the prover's witness is the relation's. -/
 theorem halfReduction_completeness :
-    halfReduction.completeness zeroOracle halfInput anyOutput 0 := by
+    halfReduction.completenessWithOracle zeroOracle halfInput anyOutput 0 := by
   let : MeasurableSpace (Outcome plainRoles zero (fun _ => ℕ × Unit) ℕ) := ⊤
   rintro n ⟨m, i⟩ ⟨(hm : m = n), (h : 2 * i.val = n)⟩
   subst hm
@@ -117,7 +117,7 @@ theorem tagLens_isComplete :
 /-- Perfect completeness of the lifted reduction, from the inner one, with tagged witnesses on
 both sides. -/
 theorem taggedReduction_completeness :
-    taggedReduction.completeness zeroOracle taggedInput anyTaggedOutput 0 :=
+    taggedReduction.completenessWithOracle zeroOracle taggedInput anyTaggedOutput 0 :=
   Reduction.liftContext_completeness tagLens halfReduction zeroOracle
     tagLens_isComplete halfReduction_completeness
 
