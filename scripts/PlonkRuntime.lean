@@ -189,19 +189,19 @@ def runChecks : IO Unit := do
     let α : F := tr.2.2.2.1
     let ζ : F := tr.2.2.2.2.2.1
     run.2.2.isSome && βγ == (1, 4) && α == 3 && ζ == 5 &&
-      (List.finRange 3).map (fun c => (tr.1 c).1.val) == [#[1], #[1], #[10, 8]] &&
-      tr.2.2.1.1.val == #[0, 1] && tr.2.2.2.2.1.1.val == #[0, 10]
+      (List.finRange 3).map (fun c => (tr.1 c).val.val) == [#[1], #[1], #[10, 8]] &&
+      tr.2.2.1.val.val == #[0, 1] && tr.2.2.2.2.1.val.val == #[0, 10]
   let sign := fixedRun signIndex Fin.elim0 zeroWires [1, 4, 1, 2]
   let Z : CPolynomial.DegreeLT K signIndex.N := sign.1.2.2.1
   let t := sign.1.2.2.2.2.1
   check "the sign fixture accepts with Z(-1) = 5 and the quotient 2X² + 7X - 1" fun _ =>
-    sign.2.2.isSome && Z.1.eval (-1) == 5 && t.1.val == #[12, 7, 2]
+    sign.2.2.isSome && Z.val.eval (-1) == 5 && t.val.val == #[12, 7, 2]
   check "the sign fixture batch is 11 at 2, and the legacy sign gives 9" fun _ =>
     let a : Fin 3 → K := fun _ => 0
-    let perm := permValue signIndex 1 4 2 a (Z.1.eval 2) (Z.1.eval (12 * 2))
-    let bnd := boundaryValue signIndex 2 (Z.1.eval 2)
-    ((plonkBatch signIndex).poly ((Fin.elim0, (1, 4)), 1) (((), zeroWires), Z)).1.eval 2 == 11 &&
-      t.1.eval 2 * (2 ^ 2 - 1) == 11 && gateValue signIndex Fin.elim0 2 a - perm + bnd == 9
+    let perm := permValue signIndex 1 4 2 a (Z.val.eval 2) (Z.val.eval (12 * 2))
+    let bnd := boundaryValue signIndex 2 (Z.val.eval 2)
+    ((plonkBatch signIndex).poly ((Fin.elim0, (1, 4)), 1) (((), zeroWires), Z)).val.eval 2 == 11 &&
+      t.val.eval 2 * (2 ^ 2 - 1) == 11 && gateValue signIndex Fin.elim0 2 a - perm + bnd == 9
   check "the verifier rejects the honest messages of the sign fixture under α = 2" fun _ =>
     let verdict (α : K) := (Choreo.oracleVerifier (plonk signIndex)).decisionOn (Fin.elim0, ())
       (plonkTranscript signIndex zeroWires (1, 4) Z α t 2)
