@@ -142,7 +142,9 @@ variable {F : Type} {p q : OracleProtocolSpec} {B : OracleBundle} {X Y Z : Type}
   {L : Set (X × B.Data)} {M : Set (Y × B.Data)} {N : Set (Z × B.Data)}
   [Choreo.HasUniformChallenges p] [Choreo.HasUniformChallenges q]
 
-private def Bound (F : Type) [Fintype F] {p : OracleProtocolSpec}
+/-- Ordinary round-by-round soundness with a common denominator. The numerators
+`n` and `peak` bound the sum along a path and each individual challenge, respectively. -/
+def Bound (F : Type) [Fintype F] {p : OracleProtocolSpec}
     [Choreo.HasUniformChallenges p] (s : Choreo.OracleScript X B Y B p)
     (L : Set (X × B.Data)) (M : Set (Y × B.Data)) (n peak : ℕ) : Prop :=
   ∃ e, (Choreo.oracleVerifier s).rbrSoundness L M e ∧
@@ -152,7 +154,8 @@ private def Bound (F : Type) [Fintype F] {p : OracleProtocolSpec}
 
 variable [Fintype F]
 
-private theorem Bound.bind {a b i j : ℕ} (hs : Bound F s L M a i) (hu : Bound F u M N b j) :
+/-- Sequential composition adds the path bounds and takes the larger challenge bound. -/
+theorem Bound.bind {a b i j : ℕ} (hs : Bound F s L M a i) (hu : Bound F u M N b j) :
     Bound F (fun x ↦ (s x).bind u) L N (a + b) (max i j) := by
   obtain ⟨e, he, ce, le⟩ := hs
   obtain ⟨f, hf, cf, lf⟩ := hu
@@ -168,7 +171,8 @@ private theorem Bound.bind {a b i j : ℕ} (hs : Bound F s L M a i) (hu : Bound 
     rw [sum_challengeNodesOn_combineDraw, Nat.cast_add, ENNReal.add_div]
     exact add_le_add (le _) (lf _)
 
-private theorem Bound.of_unit {e : ChallengeNode oracleRoles p → ℝ≥0∞} {a i : ℕ}
+/-- Forget the unit witness while keeping the same challenge and path bounds. -/
+theorem Bound.of_unit {e : ChallengeNode oracleRoles p → ℝ≥0∞} {a i : ℕ}
     (h : (Choreo.oracleVerifier s).rbrKnowledgeSoundness L.unitRelation M.unitRelation e)
     (hc : ∀ c, e c ≤ (i : ℝ≥0∞) / Fintype.card F)
     (he : ∀ path, ∑ c ∈ challengeNodesOn oracleRoles p path, e c ≤
@@ -178,7 +182,8 @@ private theorem Bound.of_unit {e : ChallengeNode oracleRoles p → ℝ≥0∞} {
   exact Interactive.rbrSoundnessUsing_of_rbrKnowledgeSoundnessUsing_unit
     ((OracleVerifier.rbrKnowledgeSoundnessUsing_iff ..).mp h)
 
-private theorem Bound.send {V : Type} {honest : X → B.Data → Unit → V}
+/-- A checked report costs no error when success and a true output imply the input. -/
+theorem Bound.send {V : Type} {honest : X → B.Data → Unit → V}
     {check : X → V → Bool} {out : X → V → Y}
     (h : ∀ x w v, check x v = true → (out x v, w) ∈ M → (x, w) ∈ L) :
     Bound F (Choreo.sendChecked V honest check out) L M 0 0 := by
@@ -536,10 +541,12 @@ theorem pr_valid_le [Fintype F] [SampleableType F] (b : Base)
 section Retention
 variable {B : OracleBundle} {X Y Z : Type} {p q : OracleProtocolSpec}
 
-private def Keeps (s : Choreo.OracleScript X B Y B p) : Prop :=
+/-- Every transcript, including a rejected one, leaves the input oracle data unchanged. -/
+def Keeps (s : Choreo.OracleScript X B Y B p) : Prop :=
   ∀ x w tr, ((s x).eval w tr).2.2 = w
 
-private theorem Keeps.bind {s : Choreo.OracleScript X B Y B p}
+/-- Two scripts that preserve the oracle data also preserve it in sequence. -/
+theorem Keeps.bind {s : Choreo.OracleScript X B Y B p}
     {u : Choreo.OracleScript Y B Z B q} (hs : Keeps s) (hu : Keeps u) :
     Keeps (fun x ↦ (s x).bind u) := by
   intro x w tr
@@ -548,7 +555,8 @@ private theorem Keeps.bind {s : Choreo.OracleScript X B Y B p}
 
 end Retention
 
-private theorem rounds_keeps : Keeps (rounds F k d t start) := by
+/-- A range stage preserves the table, regardless of the reported coefficients. -/
+theorem rounds_keeps : Keeps (rounds F k d t start) := by
   intro x w tr
   let G := level F k d t start
   have h : ∀ {n : ℕ} (r : Fin n → F), (G.fixOracles r).f w = w := by

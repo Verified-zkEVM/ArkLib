@@ -18,6 +18,7 @@ related_modules:
   - ArkLib/ProofSystem/VanishingCheck/DigitRangeStage.lean
   - ArkLib/ProofSystem/VanishingCheck/DigitRangeFrontier.lean
   - ArkLib/ProofSystem/VanishingCheck/DigitRangeReduction.lean
+  - ArkLib/ProofSystem/VanishingCheck/DigitRangeFusion.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean
   - ArkLib/ProofSystem/RingSwitching/Residue/Kernel.lean
   - ArkLib/ProofSystem/RingSwitching/Residue/Recurrence.lean
@@ -85,7 +86,7 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   the challenge field. The caller supplies the reduced rows, a common coefficient
   embedding and the slot map. Other slots may hold scalar residuals or padding.
   The executable `batchValue` agrees with the equality weights in `BatchingRule.eqFold`.
-  Constructing the witness layout in (121) and proving the fused sum-check remain open.
+  Constructing the witness layout in (121) and deriving the row for (125) remain open.
 - **Lemma C.1 (residue kernel recurrence).**
   [`kernelTable`](../../../ArkLib/ProofSystem/RingSwitching/Residue/Recurrence.lean)
   evaluates the multiplier by Horner's method, then computes each successive weight
@@ -193,6 +194,24 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   challenge. The initial point costs `k / |F|`. After that the largest degree
   charged is 2, 4, 4, 4 or 7, respectively. The degree 7 comes from batching
   eight reports at the second boundary for base 64.
+- [Digit range fusion](../../../ArkLib/ProofSystem/VanishingCheck/DigitRangeFusion.lean)
+  formalizes §7.4, equation (125), given the public row and target. The polynomial
+  uses the multilinear extension of the masked equality table from Remark 6.2.
+  `sum_polynomial` splits the Boolean sum into the three terms. `input_of_sums`
+  separates the mixing coefficients given certified sums at sibling challenges.
+  `binary_of_vanishes` proves the interpolation step of Lemma 10.37(ii) on a
+  supplied tree with at least two distinct siblings per coordinate.
+  The verifier skips the binary challenge for empty support. Each cubic round
+  omits the linear coefficient. The last scalar claims an evaluation of the
+  original witness. For the fused step alone, `pr_valid_le` tests the binary
+  residual only at the incoming point. Its numerator is `3k + 1` for empty
+  support and `3k + 2` otherwise.
+  `combined_perfectlyComplete` and `pr_combined_valid_le` cover the range tree
+  followed by fusion. Fix a table that violates a range, row or binary constraint.
+  The sum of the two numerators divided by the field size bounds the probability
+  of acceptance with a true output. A bad
+  binary digit costs at most `k / |F|` at the last range point. This fits
+  within the range bound because the proof splits on the fixed table.
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean)
   relates a block to VCVio's block finder: a family of `1 + ∑ u, (k u - 1)` points is a star
   exactly when its image is a block star (`isBlockSpecialSoundFamily_iff_isBlockSpecialSound`),
@@ -268,6 +287,12 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   `OracleComp.blockFinder`, which draws the siblings of each coordinate without replacement, so no
   two children collide; on a block with nonempty alphabets its error is `Block.error` read in
   `ℝ≥0∞` (`Block.coe_error`).
+- `DigitRange.Fusion` fixes the public row and target before the run. It allows
+  arbitrary binary positions and evaluates the public weights from dense tables.
+  The paper derives the row from earlier challenges and uses contiguous spans.
+  We read “distinct” in §7.4 as a separate uniform draw, as in Remark 6.2.
+  The two values can coincide. Siblings for the same challenge in the
+  interpolation argument must have different values.
 - `DigitRange.stage` permits any arity, offsets and fixed weights at a common point.
   The root uses the binary or quaternary product for each of the five bases in §6.1.
 - `Frontier.transition` allows any preceding arity and weights and any fixed
@@ -276,8 +301,9 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 
 ## Open Formalization Gaps
 
-- The digit range reduction leaves one evaluation claim to check against the
-  committed witness. Norm fusion and the interactive knowledge bound of
+- The fused Sum-check leaves one evaluation claim to check against the
+  committed witness. Deriving the public row from (123) or (124), evaluating
+  the weights succinctly, norm fusion and the interactive knowledge bound of
   Lemma 10.37 remain open. Equation (187) adds one per coordinate of each
   Sum-check to that stage’s ordinary soundness numerator. It excludes the
   initial range point `τ₀`. Equation (189) charges `k / |F|` for `τ₀` separately.
