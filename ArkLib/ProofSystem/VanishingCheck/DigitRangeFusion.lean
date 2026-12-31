@@ -9,40 +9,95 @@ public import ArkLib.Interactive.Choreo.CompletenessError
 public import ArkLib.ProofSystem.VanishingCheck.DigitRangeReduction
 
 /-!
-# Fusing a row and the digit range claim
+# The fused relation Sum-check for the digit range claim
 
-The range tree ends with a claim about the paired table `x ↦ w x * (w x + 1)`.
-One cubic Sum-check combines that claim with a public row equation and a binary
-constraint on selected digits. Its output is one evaluation claim about `w`.
-The caller supplies the row weights `m`, the target `V` and the binary support `I`.
-The verifier computes the public weights by multilinear extension (MLE).
+This file formalizes the fused relation Sum-check of [DBKVBGLZT26, §7.4, (125)] for a public
+row and target that the caller supplies. One cubic Sum-check over the committed table `w`
+checks three claims at once:
 
-* `sum_polynomial` splits the Boolean sum into the row, the binary residual and
-  the paired evaluation. Masking the equality table before interpolation keeps
-  the individual degree at most three.
-* `fused` takes the point and scalar from the range tree. It draws the binary
-  coefficient only for nonempty support, then draws a fresh coefficient for
-  the paired evaluation. The draws may coincide. Each round sends the constant,
-  quadratic and cubic coefficients. The input tests the masked residual at
-  just the incoming point. `input_of_sums` separates the two coefficients from
-  certified sums at this point.
-* `combined` runs the range tree and `fused` on the same table. For any fixed
-  table outside `combinedInput`, `combined_nonAdaptiveSoundness` bounds the probability
-  of passing the checks and leaving a true evaluation claim. If a binary digit
-  fails, the last range stage already supplies the random point needed to test
-  the masked residual. Its cost of one per coordinate fits in the range budget.
-  Otherwise we use the range and row bound.
-* `binary_of_vanishes` proves interpolation for a supplied nested challenge tree.
-* `perfectlyComplete`, `exists_rbrSoundness` and `nonAdaptiveSoundness` state completeness
-  and soundness of `fused` in ArkLib's standard notions, and `combined_perfectlyComplete`
-  and `combined_nonAdaptiveSoundness` do so for `combined`. These are ordinary soundness
-  statements: no theorem in this file extracts a witness. Constructing the tree,
-  extracting a witness, deriving the public row, fusing norm checks and opening
-  the final claim against a commitment are outside this file.
+* the relation term: `row m w = V`, the dot product of the public row `m` with `w`;
+* the range tree's last claim `(r, s)`: `s` is the value at `r` of the multilinear extension
+  of the paired table `x ↦ w x * (w x + 1)` (`paired`);
+* the binary constraint of Remark 6.2: every digit on the support `I` is −1 or 0.
 
-The soundness proof uses `sampleTree` to track the masked residual. Its error
-bound uses noncomputable division on `ℝ≥0∞`. The prover and verifier run
-without constructing this tree.
+Its output is one evaluation claim about `w`.
+
+## The protocol
+
+`fused m I V` runs four steps. The multilinear extensions of `w` and `m` are `w̃` and `m̃`.
+`eq_I(r, ·)` is the multilinear extension of `x ↦ eq(r, x)` set to zero outside `I` (`eqOn`).
+It is not the product of `eq(r, ·)` with the multilinear extension of the indicator of `I`.
+
+```text
+1. binary  If I is nonempty, the verifier draws ζ. Otherwise ζ = 0 and no challenge is drawn.
+2. gamma   The verifier draws γ. The claimed sum is t₀ = V + γ·s.
+3. rounds  k rounds of Sum-check on the summand of (125),
+             P(X) = w̃(X)·m̃(X) + (γ·eq(r, X) + ζ·eq_I(r, X))·w̃(X)·(w̃(X) + 1).
+           In round i the prover sends the constant, quadratic and cubic coefficients of
+             gᵢ(X) = ∑ over x ∈ {0,1}^(k-i) of P(u₁, …, uᵢ₋₁, X, x).
+           The verifier recovers the linear coefficient from gᵢ(0) + gᵢ(1) = tᵢ₋₁,
+           draws uᵢ and sets tᵢ = gᵢ(uᵢ).
+4. finish  The prover sends v = w̃(u). The verifier checks
+             v·m̃(u) + (γ·eq(r, u) + ζ·eq_I(r, u))·v·(v + 1) = t_k
+           and outputs the claim (u, v) about w.
+```
+
+The two draws are independent and may coincide. Each variable of `P` has degree at most
+three, and the rounds fix the variables in order, first to last. Since the verifier derives the
+linear coefficient from the claimed sum, the sum check of each round always passes
+(`Sumcheck.Summand.check_roundWith_of_determines`). The check in step 4 does all the work.
+
+`sum_polynomial` computes the Boolean sum of `P`: it is
+`row m w + ζ * maskedPaired I w r + γ * s̃(r)`, where `s̃` is the multilinear extension of the
+paired table and `maskedPaired I w r` is the value at `r` of the same extension after the
+table is set to zero outside `I`. On a true input the middle term is zero and `s̃(r) = s`, so
+the claimed sum of step 2 is correct.
+
+| Lean | [DBKVBGLZT26] |
+| --- | --- |
+| `m`, `row m w` | `m_τ1` on the cube, the relation term `∑ₓ w(x) m_τ1(x)` |
+| `V` | `V_α,τ1` |
+| `I` | `I_bin` |
+| `Mix.r`, `Mix.ζ`, `Mix.γ` | `r_virt`, `ζ_bin`, `γ` |
+| `paired` | `s(x) = w(x)(w(x) + 1)` |
+| `eqOn I r` | `eq_I_bin(r_virt, ·)` |
+| `polynomial` | the summand of (125) |
+| `point`, the reported value `v` | `r₂`, `v_W` |
+
+## Results
+
+* `perfectlyComplete`, `exists_rbrSoundness` and `nonAdaptiveSoundness` state completeness and
+  soundness of `fused` in ArkLib's standard notions. The input language `input` asks for the
+  row equation, `maskedPaired I w r = 0` at the incoming point `r` only, and a true range
+  claim. The soundness numerator is `3k + 1`, plus one for nonempty support (`numerator`).
+* `input_of_sums` separates the two coefficients. Certified sums at two distinct values of `γ`,
+  for each of two values of `ζ` (distinct when `I` is nonempty), give the input.
+* `binary_of_vanishes` proves the interpolation step of Lemma 10.37(ii). If `maskedPaired`
+  vanishes at every leaf of a supplied nested challenge tree, every digit on `I` is −1 or 0.
+* `combined` runs the range tree and then `fused` on the same table. For any fixed table
+  outside `combinedInput`, `combined_nonAdaptiveSoundness` bounds the probability of passing
+  the checks and leaving a true evaluation claim. If a binary digit fails, the last range stage
+  already supplies the random point needed to test `maskedPaired`, as in the proof of
+  Lemma 10.42 (p. 98). Its cost of one per coordinate fits in the range budget. Otherwise the
+  range and row bound applies. `combined_perfectlyComplete` states completeness.
+
+These are ordinary soundness statements: no theorem in this file extracts a witness. The
+soundness proof uses `sampleTree` to track the masked paired table. Its error bound uses
+noncomputable division on `ℝ≥0∞`. The prover and verifier run without constructing this tree.
+
+## Scope
+
+The relation term enters only through the fixed row `m` and target `V`. These parts of
+[DBKVBGLZT26] are not formalized:
+
+* deriving `m` and `V` by batching the relation rows of Figure 5 with `τ₁` at `α`, by (123) on
+  the quotient-lift route or (124) on the quotient-free route, and the soundness of that
+  batching;
+* evaluating `m̃(u)` and `eq_I(r, u)` succinctly (§7.5 and Remark 6.2). The verifier here
+  evaluates the multilinear extensions of full tables, in time linear in `2^k`;
+* the Euclidean route, which merges (93) into the same Sum-check, and the scan `σ_S` of (126)
+  or its offload (Section 9);
+* extracting a witness and opening the final claim against a commitment.
 
 ## References
 
@@ -66,37 +121,40 @@ attribute [local instance] Reduction.appendChallenges
 /-- Boolean indices for a table with `k` coordinates. -/
 abbrev Cube (k : ℕ) := Fin k → Fin 2
 
-/-- The incoming range point and the two coefficients of the paired term. -/
+/-- The mixing data of (125): the range tree's last point and the coefficients of the binary
+term and of the range claim. -/
 structure Mix (F : Type) (k : ℕ) where
-  /-- Last point of the range tree. -/
+  /-- The range tree's last point, `r_virt` in [DBKVBGLZT26]. -/
   r : Fin k → F
-  /-- Coefficient of the masked residual, zero for empty support. -/
+  /-- The coefficient `ζ_bin` of the binary term, zero for empty support. -/
   ζ : F
-  /-- Coefficient of the paired evaluation. -/
+  /-- The coefficient of the range claim. -/
   γ : F
 
 variable {F : Type} [Field F] [DecidableEq F] {k n : ℕ}
 variable (m : Cube k → F) (I : Finset (Cube k))
 
-/-- Dot product of the public row `m` with the digit table `w`. -/
+/-- The relation term of (125): the dot product of the public row `m` with the table `w`. -/
 def row (w : Cube k → F) : F := ∑ x, w x * m x
 
-/-- Interpolate the equality weights after setting them to zero outside `I`. -/
-def restricted (r : Fin k → F) : CMvPolynomial k F :=
+/-- `eq_I(r, ·)`: the multilinear extension of the equality weights `x ↦ eq(r, x)` after
+setting them to zero outside `I` (Remark 6.2). -/
+def eqOn (r : Fin k → F) : CMvPolynomial k F :=
   CMvPolynomial.MLE fun x ↦ if x ∈ I then
     (CMvPolynomial.eqPolynomial r).eval (x : Fin k → F) else 0
 
-/-- Value at `r` of the multilinear extension of the paired digits masked to `I`. -/
-def residual (w : Cube k → F) (r : Fin k → F) : F :=
+/-- The value at `r` of the multilinear extension of the paired table `paired ∘ w` after
+setting it to zero outside `I`. -/
+def maskedPaired (w : Cube k → F) (r : Fin k → F) : F :=
   (CMvPolynomial.MLE fun x ↦ if x ∈ I then paired (w x) else 0).eval r
 
-/-- The masked residual vanishes everywhere exactly when every selected digit is −1 or 0. -/
-theorem residual_eq_zero_iff (w : Cube k → F) :
-    (∀ r, residual I w r = 0) ↔ ∀ x ∈ I, w x = -1 ∨ w x = 0 := by
+/-- The masked paired table vanishes everywhere exactly when every digit on `I` is −1 or 0. -/
+theorem maskedPaired_eq_zero_iff (w : Cube k → F) :
+    (∀ r, maskedPaired I w r = 0) ↔ ∀ x ∈ I, w x = -1 ∨ w x = 0 := by
   constructor
   · intro h x hx
     have he := h (x : Fin k → F)
-    rw [residual, CMvPolynomial.eval_MLE_boolean, ite_eq_left hx, paired, mul_eq_zero] at he
+    rw [maskedPaired, CMvPolynomial.eval_MLE_boolean, ite_eq_left hx, paired, mul_eq_zero] at he
     exact he.elim Or.inr (fun hz ↦ Or.inl (eq_neg_of_add_eq_zero_left hz))
   · intro h r
     have hz : (fun x ↦ if x ∈ I then paired (w x) else 0) = fun _ ↦ 0 := by
@@ -104,16 +162,16 @@ theorem residual_eq_zero_iff (w : Cube k → F) :
       by_cases hx : x ∈ I
       · rcases h x hx with e | e <;> simp [paired, e]
       · simp [hx]
-    rw [residual, hz, eval_equiv, CMvPolynomial.fromCMvPolynomial_MLE, MvPolynomial.MLE_eval]
+    rw [maskedPaired, hz, eval_equiv, CMvPolynomial.fromCMvPolynomial_MLE, MvPolynomial.MLE_eval]
     simp
 
-/-- Combine the full and restricted equality polynomials at the same range point. -/
+/-- The weight `γ·eq(r, ·) + ζ·eq_I(r, ·)` of the quadratic term `w̃·(w̃ + 1)` in (125). -/
 def weight (c : Mix F k) : CMvPolynomial k F :=
   CMvPolynomial.C c.γ * CMvPolynomial.eqPolynomial c.r +
-    CMvPolynomial.C c.ζ * restricted I c.r
+    CMvPolynomial.C c.ζ * eqOn I c.r
 
-/-- Multiply the multilinear witness by the row and add the weighted quadratic term. Each
-variable has degree at most three. -/
+/-- The summand `w̃·m̃ + weight·w̃·(w̃ + 1)` of (125), where `w̃` and `m̃` are the multilinear
+extensions of `w` and `m`. Each variable has degree at most three. -/
 def polynomial (c : Mix F k) (w : Cube k → F) : Input F 3 k :=
   let W := CMvPolynomial.MLE w
   ⟨W * CMvPolynomial.MLE m + weight I c * (W * (W + CMvPolynomial.C 1)), fun i ↦ by
@@ -135,8 +193,8 @@ def polynomial (c : Mix F k) (w : Cube k → F) : Input F 3 k :=
       rw [degreeOf_C]
       decide⟩
 
-/-- The verifier evaluates the last summand from public data and the reported witness value
-`v`. -/
+/-- The summand at the final point `u`, computed from public data and the reported value
+`v = w̃(u)`. The verifier checks it against the last claimed sum. -/
 def finalValue (c : Mix F k) (u : Fin k → F) (v : F) : F :=
   v * (CMvPolynomial.MLE m).eval u + (weight I c).eval u * paired v
 
@@ -146,27 +204,28 @@ theorem eval_polynomial (c : Mix F k) (w : Cube k → F) (u : Fin k → F) :
   simp only [polynomial, finalValue, paired, CMvPolynomial.eval_add, CMvPolynomial.eval_mul,
     CMvPolynomial.eval_C]
 
-/-- On the cube, the restricted weight is the equality weight on `I` and zero elsewhere. -/
-theorem eval_restricted (r : Fin k → F) (x : Cube k) :
-    (restricted I r).eval (x : Fin k → F) =
+/-- On the cube, `eq_I(r, ·)` is the equality weight on `I` and zero elsewhere. -/
+theorem eval_eqOn (r : Fin k → F) (x : Cube k) :
+    (eqOn I r).eval (x : Fin k → F) =
       if x ∈ I then MvPolynomial.eqTilde (x : Fin k → F) r else 0 := by
-  rw [restricted, CMvPolynomial.eval_MLE_boolean, eval_equiv,
+  rw [eqOn, CMvPolynomial.eval_MLE_boolean, eval_equiv,
     CMvPolynomial.fromCMvPolynomial_eqPolynomial, MvPolynomial.eqPolynomial_symm]
   rfl
 
-/-- The Boolean sum is the public row value plus the two weighted residual terms. The last
-term uses the multilinear extension of the paired table. -/
+/-- The Boolean sum of the summand is the relation term plus the binary term and the range
+claim term, each with its coefficient. The last term uses the multilinear extension of the
+paired table. -/
 theorem sum_polynomial (c : Mix F k) (w : Cube k → F) :
     ∑ x : Cube k, (polynomial m I c w).val.eval (x : Fin k → F) =
-      row m w + c.ζ * residual I w c.r + c.γ * (CMvPolynomial.MLE (paired ∘ w)).eval c.r := by
+      row m w + c.ζ * maskedPaired I w c.r + c.γ * (CMvPolynomial.MLE (paired ∘ w)).eval c.r := by
   have eqv (x : Cube k) : (CMvPolynomial.eqPolynomial c.r).eval (x : Fin k → F) =
       MvPolynomial.eqTilde (x : Fin k → F) c.r := by
     rw [eval_equiv, CMvPolynomial.fromCMvPolynomial_eqPolynomial,
       MvPolynomial.eqPolynomial_symm]
     rfl
   simp only [eval_polynomial, finalValue, CMvPolynomial.eval_MLE_boolean, weight,
-    CMvPolynomial.eval_add, CMvPolynomial.eval_mul, CMvPolynomial.eval_C, eval_restricted, eqv]
-  unfold row residual
+    CMvPolynomial.eval_add, CMvPolynomial.eval_mul, CMvPolynomial.eval_C, eval_eqOn, eqv]
+  unfold row maskedPaired
   rw [eval_equiv, CMvPolynomial.fromCMvPolynomial_MLE, MvPolynomial.MLE_eval,
     eval_equiv, CMvPolynomial.fromCMvPolynomial_MLE, MvPolynomial.MLE_eval,
     Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
@@ -174,23 +233,23 @@ theorem sum_polynomial (c : Mix F k) (w : Cube k → F) :
   simp only [Function.comp_apply]
   split <;> ring
 open MvPolynomial in
-/-- Suppose every node has at least two distinct challenges. Vanishing of the masked
-residual at every leaf forces each digit on the support to be binary. -/
+/-- Suppose every node has at least two distinct challenges. If `maskedPaired` vanishes at
+every leaf, each digit on the support is −1 or 0. -/
 theorem binary_of_vanishes (w : Cube k → F) {arity : Fin k → ℕ} (ha : ∀ i, 2 ≤ arity i)
     (tree : NestedEvaluationTree F k arity)
-    (hd : tree.IsDistinct) (hv : tree.Vanishes (residual I w)) :
+    (hd : tree.IsDistinct) (hv : tree.Vanishes (maskedPaired I w)) :
     ∀ x ∈ I, w x = -1 ∨ w x = 0 := by
   let v := fun x ↦ if x ∈ I then paired (w x) else 0
-  have he : residual I w = fun r ↦ eval (r ∘ id) (MLE v) := by
+  have he : maskedPaired I w = fun r ↦ eval (r ∘ id) (MLE v) := by
     funext r
-    rw [residual, eval_equiv, CMvPolynomial.fromCMvPolynomial_MLE]
+    rw [maskedPaired, eval_equiv, CMvPolynomial.fromCMvPolynomial_MLE]
     rfl
   rw [he] at hv
   have hz := NestedEvaluationTree.eq_zero_of_vanishes_comp (m := 0)
     (fun i ↦ lt_of_lt_of_le (by decide : 0 < 2) (ha i)) tree (MLE v) id
     (fun i ↦ (Nat.zero_add i.val).symm)
     (fun i ↦ lt_of_lt_of_le (Nat.lt_succ_of_le (MLE_degreeOf v i)) (ha i)) hd hv
-  apply (residual_eq_zero_iff I w).mp
+  apply (maskedPaired_eq_zero_iff I w).mp
   rw [he, hz]
   simp
 
@@ -200,10 +259,12 @@ variable (V : F)
 output concerns the original table. -/
 abbrev Claim (F : Type) (k : ℕ) := (Fin k → F) × F
 
-/-- The row holds, the masked residual vanishes at the incoming point and the paired
-evaluation is correct. -/
+/-- The input language of `fused`: the row equation holds, the masked paired table vanishes at
+the incoming point, and the range claim is true. Only the incoming point is tested. `combined`
+makes this test sound for the binary constraint, because the range tree draws that point at
+random. -/
 def input : Set (Claim F k × (table F k).Data) :=
-  {p | row m p.2 = V ∧ residual I p.2 p.1.1 = 0 ∧ p ∈ Reduction.output F k}
+  {p | row m p.2 = V ∧ maskedPaired I p.2 p.1.1 = 0 ∧ p ∈ Reduction.output F k}
 
 /-- The reported scalar is the value of the original multilinear witness at the outgoing
 point. -/
@@ -217,9 +278,11 @@ theorem input_of_range {m : Cube k → F} {I : Finset (Cube k)} {V : F}
     {w : Cube k → F} {c : Claim F k} (hr : row m w = V)
     (hb : ∀ x ∈ I, w x = -1 ∨ w x = 0) (hs : (c, w) ∈ Reduction.output F k) :
     (c, w) ∈ input m I V :=
-  ⟨hr, (residual_eq_zero_iff I w).mpr hb c.1, hs⟩
+  ⟨hr, (maskedPaired_eq_zero_iff I w).mpr hb c.1, hs⟩
 
-/-- Fix each challenge in the public prefix while keeping the table available to the prover. -/
+/-- The summand of the rounds. A statement with `n` variables left holds the mixing data and
+the challenges fixed so far. Its polynomial is `polynomial` with those challenges substituted for
+the first variables. The oracle stays the original table. -/
 def summand : Summand F 3 where
   Stmt n := Mix F k × Prefix F k n
   Oracle _ := table F k
@@ -228,13 +291,24 @@ def summand : Summand F 3 where
   fixOracle _ := OracleMap.id _
   poly_fix _ _ _ := rfl
 
-/-- The current target, the mixing data and the prefix with `n` variables left. -/
+/-- The state of the rounds with `n` variables left: the claimed sum, the mixing data and the
+challenges fixed so far. It is the claim type of the generic Sum-check over `summand`. -/
 abbrev State (F : Type) (k n : ℕ) := F × Mix F k × Prefix F k n
 
-/-- The evaluation point after all rounds. -/
-def point (x : State F k 0) : Fin k → F := x.2.2.point Fin.elim0
+/-- The claimed sum of a state. -/
+abbrev State.target (x : State F k n) : F := x.1
 
-/-- Start with the row target plus the incoming claim scaled by the fresh challenge. -/
+/-- The mixing data of a state. -/
+abbrev State.mix (x : State F k n) : Mix F k := x.2.1
+
+/-- The challenges a state has fixed so far. -/
+abbrev State.fixed (x : State F k n) : Prefix F k n := x.2.2
+
+/-- The final evaluation point `u`: all challenges, in draw order. -/
+def point (x : State F k 0) : Fin k → F := x.fixed.point Fin.elim0
+
+/-- The state before the rounds for the range claim `(r, s)`: claimed sum `V + γ * s`, mixing
+data `(r, ζ, γ)` and no fixed challenges. -/
 def start (V : F) (c : Claim F k) (ζ γ : F) : State F k k :=
   (V + γ * c.2, ⟨c.1, ζ, γ⟩, .empty)
 
@@ -251,20 +325,24 @@ private theorem grid (x : Cube k) :
 
 private theorem mem_start (c : Claim F k) (ζ γ : F) (w : Cube k → F) :
     (start V c ζ γ, w) ∈ lang m I k ↔
-      row m w + ζ * residual I w c.1 + γ * (CMvPolynomial.MLE (paired ∘ w)).eval c.1 =
+      row m w + ζ * maskedPaired I w c.1 + γ * (CMvPolynomial.MLE (paired ∘ w)).eval c.1 =
         V + γ * c.2 := by
   change ∑ x : Cube k, (polynomial m I ⟨c.1, ζ, γ⟩ w).val.eval (![0, 1] ∘ x) = _ ↔ _
   simp only [grid, sum_polynomial, start]
 
 private theorem mem_end (x : State F k 0) (w : Cube k → F) :
     (x, w) ∈ lang m I 0 ↔
-      finalValue m I x.2.1 (point x) ((CMvPolynomial.MLE w).eval (point x)) = x.1 := by
+      finalValue m I x.mix (point x) ((CMvPolynomial.MLE w).eval (point x)) = x.target := by
   refine ((summand m I).mem_language_zero ![0, 1] x.1 x.2 w).trans ?_
   change (x.2.2.restrict (polynomial m I x.2.1 w)).val.eval Fin.elim0 = x.1 ↔ _
   rw [Prefix.eval_restrict, eval_polynomial]
   rfl
 
-/-- Run the Boolean cubic Sum-check with the linear coefficient omitted. -/
+/-- Step 3: the `k` Sum-check rounds over `summand`. In each round the prover sends the
+constant, quadratic and cubic coefficients of the round polynomial (`Codec.omitCoeff 1`). The
+verifier recovers the linear coefficient from the claimed sum over `{0, 1}`, draws the next
+challenge and takes the round polynomial's value there as the new claimed sum. The rounds fix
+the variables first to last. They leave the final claim to `finish`. -/
 def rounds : Choreo.OracleScript (State F k k) (table F k) (State F k 0) (table F k)
     ((Codec.omitCoeff 1 : Codec F 3).sumcheckProtocolSpec k) :=
   (summand m I).sumcheckWith ![0, 1] (.omitCoeff 1) k
@@ -289,12 +367,13 @@ private theorem rounds_bound [Fintype F] [SampleableType F] :
   rw [ENNReal.coe_div (by simp), ENNReal.coe_natCast, ENNReal.coe_natCast,
     Nat.cast_mul, div_eq_mul_inv, div_eq_mul_inv, mul_assoc]
 
-/-- Check the last summand and pass on one claimed evaluation of the original table. -/
+/-- Step 4: the prover sends `v`, the value of `w̃` at the final point `u`. The verifier checks
+that `finalValue` at `u` equals the claimed sum and outputs the claim `(u, v)` about `w`. -/
 def finish : Choreo.OracleScript (State F k 0) (table F k) (Claim F k) (table F k)
     (OracleProtocolSpec.message F fun _ ↦ OracleProtocolSpec.done) :=
   Choreo.sendChecked F
     (fun x w _ ↦ (CMvPolynomial.MLE w).eval (point x))
-    (fun x v ↦ decide (finalValue m I x.2.1 (point x) v = x.1))
+    (fun x v ↦ decide (finalValue m I x.mix (point x) v = x.target))
     (fun x v ↦ (point x, v))
 
 private theorem finish_complete :
@@ -318,7 +397,8 @@ theorem rounds_state (c : Mix F k) (a : F) (w : Cube k → F)
     let x : State F k k := (a, c, .empty)
     let s := ((rounds m I x).eval w tr).2.1
     let τ := (Codec.omitCoeff 1 : Codec F 3).decodeTranscript ![0, 1] k a tr
-    (s.1, s.2.1, point s) = (sumcheckTarget F 3 k a τ, c, sumcheckChallenges F 3 k τ) := by
+    (s.target, s.mix, point s) =
+      (sumcheckTarget F 3 k a τ, c, sumcheckChallenges F 3 k τ) := by
   intro x s τ
   let S := summand m I
   have h : ∀ {n : ℕ} (p : Prefix F k n) (r : Fin n → F),
@@ -367,9 +447,9 @@ private theorem separate {x y u v a b : F} (ha : x + a * y = u + a * v)
 
 end Challenge
 
-/-- Two certified Boolean sums at distinct paired coefficients recover the paired claim
-for each fixed binary coefficient. Two such branches recover the row and the binary
-residual at this point. When the support is empty one branch suffices. -/
+/-- Two certified Boolean sums at distinct values of `γ` recover the range claim for each fixed
+`ζ`. Two such branches recover the row equation and the binary term at this point. When the
+support is empty one branch suffices. -/
 theorem input_of_sums (w : Cube k → F) (c : Claim F k) (z₁ z₂ : F)
     (hz : I.Nonempty → z₁ ≠ z₂)
     (h : ∀ z, z = z₁ ∨ z = z₂ → ∃ a b : F, a ≠ b ∧
@@ -377,7 +457,7 @@ theorem input_of_sums (w : Cube k → F) (c : Claim F k) (z₁ z₂ : F)
         (start V c z g, w) ∈ (summand m I).language ![0, 1] k) :
     (c, w) ∈ input m I V := by
   have branch (z : F) (h' : z = z₁ ∨ z = z₂) :
-      row m w + z * residual I w c.1 = V + z * 0 ∧ (c, w) ∈ Reduction.output F k := by
+      row m w + z * maskedPaired I w c.1 = V + z * 0 ∧ (c, w) ∈ Reduction.output F k := by
     obtain ⟨a, b, hab, hg⟩ := h z h'
     rw [mul_zero, add_zero]
     exact separate ((mem_start m I V c z a w).mp (hg a (Or.inl rfl)))
@@ -386,13 +466,14 @@ theorem input_of_sums (w : Cube k → F) (c : Claim F k) (z₁ z₂ : F)
   by_cases hi : I.Nonempty
   · obtain ⟨hr, he⟩ := separate ha (branch z₂ (Or.inr rfl)).1 (hz hi)
     exact ⟨hr, he, hs⟩
-  have he := (residual_eq_zero_iff I w).mpr (by simp [Finset.not_nonempty_iff_eq_empty.mp hi]) c.1
+  have he := (maskedPaired_eq_zero_iff I w).mpr
+    (by simp [Finset.not_nonempty_iff_eq_empty.mp hi]) c.1
   exact ⟨by simpa [he] using ha, he, hs⟩
 
 private def middle : Set ((Claim F k × F) × (table F k).Data) :=
-  {p | row m p.2 + p.1.2 * residual I p.2 p.1.1.1 = V ∧ (p.1.1, p.2) ∈ Reduction.output F k}
+  {p | row m p.2 + p.1.2 * maskedPaired I p.2 p.1.1.1 = V ∧ (p.1.1, p.2) ∈ Reduction.output F k}
 
-/-- Draw the coefficient of the paired evaluation independently of the binary coefficient. -/
+/-- Step 2: draw `γ`, independently of `ζ`, and form the claimed sum `V + γ * s`. -/
 def gamma (V : F) (k : ℕ) :
     Choreo.OracleScript (Claim F k × F) (table F k) (State F k k) (table F k)
       (OracleProtocolSpec.challenge F OracleProtocolSpec.done) :=
@@ -423,8 +504,8 @@ instance uniformBinary (F : Type) [SampleableType F] :
   | false => Choreo.HasUniformChallenges.done
   | true => Choreo.HasUniformChallenges.challenge F OracleProtocolSpec.done
 
-/-- Draw the binary coefficient when requested. Otherwise use zero without consuming a
-challenge. -/
+/-- Step 1: draw `ζ` when the flag is true. Otherwise use `ζ = 0` without a challenge. `fused`
+sets the flag to `I.Nonempty`. -/
 def binary (F : Type) [Field F] (k : ℕ) : (b : Bool) →
     Choreo.OracleScript (Claim F k) (table F k) (Claim F k × F) (table F k)
       (binaryProtocolSpec F b)
@@ -462,18 +543,19 @@ private theorem binary_bound [Fintype F] [SampleableType F] (b : Bool) (hb : b =
     have h : ((c, 0), w) ∈ middle m I V :=
       ((Choreo.oracleVerifier_validAcceptance_iff _ c w _ _).mp hacc).2
     have hi := hb rfl
-    exact ⟨by simpa using h.1, (residual_eq_zero_iff I w).mpr (by simp [hi]) _, h.2⟩
+    exact ⟨by simpa using h.1, (maskedPaired_eq_zero_iff I w).mpr (by simp [hi]) _, h.2⟩
   | true =>
     apply draw_bound
     intro c w a b ha hb' hab
     have h (z : F) (hz : ((c, z), w) ∈ middle m I V) :
-        row m w + z * residual I w c.1 = V + z * 0 := by
+        row m w + z * maskedPaired I w c.1 = V + z * 0 := by
       rw [mul_zero, add_zero]
       exact hz.1
     obtain ⟨hr, he⟩ := separate (h a ha) (h b hb') hab
     exact hl ⟨hr, he, ha.2⟩
 
-/-- An optional binary challenge, a paired challenge, the cubic rounds and a final scalar. -/
+/-- The messages of `fused`: the optional `ζ`, then `γ`, the `k` cubic rounds and the reported
+value `v`. -/
 def fusedProtocolSpec (F : Type) [Field F] [DecidableEq F] (I : Finset (Cube k)) :
     OracleProtocolSpec :=
   FreeM.append (binaryProtocolSpec F (decide I.Nonempty)) fun _ ↦
@@ -488,7 +570,8 @@ instance uniformFused [SampleableType F] :
     @Choreo.HasUniformChallenges.append _ _ inferInstance fun _ ↦
       @Choreo.HasUniformChallenges.append _ _ inferInstance fun _ ↦ inferInstance
 
-/-- Reduce the public row, masked residual and paired evaluation to one witness evaluation. -/
+/-- The fused relation Sum-check (125), steps 1–4 of the module doc. It reduces the row
+equation, the binary term at `r` and the range claim to one evaluation claim about `w`. -/
 def fused : Choreo.OracleScript (Claim F k) (table F k) (Claim F k) (table F k)
     (fusedProtocolSpec F I) :=
   protocol
@@ -612,7 +695,7 @@ private theorem split_bound (v : Cube (n + 1) → F) (hv : v ≠ 0) :
   rw [Fin.cons_self_tail] at hx
   exact hx
 
-/-- A prover message leaves the residual table unchanged. Each field challenge
+/-- A prover message leaves the tracked table unchanged. Each field challenge
 folds it along one axis. A nonzero table can become zero for at most one draw. -/
 private noncomputable def sampleTree (C : Codec F d) (S : WeightedSummand F d 2) (n : ℕ)
     (c : F × S.Stmt n) (v : Cube n → F) :
@@ -671,11 +754,11 @@ private def supported (F : Type) [Field F] {X : Type} : Set (X × (table F k).Da
   {p | ∀ x ∈ I, p.2 x = -1 ∨ p.2 x = 0}
 
 private def tested : Set (Claim F k × (table F k).Data) :=
-  {p | residual I p.2 p.1.1 = 0}
+  {p | maskedPaired I p.2 p.1.1 = 0}
 
 private theorem last_rounds {l : ℕ} (d : ℕ) (u : Fin l → ℕ) :
     Bound F (Reduction.rounds F k d .leaf u) (supported I F)
-      {p | residual I p.2 (Reduction.point p.1) = 0} k 1 := by
+      {p | maskedPaired I p.2 (Reduction.point p.1) = 0} k 1 := by
   let C := (Codec.omitCoeff 0 : Codec F d)
   refine ⟨fun _ ↦ ((1 : ℕ) : ℝ≥0∞) / Fintype.card F, ?_, fun _ ↦ le_rfl, path_le C k⟩
   refine RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing _ _ _ _ _ ?_
@@ -685,7 +768,7 @@ private theorem last_rounds {l : ℕ} (d : ℕ) (u : Fin l → ℕ) :
   let v := fun x ↦ if x ∈ I then paired (w x) else 0
   have hv : v ≠ 0 := by
     intro h
-    refine hw ((residual_eq_zero_iff I w).mp fun r ↦ ?_)
+    refine hw ((maskedPaired_eq_zero_iff I w).mp fun r ↦ ?_)
     change (CMvPolynomial.MLE v).eval r = 0
     rw [h, eval_equiv, CMvPolynomial.fromCMvPolynomial_MLE, MvPolynomial.MLE_eval]
     simp
@@ -693,7 +776,7 @@ private theorem last_rounds {l : ℕ} (d : ℕ) (u : Fin l → ℕ) :
   refine RBRSoundnessTree.weaken (fun _ ↦ hv) (fun tr ha ↦ ?_) (sampleTree C S k c v)
   have ht := ((Choreo.oracleVerifier_validAcceptance_iff _ c w tr _).mp ha).2
   let out := (Reduction.rounds F k d .leaf u c).eval w tr
-  change residual I out.2.2 (Reduction.point out.2.1) = 0 at ht
+  change maskedPaired I out.2.2 (Reduction.point out.2.1) = 0 at ht
   have he : Reduction.point out.2.1 = sumcheckChallenges F d k (S.decodeTranscript C k c tr) :=
     congrArg Prod.snd (Reduction.rounds_state F k d .leaf u a τ z w tr)
   rw [← he]
@@ -725,7 +808,7 @@ private theorem through_levels {l : ℕ} (h d : ℕ) (u : Fin l → ℕ) :
   induction h generalizing l d with
   | zero =>
     have hf : Bound F (Reduction.finish F k d u)
-        {p | residual I p.2 (Reduction.point p.1) = 0} (tested I) 0 0 := by
+        {p | maskedPaired I p.2 (Reduction.point p.1) = 0} (tested I) 0 0 := by
       apply Bound.send
       exact fun _ _ _ _ h ↦ h
     exact (last_rounds I d u).bind hf

@@ -77,7 +77,7 @@ private def w (x : Cube 1) : E := if x 0 = 0 then 0 else 1
   let u := ![(4 : E)]
   let r := ![(3 : E)]
   let indicator := CMvPolynomial.MLE fun x ↦ if x ∈ mask then (1 : E) else 0
-  (((restricted mask r).eval u).val, ((CMvPolynomial.eqPolynomial r).eval u * indicator.eval u).val)
+  (((eqOn mask r).eval u).val, ((CMvPolynomial.eqPolynomial r).eval u * indicator.eval u).val)
 
 private def runOne (V s ζ γ : E) (msg : Fin 3 → E) (v : E) : Bool × ℕ × ℕ :=
   let tr : OracleTranscript (fusedProtocolSpec E mask) := ⟨ζ, γ, msg, (4 : E), v, ⟨⟩⟩

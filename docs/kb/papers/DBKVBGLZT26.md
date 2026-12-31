@@ -225,8 +225,12 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   charged is 2, 4, 4, 4 or 7, respectively. The degree 7 comes from batching
   eight reports at the second boundary for base 64.
 - [Digit range fusion](../../../ArkLib/ProofSystem/VanishingCheck/DigitRangeFusion.lean)
-  formalizes §7.4, equation (125), given the public row and target. The polynomial
-  uses the multilinear extension of the masked equality table from Remark 6.2.
+  formalizes the fused relation Sum-check of §7.4, equation (125), for a public
+  row `m` and target `V` that the caller supplies. One cubic Sum-check checks the
+  relation term `row m w = V`, the range tree's last claim and the binary
+  constraint of Remark 6.2. The module doc gives the protocol step by step and a
+  table of Lean names and paper symbols. The binary term uses `eqOn`, the
+  multilinear extension of the masked equality table from Remark 6.2.
   `sum_polynomial` splits the Boolean sum into the three terms. `input_of_sums`
   separates the mixing coefficients given certified sums at sibling challenges.
   `binary_of_vanishes` proves the interpolation step of Lemma 10.37(ii) on a
@@ -234,15 +238,16 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   The verifier skips the binary challenge for empty support. Each cubic round
   omits the linear coefficient. The last scalar claims an evaluation of the
   original witness. For the fused step alone, `nonAdaptiveSoundness` tests the
-  binary residual only at the incoming point. Its numerator is `3k + 1` for empty
-  support and `3k + 2` otherwise.
+  binary constraint only at the incoming point (`maskedPaired`). Its numerator
+  is `3k + 1` for empty support and `3k + 2` otherwise.
   `combined_perfectlyComplete` and `combined_nonAdaptiveSoundness` cover the range
-  tree followed by fusion, in ArkLib's standard notions. Fix a table that violates a range, row or binary constraint.
-  The sum of the two numerators divided by the field size bounds the probability
-  of acceptance with a true output. As in the proof of Lemma 10.42 (p. 98),
-  the binary check reuses the last range point. If a selected digit is nonbinary,
-  the masked residual vanishes there with probability at most `k / |F|`.
-  Splitting on the fixed table keeps this cost within the range bound.
+  tree followed by fusion, in ArkLib's standard notions. Fix a table that
+  violates a range, row or binary constraint. The sum of the two numerators
+  divided by the field size bounds the probability of acceptance with a true
+  output. As in the proof of Lemma 10.42 (p. 98), the binary check reuses the
+  last range point. If a selected digit is nonbinary, the masked paired table
+  vanishes there with probability at most `k / |F|`. Splitting on the fixed
+  table keeps this cost within the range bound.
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean)
   relates a block to VCVio's block finder: a family of `1 + ∑ u, (k u - 1)` points is a star
   exactly when its image is a block star (`isBlockSpecialSoundFamily_iff_isBlockSpecialSound`),
@@ -341,9 +346,9 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 ## Open Formalization Gaps
 
 - The fused Sum-check leaves one evaluation claim to check against the
-  committed witness. Deriving the public row from (123) or (124), evaluating
-  the weights succinctly, norm fusion and the interactive knowledge bound of
-  Lemma 10.37 remain open. Equation (187) adds one per coordinate of each
+  committed witness. Deriving the public row from (123) or (124) and the
+  soundness of that batching, evaluating the weights succinctly, norm fusion
+  and the interactive knowledge bound of Lemma 10.37 remain open. Equation (187) adds one per coordinate of each
   Sum-check to that stage’s ordinary soundness numerator. It excludes the
   initial range point `τ₀`. Equation (189) charges `k / |F|` for `τ₀` separately.
   `Reduction.numerator` already includes the `k` for this draw.
