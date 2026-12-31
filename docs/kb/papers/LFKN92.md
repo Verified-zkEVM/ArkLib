@@ -8,7 +8,9 @@ canonical_url: https://doi.org/10.1145/146585.146605
 source_metadata: ../sources/LFKN92/metadata.yml
 status: seeded
 related_modules:
-  - ArkLib/ProofSystem/Sumcheck/Spec/General.lean
+  - ArkLib/ProofSystem/Sumcheck/Basic.lean
+  - ArkLib/ProofSystem/Sumcheck/Round.lean
+  - ArkLib/ProofSystem/Sumcheck/Loop.lean
 ---
 
 # LFKN92
@@ -21,28 +23,23 @@ sum-check protocol formalization under `ProofSystem/Sumcheck`.
 
 ## What ArkLib Uses From This Paper
 
-- The canonical protocol story behind the sum-check protocol formalized in
-  [`ArkLib/ProofSystem/Sumcheck/Spec/General.lean`](../../../ArkLib/ProofSystem/Sumcheck/Spec/General.lean).
-- Background for the statement shape, round structure, and target-sum update pattern used by the
-  current abstract oracle-reduction formalization.
+- The structure of a sum-check round and the update of its target after each challenge.
 
 ## Main ArkLib Touchpoints
 
-- [`ArkLib/ProofSystem/Sumcheck/Spec/General.lean`](../../../ArkLib/ProofSystem/Sumcheck/Spec/General.lean)
-  cites `LFKN92` directly in the module docstring as the classical reference.
-- The sum-check development is layered as a composition of single-round oracle reductions, so this
-  page is also relevant when reading the surrounding `Spec/SingleRound` implementation.
+- [Basic.lean](../../../ArkLib/ProofSystem/Sumcheck/Basic.lean) cites `LFKN92` and defines the
+  honest round polynomial.
+- [Round.lean](../../../ArkLib/ProofSystem/Sumcheck/Round.lean) defines `Summand.round`.
+  [Loop.lean](../../../ArkLib/ProofSystem/Sumcheck/Loop.lean) repeats it once per variable.
 
 ## Version Notes
 
-- ArkLib currently cites both `LFKN92` and `BBS24` in the sum-check module docstring.
-- `LFKN92` is the mathematical origin reference; `BBS24` is the closer formal-verification
-  comparison point.
+- `LFKN92` gives the mathematical background. [BBS24](BBS24.md) offers a comparison with
+  another formalization.
 
 ## Known Divergences From ArkLib
 
-- ArkLib formalizes sum-check inside the general `OracleReduction` framework, not as a standalone
-  interactive-proof object.
+- ArkLib formalizes sum-check as an oracle reduction in the interaction layer.
 - The repo uses modern Lean abstractions for oracle statements and round composition rather than the
   original paper's presentation.
 - **Indexed domain.** The Sum-check (`ArkLib/ProofSystem/Sumcheck/`) sums over
@@ -65,7 +62,7 @@ sum-check protocol formalization under `ProofSystem/Sumcheck`.
 
 - This page is a landing page, not a theorem matrix.
 - If reviewers need a line-by-line comparison between the original sum-check statement and ArkLib's
-  current `Spec` layer, add a dedicated audit page under `docs/kb/audits/`.
+  native Sum-check, add a dedicated audit page under `docs/kb/audits/`.
 
 ## Source Access
 

@@ -1,8 +1,7 @@
 \section{The Sum-Check Protocol}\label{sec:sumcheck}
 
-This section documents our formalization of the sum-check protocol.
-We first describe the sum-check protocol as it is typically described in the literature, and then
-present a modular description that maximally relies on our general oracle reduction framework.
+We describe sum-check for a single polynomial. ArkLib formalizes the protocol for a general
+summand in the interaction layer (Section~\ref{sec:sumcheck_interaction}).
 
 \subsection{Standard Description}\label{sec:sumcheck_standard}
 
@@ -10,11 +9,13 @@ present a modular description that maximally relies on our general oracle reduct
 
 The sum-check protocol is parameterized by the following:
 \begin{itemize}
-    \item $R$: the underlying ring (for soundness, required to be finite and an integral domain)
+    \item $R$: a nontrivial commutative ring with decidable equality.
+      Soundness requires a finite integral domain.
     \item $n \in \mathbb{N}$: the number of variables (and the number of rounds for the protocol)
     \item $d \in \mathbb{N}$: the individual degree bound for the polynomial
     \item $\mathcal{D}: \{0, 1, \ldots, m-1\} \hookrightarrow R$: the set of $m$ evaluation points for each variable, represented as an injection. The image of $\mathcal{D}$ as a finite subset of $R$ is written as $\text{Image}(\mathcal{D})$.
-    \item $\mathcal{O}$: the set of underlying oracles (e.g., random oracles) that may be needed for other reductions. However, the sum-check protocol itself does \emph{not} use any oracles.
+    \item $\mathcal{O}$: the ambient oracles available to other reductions.
+      Sum-check makes no queries to them.
 \end{itemize}
 
 \subsubsection{Input and Output Statements}
@@ -32,9 +33,11 @@ For the standard description of the sum-check protocol, we specify the complete 
 \sum_{x \in (\text{Image}(\mathcal{D}))^n} P(x) = T
 \]
 
-\paragraph{Output Statement.} The claimed evaluation $e \in R$ and the challenge vector $(r_0, r_1, \ldots, r_{n-1}) \in R^n$.
+\paragraph{Output Statement.} The claimed evaluation $e \in R$. The transcript records the
+challenges $(r_0,\ldots,r_{n-1})$.
 
-\paragraph{Output Oracle Statement.} The same polynomial $P \in R[X_0, X_1, \ldots, X_{n-1}]_{\leq d}$.
+\paragraph{Output Oracle Statement.} The fully specialized polynomial
+$P(r_0,\ldots,r_{n-1})$, with no variables left.
 
 \paragraph{Output Witness.} None (the unit type).
 
@@ -45,37 +48,39 @@ P(r_0, r_1, \ldots, r_{n-1}) = e
 
 \subsubsection{Protocol Description}
 
-The sum-check protocol proceeds in $n$ rounds of interaction between the prover and verifier. The protocol reduces the claim that a multivariate polynomial $P$ sums to a target value $T$ over the domain $(\text{Image}(\mathcal{D}))^n$ to the claim that $P$ evaluates to a specific value $e$ at a random point $(r_0, r_1, \ldots, r_{n-1})$.
-
-In each round, the prover sends a univariate polynomial of bounded degree, and the verifier responds with a random challenge. The verifier performs consistency checks by querying the polynomial oracle at specific evaluation points. After $n$ rounds, the protocol terminates with an output statement asserting that $P(r_0, r_1, \ldots, r_{n-1}) = e$, where the challenges $(r_0, r_1, \ldots, r_{n-1})$ are the random values chosen by the verifier during the protocol execution.
-
-The protocol is described as an oracle reduction, where the polynomial $P$ is accessed only through evaluation queries rather than being explicitly represented.
+For the uniform challenges in this description, assume $R$ is finite. In each of $n$ rounds,
+the prover sends a univariate polynomial in the clear and the verifier draws a uniform
+challenge from $R$. The verifier checks the sum of the message over the domain
+and uses its value at the challenge as the next target. After $n$ rounds, the output claim is
+$P(r_0, \ldots, r_{n-1}) = e$. The protocol leaves this final claim for the next reduction.
 
 \subsubsection{Security Properties}
 
-We prove the following security properties for the sum-check protocol:
+The interaction layer represents the polynomial by \texttt{Sumcheck.oracleSummand}. Each
+challenge fixes one variable of the input oracle. The final oracle represents the evaluation
+at the full challenge vector.
 
 \begin{theorem}[Perfect Completeness]
     \label{thm:sumcheck_perfect_completeness}
-    \lean{Sumcheck.Spec.reduction_perfectCompleteness,
-      Sumcheck.Spec.oracleReduction_perfectCompleteness}
+    \lean{Sumcheck.Summand.sumcheck_completeness_top}
     \leanok
     \uses{thm:sumcheck_single_round_completeness}
-    The sum-check protocol satisfies perfect completeness. That is, for any valid input statement and oracle statement satisfying the input relation, the protocol accepts with probability 1.
+    Sum-check is perfectly complete for every challenge implementation, even when $R$ is
+    infinite. From a true input claim, the honest prover obtains a true output claim and
+    the verifier accepts with probability $1$.
 \end{theorem}
 
 \begin{theorem}[Round-by-Round Knowledge Soundness]
     \label{thm:sumcheck_rbr_knowledge_soundness_standard}
-    \lean{Sumcheck.Spec.oracleVerifier_rbrKnowledgeSoundness}
+    \lean{Sumcheck.Summand.sumcheck_rbrKnowledgeSoundness}
     \leanok
     \uses{thm:sumcheck_single_round_soundness}
-    Suppose $R$ is finite and an integral domain. Then the sum-check verifier is fixed-prefix round-by-round knowledge sound with error $d / |R|$ at every challenge. The state function is the sequential composition of the single-round state functions of Section~\ref{sec:sumcheck_modular}.
+    Over a finite integral domain $R$ with uniform challenges, the verifier is round-by-round
+    knowledge sound with unit witness and error at most $d / |R|$ at each challenge.
 \end{theorem}
 
 \begin{theorem}[Knowledge Soundness]
     \label{thm:sumcheck_knowledge_soundness}
-    \lean{Sumcheck.Spec.oracleVerifier_knowledgeSoundness}
-    \leanok
     \uses{thm:sumcheck_rbr_knowledge_soundness_standard}
     Suppose $R$ is finite and an integral domain. Then the sum-check protocol satisfies knowledge soundness with error $n \cdot d / |R|$, the sum of the per-challenge errors over its $n$ challenges, where $d$ is the degree bound.
 \end{theorem}
@@ -88,19 +93,26 @@ Our formalization includes several important implementation considerations:
 
 \paragraph{Abstract Protocol Description.} The protocol description above does not consider implementation details and optimizations that would be necessary in practice. For instance, we do not address computational efficiency, concrete polynomial representations, or specific algorithms for polynomial evaluation. This abstraction allows us to establish the fundamental security properties that any concrete implementation must preserve.
 
-\paragraph{Degree Constraints.} To represent sum-check as a series of Interactive Oracle Reductions (IORs), we implicitly constrain the degree of the polynomials via using subtypes such as $R[X]_{\leq d}$ and appropriate multivariate polynomial degree bounds. This is necessary because the oracle verifier only gets oracle access to evaluating the polynomials, but does not see the polynomials in the clear.
+\paragraph{Degree Constraints.} The types of the input polynomial and the round messages
+enforce the degree bounds. The verifier has only evaluation access to the input polynomial $P$.
+It reads each univariate message in the clear and checks its sum without querying $P$.
 
 \paragraph{Polynomial Commitments.} When this protocol is compiled to an interactive proof (rather than an oracle reduction), the corresponding polynomial commitment schemes will enforce that the declared degree bounds hold, by letting the (non-oracle) verifier perform explicit degree checks.
 
+\paragraph{Subset Challenges.} The presentation above uses all of $R$. In
+\texttt{CodecSubsetLoop.lean}, \texttt{sumcheckWithSubset} takes an injection
+$\iota : C \hookrightarrow R$ and uses $\iota(c)$ for each challenge $c \in C$.
+Suppose the codec recovers each encoded polynomial given its sum over the grid, and fixing a
+variable at any point of $\iota(C)$ preserves the prover invariant. Then perfect completeness
+holds for every challenge implementation. For a finite integral domain $R$ and uniform
+sampling from a finite nonempty $C$, every codec gives round-by-round soundness error at
+most $d/|C|$ per challenge and non-adaptive soundness error at most $n d/|C|$.
+
 \subsubsection{Generalizations Not Covered}
 
-The formalized sum-check does not cover the following generalizations; \texttt{ROADMAP.md} tracks
-planned protocol work.
-
+The formalized sum-check does not cover the following generalizations.
 \begin{itemize}
     \item \textbf{Variable Degree Bounds:} Generalize to $d : \{0, 1, \ldots, n-1\} \to \mathbb{N}$ and $\mathcal{D} : \{0, 1, \ldots, n-1\} \to (\{0, 1, \ldots, m-1\} \hookrightarrow R)$, allowing different degree bounds and summation domains for each variable.
-
-    \item \textbf{Restricted Challenge Domains:} Generalize the challenges to come from suitable subsets of $R$ (e.g., subtractive sets), rather than the entire domain. This modification is used in lattice-based protocols.
 
     \item \textbf{Module-based Sum-check:} Extend to sum-check over modules instead of just rings. This would require extending multivariate polynomial evaluation to modules, defining something like $\text{evalModule} : (R^n \to M) \to R[X_0, \ldots, X_{n-1}] \to M$ where $M$ is an $R$-module.
 \end{itemize}
@@ -111,83 +123,71 @@ planned protocol work.
 
 Our modular approach breaks down the sum-check protocol into individual rounds, each of which can be analyzed as a two-message Interactive Oracle Reduction. This decomposition allows us to prove security properties compositionally and provides a more granular understanding of the protocol's structure.
 
-\paragraph{Round-Specific Statements.} For the $i$-th round, where $i \in \{0, 1, \ldots, n\}$, the statement contains:
-\begin{itemize}
-    \item $\text{target} \in R$: the target value for sum-check at this round
-    \item $\text{challenges} \in R^i$: the list of challenges sent from the verifier to the prover in previous rounds
-\end{itemize}
-
-The oracle statement remains the same polynomial $P \in R[X_0, X_1, \ldots, X_{n-1}]_{\leq d}$.
-
-\paragraph{Round-Specific Relations.} The sum-check relation for the $i$-th round checks that:
+\paragraph{Round-Specific Statements.} After $i$ rounds, the public statement consists of the
+target $t_i \in R$ and the unique value of \texttt{Unit}. Initially $t_0 = T$. The transcript
+records the challenges $r_0,\ldots,r_{i-1}$. The virtual oracle represents the polynomial
 \[
-\sum_{x \in (\text{Image}(\mathcal{D}))^{n-i}} P(\text{challenges}, x) = \text{target}
+P_i(x) = P(r_0,\ldots,r_{i-1},x)
 \]
+in the remaining $n-i$ variables.
 
-Note that when $i = n$, this becomes the output statement of the sum-check protocol, checking that $P(\text{challenges}) = \text{target}$.
+\paragraph{Round-Specific Relations.} The claim after $i$ rounds is
+\[
+\sum_{x \in (\text{Image}(\mathcal{D}))^{n-i}} P_i(x) = t_i.
+\]
+At $i=n$ this is the output relation $P(r_0,\ldots,r_{n-1}) = e$, where $e=t_n$.
 
 \subsubsection{Individual Round Protocol}
 
 For $i = 0, 1, \ldots, n-1$, the $i$-th round of the sum-check protocol consists of the following:
 
-\paragraph{Step 1: Prover's Message.} The prover sends a univariate polynomial $p_i \in R[X]_{\leq d}$ of degree at most $d$. If the prover is honest, then:
+\paragraph{Step 1: Prover's Message.} The prover sends $p_i \in R[X]_{\leq d}$ in the clear.
+The honest prover sends
 \[
-p_i(X) = \sum_{x \in (\text{Image}(\mathcal{D}))^{n-i-1}} P(\text{challenges}_0, \ldots, \text{challenges}_{i-1}, X, x)
+p_i(X) = \sum_{x \in (\text{Image}(\mathcal{D}))^{n-i-1}} P_i(X,x).
 \]
 
-Here, $P(\text{challenges}_0, \ldots, \text{challenges}_{i-1}, X, x)$ is the polynomial $P$ evaluated at the concatenation of:
-\begin{itemize}
-    \item the prior challenges $\text{challenges}_0, \ldots, \text{challenges}_{i-1}$
-    \item the $i$-th variable as the new indeterminate $X$
-    \item the remaining values $x \in (\text{Image}(\mathcal{D}))^{n-i-1}$
-\end{itemize}
+\paragraph{Step 2: Verifier's Challenge.} The verifier samples $r_i$ uniformly from $R$
+and sends it to the prover.
 
-In the oracle protocol, this polynomial $p_i$ is turned into an oracle for which the verifier can query evaluations at arbitrary points.
-
-\paragraph{Step 2: Verifier's Challenge.} The verifier sends the $i$-th challenge $r_i$ sampled uniformly at random from $R$.
-
-\paragraph{Step 3: Verifier's Check.} The (oracle) verifier performs queries for the evaluations of $p_i$ at all points in $\text{Image}(\mathcal{D})$, and checks that:
+\paragraph{Step 3: Verifier's Check.} On the completed transcript, the verifier checks
 \[
-\sum_{x \in \text{Image}(\mathcal{D})} p_i(x) = \text{target}
+\sum_{x \in \text{Image}(\mathcal{D})} p_i(x) = t_i.
 \]
-
-If the check fails, the verifier outputs $\texttt{failure}$. Otherwise, it outputs a statement for the next round as follows:
-\begin{itemize}
-    \item $\text{target}$ is updated to $p_i(r_i)$
-    \item $\text{challenges}$ is updated to the concatenation of the previous challenges and $r_i$
-\end{itemize}
+The verifier rejects if the check fails. The next target is $t_{i+1}=p_i(r_i)$, and the
+next virtual oracle represents $P_{i+1}(x)=P_i(r_i,x)$.
 
 \subsubsection{Single Round Security Analysis}
 
 \begin{definition}[Single Round Protocol]
     \label{def:sumcheck_single_round}
-    \lean{Sumcheck.Spec.SingleRound.reduction, Sumcheck.Spec.SingleRound.oracleReduction}
+    \lean{Sumcheck.Summand.round}
     \leanok
     The $i$-th round of sum-check consists of:
     \begin{enumerate}
-        \item \textbf{Input:} A statement containing target value and prior challenges, along with an oracle for the multivariate polynomial
+        \item \textbf{Input:} The target and the virtual oracle for $P$ with prior challenges fixed
         \item \textbf{Prover's message:} A univariate polynomial $p_i \in R[X]_{\leq d}$
+          sent in the clear
         \item \textbf{Verifier's challenge:} A random element $r_i \gets R$
-        \item \textbf{Output:} An updated statement with new target $p_i(r_i)$ and extended challenges
+        \item \textbf{Check:} The sum of $p_i$ over the domain must equal $t_i$.
+        \item \textbf{Output:} The target $p_i(r_i)$ and the oracle with the
+          next variable fixed to $r_i$
     \end{enumerate}
 \end{definition}
 
 \begin{theorem}[Single Round Completeness]
     \label{thm:sumcheck_single_round_completeness}
-    \lean{Sumcheck.Spec.SingleRound.reduction_perfectCompleteness,
-      Sumcheck.Spec.SingleRound.oracleReduction_perfectCompleteness}
+    \lean{Sumcheck.Summand.round_completeness}
     \leanok
-    \uses{def:sumcheck_single_round, thm:virtual_sumcheck_round_protocol_complete}
+    \uses{def:sumcheck_single_round}
     Each individual round of the sum-check protocol is perfectly complete, from the round-$i$ relation to the round-$(i+1)$ relation.
 \end{theorem}
 
 \begin{theorem}[Single Round Knowledge Soundness]
     \label{thm:sumcheck_single_round_soundness}
-    \lean{Sumcheck.Spec.SingleRound.verifier_rbrKnowledgeSoundness,
-      Sumcheck.Spec.SingleRound.oracleVerifier_rbrKnowledgeSoundness}
-    \leanok
     \uses{def:sumcheck_single_round, thm:virtual_sumcheck_round_protocol_rbr_sound}
-    Suppose $R$ is finite and an integral domain. Each individual round of the sum-check protocol is fixed-prefix round-by-round knowledge sound with error $d / |R|$ at its challenge, where $d$ is the degree bound. The round is obtained by lifting the virtual round below along a context lens, which transfers both properties.
+    Over a finite integral domain $R$, a single round with a uniform challenge is round-by-round
+    knowledge sound with unit witness and error $d / |R|$.
 \end{theorem}
 
 \subsubsection{Virtual Protocol Decomposition}
@@ -198,9 +198,6 @@ First, it is clear that we can consider each round in isolation. In fact, each r
 
 \begin{definition}
     \label{def:virtual_sumcheck_round_protocol}
-    \lean{Sumcheck.Spec.SingleRound.Simple.reduction,
-      Sumcheck.Spec.SingleRound.Simple.oracleReduction}
-    \leanok
     \begin{enumerate}
         \item In this protocol, the context is a pair $(p, c)$, where $p$ is now a \emph{univariate} polynomial of degree at most $d$, given as an oracle, and $c \in R$ is public. The predicate / relation is that $\sum_{x \in \text{Image}(\mathcal{D})} p(x) = c$.
         \item The prover first sends a univariate polynomial $s$ of degree at most $d$. In
@@ -225,9 +222,6 @@ claim is false and $s$ passes the check, then $s \neq p$.
 \begin{theorem}
     The virtual sum-check round protocol is perfectly complete.
     \label{thm:virtual_sumcheck_round_protocol_complete}
-    \lean{Sumcheck.Spec.SingleRound.Simple.reduction_perfectCompleteness,
-      Sumcheck.Spec.SingleRound.Simple.oracleReduction_perfectCompleteness}
-    \leanok
     \uses{def:perfect_completeness, def:virtual_sumcheck_round_protocol}
 \end{theorem}
 
@@ -257,17 +251,13 @@ the check (so $s \neq p$), and $p(r) = s(r)$.
     Suppose $R$ is finite and an integral domain. The virtual sum-check round protocol is
     fixed-prefix round-by-round knowledge sound with error $d / |R|$.
     \label{thm:virtual_sumcheck_round_protocol_rbr_sound}
-    \lean{Sumcheck.Spec.SingleRound.Simple.verifier_rbrKnowledgeSoundness,
-      Sumcheck.Spec.SingleRound.Simple.oracleVerifier_rbrKnowledgeSoundness}
-    \leanok
     \uses{def:round_by_round_knowledge_soundness, def:virtual_sumcheck_round_protocol, def:virtual_sumcheck_round_protocol_state_function}
 \end{theorem}
 
 \subsection{Sum-Check in the Interaction Layer}\label{sec:sumcheck_interaction}
 
-ArkLib also formalizes sum-check in its interaction layer (\texttt{ArkLib/Interactive}), which is
-meant to replace the legacy layer used above, as the sum-check
-(\texttt{ArkLib/ProofSystem/Sumcheck}). Its $k$-round protocol runs one round per
+ArkLib formalizes sum-check in \texttt{ArkLib/ProofSystem/Sumcheck}.
+Its $k$-round protocol runs one round per
 variable over a summand that the verifier sees through public statements and oracles, and it
 outputs a claim with no variables left about virtual oracles over the input oracles.
 

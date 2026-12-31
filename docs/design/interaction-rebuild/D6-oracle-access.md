@@ -137,7 +137,7 @@ Two differences from the legacy simulation are deliberate.
 - The legacy embedding (PR B) maps both `outputOracle` cases into one oracle map: the embedding
   case through the smart constructor, the simulation case field by field, reading the challenges
   from the view. Every legacy virtual output in the tree already queries only input and message
-  oracles: Sumcheck (`ProofSystem/Sumcheck/Spec/SingleRound.lean:806`), BatchedFri
+  oracles: Sumcheck (`ProofSystem/Sumcheck/Spec/SingleRound.lean`), BatchedFri
   (`ProofSystem/BatchedFri/Spec/SingleRound.lean:203`), BinaryBasefold
   (`ProofSystem/Binius/BinaryBasefold/ReductionLogic.lean:220`) and ToyProblem
   (`ProofSystem/ToyProblem/Spec/SimplifiedIOR.lean:278`). Because `OracleVerifier` has no ambient

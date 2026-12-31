@@ -30,12 +30,14 @@ The interaction layer supports execution, composition,
 Native protocols and components include Sum-check, FRI, batched FRI, the
 Binary Basefold block, [Spartan](docs/design/interaction-rebuild/D19-spartan.md),
 [Plonk](docs/design/interaction-rebuild/D20-plonk.md), WHIR, `VanishingCheck` and `Batching`.
-Spartan and Plonk exist only on the interaction layer. KZG also has no legacy dependencies.
+Spartan and Plonk exist only on the interaction layer, and so does the standalone Sum-check
+specification. Ring switching and Hachi keep their own Sum-check rounds on the legacy layer. KZG
+also has no legacy dependencies.
 
 Under `ArkLib/Interactive/`, the bridge and `Security/LegacyZeroKnowledge.lean` import legacy
 definitions. The duplex-sponge compiler under `FiatShamir/DuplexSponge/` imports its query and
 capacity bounds from `ArkLib/Security/DuplexSponge/`, outside the legacy directory.
-Under `ProofSystem/Sumcheck/`, only the legacy specification in `Spec/` imports the legacy layer.
+No module under `ProofSystem/Sumcheck/` imports the legacy layer.
 
 Until the port is complete, ArkLib makes no backward-compatibility guarantees and does not
 promise deprecation periods; see the [compatibility policy](CONTRIBUTING.md#compatibility-policy).
@@ -55,15 +57,8 @@ Executable implementations are available for selected protocols; each entry name
 entry says so, the specification is not claimed to be executable. The legacy versions of FRI,
 batched FRI and Binary Basefold remain in the tree pending removal.
 
-- **Sum-check** ([`ProofSystem/Sumcheck/`](ArkLib/ProofSystem/Sumcheck/)). In the legacy
-  layer: `Sumcheck.Spec.oracleReduction_perfectCompleteness`;
-  `Sumcheck.Spec.oracleVerifier_rbrKnowledgeSoundness`, with error `deg / |R|` per challenge;
-  `Sumcheck.Spec.oracleVerifier_knowledgeSoundness`, with the sum of those errors. The reduction
-  `Sumcheck.Spec.oracleReduction` is noncomputable. Its executable honest prover
-  (`Sumcheck.Impl.Computable.generalOracleProver`) was deleted with the legacy Spartan, its only
-  client. In the interaction layer, the
-  Sum-check ([`Sumcheck/`](ArkLib/ProofSystem/Sumcheck/)):
-  `Sumcheck.Summand.sumcheck_completeness`,
+- **Sum-check** ([`ProofSystem/Sumcheck/`](ArkLib/ProofSystem/Sumcheck/)), in the interaction
+  layer: `Sumcheck.Summand.sumcheck_completeness`,
   `Sumcheck.Summand.sumcheck_nonAdaptiveSoundness` with error `k * (deg / |R|)`,
   `Sumcheck.Summand.sumcheck_rbrSoundness` with error at most `deg / |R|` per challenge,
   and `Sumcheck.Summand.sumcheck_rbrKnowledgeSoundness` with the same errors. Checked
@@ -173,8 +168,8 @@ batched FRI and Binary Basefold remain in the tree pending removal.
 - **Coordinate-wise special soundness** and transcript trees, with computable tree-based
   extractors ([`CoordinateWiseSpecialSoundness/`](ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/),
   [`TranscriptTree/`](ArkLib/OracleReduction/Security/TranscriptTree/)).
-- **Reusable components** ([`ProofSystem/Component/`](ArkLib/ProofSystem/Component/)), including
-  a witness-sending stage (`SendWitness.lean`) and batched quotient zero tests.
+- **Reusable components** ([`ProofSystem/Component/`](ArkLib/ProofSystem/Component/)): a
+  witness-sending stage (`SendWitness.lean`) and a claim-reduction stage (`ReduceClaim.lean`).
 - **Fiat-Shamir**: the canonical transform, its completeness and security theorems, and the
   duplex-sponge construction with perfect completeness and a completeness-error bound for
   protocols with nonzero completeness error in the

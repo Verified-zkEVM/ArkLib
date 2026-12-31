@@ -22,7 +22,7 @@ Construction 6.2, this version:
   * is therefore a reduction from the fixed-encoding `R̃²_{C,δ}` to the
     fixed-encoding `R̃¹_{C,δ}`.
 
-This file follows the FRI/Sumcheck `Spec/` convention exactly (mirroring
+This file follows the FRI `Spec/` convention exactly (mirroring
 `ToyProblem/Spec/General.lean`). The two protocols live in sibling
 files because they are structurally distinct (C6.2 is a 3-round
 yes/no test; C6.9 is a 1-round reducing protocol).

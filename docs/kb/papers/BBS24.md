@@ -7,7 +7,7 @@ bib_source: blueprint/src/references.bib
 source_metadata: ../sources/BBS24/metadata.yml
 status: seeded
 related_modules:
-  - ArkLib/ProofSystem/Sumcheck/Spec/General.lean
+  - ArkLib/ProofSystem/Sumcheck/Loop.lean
 ---
 
 # BBS24
@@ -24,8 +24,8 @@ It provides direct comparison context for the repo's sum-check specification lay
 
 ## Main ArkLib Touchpoints
 
-- [`ArkLib/ProofSystem/Sumcheck/Spec/General.lean`](../../../ArkLib/ProofSystem/Sumcheck/Spec/General.lean)
-  cites `BBS24` in its module docstring.
+- [`ArkLib/ProofSystem/Sumcheck/Loop.lean`](../../../ArkLib/ProofSystem/Sumcheck/Loop.lean)
+  proves completeness and soundness for the native Sum-check loop.
 
 ## Known Divergences From ArkLib
 

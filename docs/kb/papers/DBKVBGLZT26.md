@@ -359,8 +359,8 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   error `Layout.error` and cost `Layout.arity`). Three pieces remain: a finder over every block of
   every round of a `BlockCWSSStructure`, whose block index is a lexicographic sigma type and not
   `Fin n`; the bridge from the returned `VecTree` to an accepting `ChallengeTree` of `toShape`; and
-  the legacy rewinding instance of [#1410](https://github.com/Verified-zkEVM/ArkLib/issues/1410),
-  which runs a prover on the challenges of a tree.
+  a rewinding runner that executes a prover on the challenges of a tree
+  ([#1410](https://github.com/Verified-zkEVM/ArkLib/issues/1410)).
 - The bridge from `Layout.nested` to `Rewinding.VecTree.toNested`: the points of a nested layout
   are `Fin 1 → A b`, so the tree is transported along a round-wise equivalence first.
 - The closed forms of the multiplication norms in Section 3.1, `‖a‖mul,2 = max_t |a(ζ_t)|` and

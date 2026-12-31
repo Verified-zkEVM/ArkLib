@@ -208,14 +208,20 @@ round-by-round knowledge soundness.
 \begin{theorem}[General Completeness Preservation]
     \label{thm:completeness_compose}
     Let \(R_0, \ldots, R_{k-1}\) be a finite chain with compatible consecutive relations.
-    Every prover has pure output and every verifier is pure and total.
+    Every prover has pure output and every verifier has a guarded form.
     For each \(i\) and each \(s \in \OracleHandlerStateSpace\), assume \(R_i\) is complete with error \(\epsilon_i\)
     from the deterministic initial state \(s\). Then the chain is complete from any initial
     distribution \(\mu\), with error \(\sum_{i=0}^{k-1} \epsilon_i\).
-    \lean{Reduction.seqCompose_completeness_of_pure}
+    \lean{Reduction.seqCompose_completeness_of_guarded_verifiers}
     \leanok
-    \uses{def:completeness, def:reduction_compose, thm:completeness_append}
+    \uses{def:completeness, def:reduction_compose, def:guarded_verifier}
 \end{theorem}
+
+The proof proceeds by induction on the length of the chain. The empty chain is the identity.
+For the first reduction, completeness from every deterministic state gives completeness
+from \(\mu\). The remaining chain has a guarded verifier, and the induction hypothesis applies
+from each state left by the first reduction. The append theorem for guarded verifiers then
+adds the two errors.
 
 \begin{theorem}[General Soundness Preservation]
     \label{thm:soundness_compose}

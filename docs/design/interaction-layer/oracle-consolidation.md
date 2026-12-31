@@ -30,6 +30,9 @@ the code as it was when the survey was written.
 
 After ArkLib removed the unused `VectorIOR` module, only
 `ArkLib/OracleReduction/ProtocolSpec/Basic.lean` still references `ProtocolSpec.OracleInterfaces`.
+#1900 deleted further modules that the survey cites, among them
+`ArkLib/OracleReduction/BCS/Basic.lean` and `RandomQuery.lean`, `GeneratorBatch.lean` and
+`QuotientZeroTest.lean` under `ArkLib/ProofSystem/Component/`.
 
 The Lean prototype that accompanied this proposal is no longer in the repository, because the
 definitions it prototyped now live in `ArkLib/`. Its last version, at
