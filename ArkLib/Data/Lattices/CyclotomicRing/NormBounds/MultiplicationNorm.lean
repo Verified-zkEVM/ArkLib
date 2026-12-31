@@ -21,10 +21,17 @@ of $b$ it gives integer representatives of the coefficients of $a b$
 
 The multiplication norm `Rq.mulOpNorm a` is the Euclidean operator norm of this matrix, read in
 `ℝ`. For a vector $v \in R_q^n$, `vecNegacyclicMatrix v` stacks the matrices of its entries
-vertically, and `vecMulOpNorm v` is the Euclidean operator norm of the stack, the norm of the map
-$a \mapsto a v$. Both norms use Mathlib's $\ell_2$ operator norm on matrices, the scoped instance
+vertically, and `vecMulOpNorm v` is the Euclidean operator norm of the stack. Both norms use
+Mathlib's $\ell_2$ operator norm on matrices, the scoped instance
 `Matrix.instL2OpNormedAddCommGroup`. Below, $\|a\|_{mul,2}$ is `Rq.mulOpNorm a` and
 $\|v\|_{mul,2}$ is `vecMulOpNorm v`.
+
+These are norms of real matrices. They act on all real coefficient vectors, with the multiplier
+replaced by its centered lift, and involve no reduction modulo $q$. Reduction modulo $q$ can
+shorten a product, so the largest ratio of centered norms after reduction can be smaller than
+$\|a\|_{mul,2}$. For $q = 3$ and $a = 1 + X$ in degree $4$, the matrix multiplies the squared
+norm of $(1, 1, 0, 0)$ by $3$, while after reduction the ratio of squared centered norms is at most
+$2$. The bounds below need only the inequality in one direction.
 
 Centered reduction modulo $q$ does not increase the absolute value of a coefficient
 (`valMinAbs_natAbs_le`). With the operator norm inequality this gives two bounds on the centered
@@ -125,14 +132,16 @@ theorem Rq.intCast_negacyclicMatrix_mulVec (a b : Rq Φ) (k : Fin (2 ^ α)) :
 
 /-! ### The multiplication norms -/
 
-/-- The **multiplication norm** of `a`: the Euclidean operator norm of `Rq.negacyclicMatrix a`
-read in `ℝ`, the norm of multiplication by `a` on centered coefficient vectors. -/
+/-- The **multiplication norm** of `a`: the Euclidean operator (spectral) norm of the real matrix
+`Rq.negacyclicMatrix a`. It measures negacyclic multiplication by the centered lift of `a` on real
+coefficient vectors, before any reduction modulo `q`. -/
 noncomputable def Rq.mulOpNorm (a : Rq Φ) : ℝ :=
   ‖(Rq.negacyclicMatrix a).map (Int.cast : ℤ → ℝ)‖
 
-/-- The **multiplication norm** of a vector `v`: the Euclidean operator norm of
-`vecNegacyclicMatrix v` read in `ℝ`, the norm of the map $a \mapsto a v$ on centered coefficient
-vectors. -/
+/-- The **multiplication norm** of a vector `v`: the Euclidean operator (spectral) norm of the
+real matrix `vecNegacyclicMatrix v`. It measures the map that sends a real coefficient vector `x` to
+the stacked negacyclic products of `x` with the centered lifts of the entries of `v`, before any
+reduction modulo `q`. -/
 noncomputable def vecMulOpNorm {n : ℕ} (v : PolyVec (Rq Φ) n) : ℝ :=
   ‖(vecNegacyclicMatrix v).map (Int.cast : ℤ → ℝ)‖
 

@@ -8,14 +8,13 @@ module
 public import ArkLib.Data.Lattices.CyclotomicRing.NormBounds.Basic
 public import ArkLib.Data.Lattices.CyclotomicRing.NormBounds.MicciancioYoung
 public import ArkLib.Data.Lattices.CyclotomicRing.NormBounds.LyubashevskySeiler
-public import ArkLib.Data.Lattices.CyclotomicRing.NormBounds.MultiplicationNorm
 
 /-!
 # Norm-Growth Bounds And Short-Element Invertibility For `Rq Φ`
 
-Umbrella re-export of the centered `ZMod q` norms on the cyclotomic ring `Rq Φ`, the
+Umbrella re-export of the centered `ZMod q` norms on the cyclotomic ring `Rq Φ` and the
 three norm/invertibility facts the Greyhound [NS24] / Hachi [NOZ26] weak-binding argument
-relies on, and the multiplication norm:
+relies on:
 
 * `NormBounds.Basic` — the centered `ℓ₁`/`ℓ₂²` norms, the bound expressions
   (`subL2NormSqBound`, `scalarVecMulMulL2NormSqBound`), and the proven subtraction bound
@@ -29,10 +28,12 @@ relies on, and the multiplication norm:
   modulus, where multiplication by `X` permutes coefficients up to sign.
 * `NormBounds.LyubashevskySeiler` — short-element invertibility `isUnit_of_l1Norm_le`
   (proved).
-* `NormBounds.MultiplicationNorm` — the negacyclic convolution matrix `Rq.negacyclicMatrix`, the
-  multiplication norms `Rq.mulOpNorm` and `vecMulOpNorm` (Euclidean operator norms), and the
-  Euclidean product bounds `vecL2NormSq_scalarVecMul_le_mulOpNorm` and
-  `vecL2NormSq_scalarVecMul_le_vecMulOpNorm`.
+
+`NormBounds.MultiplicationNorm` is not re-exported here, because it imports Mathlib's matrix
+operator norms. Import it directly for the negacyclic convolution matrix `Rq.negacyclicMatrix`,
+the multiplication norms `Rq.mulOpNorm` and `vecMulOpNorm` (Euclidean operator norms) and the
+Euclidean product bounds `vecL2NormSq_scalarVecMul_le_mulOpNorm` and
+`vecL2NormSq_scalarVecMul_le_vecMulOpNorm`.
 
 ## References
 

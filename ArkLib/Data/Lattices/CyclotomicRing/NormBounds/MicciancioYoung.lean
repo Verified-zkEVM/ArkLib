@@ -21,8 +21,8 @@ coefficient vector, which holds for the cyclic/negacyclic rings `X^n ∓ 1` of [
 *fails* for a general cyclotomic `Φ_m` (e.g. in `ℤ[X]/(X²+X+1)`, `‖X·X‖₂ = √2 > ‖X‖₁·‖X‖₂`).
 Phrasing this for an arbitrary `Φ` would therefore be unsound.
 
-This is one of the two unproven lemmas for the Greyhound [NS24] / Hachi [NOZ26]
-weak-binding argument. For the *cyclic* ring `X^n − 1`, Micciancio proves the analogous
+This is one of the norm lemmas of the Greyhound [NS24] / Hachi [NOZ26] weak-binding
+argument. For the *cyclic* ring `X^n − 1`, Micciancio proves the analogous
 convolution-norm bounds `‖f ⊗ g‖∞ ≤ ‖f‖₂·‖g‖₂` and `‖f ⊗ g‖∞ ≤ ‖f‖₁·‖g‖∞`
 ([Mic07, ineqs. (2.6)–(2.7)]). The `ℓ₂` bound `‖f·g‖₂ ≤ ‖f‖₁·‖g‖₂` proved here is the same
 discrete Young / Cauchy–Schwarz convolution inequality, adapted sign-invariantly (via
@@ -376,20 +376,17 @@ omit [NeZero q] in
 `powTwoCyclotomic α` (`φ = X^{2^α}+1`), scaling an already-`c`-scaled vector by a further
 ring element `d` of bounded centered `ℓ₁` norm grows the squared `ℓ₂` norm by at most `κ²`
 (the honest Young/Micciancio inequality `‖(c·d)·v‖₂² ≤ ‖d‖₁² · ‖c·v‖₂²` over the negacyclic
-convolution with centered representatives), via the per-entry product bound
-`Rq.l2NormSq_mul_le`. -/
+convolution with centered representatives), via the vector bound
+`vecL2NormSq_scalarVecMul_le`. -/
 theorem scalarVecMul_mul_l2NormSq_le {cols : ℕ} (c d : Rq Φ) (v : PolyVec (Rq Φ) cols)
     {κ βSq : ℕ} (hd : Rq.l1Norm Φ d ≤ κ)
     (hv : vecL2NormSq Φ (scalarVecMul c v) ≤ βSq) :
     vecL2NormSq Φ (scalarVecMul (c * d) v) ≤ scalarVecMulMulL2NormSqBound κ βSq := by
-  unfold vecL2NormSq scalarVecMulMulL2NormSqBound
-  have hcomm : ∀ i, scalarVecMul (c * d) v i = d * scalarVecMul c v i := by
-    intro i; simp only [scalarVecMul_apply]; ring
-  calc ∑ i, Rq.l2NormSq Φ (scalarVecMul (c * d) v i)
-      = ∑ i, Rq.l2NormSq Φ (d * scalarVecMul c v i) := by simp_rw [hcomm]
-    _ ≤ ∑ i, (Rq.l1Norm Φ d) ^ 2 * Rq.l2NormSq Φ (scalarVecMul c v i) :=
-        Finset.sum_le_sum fun i _ => Rq.l2NormSq_mul_le (α := α) d (scalarVecMul c v i)
-    _ = (Rq.l1Norm Φ d) ^ 2 * ∑ i, Rq.l2NormSq Φ (scalarVecMul c v i) := by rw [← Finset.mul_sum]
-    _ ≤ κ ^ 2 * βSq := Nat.mul_le_mul (Nat.pow_le_pow_left hd 2) hv
+  have hcomm : scalarVecMul (c * d) v = scalarVecMul d (scalarVecMul c v) := by
+    funext i
+    simp only [scalarVecMul_apply]
+    ring
+  rw [hcomm, scalarVecMulMulL2NormSqBound]
+  exact (vecL2NormSq_scalarVecMul_le α d _).trans (Nat.mul_le_mul (Nat.pow_le_pow_left hd 2) hv)
 
 end ArkLib.Lattices.CyclotomicModulus

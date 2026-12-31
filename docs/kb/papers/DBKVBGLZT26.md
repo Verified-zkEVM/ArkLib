@@ -245,9 +245,11 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 - The bridge from `Layout.nested` to `Rewinding.VecTree.toNested`: the points of a nested layout
   are `Fin 1 → A b`, so the tree is transported along a round-wise equivalence first.
 - The closed forms of the multiplication norms in Section 3.1, `‖a‖mul,2 = max_t |a(ζ_t)|` and
-  `‖v‖mul,2 = max_t (Σ_j |v_j(ζ_t)|²)^{1/2}`, and the equality of the Euclidean operator norm of
-  multiplication by `a` on `R_q^n` with `‖a‖mul,2`. ArkLib proves only the bound
-  (`vecL2NormSq_scalarVecMul_le_mulOpNorm`).
+  `‖v‖mul,2 = max_t (Σ_j |v_j(ζ_t)|²)^{1/2}`, and the remark that multiplication by `a` on `n`
+  blocks has operator norm `‖a‖mul,2`: for `n > 0` the real block-diagonal matrix with `n` copies
+  of `rot(a)` has the same spectral norm as `rot(a)`. ArkLib proves only the bound
+  (`vecL2NormSq_scalarVecMul_le_mulOpNorm`). These are norms of real matrices with the multiplier
+  lifted to centered coefficients, before reduction modulo `q`.
 - Mixed trees with a Fiat–Shamir factor, and checkpoint extraction (Definitions 10.15 and 10.16,
   Theorem 10.17). Everything after the interpolation lemma is open; the design is tracked in
   [#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1472).

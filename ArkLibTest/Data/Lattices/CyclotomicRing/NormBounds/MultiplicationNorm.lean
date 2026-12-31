@@ -108,14 +108,20 @@ example : vecMulOpNorm ![u] = Rq.mulOpNorm u := vecMulOpNorm_eq_mulOpNorm ![u]
 
 /-! ### The multiplication norm of $1 + X$ is $\sqrt 2$, below its $\ell_1$ norm $2$ -/
 
+/-- In $\mathbb{Z}_{17}[X]/(X^2+1)$ the negacyclic matrix of $x$ is formed from the centered
+coefficients $x_0$ and $x_1$: its rows are $(x_0, -x_1)$ and $(x_1, x_0)$. -/
+private theorem negacyclicMatrix_eq (x : Rq (powTwoCyclotomic (R := ZMod 17) 1)) :
+    Rq.negacyclicMatrix x = !![(x.val.coeff 0).valMinAbs, -(x.val.coeff 1).valMinAbs;
+      (x.val.coeff 1).valMinAbs, (x.val.coeff 0).valMinAbs] := by
+  ext i j
+  fin_cases i <;> fin_cases j <;> rfl
+
 /-- The negacyclic matrix of $u = 1 + X$. -/
 private theorem negacyclicMatrix_u : Rq.negacyclicMatrix u = !![1, -1; 1, 1] := by
   have h0 : u.val.coeff 0 = 1 := congrFun ((Rq.powTwoCoeffEquiv 1).apply_symm_apply ![1, 1]) 0
   have h1 : u.val.coeff 1 = 1 := congrFun ((Rq.powTwoCoeffEquiv 1).apply_symm_apply ![1, 1]) 1
   have hv : (1 : ZMod 17).valMinAbs = 1 := by decide
-  simp only [Array.getD_eq_getD_getElem?] at h0 h1
-  ext i j
-  fin_cases i <;> fin_cases j <;> simp [Rq.negacyclicMatrix, h0, h1, hv]
+  rw [negacyclicMatrix_eq, h0, h1, hv]
 
 open scoped Matrix.Norms.L2Operator in
 /-- The multiplication norm of $u = 1 + X$ is $\sqrt 2$: the matrix $M$ of $u$ has
@@ -164,9 +170,7 @@ private theorem negacyclicMatrix_w : Rq.negacyclicMatrix w = !![3, 1; -1, 3] := 
   have h1 : w.val.coeff 1 = 16 := congrFun ((Rq.powTwoCoeffEquiv 1).apply_symm_apply ![3, 16]) 1
   have h3 : (3 : ZMod 17).valMinAbs = 3 := by decide
   have h16 : (16 : ZMod 17).valMinAbs = -1 := by decide
-  simp only [Array.getD_eq_getD_getElem?] at h0 h1
-  ext i j
-  fin_cases i <;> fin_cases j <;> simp [Rq.negacyclicMatrix, h0, h1, h3, h16]
+  rw [negacyclicMatrix_eq, h0, h1, h3, h16, neg_neg]
 
 open scoped Matrix.Norms.L2Operator in
 /-- The multiplication norm of the vector $(u, w)$ is $\sqrt{12}$: the stacked matrix $M$ of
