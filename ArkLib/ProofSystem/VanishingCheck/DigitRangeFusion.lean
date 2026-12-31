@@ -16,9 +16,11 @@ row and target that the caller supplies. One cubic Sum-check over the committed 
 checks three claims at once:
 
 * the relation term: `row m w = V`, the dot product of the public row `m` with `w`;
-* the range tree's last claim `(r, s)`: `s` is the value at `r` of the multilinear extension
-  of the paired table `x ↦ w x * (w x + 1)` (`paired`);
-* the binary constraint of Remark 6.2: every digit on the support `I` is −1 or 0.
+* the range tree's last claim `(r, s_claim)`: `s_claim` is the value `s̃(r)` of the multilinear
+  extension `s̃` of the paired table `s(x) = w(x)(w(x) + 1)` (`paired ∘ w`);
+* the binary test of Remark 6.2. The fused step checks `maskedPaired I w r = 0` at the supplied
+  point `r`. In `combined`, the last range stage draws `r` at random, making this a test that
+  every digit on `I` is −1 or 0.
 
 Its output is one evaluation claim about `w`.
 
@@ -30,7 +32,7 @@ It is not the product of `eq(r, ·)` with the multilinear extension of the indic
 
 ```text
 1. binary  If I is nonempty, the verifier draws ζ. Otherwise ζ = 0 and no challenge is drawn.
-2. gamma   The verifier draws γ. The claimed sum is t₀ = V + γ·s.
+2. gamma   The verifier draws γ. The claimed sum is t₀ = V + γ·s_claim.
 3. rounds  k rounds of Sum-check on the summand of (125),
              P(X) = w̃(X)·m̃(X) + (γ·eq(r, X) + ζ·eq_I(r, X))·w̃(X)·(w̃(X) + 1).
            In round i the prover sends the constant, quadratic and cubic coefficients of
@@ -45,13 +47,14 @@ It is not the product of `eq(r, ·)` with the multilinear extension of the indic
 The two draws are independent and may coincide. Each variable of `P` has degree at most
 three, and the rounds fix the variables in order, first to last. Since the verifier derives the
 linear coefficient from the claimed sum, the sum check of each round always passes
-(`Sumcheck.Summand.check_roundWith_of_determines`). The check in step 4 does all the work.
+(`Sumcheck.Summand.check_roundWith_of_determines`). Only step 4 can reject a transcript of
+`fused`. It checks the summand using the reported `v` and leaves `w̃(u) = v` for the next
+protocol to verify.
 
 `sum_polynomial` computes the Boolean sum of `P`: it is
-`row m w + ζ * maskedPaired I w r + γ * s̃(r)`, where `s̃` is the multilinear extension of the
-paired table and `maskedPaired I w r` is the value at `r` of the same extension after the
-table is set to zero outside `I`. On a true input the middle term is zero and `s̃(r) = s`, so
-the claimed sum of step 2 is correct.
+`row m w + ζ * maskedPaired I w r + γ * s̃(r)`. Here `maskedPaired I w r` is the value at `r`
+of the multilinear extension of the paired table after it is set to zero outside `I`. On a true
+input the middle term is zero and `s̃(r) = s_claim`, so the claimed sum of step 2 is correct.
 
 | Lean | [DBKVBGLZT26] |
 | --- | --- |
@@ -59,7 +62,8 @@ the claimed sum of step 2 is correct.
 | `V` | `V_α,τ1` |
 | `I` | `I_bin` |
 | `Mix.r`, `Mix.ζ`, `Mix.γ` | `r_virt`, `ζ_bin`, `γ` |
-| `paired` | `s(x) = w(x)(w(x) + 1)` |
+| `paired ∘ w` | the table `s(x) = w(x)(w(x) + 1)` |
+| `c.2` for the incoming claim `c : Claim F k` | `s_claim`, the claimed value of `s̃(r_virt)` |
 | `eqOn I r` | `eq_I_bin(r_virt, ·)` |
 | `polynomial` | the summand of (125) |
 | `point`, the reported value `v` | `r₂`, `v_W` |
@@ -72,8 +76,10 @@ the claimed sum of step 2 is correct.
   claim. The soundness numerator is `3k + 1`, plus one for nonempty support (`numerator`).
 * `input_of_sums` separates the two coefficients. Certified sums at two distinct values of `γ`,
   for each of two values of `ζ` (distinct when `I` is nonempty), give the input.
-* `binary_of_vanishes` proves the interpolation step of Lemma 10.37(ii). If `maskedPaired`
-  vanishes at every leaf of a supplied nested challenge tree, every digit on `I` is −1 or 0.
+* `binary_of_vanishes` proves the interpolation step of Lemma 10.37(ii). Suppose each internal
+  node of a supplied nested challenge tree has at least two children and the sibling challenges
+  are pairwise distinct. If `maskedPaired I w` vanishes at every leaf, every digit on `I` is −1
+  or 0.
 * `combined` runs the range tree and then `fused` on the same table. For any fixed table
   outside `combinedInput`, `combined_nonAdaptiveSoundness` bounds the probability of passing
   the checks and leaving a true evaluation claim. If a binary digit fails, the last range stage
@@ -90,11 +96,13 @@ noncomputable division on `ℝ≥0∞`. The prover and verifier run without cons
 The relation term enters only through the fixed row `m` and target `V`. These parts of
 [DBKVBGLZT26] are not formalized:
 
-* deriving `m` and `V` by batching the relation rows of Figure 5 with `τ₁` at `α`, by (123) on
-  the quotient-lift route or (124) on the quotient-free route, and the soundness of that
-  batching;
+* deriving `m` and `V` from the Figure 5 rows at `α` and `τ₁` by (123) on the quotient-lift
+  route or (124) on the quotient-free route, and proving the batching bound for that layout. On
+  the quotient-free route, `RingSwitching.Residue.pr_batch_eq_zero_le_of_mixed` already gives
+  (122) for a supplied table of residuals with fixed slots;
 * evaluating `m̃(u)` and `eq_I(r, u)` succinctly (§7.5 and Remark 6.2). The verifier here
-  evaluates the multilinear extensions of full tables, in time linear in `2^k`;
+  constructs the multilinear extensions from the full Boolean tables and evaluates the
+  resulting polynomials at `u`;
 * the Euclidean route, which merges (93) into the same Sum-check, and the scan `σ_S` of (126)
   or its offload (Section 9);
 * extracting a witness and opening the final claim against a commitment.
@@ -233,8 +241,8 @@ theorem sum_polynomial (c : Mix F k) (w : Cube k → F) :
   simp only [Function.comp_apply]
   split <;> ring
 open MvPolynomial in
-/-- Suppose every node has at least two distinct challenges. If `maskedPaired` vanishes at
-every leaf, each digit on the support is −1 or 0. -/
+/-- Suppose each internal node has at least two children and the sibling challenges are pairwise
+distinct. If `maskedPaired I w` vanishes at every leaf, every digit on `I` is −1 or 0. -/
 theorem binary_of_vanishes (w : Cube k → F) {arity : Fin k → ℕ} (ha : ∀ i, 2 ≤ arity i)
     (tree : NestedEvaluationTree F k arity)
     (hd : tree.IsDistinct) (hv : tree.Vanishes (maskedPaired I w)) :
@@ -307,8 +315,8 @@ abbrev State.fixed (x : State F k n) : Prefix F k n := x.2.2
 /-- The final evaluation point `u`: all challenges, in draw order. -/
 def point (x : State F k 0) : Fin k → F := x.fixed.point Fin.elim0
 
-/-- The state before the rounds for the range claim `(r, s)`: claimed sum `V + γ * s`, mixing
-data `(r, ζ, γ)` and no fixed challenges. -/
+/-- The state before the rounds for the range claim `(r, s_claim)`: claimed sum
+`V + γ * s_claim`, mixing data `(r, ζ, γ)` and no fixed challenges. -/
 def start (V : F) (c : Claim F k) (ζ γ : F) : State F k k :=
   (V + γ * c.2, ⟨c.1, ζ, γ⟩, .empty)
 
@@ -473,7 +481,7 @@ theorem input_of_sums (w : Cube k → F) (c : Claim F k) (z₁ z₂ : F)
 private def middle : Set ((Claim F k × F) × (table F k).Data) :=
   {p | row m p.2 + p.1.2 * maskedPaired I p.2 p.1.1.1 = V ∧ (p.1.1, p.2) ∈ Reduction.output F k}
 
-/-- Step 2: draw `γ`, independently of `ζ`, and form the claimed sum `V + γ * s`. -/
+/-- Step 2: draw `γ`, independently of `ζ`, and form the claimed sum `V + γ * s_claim`. -/
 def gamma (V : F) (k : ℕ) :
     Choreo.OracleScript (Claim F k × F) (table F k) (State F k k) (table F k)
       (OracleProtocolSpec.challenge F OracleProtocolSpec.done) :=

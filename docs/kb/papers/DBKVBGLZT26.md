@@ -234,7 +234,8 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   `sum_polynomial` splits the Boolean sum into the three terms. `input_of_sums`
   separates the mixing coefficients given certified sums at sibling challenges.
   `binary_of_vanishes` proves the interpolation step of Lemma 10.37(ii) on a
-  supplied tree with at least two distinct siblings per coordinate.
+  supplied tree with at least two children per node and pairwise distinct
+  sibling challenges.
   The verifier skips the binary challenge for empty support. Each cubic round
   omits the linear coefficient. The last scalar claims an evaluation of the
   original witness. For the fused step alone, `nonAdaptiveSoundness` tests the
@@ -346,9 +347,10 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 ## Open Formalization Gaps
 
 - The fused Sum-check leaves one evaluation claim to check against the
-  committed witness. Deriving the public row from (123) or (124) and the
-  soundness of that batching, evaluating the weights succinctly, norm fusion
-  and the interactive knowledge bound of Lemma 10.37 remain open. Equation (187) adds one per coordinate of each
+  committed witness. Deriving the public row and target from (123) or
+  (124) and proving the batching bound for the Figure 5 layout, evaluating
+  the weights succinctly, norm fusion and the interactive knowledge bound of
+  Lemma 10.37 remain open. Equation (187) adds one per coordinate of each
   Sum-check to that stage’s ordinary soundness numerator. It excludes the
   initial range point `τ₀`. Equation (189) charges `k / |F|` for `τ₀` separately.
   `Reduction.numerator` already includes the `k` for this draw.
