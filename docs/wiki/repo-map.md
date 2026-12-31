@@ -402,7 +402,8 @@ home_page/            site assets and assembled website root
   the relations. `Interaction/` has the protocol as `Choreo` scripts (`Sumcheck`, `CodeSwitch`,
   `Base`, `Stage`, `Protocol`), with round-by-round soundness (`*Soundness.lean`,
   `Protocol.lean`), knowledge soundness (`*Knowledge.lean`) and perfect completeness
-  (`Completeness.lean`). The other files at the top level hold the algebra that the scripts and
+  (`Completeness.lean`). `Instances.lean` and `Interaction/ErrorBound.lean` bound the error terms
+  over a field below the distance `1 / |ι|`. The other files at the top level hold the algebra that the scripts and
   the proofs share: folds, the mask polynomial and its round polynomials, and the probability
   bounds of the rounds. See the [paper page](../kb/papers/CFW26.md).
 

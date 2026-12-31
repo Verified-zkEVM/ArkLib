@@ -1578,12 +1578,14 @@ public import ArkLib.ProofSystem.Zook.CompPoly
 public import ArkLib.ProofSystem.Zook.Defs
 public import ArkLib.ProofSystem.Zook.Fold
 public import ArkLib.ProofSystem.Zook.HonestRound
+public import ArkLib.ProofSystem.Zook.Instances
 public import ArkLib.ProofSystem.Zook.Interaction.Base
 public import ArkLib.ProofSystem.Zook.Interaction.BaseKnowledge
 public import ArkLib.ProofSystem.Zook.Interaction.CodeSwitch
 public import ArkLib.ProofSystem.Zook.Interaction.CodeSwitchKnowledge
 public import ArkLib.ProofSystem.Zook.Interaction.CodeSwitchSoundness
 public import ArkLib.ProofSystem.Zook.Interaction.Completeness
+public import ArkLib.ProofSystem.Zook.Interaction.ErrorBound
 public import ArkLib.ProofSystem.Zook.Interaction.Knowledge
 public import ArkLib.ProofSystem.Zook.Interaction.KnowledgeGlue
 public import ArkLib.ProofSystem.Zook.Interaction.Protocol

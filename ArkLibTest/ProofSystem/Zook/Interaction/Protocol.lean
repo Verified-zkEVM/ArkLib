@@ -6,6 +6,7 @@ Authors: Julian Sutherland
 import ArkLib.ProofSystem.Zook.Interaction.Completeness
 import ArkLib.ProofSystem.Zook.Interaction.ProtocolKnowledge
 import ArkLib.ProofSystem.Zook.CompPoly
+import ArkLib.ProofSystem.Zook.Interaction.ErrorBound
 import Mathlib.Algebra.Field.ZMod
 
 /-!
@@ -430,14 +431,15 @@ theorem dim_eq : ∀ i, dimℓ i + dimA i + p 1 3 + 1 + 1 =
     omega
 
 /-- The coefficients of a message with its randomness: main, auxiliary, mask, seed. -/
-def coefficients {n a r : ℕ} (x : MessageWithRandomness F n a (p 1 3) r) :
-    Fin (n + a + (p 1 3 + r)) → F :=
+def coefficients {q n a r : ℕ} (x : MessageWithRandomness (ZMod q) n a (p 1 3) r) :
+    Fin (n + a + (p 1 3 + r)) → ZMod q :=
   Fin.append (Fin.append x.main x.aux) (Fin.append x.mask x.seed)
 
-/-- The Reed–Solomon encoding on the `7` points of `F`: the value at `z` of the polynomial with
-the coefficients of the message and its randomness. -/
-def rs (n a r : ℕ) : MessageWithRandomness F n a (p 1 3) r →ₗ[Fᵐᵒᵖ] (Fin 7 → Fin 1 → F) where
-  toFun x := fun z _ ↦ ∑ j, coefficients x j * (z.val : F) ^ j.val
+/-- The Reed–Solomon encoding over `ZMod q` on the points `0, …, 6`: the value at `z` of the
+polynomial with the coefficients of the message and its randomness. -/
+def rsOver (q n a r : ℕ) :
+    MessageWithRandomness (ZMod q) n a (p 1 3) r →ₗ[(ZMod q)ᵐᵒᵖ] (Fin 7 → Fin 1 → ZMod q) where
+  toFun x := fun z _ ↦ ∑ j, coefficients x j * (z.val : ZMod q) ^ j.val
   map_add' x y := by
     have h : coefficients (x + y) = coefficients x + coefficients y := by
       change Fin.append (Fin.append (x.main + y.main) (x.aux + y.aux))
@@ -454,6 +456,10 @@ def rs (n a r : ℕ) : MessageWithRandomness F n a (p 1 3) r →ₗ[Fᵐᵒᵖ] 
       rfl
     funext z k
     simp [h, Finset.sum_mul, mul_right_comm]
+
+/-- The Reed–Solomon encoding on the `7` points of `F`. -/
+abbrev rs (n a r : ℕ) : MessageWithRandomness F n a (p 1 3) r →ₗ[Fᵐᵒᵖ] (Fin 7 → Fin 1 → F) :=
+  rsOver 7 n a r
 
 /-- The input linear form `(1, 2, 3, 4)` on the main and the auxiliary block. -/
 def S₀ : ⟨F{2 ^ dimK 0 * dimℓ 0 + 2 ^ dimK 0 * dimA 0}|(Unit) :=
@@ -475,11 +481,12 @@ def word₀ : InterleavedWord (Fin 7) (Fin 1 → F) (dimK 0 + 0) :=
 #eval (([0, 1, 2] : List (Fin 7)).map fun z ↦ [word₀ z ![0] 0, word₀ z ![1] 0], ⟪S₀ () 0, msg₀⟫)
 
 /-- The out-of-domain zero-evader: the row `(1, ρ, ρ², …)`. -/
-def zeood (i : ℕ) (ρ : F) : Matrix (Fin 1) (Fin (dimℓ i + dimA i + p 1 3 + 1 + 1)) F :=
+def zeood {q : ℕ} (i : ℕ) (ρ : ZMod q) :
+    Matrix (Fin 1) (Fin (dimℓ i + dimA i + p 1 3 + 1 + 1)) (ZMod q) :=
   Matrix.of fun _ j ↦ ρ ^ j.val
 
 /-- The batching zero-evader: the column `(1, ρ, ρ²)`. -/
-def ze (_ : ℕ) (ρ : F) : Matrix (Fin (1 + 1 + 1 * 1)) (Fin 1) F :=
+def ze {q : ℕ} (_ : ℕ) (ρ : ZMod q) : Matrix (Fin (1 + 1 + 1 * 1)) (Fin 1) (ZMod q) :=
   Matrix.of fun j _ ↦ ρ ^ j.val
 
 /-- ZOOK with one stage on the fixture. -/
@@ -593,27 +600,32 @@ example : (((2, ()), word₀), (msg₀, rand₀)) ∈
 
 /-! ### The hypotheses of the soundness theorems hold together
 
-`zook_rbrSoundness` and `zook_rbrKnowledgeSoundness` apply to the fixture. The encodings are
-injective, and the zero-evaders have the error `1`, which every zero-evader has. The distances are
-`-1`, below every minimum distance, so the instance shows that the hypotheses are consistent and
-gives no useful bound: a positive distance needs a lower bound on the minimum distance of the two
-codes. -/
+`zook_rbrSoundness` and `zook_rbrKnowledgeSoundness` apply to the fixture at the distance `1 / 8`.
+The encodings are injective. Two distinct words of seven positions differ at one position at
+least, so both codes have relative minimum distance `1 / 7` or more. The zero-evaders are the row
+`(1, ρ, …, ρ⁵)` of the first code switch, with error `5 / 7`, and the column `(1, ρ, ρ²)`, with
+error `2 / 7`. -/
 
-/-- The seven evaluation points are distinct. -/
-theorem point_injective : Function.Injective fun z : Fin 7 ↦ ((z.val : ℕ) : F) := by decide
+/-- The seven evaluation points are distinct in `ZMod q` when `7 ≤ q`. -/
+theorem point_injective {q : ℕ} (h_q : 7 ≤ q) :
+    Function.Injective fun z : Fin 7 ↦ ((z.val : ℕ) : ZMod q) := by
+  intro z z' h
+  have h' : ((z.val : ℕ) : ZMod q) = ((z'.val : ℕ) : ZMod q) := h
+  have h_val := congrArg ZMod.val h'
+  rw [ZMod.val_natCast_of_lt (by omega), ZMod.val_natCast_of_lt (by omega)] at h_val
+  exact Fin.ext h_val
 
-/-- The Reed–Solomon encoding of the fixture is injective when the polynomial has at most seven
-coefficients: a polynomial of degree below  with  roots is zero. -/
-theorem rs_injective (n a r : ℕ) (h : n + a + (p 1 3 + r) ≤ 7) :
-    Function.Injective (rs n a r) := by
-  have : Fact (Nat.Prime 7) := ⟨by decide⟩
-  have : IsDomain F := inferInstanceAs (IsDomain (ZMod 7))
+/-- The Reed–Solomon encoding over a prime field with seven elements or more is injective when
+the polynomial has at most seven coefficients: a nonzero polynomial of degree below seven has
+fewer than seven roots. -/
+theorem rsOver_injective {q : ℕ} [Fact (Nat.Prime q)] (h_q : 7 ≤ q) (n a r : ℕ)
+    (h : n + a + (p 1 3 + r) ≤ 7) : Function.Injective (rsOver q n a r) := by
   intro x y h_xy
-  let P : Polynomial F :=
+  let P : Polynomial (ZMod q) :=
     ∑ j, Polynomial.C (coefficients x j - coefficients y j) * Polynomial.X ^ j.val
-  have h_eval (z : Fin 7) : P.eval (z.val : F) = 0 := by
+  have h_eval (z : Fin 7) : P.eval (z.val : ZMod q) = 0 := by
     have := congrFun (congrFun h_xy z) 0
-    simp only [rs, LinearMap.coe_mk, AddHom.coe_mk] at this
+    simp only [rsOver, LinearMap.coe_mk, AddHom.coe_mk] at this
     simp only [P, Polynomial.eval_finsetSum, Polynomial.eval_mul, Polynomial.eval_C,
       Polynomial.eval_pow, Polynomial.eval_X, sub_mul, Finset.sum_sub_distrib, this, sub_self]
   have h_deg : P.natDegree < Fintype.card (Fin 7) := by
@@ -624,7 +636,7 @@ theorem rs_injective (n a r : ℕ) (h : n + a + (p 1 3 + r) ≤ 7) :
     simp only [Fintype.card_fin]
     omega
   have h_P : P = 0 := Polynomial.eq_zero_of_natDegree_lt_card_of_eval_eq_zero P
-    (f := fun z : Fin 7 ↦ (z.val : F)) point_injective h_eval h_deg
+    (f := fun z : Fin 7 ↦ (z.val : ZMod q)) (point_injective h_q) h_eval h_deg
   have h_c (j) : coefficients x j = coefficients y j := by
     have := congrArg (fun q ↦ q.coeff j.val) h_P
     simp only [P, Polynomial.finsetSum_coeff, Polynomial.coeff_C_mul_X_pow, Fin.val_inj,
@@ -642,36 +654,169 @@ theorem rs_injective (n a r : ℕ) (h : n + a + (p 1 3 + r) ≤ 7) :
     simpa [coefficients] using h_c (Fin.natAdd _ (Fin.natAdd _ i))
   rw [h1, h2, h3, h4]
 
+/-- The Reed–Solomon encoding of the fixture is injective when the polynomial has at most seven
+coefficients. -/
+theorem rs_injective (n a r : ℕ) (h : n + a + (p 1 3 + r) ≤ 7) :
+    Function.Injective (rs n a r) :=
+  have : Fact (Nat.Prime 7) := ⟨by decide⟩
+  rsOver_injective le_rfl n a r h
+
 /-- The two codes of the one-stage fixture have injective encodings. -/
 theorem rs_injective_fixture : ∀ i ≤ 1, Function.Injective (rs (dimℓ i) (dimA i) 1)
   | 0, _ => rs_injective _ _ _ (by decide)
   | 1, _ => rs_injective _ _ _ (by decide)
 
+/-- The distance of the examples: below `1 / 7`. -/
+noncomputable def δ₀ : ℕ → ℝ := fun _ ↦ 1 / 8
+
+/-- The error of the out-of-domain zero-evader of code switch `i`. -/
+noncomputable def εood (i : ℕ) : ENNReal :=
+  ((dimℓ i + dimA i + p 1 3 + 1 + 1 - 1 : ℕ) : ENNReal) / Fintype.card F
+
+/-- The error of the batching zero-evader. -/
+noncomputable def εzero (_ : ℕ) : ENNReal := ((1 + 1 + 1 * 1 - 1 : ℕ) : ENNReal) / Fintype.card F
+
+/-- The code of the stage has relative minimum distance above `1 / 8`. -/
+theorem distance_fixture :
+    ∀ i < 1, δ₀ i < (Code.minRelHammingDistCode (Set.range (rs (dimℓ i) (dimA i) 1)) : ℝ)
+  | 0, _ => lt_minRelHammingDistCode_range _ (rs_injective _ _ _ (by decide))
+      (x := ⟨0, 0, 0, 0⟩) (y := ⟨1, 0, 0, 0⟩)
+      (fun h ↦ (by decide : (0 : F) ≠ 1)
+        (congrFun (congrArg MessageWithRandomness.main h) ⟨0, by decide⟩))
+      (by norm_num [δ₀])
+
+/-- The flat code of the base case has relative minimum distance above `1 / 8`. -/
+theorem distance_base_fixture : δ₀ 1 < (Code.minRelHammingDistCode
+    (Set.range (Enc_C_flatₗ (k := dimK 1) (rs (dimℓ 1) (dimA 1) 1))) : ℝ) :=
+  lt_minRelHammingDistCode_range _
+    (fun x x' h_eq ↦ Prod.ext (Enc_C_flat_injective _ (rs_injective _ _ _ (by decide)) h_eq).1
+      (Enc_C_flat_injective _ (rs_injective _ _ _ (by decide)) h_eq).2)
+    (x := (0, 0)) (y := (1, 0))
+    (fun h ↦ (by decide : (0 : F) ≠ 1) (congrFun (congrArg Prod.fst h) ⟨0, by decide⟩))
+    (by norm_num [δ₀])
+
+/-- The out-of-domain zero-evader has the error `εood`. -/
+theorem zeood_isZeroEvader (i : ℕ) : IsZeroEvaderR F (zeood (q := 7) i) (εood i) := by
+  have : Fact (Nat.Prime 7) := ⟨by decide⟩
+  exact isZeroEvaderR_pow _
+
+/-- The batching zero-evader has the error `εzero`. -/
+theorem ze_isZeroEvader (i : ℕ) : IsZeroEvaderM F (ze (q := 7) i) (εzero i) := by
+  have : Fact (Nat.Prime 7) := ⟨by decide⟩
+  exact isZeroEvaderM_pow _
+
 example : (Choreo.oracleVerifier zookScript).rbrSoundness
-    (inputLanguage (rs (dimℓ 0) (dimA 0) 1) (leftForm S₀) (rightForm S₀) (-1)) Set.univ
-    (zookError 1 (fun i ↦ rs (dimℓ i) (dimA i) 1) (fun _ ↦ -1) (fun _ ↦ 1) (fun _ ↦ 1)) :=
+    (inputLanguage (rs (dimℓ 0) (dimA 0) 1) (leftForm S₀) (rightForm S₀) (1 / 8)) Set.univ
+    (zookError 1 (fun i ↦ rs (dimℓ i) (dimA i) 1) δ₀ εood εzero) :=
   zook_rbrSoundness (Ch := Ch) 1 (fun _ _ ↦ mul_comm _ _) (by norm_num) m _ rs_injective_fixture
-    (fun _ ↦ -1) (fun _ _ ↦ lt_of_lt_of_le (by norm_num) (NNRat.cast_nonneg _))
-    (lt_of_lt_of_le (by norm_num) (NNRat.cast_nonneg _)) dim_eq zeood ze (fun _ ↦ 1) (fun _ ↦ 1)
-    (fun _ _ _ _ _ ↦ Commute.all _ _) (fun _ _ _ _ ↦ prEvent_le_one _)
-    (fun _ _ _ _ ↦ prEvent_le_one _) S₀
+    δ₀ distance_fixture distance_base_fixture dim_eq zeood ze εood εzero
+    (fun _ _ _ _ _ ↦ Commute.all _ _) (fun _ _ ↦ zeood_isZeroEvader _)
+    (fun _ _ ↦ ze_isZeroEvader _) S₀
 
 example : (Choreo.oracleVerifier zookScript).rbrKnowledgeSoundness
-    {p | inputRelation (rs (dimℓ 0) (dimA 0) 1) (leftForm S₀) (rightForm S₀) (-1) p.1 p.2}
+    {p | inputRelation (rs (dimℓ 0) (dimA 0) 1) (leftForm S₀) (rightForm S₀) (1 / 8) p.1 p.2}
     (Set.univ : Set (_ × Unit))
-    (zookError 1 (fun i ↦ rs (dimℓ i) (dimA i) 1) (fun _ ↦ -1) (fun _ ↦ 1) (fun _ ↦ 1)) :=
+    (zookError 1 (fun i ↦ rs (dimℓ i) (dimA i) 1) δ₀ εood εzero) :=
   zook_rbrKnowledgeSoundness (Ch := Ch) 1 (fun _ _ ↦ mul_comm _ _) (by norm_num) m _
-    rs_injective_fixture (fun _ ↦ -1)
-    (fun _ _ ↦ lt_of_lt_of_le (by norm_num) (NNRat.cast_nonneg _))
-    (lt_of_lt_of_le (by norm_num) (NNRat.cast_nonneg _)) dim_eq zeood ze (fun _ ↦ 1) (fun _ ↦ 1)
-    (fun _ _ _ _ _ ↦ Commute.all _ _) (fun _ _ _ _ ↦ prEvent_le_one _)
-    (fun _ _ _ _ ↦ prEvent_le_one _) S₀
+    rs_injective_fixture δ₀ distance_fixture distance_base_fixture dim_eq zeood ze εood εzero
+    (fun _ _ _ _ _ ↦ Commute.all _ _) (fun _ _ ↦ zeood_isZeroEvader _)
+    (fun _ _ ↦ ze_isZeroEvader _) S₀
+
+/-! ### An instance with every error below one
+
+The same dimensions and Reed–Solomon codes over `ZMod 17`, at the distance `1 / 8`, with one query
+per spot check. The distance is below `1 / 7`, so `zookError_le` applies: a word is close to a
+codeword only when it is one. The seven-element field is too small for this, because the error
+`7 / 8 + 2 / 7` at the queries of the code switch is above one. -/
+
+/-- The field of the instance with errors below one. -/
+abbrev G := ZMod 17
+
+/-- The error of the out-of-domain zero-evader of code switch `i` over `G`. -/
+noncomputable def εoodG (i : ℕ) : ENNReal :=
+  ((dimℓ i + dimA i + p 1 3 + 1 + 1 - 1 : ℕ) : ENNReal) / Fintype.card G
+
+/-- The error of the batching zero-evader over `G`. -/
+noncomputable def εzeroG (_ : ℕ) : ENNReal := ((1 + 1 + 1 * 1 - 1 : ℕ) : ENNReal) / Fintype.card G
+
+/-- Every round-by-round error of the instance over `G` is below one: the bounds are `3 / 17` at
+the sumcheck and the base case, `5 / 34` at the out-of-domain sample, and `7 / 8 + 2 / 17` at the
+queries of the code switch. -/
+theorem zookError_lt_one
+    (c : ChallengeNode oracleRoles (zookProtocolSpec G G (Set.univ : Set G) (fun _ ↦ Fin 7)
+      (fun _ ↦ G) (fun _ ↦ G) dimK dimℓ dimA (fun _ ↦ 1) 1 3 1 (fun _ ↦ 1) (fun _ ↦ 1) 1)) :
+    zookError 1 (fun i ↦ rsOver 17 (dimℓ i) (dimA i) 1) δ₀ εoodG εzeroG c < 1 := by
+  have : Fact (Nat.Prime 17) := ⟨by decide⟩
+  refine lt_of_le_of_lt (zookError_le (q := ENNReal.ofReal (7 / 8)) (eo := 5 / 17) (ez := 2 / 17)
+    1 _ δ₀ _ _ (by norm_num) (fun i _ ↦ by norm_num [δ₀]) (fun i _ ↦ by norm_num [δ₀])
+    (fun i h ↦ ?_) (fun i _ ↦ ?_) c) ?_
+  · obtain rfl : i = 0 := by omega
+    simp [εoodG, dimℓ, dimA, p]
+  · simp [εzeroG]
+  · have h : (2 : ENNReal) / 17 = ENNReal.ofReal (2 / 17) := by
+      rw [ENNReal.ofReal_div_of_pos (by norm_num)]; simp
+    refine max_lt ?_ (max_lt ?_ ?_)
+    · exact ENNReal.div_lt_of_lt_mul (by simp; norm_num)
+    · exact ENNReal.div_lt_of_lt_mul (ENNReal.div_lt_of_lt_mul (by norm_num))
+    · rw [h, ← ENNReal.ofReal_add (by norm_num) (by norm_num)]
+      exact ENNReal.ofReal_lt_one.mpr (by norm_num)
+
+
+/-- The two Reed–Solomon codes over `G` have injective encodings. -/
+theorem rsG_injective : ∀ i ≤ 1, Function.Injective (rsOver 17 (dimℓ i) (dimA i) 1) :=
+  have : Fact (Nat.Prime 17) := ⟨by decide⟩
+  fun
+  | 0, _ => rsOver_injective (by norm_num) _ _ _ (by decide)
+  | 1, _ => rsOver_injective (by norm_num) _ _ _ (by decide)
+
+/-- The code of the stage over `G` has relative minimum distance above `1 / 8`. -/
+theorem distanceG : ∀ i < 1,
+    δ₀ i < (Code.minRelHammingDistCode (Set.range (rsOver 17 (dimℓ i) (dimA i) 1)) : ℝ)
+  | 0, _ => lt_minRelHammingDistCode_range _ (rsG_injective 0 (by norm_num))
+      (x := ⟨0, 0, 0, 0⟩) (y := ⟨1, 0, 0, 0⟩)
+      (fun h ↦ (by decide : (0 : G) ≠ 1)
+        (congrFun (congrArg MessageWithRandomness.main h) ⟨0, by decide⟩))
+      (by norm_num [δ₀])
+
+/-- The flat code of the base case over `G` has relative minimum distance above `1 / 8`. -/
+theorem distance_baseG : δ₀ 1 < (Code.minRelHammingDistCode
+    (Set.range (Enc_C_flatₗ (k := dimK 1) (rsOver 17 (dimℓ 1) (dimA 1) 1))) : ℝ) :=
+  lt_minRelHammingDistCode_range _
+    (fun x x' h_eq ↦ Prod.ext (Enc_C_flat_injective _ (rsG_injective 1 le_rfl) h_eq).1
+      (Enc_C_flat_injective _ (rsG_injective 1 le_rfl) h_eq).2)
+    (x := (0, 0)) (y := (1, 0))
+    (fun h ↦ (by decide : (0 : G) ≠ 1) (congrFun (congrArg Prod.fst h) ⟨0, by decide⟩))
+    (by norm_num [δ₀])
+
+/-- The out-of-domain zero-evader over `G` has the error `εoodG`. -/
+theorem zeoodG_isZeroEvader (i : ℕ) : IsZeroEvaderR G (zeood (q := 17) i) (εoodG i) := by
+  have : Fact (Nat.Prime 17) := ⟨by decide⟩
+  exact isZeroEvaderR_pow _
+
+/-- The batching zero-evader over `G` has the error `εzeroG`. -/
+theorem zeG_isZeroEvader (i : ℕ) : IsZeroEvaderM G (ze (q := 17) i) (εzeroG i) := by
+  have : Fact (Nat.Prime 17) := ⟨by decide⟩
+  exact isZeroEvaderM_pow _
+
+/-- Round-by-round soundness of ZOOK on the instance over `G`, for every mask vector `m` and every
+input form `S₀`. Its error function is the one that `zookError_lt_one` bounds. -/
+example (m : Fin 1 → G) (S₀ : ⟨G{2 ^ dimK 0 * dimℓ 0 + 2 ^ dimK 0 * dimA 0}|(Unit)) :
+    (Choreo.oracleVerifier (zook (R := G) (M := G) (St₀ := Unit) (Ch := (Set.univ : Set G))
+      (dₘ := 1) (dₛ := 3) (w := 1) (ι := fun _ ↦ Fin 7) (Dood := fun _ ↦ G) (Dze := fun _ ↦ G)
+      (K := dimK) (ℓ := dimℓ) (a := dimA) (r := fun _ ↦ 1) (rood := fun _ ↦ 1)
+      (tood := fun _ ↦ 1) (t := fun _ ↦ 1) 1 m (fun i ↦ rsOver 17 (dimℓ i) (dimA i) 1) dim_eq
+      zeood ze S₀)).rbrSoundness
+    (inputLanguage (rsOver 17 (dimℓ 0) (dimA 0) 1) (leftForm S₀) (rightForm S₀) (1 / 8)) Set.univ
+    (zookError 1 (fun i ↦ rsOver 17 (dimℓ i) (dimA i) 1) δ₀ εoodG εzeroG) :=
+  zook_rbrSoundness 1 (fun _ _ ↦ mul_comm _ _) (by norm_num) m _ rsG_injective δ₀ distanceG
+    distance_baseG dim_eq zeood ze εoodG εzeroG (fun _ _ _ _ _ ↦ Commute.all _ _)
+    (fun _ _ ↦ zeoodG_isZeroEvader _) (fun _ _ ↦ zeG_isZeroEvader _) S₀
 
 /-! ### Axioms -/
 
 run_cmd do
   for decl in [``Zook.zook_rbrSoundness, ``Zook.zook_perfectlyComplete,
-      ``Zook.zook_rbrKnowledgeSoundness,
+      ``Zook.zook_rbrKnowledgeSoundness, ``Zook.zookError_le,
       ``Zook.UniPoly.eval_eq_cpolynomial_eval,
       ``Zook.UniPoly.eval_eq_polynomial_eval] do
     for ax in ← Lean.collectAxioms decl do

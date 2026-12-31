@@ -53,8 +53,11 @@ The module docstring of each file lists its declarations with their items.
   `zook_rbrKnowledgeSoundness`.
 - [`Zook/Interaction/Completeness.lean`](../../../ArkLib/ProofSystem/Zook/Interaction/Completeness.lean):
   `zook_perfectlyComplete`.
+- [`Zook/Interaction/ErrorBound.lean`](../../../ArkLib/ProofSystem/Zook/Interaction/ErrorBound.lean):
+  `zookError_le`, a bound on the errors below the distance `1 / |ι|`.
 - [`ArkLibTest/ProofSystem/Zook/Interaction/Protocol.lean`](../../../ArkLibTest/ProofSystem/Zook/Interaction/Protocol.lean):
-  runs of the scripts over `ZMod 7` and over a noncommutative ring.
+  runs of the scripts over `ZMod 7` and over a noncommutative ring, and an instance over `ZMod 17`
+  with every error below one.
 
 ## Known Divergences From ArkLib
 
@@ -66,7 +69,9 @@ The module docstring of each file lists its declarations with their items.
 - Theorem 10.2 gives the last code no mask (`p_n = 0`, `k_n = 0`). In `zook` every code has a mask
   of length `p`.
 - The list size, the mutual correlated agreement error and the zero-evader errors are hypotheses
-  or abstract quantities. No instance, such as a Reed-Solomon code, is given.
+  or abstract quantities. `Zook/Instances.lean` bounds them over a field below the distance
+  `1 / |ι|` and proves that the row and the column `(1, ρ, ρ², …)` are zero-evaders. No bound is
+  given at larger distances, where a code such as Reed-Solomon needs its proximity gap.
 - `ϵ_mca` is stated for the function `γ ↦ (1, γ)` of Definition 3.19.
 
 ## Statement Checks
@@ -74,16 +79,20 @@ The module docstring of each file lists its declarations with their items.
 - **Hypotheses.** The soundness theorems ask for injective encodings at the levels `i ≤ N` and for
   zero-evaders at the stages `i < N`, the levels that the protocol uses.
   `ArkLibTest/ProofSystem/Zook/Interaction/Protocol.lean` instantiates `zook_perfectlyComplete`,
-  `zook_rbrSoundness` and `zook_rbrKnowledgeSoundness` on a one-stage instance over `ZMod 7`. The
-  soundness instances take the distance `-1` and zero-evader errors `1`, so they show that the
-  hypotheses are consistent and give no useful bound. An instance with a positive distance needs a
-  lower bound on the minimum distance of a concrete code.
+  `zook_rbrSoundness` and `zook_rbrKnowledgeSoundness` on a one-stage instance over `ZMod 7`, with
+  Reed-Solomon codes on seven points. The soundness instances take the distance `1 / 8` and the
+  zero-evaders `(1, ρ, ρ², …)`, with errors `5 / 7` and `2 / 7`.
 - **Output relation.** It is `Set.univ` in all three theorems. ZOOK ends with the base case, which
   accepts or rejects and outputs no claim.
 - **Rejection.** In the same test the verifier rejects a false claim and a word changed at a
   queried position, and accepts a word changed at a position that no query reads.
 - **Error bound.** `zookError` is stated with `ϵ_pil`, `ϵ_mca`, the list sizes and the zero-evader
-  errors. No parameter set at which it is below one is formalized.
+  errors. `zookError_le` bounds every round-by-round error over a finite field when each distance
+  is below `1 / |ι|`. The test instantiates `zook_rbrSoundness` on the same codes over `ZMod 17`
+  and proves that every error is below one there (`zookError_lt_one`): at most `3 / 17` in the
+  sumcheck and the base case, `5 / 34` at the out-of-domain sample and `7 / 8 + 2 / 17` at the
+  queries of the code switch. Below `1 / |ι|` a word is close to a codeword only when it is one,
+  so this regime tests no proximity gap. No bound is formalized at larger distances.
 
 ## Source Access
 
