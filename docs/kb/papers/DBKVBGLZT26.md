@@ -234,8 +234,8 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   `sum_polynomial` splits the Boolean sum into the three terms. `input_of_sums`
   separates the mixing coefficients given certified sums at sibling challenges.
   `binary_of_vanishes` proves the interpolation step of Lemma 10.37(ii) on a
-  supplied tree with at least two children per node and pairwise distinct
-  sibling challenges.
+  supplied tree with at least two children per internal node and pairwise
+  distinct sibling challenges.
   The verifier skips the binary challenge for empty support. Each cubic round
   omits the linear coefficient. The last scalar claims an evaluation of the
   original witness. For the fused step alone, `nonAdaptiveSoundness` tests the
