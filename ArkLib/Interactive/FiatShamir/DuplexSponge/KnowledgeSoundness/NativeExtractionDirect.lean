@@ -116,7 +116,7 @@ open TraceTransform
 variable {StmtOut : Type}
   [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ schedule.toProtocol))]
   [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ schedule.toProtocol) q)]
-  {ProverOut WitOut :
+  {ProverOut :
     Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
   {WitIn DecodedWit : Type}
 
@@ -133,11 +133,11 @@ local notation "SpongeLog" => QueryLog (ambient + duplexSpongeOracle StmtIn U)
 variable
   (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles)
       (protocol := ProtocolSpec.narg (Proof U δ schedule.toProtocol)) (ProverOut := ProverOut)
-      (WitOut := WitOut) StmtOut DecodedWit)
+      StmtOut DecodedWit)
   (E : Extractor.StraightLine
     (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ schedule.toProtocol))
     (ProtocolSpec.narg (Path (saltedProtocol U δ schedule.toProtocol))) StmtIn WitIn
-        (saltedFamily WitOut))
+        DecodedWit)
 
 /-- The logged prover execution keeps the exact source log and the original DSFS log. -/
 private def nativeLoggedProverRun

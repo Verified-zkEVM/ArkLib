@@ -272,7 +272,7 @@ variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} 
   {V : Verifier ambient protocol StmtIn StmtOut} {world : StatefulOracle unifSpec ambient}
   {inputLanguage : Set StmtIn}
   {outputLanguage : Set StmtOut}
-  {Out WitOut : StmtIn → Path protocol → Type}
+  {Out : StmtIn → Path protocol → Type}
   {ε : ChallengeNode plainRoles protocol → ℝ≥0∞} {Q k : ℕ} {e : ℝ≥0∞}
   [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
   [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
@@ -299,7 +299,7 @@ theorem srGame_prEvent_le_of_bad_entries (adv : SRProver ambient StmtIn protocol
         ≤ ε key.2)
     (htrace : ∀ (obs : RunOutcome) (table : AnswerTable StmtIn protocol),
       (∀ entry ∈ obs.view.val.challengeEntries, table (obs.stmt, entry.1) = entry.2) →
-      (∀ t, obs.verdict = some t → V.validAcceptance world.impl obs.stmt obs.view.val
+      (∀ t, obs.verdict = some t → V.validAcceptance world obs.stmt obs.view.val
         {out | out = t}) →
       event obs → ∃ entry ∈ obs.view.val.challengeEntries, bad (obs.stmt, entry.1) table) :
     Pr{let obs ← (world.prod (.cached _)).experiment (srGame V adv)}[event obs] ≤ bound := by

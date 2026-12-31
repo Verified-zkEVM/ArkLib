@@ -20,7 +20,7 @@ namespace Interactive
 open PFunctor FreeM Interaction.TwoParty.Lens OracleSpec OracleComp
 
 variable {ι StmtIn P α : Type} {world : OracleSpec ι} {StmtOut : Type}
-  {ProverOut WitOut : Transcript (ProtocolSpec.narg P) → Type} {WitIn : Type}
+  {ProverOut : Transcript (ProtocolSpec.narg P) → Type} {WitIn DecodedWit : Type}
 
 private def send (p : ProverStrategy (unifSpec + world) (ProtocolSpec.narg P) ProverOut) :
     OracleComp (unifSpec + world) ((path : P) × ProverOut ⟨path, ()⟩) := do
@@ -79,9 +79,9 @@ Return the statement, outcome and optional extracted witness. -/
 def extractionProgram (V : NARG.Verifier world StmtIn P StmtOut)
     (reader : StmtIn → Extractor.OutputReader (protocol := compiledProtocolSpec) (ProverOut :=
       ProverOut)
-      (WitOut := WitOut)
+      (DecodedWit := DecodedWit)
       (StmtOut := StmtOut))
-    (E : Extractor.StraightLine world compiledProtocolSpec StmtIn WitIn WitOut)
+    (E : Extractor.StraightLine world compiledProtocolSpec StmtIn WitIn DecodedWit)
     (adv : AdaptiveProver world StmtIn compiledProtocolSpec ProverOut) :
     OracleComp (unifSpec + world) (StmtIn × RunOutcome × Option WitIn) := do
   let (z, log) ← adv.nargProgram.withQueryLog
@@ -111,9 +111,9 @@ coin and world queries routed to the game's interface. -/
 theorem adaptiveExtractionGame_eq (V : NARG.Verifier world StmtIn P StmtOut)
     (reader : StmtIn → Extractor.OutputReader (protocol := compiledProtocolSpec) (ProverOut :=
       ProverOut)
-      (WitOut := WitOut)
+      (DecodedWit := DecodedWit)
       (StmtOut := StmtOut))
-    (E : Extractor.StraightLine world compiledProtocolSpec StmtIn WitIn WitOut)
+    (E : Extractor.StraightLine world compiledProtocolSpec StmtIn WitIn DecodedWit)
     (adv : AdaptiveProver world StmtIn compiledProtocolSpec ProverOut) :
     V.adaptiveExtractionGame reader E adv =
       simulateQ QueryImpl.proverWithCoins (extractionProgram V reader E adv) := by

@@ -232,7 +232,7 @@ instance instInhNestedZC {F : Type} [Inhabited F] {m₀ m₁ : ℕ} :
 instance instInhRounds {F : Type} [Field F] [Inhabited F] {b : ℕ} :
     ∀ (count : ℕ) (i : (roundsSpec F b count).ChallengeIdx),
       Inhabited ((roundsSpec F b count).Challenge i)
-  | 0, i => Fin.elim0 i.1
+  | 0, i => Fin.elim0 i.val
   | count + 1, i =>
     letI := instInhRounds (F := F) (b := b) count
     ProtocolSpec.instInhabitedChallengeAppend
@@ -394,13 +394,13 @@ executable counterpart of `cQuotient_toPoly`: the lemma says the quotient is Mat
 the code computes it. Checked at the chain's parameters and at the `d = 2` instance. -/
 def quotientIdentityHolds : Unit → Bool := fun _ =>
   (List.all (List.finRange Nn) fun i =>
-    (cRowSum 𝓜(Q, A) sToy zToy i - (sToy.yvec i).1)
+    (cRowSum 𝓜(Q, A) sToy zToy i - (sToy.yvec i).val)
       == 𝓜(Q, A).φ * cQuotient 𝓜(Q, A) sToy zToy i
-        + (cRowSum 𝓜(Q, A) sToy zToy i - (sToy.yvec i).1).modByMonic 𝓜(Q, A).φ)
+        + (cRowSum 𝓜(Q, A) sToy zToy i - (sToy.yvec i).val).modByMonic 𝓜(Q, A).φ)
   && (List.all (List.finRange 1) fun i =>
-    (cRowSum 𝓜(Q, A2) s2 z2 i - (s2.yvec i).1)
+    (cRowSum 𝓜(Q, A2) s2 z2 i - (s2.yvec i).val)
       == 𝓜(Q, A2).φ * cQuotient 𝓜(Q, A2) s2 z2 i
-        + (cRowSum 𝓜(Q, A2) s2 z2 i - (s2.yvec i).1).modByMonic 𝓜(Q, A2).φ)
+        + (cRowSum 𝓜(Q, A2) s2 z2 i - (s2.yvec i).val).modByMonic 𝓜(Q, A2).φ)
 
 /-- The `d = 2` quotient is nonzero, so the identity above is not checked only at `0 = 0`. -/
 def quotientNonzero : Unit → Bool := fun _ =>

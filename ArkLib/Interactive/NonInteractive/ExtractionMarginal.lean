@@ -14,7 +14,7 @@ For any world, verifier, output reader, extractor and adaptive prover of a one-m
 
 * `NARG.Verifier.experiment_adaptiveExtractionGame_marginal`: discarding the extracted witness of
   the adaptive extraction game gives the law of the adaptive run, which is the marginal condition
-  of `NARG.Verifier.knowledgeSoundnessWith`;
+  of `NARG.Verifier.knowledgeSoundnessWithExtractor`;
 * `NARG.Verifier.experiment_adaptiveExtractionGame_bad_eq`: the mass of the extraction failure
   event `NARG.extractionFailure` in the extraction game equals its probability in the world
   experiment of `NARG.extractionProgram`.
@@ -29,8 +29,8 @@ open scoped ENNReal
 
 variable {ι StmtIn ProofType : Type} {ambient : OracleSpec ι}
   {StmtOut : Type}
-  {ProverOut WitOut : Transcript (ProtocolSpec.narg ProofType) → Type}
-  {WitIn : Type}
+  {ProverOut : Transcript (ProtocolSpec.narg ProofType) → Type}
+  {WitIn DecodedWit : Type}
 
 local notation "RunOutcome" => Outcome plainRoles (ProtocolSpec.narg ProofType) ProverOut StmtOut
 
@@ -56,9 +56,9 @@ private def loggedRun (V : NARG.Verifier ambient StmtIn ProofType StmtOut)
 private def extractAfter
     (reader : StmtIn → Extractor.OutputReader
       (roles := plainRoles) (protocol := ProtocolSpec.narg ProofType)
-      (ProverOut := ProverOut) (WitOut := WitOut)
+      (ProverOut := ProverOut) (DecodedWit := DecodedWit)
       (StmtOut := StmtOut))
-    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn WitOut)
+    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn DecodedWit)
     (a : StmtIn × RunOutcome × (QueryLog (unifSpec + ambient) × QueryLog ambient)) :
     OracleComp (unifSpec + ambient) (Option WitIn) :=
   match h : a.2.1.2.2 with
@@ -72,9 +72,9 @@ private theorem observation_map_extractionProgram
     (V : NARG.Verifier ambient StmtIn ProofType StmtOut)
     (reader : StmtIn → Extractor.OutputReader
       (roles := plainRoles) (protocol := ProtocolSpec.narg ProofType)
-      (ProverOut := ProverOut) (WitOut := WitOut)
+      (ProverOut := ProverOut) (DecodedWit := DecodedWit)
       (StmtOut := StmtOut))
-    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn WitOut)
+    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn DecodedWit)
     (adv : AdaptiveProver ambient StmtIn (ProtocolSpec.narg ProofType) ProverOut) :
     ExtractionInterface.observation <$> NARG.extractionProgram V reader E adv =
       loggedRun V adv >>= fun a =>
@@ -105,7 +105,7 @@ private theorem observation_map_loggedRun (V : NARG.Verifier ambient StmtIn Proo
   refine bind_congr fun x => ?_
   conv_rhs => rw [← fst_map_withQueryLog_run (OptionT.run _), liftComp_map, bind_map_left]
 
-/-- The marginal condition of `NARG.Verifier.knowledgeSoundnessWith` holds for every world,
+/-- The marginal condition of `NARG.Verifier.knowledgeSoundnessWithExtractor` holds for every world,
 output reader, extractor and adaptive prover: discarding the extracted witness of the adaptive
 extraction game gives the law of the adaptive run. -/
 theorem NARG.Verifier.experiment_adaptiveExtractionGame_marginal
@@ -113,9 +113,9 @@ theorem NARG.Verifier.experiment_adaptiveExtractionGame_marginal
     (world : StatefulOracle unifSpec ambient)
     (reader : StmtIn → Extractor.OutputReader
       (roles := plainRoles) (protocol := ProtocolSpec.narg ProofType)
-      (ProverOut := ProverOut) (WitOut := WitOut)
+      (ProverOut := ProverOut) (DecodedWit := DecodedWit)
       (StmtOut := StmtOut))
-    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn WitOut)
+    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn DecodedWit)
     (adv : AdaptiveProver ambient StmtIn (ProtocolSpec.narg ProofType) ProverOut) :
     letI : MeasurableSpace (StmtIn × RunOutcome × Option WitIn) := ⊤
     letI : MeasurableSpace (StmtIn × RunOutcome) := ⊤
@@ -142,9 +142,9 @@ theorem NARG.Verifier.experiment_adaptiveExtractionGame_bad_eq
     (inputRelation : Set (StmtIn × WitIn))
     (reader : StmtIn → Extractor.OutputReader
       (roles := plainRoles) (protocol := ProtocolSpec.narg ProofType)
-      (ProverOut := ProverOut) (WitOut := WitOut)
+      (ProverOut := ProverOut) (DecodedWit := DecodedWit)
       (StmtOut := StmtOut))
-    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn WitOut)
+    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn DecodedWit)
     (adv : AdaptiveProver ambient StmtIn (ProtocolSpec.narg ProofType) ProverOut)
     (valid : StmtIn → RunOutcome → Prop) :
     letI : MeasurableSpace (StmtIn × RunOutcome × Option WitIn) := ⊤

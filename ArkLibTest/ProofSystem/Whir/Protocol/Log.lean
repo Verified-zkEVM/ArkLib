@@ -81,12 +81,12 @@ private def run (p : OptionT (OracleComp (unifSpec + Public)) (Fin 2 → F17)) :
 
 private def sr : Option (Option (List F17)) :=
   let e := whirSRExtractor config bounds fractional.mark fractional_secure.terminal
-    (WitOut := fun _ _ => Unit)
+    (DecodedWit := Unit)
   run (e.extract stmt tr.path view () [] [])
 
 private def fs (entries : QueryLog Public) : Option (Option (List F17)) :=
   let e := whirFiatShamirExtractor config bounds fractional.mark fractional_secure.terminal
-    (WitOut := fun _ => Unit)
+    (DecodedWit := Unit)
   run (e stmt ⟨tr.path, ()⟩ () [] entries)
 
 -- Both witnesses agree. Removing the first recorded challenge prevents completion.
@@ -99,8 +99,8 @@ private def fs (entries : QueryLog Public) : Option (Option (List F17)) :=
 #guard_msgs in
 #eval
   let p := whirSRProgram config bounds fractional.mark fractional_secure.terminal
-    (WitOut := fun _ _ => Unit)
-  let q := FiatShamir.extractorProgram (WitOut := fun _ => Unit) (fun _ => 1) p stmt
+    (DecodedWit := Unit)
+  let q := FiatShamir.extractorProgram (DecodedWit := Unit) (fun _ => 1) p stmt
     ⟨tr.path, ()⟩
   (((p stmt tr.path view).run ((), [], [])).map List.ofFn,
     (q.run ((), [], log)).map List.ofFn, (q.run ((), [], log.tail)).map List.ofFn)
@@ -109,11 +109,10 @@ private def fs (entries : QueryLog Public) : Option (Option (List F17)) :=
 `whirSRError` at every query budget, with no hypothesis on node errors, challenge counts or
 transcript lengths. Its program costs at most the budget for `whirMoves config` moves. -/
 example {DecodedWit : Type} {outputRelation : Set (ExtractOutput config × DecodedWit)}
-    (houtRel : ∀ z ∈ outputRelation, whirOutRel config.close.terminalMode z.1 ()) :
+    (houtRel : ∀ z ∈ outputRelation, (z.1, ()) ∈ whirOutRel config.close.terminalMode) :
     (oracleVerifier (whir config)).toPlain.srKnowledgeSoundnessWithResources
-      (Out := fun _ _ => Unit) world (fun _ => True) {z | whirInRel code 1 1 z.1 z.2}
+      (Out := fun _ _ => Unit) world (fun _ => True) (whirInRel code 1 1)
       outputRelation (fun _ => none) (fun _ _ _ _ _ => none)
-      (WitOut := fun _ _ => Unit) (fun _ _ _ _ => ())
       (whirSRExtractor config bounds fractional.mark fractional_secure.terminal)
       (whirSRError config bounds fractional)
       (whirSRProgram config bounds fractional.mark fractional_secure.terminal)
@@ -127,12 +126,12 @@ private def readCost : CompPoly.ArithmeticCost := fun _ => 1
 /-- **Measured Fiat–Shamir at the one-point instance.** The extractor charges at most
 `whirChallenges config` log reads in addition to the budget for `whirMoves config` moves. -/
 example {DecodedWit : Type} {outputRelation : Set (ExtractOutput config × DecodedWit)}
-    (houtRel : ∀ z ∈ outputRelation, whirOutRel config.close.terminalMode z.1 ())
+    (houtRel : ∀ z ∈ outputRelation, (z.1, ()) ∈ whirOutRel config.close.terminalMode)
     (dec : Input → Extractor.OutputDecoder
       (protocol := ProtocolSpec.narg (PFunctor.FreeM.Path plain)) (roles := plainRoles)
-      (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit) (ExtractOutput config) DecodedWit) :
+      (ProverOut := fun _ => Unit) (ExtractOutput config) DecodedWit) :
     NARG.Verifier.knowledgeSoundnessWithResources (oracleVerifier (whir config)).toPlain.fiatShamir
-      (world.prod (.cached _)) (fun _ => True) {z | whirInRel code 1 1 z.1 z.2} outputRelation dec
+      (world.prod (.cached _)) (fun _ => True) (whirInRel code 1 1) outputRelation dec
       (whirFiatShamirExtractor config bounds fractional.mark fractional_secure.terminal)
       (whirSRError config bounds fractional)
       (FiatShamir.extractorProgram readCost

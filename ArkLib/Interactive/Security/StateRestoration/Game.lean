@@ -31,35 +31,32 @@ query logs.
 
 ## Paper map
 
-`srGame` is an unsalted tree variant of the state-restoration games of
-[ChiesaYogev2024, v1.2, Definitions 13.2.1 and 23.2.1] (IPs and IOPs) and
-[CO25, Definitions 3.12–3.14]. The cited games key each challenge by a prefix that includes a
-separate prover-chosen salt field per round. The prover may reuse a salt or choose it from earlier
-answers. There, two moves that differ only in salt can receive different answers. This game adds
-no salt: a key is an input statement and a challenge node. At a fixed input and fixed preceding
-prover messages, a salt outside the messages cannot change the key. A protocol can instead encode
-the salt in a prover message, and the salt then changes every later key. Intuitively, for the
-alternating tree of the cited protocol's messages and challenges, with the same inputs and
-alphabets and empty salts, the keys of the cited games and of this game correspond one to one.
-No result here proves that specialization.
+`srGame` models the state-restoration games of [ChiesaYogev2024, v1.2, Definitions 13.2.1
+and 23.2.1] and [CO25, Definitions 3.12–3.14] on a protocol tree. A key consists of the
+statement and the challenge node. Salts enter the key as prover messages. One schedule
+inserts a salt before each challenge. The other prepends a single salt before the first move.
+Both record each salt in all later keys. The prover may reuse a salt or choose one using previous
+answers. Both schedules admit bounds from round-by-round soundness of the source protocol.
+The game also accepts protocols with no salt messages.
 
 * `Notions` states soundness and knowledge soundness for this game, following
   [ChiesaYogev2024, v1.2, Definitions 13.2.1–13.2.3] and [CO25, Definitions 3.12–3.14]. The
   extractors differ. The book fixes one time-bounded extractor for all salt sizes, instance
   bounds, query budgets and deterministic provers. `Verifier.srKnowledgeSoundness` allows a
   different extractor at each budget, places no time bound on it, and gives it the completed
-  view, the converted output witness and both query logs.
+  view, the decoded output witness and both query logs.
 * `OfRoundByRound` proves that round-by-round soundness implies state-restoration soundness, and
   the same for knowledge soundness, with the round-by-round argument of [CCHLRRW19]. The
   round-by-round premise uses the game's world implementation and the uniform challenge sampler.
   For a fixed number of rounds the error bounds have the form of those of
   [ChiesaYogev2024, v1.2, Theorems 31.2.1 and 31.3.1] with `t = Q`. The bounds correspond, but
   no result here derives the cited theorems from them. The deterministic extractor of
-  `Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness_of_factors` has the
-  prover-message form of [ChiesaYogev2024, v1.2, Construction 31.3.2]. It needs the premise
-  `factors`: whenever decoding succeeds and the verifier validly accepts with an output related to
-  the decoded witness, backward extraction equals a given function of the statement and the prover
-  messages. A path that carries salts in its prover messages exposes them to that function.
+  `Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness_of_factors` has the
+  prover-message form of [ChiesaYogev2024, v1.2, Construction 31.3.2]. Its premise `factors`
+  requires backward extraction to equal a given function of the statement and prover messages
+  for every statement, transcript and witness `w` for which the verifier can accept some `t`
+  from some world state with `(t, w) ∈ outputRelation`. A path that carries salts in its prover
+  messages exposes them to that function.
 
 ## Main theorem
 
@@ -73,18 +70,13 @@ most `(Q + k) · e` (`srError_le_uniform`).
 
 Round-by-round knowledge soundness, for the same world implementation and challenge sampler,
 gives the same bound for knowledge soundness
-(`Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness`) under one more premise. Three maps act
-on the prover's output. The optional payload reader `witness` reads a decoded witness from the
-prover's payload. `readWitness` converts a decoded witness into the extractor's witness type
-`WitOut`. The terminal decoder `decode` turns a value of `WitOut` into an optional terminal
-witness of the knowledge state function. The compatibility premise `hrel` asks: for every
-statement, transcript, output `t` that the verifier accepts from some world state, and external
-witness `w` with `(t, w)` in the output relation, `decode` succeeds on `readWitness` of `w` and
-gives a witness that satisfies the terminal relation `relOut` with `t`. The premise covers every
-such `w`, not only the witnesses that the payload reader returns. The theorem's extractor decodes
-the converted witness and extracts backwards along the completed transcript. Extraction preserves
-the joint distribution of the input and the outcome. It fails when the extractor returns `none`
-or returns a witness whose pair with the input is not in the input relation.
+(`Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness`). The optional payload reader
+`witness` reads a witness `out` of type `DecodedWit` from the prover's payload. The game and the
+knowledge state function `F` share the output relation. If the verifier accepts `t` and
+`(t, out)` belongs to that relation, then `out` is a valid terminal witness. The extractor
+`F.srExtractor` runs `F.extractAlong stmt view.val out` along the completed transcript.
+Extraction preserves the joint distribution of the input and the outcome. It fails when the
+extractor returns `none` or a witness whose pair with the input is not in the input relation.
 
 ## Reading order
 
@@ -110,9 +102,7 @@ non-adaptive cached experiment (`Verifier.experiment_srGame_ofProverStrategy`).
 
 ## Not covered
 
-* The game adds no salt of its own: a key is an input statement and a challenge node. A protocol
-  can carry salt in its prover messages, and the salt is then part of every later node. The
-  former game with a separate prover-chosen salt field per round has no dedicated theorem here.
+* The correspondence between protocol trees and the papers' indexed round games is informal.
 * Oracle verifiers enter through their plain image `OracleVerifier.toPlain`.
 * The notions of `Notions` and the theorems of `OfRoundByRound` bound probabilities only and
   place no resource bound on the extractor. `Measured` adds the cost-indexed form
@@ -233,25 +223,25 @@ def srGame (V : Verifier verifierSpec protocol StmtIn StmtOut) (adv : SRProver a
     ((V.liftWorld embedding).verify stmt view.val).run.withQueryLog
   return ⟨stmt, path, view, out, verdict, queries.publicQueries, verifyLog⟩
 
-/-- A straight-line extractor takes the statement, selected path, completed transcript, converted
-output witness (the result of `readWitness`) and both public query logs. It may draw private
-coins and query the world and keyed challenge cache before returning an optional input witness.
-The interface places no bound on time or queries. -/
+/-- A straight-line extractor takes the statement, selected path, completed transcript, decoded
+output witness of type `DecodedWit` and both public query logs. It may draw private coins and
+query the world and keyed challenge cache before returning an optional input witness. The
+interface places no bound on time or queries. -/
 structure SRExtractor {ι : Type} (ambient' : OracleSpec ι) (StmtIn : Type) (protocol : ProtocolSpec)
-    (WitIn : Type) (WitOut : StmtIn → Path protocol → Type) where
+    (WitIn DecodedWit : Type) where
   /-- Extract an optional input witness from the completed run. -/
   extract : (stmt : StmtIn) → (path : Path protocol) → TranscriptAt plainRoles protocol path →
-    WitOut stmt path → QueryLog (ambient' + keyedChallengeSpec StmtIn protocol) →
+    DecodedWit → QueryLog (ambient' + keyedChallengeSpec StmtIn protocol) →
     QueryLog ambient' →
     OptionT (OracleComp (unifSpec + (ambient' + keyedChallengeSpec StmtIn protocol))) WitIn
 
-variable {WitIn : Type} {WitOut : StmtIn → Path protocol → Type}
+variable {WitIn DecodedWit : Type}
 
 /-- Build a query-free extractor from a pure function of the input statement, selected path
 and prover's public query log. The function returns an optional input witness. -/
 def SRExtractor.ofDeterministic
     (f : (stmt : StmtIn) → Path protocol → QueryLog (ambient + keyedChallengeSpec StmtIn protocol) →
-      Option WitIn) : SRExtractor ambient StmtIn protocol WitIn WitOut where
+      Option WitIn) : SRExtractor ambient StmtIn protocol WitIn DecodedWit where
   extract stmt path _ _ trace _ := OptionT.mk (pure (f stmt path trace))
 
 /-- A deterministic extractor returns its answer without making any queries. -/
@@ -259,7 +249,7 @@ def SRExtractor.ofDeterministic
     (f : (stmt : StmtIn) → Path protocol → QueryLog (ambient + keyedChallengeSpec StmtIn protocol) →
       Option WitIn) (stmt : StmtIn) (path : Path protocol)
     (view : TranscriptAt plainRoles protocol path)
-    (out : WitOut stmt path) (trace : QueryLog (ambient + keyedChallengeSpec StmtIn protocol))
+    (out : DecodedWit) (trace : QueryLog (ambient + keyedChallengeSpec StmtIn protocol))
     (verifyLog : QueryLog ambient) :
     ((SRExtractor.ofDeterministic f).extract stmt path view out trace verifyLog).run =
       pure (f stmt path trace) := rfl

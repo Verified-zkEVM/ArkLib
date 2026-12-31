@@ -113,7 +113,7 @@ variable (R : NARG.Reduction ambient StmtIn WitIn ProofType StmtOut WitOut)
 /-- For every distinguisher within `queryBound` for the queries selected by `counts`, the
 total variation distance between the real and simulated output distributions is at most `ε`. The
 simulated distribution includes `none` for simulator or installation failure. -/
-def zeroKnowledgeWith (simulator : ZKSimulator world StmtIn ProofType) (ε : ℝ≥0∞) : Prop :=
+def zeroKnowledgeWithSimulator (simulator : ZKSimulator world StmtIn ProofType) (ε : ℝ≥0∞) : Prop :=
   ∀ (Output : Type) (adv : ZKDistinguisher ambient inputRelation ProofType Output),
     adv.HasQueryBound counts queryBound →
       ENNReal.ofReal (discreteTVDist (zkRealExp R world.toStatefulOracle adv)
@@ -122,15 +122,15 @@ def zeroKnowledgeWith (simulator : ZKSimulator world StmtIn ProofType) (ε : ℝ
 /-- Adaptive statistical zero knowledge with one simulator for all budgets and distinguishers.
 The error bound may depend on the budget. The simulator has no computational bound. -/
 def zeroKnowledge (ε : ℕ → ℝ≥0∞) : Prop :=
-  ∃ simulator, ∀ q, zeroKnowledgeWith R world inputRelation counts q simulator (ε q)
+  ∃ simulator, ∀ q, zeroKnowledgeWithSimulator R world inputRelation counts q simulator (ε q)
 
 variable {R world inputRelation counts} {queryBound queryBound' : ℕ} {ε δ : ℝ≥0∞}
 
 /-- A fixed simulator also works at a smaller query budget and a larger error bound. -/
-theorem zeroKnowledgeWith_mono {simulator : ZKSimulator world StmtIn ProofType}
-    (h : zeroKnowledgeWith R world inputRelation counts queryBound simulator ε)
+theorem zeroKnowledgeWithSimulator_mono {simulator : ZKSimulator world StmtIn ProofType}
+    (h : zeroKnowledgeWithSimulator R world inputRelation counts queryBound simulator ε)
     (hq : queryBound' ≤ queryBound) (he : ε ≤ δ) :
-    zeroKnowledgeWith R world inputRelation counts queryBound' simulator δ :=
+    zeroKnowledgeWithSimulator R world inputRelation counts queryBound' simulator δ :=
   fun Output adv hAdv => (h Output adv (hAdv.mono hq)).trans he
 
 /-- A simulator that meets one error bound also meets any pointwise larger bound. -/
@@ -138,7 +138,7 @@ theorem zeroKnowledge_mono {ε δ : ℕ → ℝ≥0∞}
     (h : zeroKnowledge R world inputRelation counts ε) (he : ε ≤ δ) :
     zeroKnowledge R world inputRelation counts δ := by
   obtain ⟨simulator, hs⟩ := h
-  exact ⟨simulator, fun q => zeroKnowledgeWith_mono (hs q) le_rfl (he q)⟩
+  exact ⟨simulator, fun q => zeroKnowledgeWithSimulator_mono (hs q) le_rfl (he q)⟩
 
 section ProofProgram
 
@@ -156,19 +156,19 @@ theorem zkRealExp_congr
 
 /-- Two reductions with the same proof program meet the same zero-knowledge bounds with the same
 simulator. -/
-theorem zeroKnowledgeWith_congr
+theorem zeroKnowledgeWithSimulator_congr
     (h : ∀ stmt wit, zkProofProgram R stmt wit = zkProofProgram R' stmt wit)
     {simulator : ZKSimulator world StmtIn ProofType} :
-    zeroKnowledgeWith R world inputRelation counts queryBound simulator ε ↔
-      zeroKnowledgeWith R' world inputRelation counts queryBound simulator ε := by
-  simp only [zeroKnowledgeWith, zkRealExp_congr h]
+    zeroKnowledgeWithSimulator R world inputRelation counts queryBound simulator ε ↔
+      zeroKnowledgeWithSimulator R' world inputRelation counts queryBound simulator ε := by
+  simp only [zeroKnowledgeWithSimulator, zkRealExp_congr h]
 
 /-- Two reductions with the same proof program have zero knowledge with the same error. -/
 theorem zeroKnowledge_congr {ε : ℕ → ℝ≥0∞}
     (h : ∀ stmt wit, zkProofProgram R stmt wit = zkProofProgram R' stmt wit) :
     zeroKnowledge R world inputRelation counts ε ↔
       zeroKnowledge R' world inputRelation counts ε := by
-  simp only [zeroKnowledge, zeroKnowledgeWith_congr h]
+  simp only [zeroKnowledge, zeroKnowledgeWithSimulator_congr h]
 
 end ProofProgram
 

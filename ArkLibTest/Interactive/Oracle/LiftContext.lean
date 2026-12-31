@@ -162,7 +162,7 @@ def outputRelation : Set (Output × Unit) := {x | x.1.2 ⟨⟩ true = true}
 /-- The inner verifier never accepts an input whose oracle answers `false` at `true`. -/
 theorem innerVerifier_nonAdaptiveSoundness
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocolSpec)) :
-    innerVerifier.nonAdaptiveSoundness oracle innerInput.language
+    innerVerifier.nonAdaptiveSoundnessWithOracle oracle innerInput.language
       outputRelation.language 0 := by
   rw [OracleVerifier.nonAdaptiveSoundness_iff]
   intro ProverOut stmt hlang prover
@@ -198,7 +198,7 @@ theorem lens_isSound :
 /-- Soundness with error `0` of the lifted verifier, from the inner one. -/
 theorem outerVerifier_nonAdaptiveSoundness
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocolSpec)) :
-    outerVerifier.nonAdaptiveSoundness oracle outerInput.language
+    outerVerifier.nonAdaptiveSoundnessWithOracle oracle outerInput.language
       outputRelation.language 0 :=
   OracleVerifier.liftContext_nonAdaptiveSoundness lens innerVerifier oracle lens_isSound
     (innerVerifier_nonAdaptiveSoundness oracle)

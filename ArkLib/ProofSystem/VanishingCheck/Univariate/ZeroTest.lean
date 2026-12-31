@@ -55,7 +55,7 @@ probability above `d / |F|`. For example, over `ZMod 13` with `d = 0` and `D.poi
 the false claim `f = 2` with the oracle `t = 1` passes at `ζ = 2` and `ζ = 12`, with probability
 `2 / 13`. With witness `Unit`, round-by-round soundness gives knowledge soundness under the same
 assumptions, and the straight-line extractor returns `()`
-(`zeroTest_nonAdaptiveKnowledgeSoundnessWith`).
+(`zeroTest_nonAdaptiveKnowledgeSoundnessWithExtractor`).
 
 ## Relation to the multilinear zero-check
 
@@ -78,8 +78,7 @@ domain has at most `d` points and `ζ` is uniform on `F`, its error is `d / |F|`
 * `VanishingCheck.Univariate.zeroTestProtocolSpec F D d`: the protocol of the zero test, an oracle
   message and a challenge.
 * `VanishingCheck.Univariate.zeroTest P D`: the zero test, as a `Choreo` script.
-* `VanishingCheck.Univariate.zeroTestDecoder P D`: the output decoder of the zero test, which
-  reads the output witness `()` from every accepted run.
+* The zero test uses `Extractor.OutputDecoder.unit` to read `()` from every accepted run.
 
 ## Main statements
 
@@ -90,8 +89,9 @@ domain has at most `d` points and `ζ` is uniform on `F`, its error is `d / |F|`
   at a uniform `ζ`, when `|D.points| ≤ d`.
 * `VanishingCheck.Univariate.zeroTest_rbrKnowledgeSoundness`: round-by-round knowledge soundness,
   with witness `Unit` and the same error and assumption.
-* `VanishingCheck.Univariate.zeroTest_nonAdaptiveKnowledgeSoundnessWith`: knowledge soundness with
-  error `d / |F|` when `|D.points| ≤ d`, with the straight-line extractor that returns `()`.
+* `VanishingCheck.Univariate.zeroTest_nonAdaptiveKnowledgeSoundnessWithExtractor`: knowledge
+  soundness with error `d / |F|` when `|D.points| ≤ d`, with the straight-line extractor that
+  returns `()`.
 * `VanishingCheck.Univariate.zeroTest_nonAdaptiveKnowledgeSoundness`: knowledge soundness with error
   `d / |F|` when `|D.points| ≤ d`.
 
@@ -176,7 +176,7 @@ The check therefore passes at every point `ζ`, where `D.evalNodal ζ = Z(ζ)`
 (`Domain.evalNodal_eq`). The output relation is `Set.univ`. Completeness needs no bound on the
 size of the domain. -/
 theorem zeroTest_perfectlyComplete :
-    PerfectlyComplete (zeroTest P D) {x | x.1 ∈ P.language D.points} Set.univ := by
+    PerfectlyComplete (zeroTest P D) (P.language D.points).unitRelation Set.univ := by
   rintro ⟨s, o⟩ w hrel obs hobs
   simp only [Choreo.jointRun, zeroTest, Choreo.withInputOracles, Choreo.jointRunAux_sendOracle,
     Choreo.jointRunAux_challenge, Choreo.jointRunAux_finish, Choreo.liftUnif_pure, pure_bind,
@@ -226,22 +226,11 @@ that `ζ` is uniform. The input relation holds at `(q, ())` when
 (`Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`). -/
 theorem zeroTest_rbrKnowledgeSoundness (hcard : D.points.card ≤ d) :
     (oracleVerifier (zeroTest P D)).rbrKnowledgeSoundness
-      (fun q (_ : Unit) => q ∈ P.language D.points) (fun _ _ out (_ : Unit) => out ∈ Set.univ)
+      (P.language D.points).unitRelation Set.univ.unitRelation
       (fun _ => (d : ℝ≥0∞) / Fintype.card F) :=
   Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing (zeroTest_rbrSoundness P D hcard)
 
 end Soundness
-
-/-- **The output decoder of the zero test.** The prover's output is `()`. The decoder reads no
-claim, reads the output witness `()` from every accepted run, and converts it to `()`. The
-residual `P` fixes the degree `d` in the type of the protocol. -/
-def zeroTestDecoder (_P : Residual F Stmt In d) (D : Domain F) :
-    Extractor.OutputDecoder (roles := oracleRoles) («protocol» := zeroTestProtocolSpec F D d)
-      (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit)
-      (OracleVerifier.Output Unit OracleBundle.empty) Unit where
-  claim _ _ := none
-  witness _ _ _ := some ()
-  convert _ _ _ := ()
 
 section Knowledge
 
@@ -255,48 +244,49 @@ game draws `ζ` fresh and uniformly. For every prover and every claim `(s, o)` o
 The proof turns `zeroTest_rbrSoundness` into a soundness state function
 (`OracleVerifier.rbrSoundnessUsing_iff`), and then into a knowledge state function with witness
 `Unit` (`StateFunction.toKnowledgeStateFunction`). It applies
-`OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing` with the decoder
-map that returns `()`. Extraction along every transcript returns `()`
+`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness_le` with the
+unit decoder. Extraction along every transcript returns `()`
 (`StateFunction.extractAlong_toKnowledgeStateFunction`). The extractor of the implication is
 therefore the constant one. Every path meets one challenge, and the path sum of the errors is
 `d / |F|`. -/
-theorem zeroTest_nonAdaptiveKnowledgeSoundnessWith (hcard : D.points.card ≤ d) :
-    (oracleVerifier (zeroTest P D)).nonAdaptiveKnowledgeSoundnessWith
-      (.ofStateless ⟨uniformDraw _⟩) {q | q.1 ∈ P.language D.points} Set.univ
-      (zeroTestDecoder P D) (fun _ _ _ => OptionT.mk (pure (some ())))
+theorem zeroTest_nonAdaptiveKnowledgeSoundnessWithExtractor (hcard : D.points.card ≤ d) :
+    (oracleVerifier (zeroTest P D)).nonAdaptiveKnowledgeSoundnessWithExtractor
+      (P.language D.points).unitRelation Set.univ
+      (Extractor.OutputDecoder.unit (ProverOut := fun _ => Unit))
+      (fun _ _ _ => OptionT.mk (pure (some ())))
       ((d : ℝ≥0∞) / Fintype.card F) := by
   obtain ⟨S, hS⟩ := (OracleVerifier.rbrSoundnessUsing_iff _ _ _ _ _).mp
     (zeroTest_rbrSoundness P D hcard)
-  have h := OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing
-    (V := oracleVerifier (zeroTest P D)) (inputRelation := {q | q.1 ∈ P.language D.points})
-    (outputRelation := Set.univ) (relOut := fun _ _ out (_ : Unit) => out ∈ Set.univ)
-    S.toKnowledgeStateFunction (S.locallyBounded_toKnowledgeStateFunction
-      (draw := ⟨uniformDraw (zeroTestProtocolSpec F D d)⟩)
-      (ε := fun _ => (d : ℝ≥0∞) / Fintype.card F) hS)
-    (zeroTestDecoder P D) (fun _ _ _ => some ()) fun _ _ _ _ _ _ _ _ => ⟨(), rfl, trivial⟩
-  have hE : S.toKnowledgeStateFunction.oracleStraightLineExtractor (fun _ _ (_ : Unit) => some ()) =
+  have hE : S.toKnowledgeStateFunction.oracleStraightLineExtractor =
       fun _ _ _ => OptionT.mk (pure (some ())) := by
     funext stmt tr out
-    simp only [KnowledgeStateFunction.oracleStraightLineExtractor, Option.bind_some,
+    simp only [KnowledgeStateFunction.oracleStraightLineExtractor,
       StateFunction.extractAlong_toKnowledgeStateFunction]
-  rw [hE, OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_iff] at h
-  rw [OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_iff]
-  refine AdversaryModel.knowledgeSoundnessWith_mono h (iSup_le fun path => ?_)
-  obtain ⟨t, ζ, ⟨⟩⟩ := path
-  rw [sum_challengeNodesOn_sender (h := rfl), sum_challengeNodesOn_receiver (h := rfl),
-    challengeNodesOn_pure, Finset.sum_empty, add_zero]
+  have h :=
+    OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness_le
+      (V := oracleVerifier (zeroTest P D)) (inputRelation := (P.language D.points).unitRelation)
+      (outputRelation := Set.univ) (E := (d : ℝ≥0∞) / Fintype.card F)
+      S.toKnowledgeStateFunction (S.locallyBounded_toKnowledgeStateFunction
+        (draw := ⟨uniformDraw (zeroTestProtocolSpec F D d)⟩)
+        (ε := fun _ => (d : ℝ≥0∞) / Fintype.card F) hS)
+      (Extractor.OutputDecoder.unit (ProverOut := fun _ => Unit)) (by
+        rintro ⟨t, ζ, ⟨⟩⟩
+        rw [sum_challengeNodesOn_sender (h := rfl), sum_challengeNodesOn_receiver (h := rfl),
+          challengeNodesOn_pure, Finset.sum_empty, add_zero])
+  erw [hE] at h
+  exact h
 
 /-- **Knowledge soundness of the zero test**, with error `d / |F|`, when the domain has at most
 `d` points and the game draws `ζ` fresh and uniformly. It forgets the extractor of
-`zeroTest_nonAdaptiveKnowledgeSoundnessWith`. -/
+`zeroTest_nonAdaptiveKnowledgeSoundnessWithExtractor`. -/
 theorem zeroTest_nonAdaptiveKnowledgeSoundness (hcard : D.points.card ≤ d) :
     (oracleVerifier (zeroTest P D)).nonAdaptiveKnowledgeSoundness
-      (.ofStateless ⟨uniformDraw _⟩) {q : (Stmt × In.Data) × Unit | q.1 ∈ P.language D.points}
+      (P.language D.points).unitRelation
       Set.univ
-      (zeroTestDecoder P D) ((d : ℝ≥0∞) / Fintype.card F) :=
+      (Extractor.OutputDecoder.unit (ProverOut := fun _ => Unit)) ((d : ℝ≥0∞) / Fintype.card F) :=
   (OracleVerifier.nonAdaptiveKnowledgeSoundness_iff _ _ _ _ _ _).mpr
-    ⟨_, (OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_iff _ _ _ _ _ _ _).mp
-      (zeroTest_nonAdaptiveKnowledgeSoundnessWith P D hcard)⟩
+    ⟨_, (OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff _ _ _ _ _ _ _).mp
+      (zeroTest_nonAdaptiveKnowledgeSoundnessWithExtractor P D hcard)⟩
 
 end Knowledge
 

@@ -660,7 +660,7 @@ private theorem maskedSource_viewLaw (stmt : Unit) (w : UInt8) :
 
 /-- The masked prover's view is simulated exactly. -/
 private theorem maskedSource_hvzk :
-    maskedSource.hvzkWith (.ofStateless ambientImpl) input
+    maskedSource.hvzkWithSimulator (.ofStateless ambientImpl) input
       maskedViewSimulator (fun _ => 0) := by
   intro stmt w _
   apply le_of_eq
@@ -707,11 +707,11 @@ private theorem nondegenerate : NondegenerateRounds protocol codec := by
 /-- The compiled masked prover is zero knowledge against a chooser with `Q` public permutation
 queries, with error `min 1 (Q/256 + 5 (2Q + 5)/256)`. -/
 private theorem zeroKnowledge_bound (Q : Nat) :
-    NARG.zeroKnowledgeWith maskedCompiled (idealWorldWith (.ofStateless ambientImpl)) input
+    NARG.zeroKnowledgeWithSimulator maskedCompiled (idealWorldWith (.ofStateless ambientImpl)) input
       (fun q => publicPermutationQuery (ambient := ambient) (StmtIn := Unit) (U := UInt8) q = true)
       Q maskedSimulator
       (ENNReal.ofReal (min 1 ((Q : ℝ) / 256 + ((5 * (2 * Q + 5) : ℕ) : ℝ) / 256))) := by
-  have h := Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith (δ := 2) protocol codec
+  have h := Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator (δ := 2) protocol codec
     (ChallengeSampler.uniform codec) maskedSource input ambientImpl
     maskedViewSimulator 0 (by simpa using maskedSource_hvzk) bias
     (ProgrammedHonestSponge.samplesUniformPreimages_uniform codec)
@@ -729,7 +729,7 @@ private theorem zeroKnowledge_bound (Q : Nat) :
 
 -- Three chooser queries cost at most `3/256 + 55/256 = 29/128`.
 example :
-    NARG.zeroKnowledgeWith maskedCompiled (idealWorldWith (.ofStateless ambientImpl)) input
+    NARG.zeroKnowledgeWithSimulator maskedCompiled (idealWorldWith (.ofStateless ambientImpl)) input
       (fun q => publicPermutationQuery (ambient := ambient) (StmtIn := Unit) (U := UInt8) q = true)
       3 maskedSimulator (ENNReal.ofReal (29 / 128)) := by
   have h := zeroKnowledge_bound 3
@@ -737,14 +737,15 @@ example :
     norm_num
   rwa [herr] at h
 
-/-- Instantiation of `duplexSpongeFiatShamir_zeroKnowledgeWith_fullSalt` on `maskedSource`. -/
+/-- Instantiation of `duplexSpongeFiatShamir_zeroKnowledgeWithSimulator_fullSalt` on `maskedSource`.
+-/
 private theorem zeroKnowledge_fullSalt_bound (Q : Nat) :
-    NARG.zeroKnowledgeWith maskedCompiled (idealWorldWith (.ofStateless ambientImpl)) input
+    NARG.zeroKnowledgeWithSimulator maskedCompiled (idealWorldWith (.ofStateless ambientImpl)) input
       (fun q => publicPermutationQuery (ambient := ambient) (StmtIn := Unit) (U := UInt8) q = true)
       Q maskedSimulator
       (ENNReal.ofReal (fullSaltZeroKnowledgeError UInt8 2 Q 5 0 0)) := by
-  have h := Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_fullSalt (δ := 2) protocol codec
-    (ChallengeSampler.uniform codec) maskedSource input ambientImpl
+  have h := Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator_fullSalt (δ := 2) protocol
+    codec (ChallengeSampler.uniform codec) maskedSource input ambientImpl
     maskedViewSimulator 0 (by simpa using maskedSource_hvzk) bias
     (ProgrammedHonestSponge.samplesUniformPreimages_uniform codec)
     nondegenerate 3 hasBudget Q
@@ -779,9 +780,10 @@ private theorem maskedSource_firstMessageBound :
     exact Fintype.card_unique
   simp [hfin]
 
-/-- Instantiation of `duplexSpongeFiatShamir_zeroKnowledgeWith_firstMessageBound` at empty salt. -/
+/-- Instantiation of `duplexSpongeFiatShamir_zeroKnowledgeWithSimulator_firstMessageBound` at empty
+salt. -/
 private theorem zeroKnowledge_firstMessage_bound (Q : Nat) :
-    NARG.zeroKnowledgeWith
+    NARG.zeroKnowledgeWithSimulator
       (Reduction.duplexSpongeFiatShamir maskedSource codec 0 (liftM (uniformSalt (U := UInt8) 0)))
       (idealWorldWith (StmtIn := Unit) (U := UInt8) (StatefulOracle.ofStateless ambientImpl))
       input
@@ -797,8 +799,8 @@ private theorem zeroKnowledge_firstMessage_bound (Q : Nat) :
           ProtocolSpec.challenge Word (ProtocolSpec.message Word fun _ => ProtocolSpec.done))
         c) := fun c => match c with
     | ⟨.inr ⟨_, .inl _⟩, _⟩ => inferInstanceAs (SampleableType Word)
-  have h := Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_firstMessageBound (U := UInt8)
-    codec (ChallengeSampler.uniform codec) maskedSource input ambientImpl
+  have h := Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator_firstMessageBound
+    (U := UInt8) codec (ChallengeSampler.uniform codec) maskedSource input ambientImpl
     maskedViewSimulator 0 (by simpa only [protocol, echoProtocol, ENNReal.coe_zero] using
       maskedSource_hvzk) bias
     (ProgrammedHonestSponge.samplesUniformPreimages_uniform codec)
@@ -998,7 +1000,8 @@ private theorem emptyVerifier_viewLaw {p : ProtocolSpec}
   simp only [List.empty_eq, simulateQ_pure, LawfulMonad.pure_bind, map_pure]
 
 private theorem biasedSource_hvzk :
-    biasedSource.hvzkWith (.ofStateless ambientImpl) input biasedViewSimulator (fun _ => 0) := by
+    biasedSource.hvzkWithSimulator (.ofStateless ambientImpl) input biasedViewSimulator
+      (fun _ => 0) := by
   intro stmt w _
   apply le_of_eq
   rw [discreteTVDist.eq_zero_of_evalDistEq ?_, ENNReal.ofReal_zero]
@@ -1015,7 +1018,7 @@ private theorem biasedSource_hvzk :
   rw [bind_map_left]; exact EvalDistEq.refl _
 
 private theorem zeroKnowledge_nonzeroBias_bound (Q : Nat) :
-    NARG.zeroKnowledgeWith
+    NARG.zeroKnowledgeWithSimulator
       (Reduction.duplexSpongeFiatShamir biasedSource biasedCodec 1
         (liftM (uniformSalt (U := UInt8) 1)))
       (idealWorldWith (StmtIn := Unit) (U := UInt8) (StatefulOracle.ofStateless ambientImpl))
@@ -1024,8 +1027,8 @@ private theorem zeroKnowledge_nonzeroBias_bound (Q : Nat) :
       Q (zkSimulator biasedProtocol biasedCodec (ChallengeSampler.uniform biasedCodec)
         (uniformSalt 1) (StatefulOracle.ofStateless ambientImpl) biasedViewSimulator)
       (ENNReal.ofReal (zeroKnowledgeError UInt8 1 Q 3 0 (127 / 256))) := by
-  have h := Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith (δ := 1) biasedProtocol biasedCodec
-    (ChallengeSampler.uniform biasedCodec) biasedSource input ambientImpl
+  have h := Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator (δ := 1) biasedProtocol
+    biasedCodec (ChallengeSampler.uniform biasedCodec) biasedSource input ambientImpl
     biasedViewSimulator 0 (by simpa using biasedSource_hvzk) biasedPathBias
     (ProgrammedHonestSponge.samplesUniformPreimages_uniform biasedCodec)
     biasedNonDegenerate 2 biasedBudget Q
@@ -1117,7 +1120,7 @@ private theorem twoBiasedBudget : Codec.HasHonestBudget twoBiasedProtocol twoBia
     (simp only [Codec.child, twoBiasedCodec]; decide)
 
 private theorem twoBiasedSource_hvzk :
-    twoBiasedSource.hvzkWith (.ofStateless ambientImpl) input
+    twoBiasedSource.hvzkWithSimulator (.ofStateless ambientImpl) input
       twoBiasedViewSimulator (fun _ => 0) := by
   intro stmt w _
   apply le_of_eq
@@ -1432,8 +1435,8 @@ private theorem zeroKnowledge_chooserOnly_example {Output : Type}
         (zkSimulator protocol codec (ChallengeSampler.uniform codec) (uniformSalt 2)
           (StatefulOracle.ofStateless ambientImpl) maskedViewSimulator) adv) ≤
       zeroKnowledgeError UInt8 2 3 5 0 0 := by
-  have h := Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_of_chooserBound (δ := 2) protocol
-    codec (ChallengeSampler.uniform codec) maskedSource input ambientImpl
+  have h := Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator_of_chooserBound (δ := 2)
+    protocol codec (ChallengeSampler.uniform codec) maskedSource input ambientImpl
     maskedViewSimulator 0 (by simpa using maskedSource_hvzk) bias
     (ProgrammedHonestSponge.samplesUniformPreimages_uniform codec)
     nondegenerate 3 largeCapHasBudget 3 adv hchoose

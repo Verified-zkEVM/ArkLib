@@ -61,7 +61,7 @@ such a parameter.
 |---|---|
 | Constants without arguments | `ProtocolSpec`, `PlainPos`, `PlainPoly`, `OraclePos`, `OraclePoly`, `OracleProtocolSpec` (in `q`), `plainRoles`, `oracleRoles`, `viewRoles`, `eraseOracle` |
 | Universe of a structure field | `OracleInterface`, `OracleFamily`, `OracleBundle`, `ClaimFamily`, `Problem`, `Relation`, `KnowledgeStateFunction` |
-| Universe that only a `Prop` mentions | `rbrKnowledgeSoundnessPrefixDraw`, `rbrKnowledgeSoundnessUsing` and their plain, oracle, `_iff` and `_cast` forms (9, all in `uK`) |
+| Universe that only a `Prop` mentions | Round-by-round knowledge predicates and their equivalence and transport lemmas (9 in the pre-migration scan) |
 | Adapters whose only job is to change a universe | `liftQueries` (2), `lowerQueries`, `liftResponse` (5), `liftInputs` (3), `liftOutputs` (2), `KnowledgeStateFunction.lift`, `rbrKnowledgeSoundness.lift` |
 | The adversary universe | `AdversaryModel`, `ExtractionInterface` (kept by the policy) |
 
@@ -74,6 +74,10 @@ CI checker of migration step 7 is this program with an allowlist. "What the rule
 guarantee" below states what it covers.
 
 ## After the migration
+
+`rbrKnowledgeSoundnessUsing` takes a draw in `ProbComp` and an error in `ℝ≥0∞` at each
+challenge node. The input and output witnesses lie in `Type`. The plain and oracle verifier
+forms use the same universes.
 
 These counts were taken on the branch of migration steps 6 and 7 (2026-11-25), with the same
 commands as the tables above.

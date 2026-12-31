@@ -258,8 +258,8 @@ nonzero on `H`, every honest run accepts. The output claim carries the honest ac
 lies in `G.outLanguage ω N H` (`GrandProduct.honestAccumulator_mem_outLanguage`). -/
 theorem grandProduct_perfectlyComplete (hN : 0 < N) :
     PerfectlyComplete (G.grandProduct ω hω)
-      {x | x.1 ∈ G.honestInLanguage (rootsOfUnityPoints ω hω)}
-      {x | x.1 ∈ G.outLanguage ω N (rootsOfUnityPoints ω hω)} := by
+      (G.honestInLanguage (rootsOfUnityPoints ω hω)).unitRelation
+      (G.outLanguage ω N (rootsOfUnityPoints ω hω)).unitRelation := by
   rintro ⟨s, o⟩ w hrel obs hobs
   simp only [Choreo.jointRun, GrandProduct.grandProduct, Choreo.withInputOracles,
     Choreo.jointRunAux_sendOracle, Choreo.jointRunAux_finish, Choreo.liftUnif_pure,
@@ -274,9 +274,9 @@ state stays false: if `Z(1) = 1` and the recurrence held on `H`, the products wo
 (`GrandProduct.mem_inLanguage_of_mem_outLanguage`). The theorem needs no `0 < N`. -/
 theorem grandProduct_rbrSoundnessUsing
     (draw : QueryImpl (challengeSpec oracleRoles (grandProductProtocolSpec F N)) ProbComp) :
-    (oracleVerifier (G.grandProduct ω hω)).rbrSoundnessUsing
-      (G.inLanguage (rootsOfUnityPoints ω hω)) (G.outLanguage ω N (rootsOfUnityPoints ω hω))
-      draw 0 :=
+    (oracleVerifier (G.grandProduct ω hω)).rbrSoundnessUsing draw
+      (G.inLanguage (rootsOfUnityPoints ω hω))
+      (G.outLanguage ω N (rootsOfUnityPoints ω hω)) 0 :=
   RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing _ _ _ _ _ fun ⟨s, o⟩ hfalse =>
     .oracleKeep fun Z => .done fun _ hacc => hfalse
       (G.mem_inLanguage_of_mem_outLanguage ω hω (s := s) (o := o) (Z := Z)
@@ -289,8 +289,8 @@ extractor returns `()` (`Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`
 theorem grandProduct_rbrKnowledgeSoundnessUsing
     (draw : QueryImpl (challengeSpec oracleRoles (grandProductProtocolSpec F N)) ProbComp) :
     (oracleVerifier (G.grandProduct ω hω)).rbrKnowledgeSoundnessUsing
-      (fun q (_ : Unit) => q ∈ G.inLanguage (rootsOfUnityPoints ω hω))
-      (fun _ _ out (_ : Unit) => out ∈ G.outLanguage ω N (rootsOfUnityPoints ω hω)) draw 0 :=
+      draw (G.inLanguage (rootsOfUnityPoints ω hω)).unitRelation
+      (G.outLanguage ω N (rootsOfUnityPoints ω hω)).unitRelation 0 :=
   Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing
     (grandProduct_rbrSoundnessUsing G ω hω draw)
 

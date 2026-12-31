@@ -30,6 +30,8 @@ step of `p` at `c.original` together with a passing word, when all earlier words
 word that failed keeps the state false. The extractor is the extractor of `p`, run on the transcript
 without grinding.
 
+The verifier theorems preserve both relations as sets of statement–witness pairs.
+
 ## Main statements
 
 * `GrindingCheck.prEvent_pass_and`, `GrindingCheck.prEvent_pass_fst`: the word of a uniform pair
@@ -192,8 +194,9 @@ theorem rbrKnowledgeSoundness_withGrinding {StmtIn : Type} {WitIn : StmtIn → T
 
 /-! ### Verifiers -/
 
-variable {ι σ : Type} [Nonempty σ] {ambient : OracleSpec ι} {StmtIn StmtOut : Type}
-  {V : Verifier ambient p StmtIn StmtOut} {impl : QueryImpl ambient (StateT σ ProbComp)}
+variable {ι : Type} {ambient : OracleSpec ι} {StmtIn StmtOut : Type}
+  {V : Verifier ambient p StmtIn StmtOut}
+  {world : StatefulOracle unifSpec ambient} [Nonempty world.State]
 
 /-- **Round-by-round soundness of the verifier with grinding.** If `V` is round-by-round sound
 with uniform challenges and error `ε c` at each challenge node `c`, then `V.withGrinding g Nonce`
@@ -201,26 +204,21 @@ is round-by-round sound with error `ε c.original` times the pass probability of
 each challenge node `c` of `p.withGrinding g Nonce`. -/
 theorem Verifier.rbrSoundness_withGrinding {inputLanguage : Set StmtIn}
     {outputLanguage : Set StmtOut}
-    (h : V.rbrSoundness impl inputLanguage outputLanguage ε) :
-    (V.withGrinding g Nonce).rbrSoundness impl inputLanguage outputLanguage
+    (h : V.rbrSoundness world inputLanguage outputLanguage ε) :
+    (V.withGrinding g Nonce).rbrSoundness world inputLanguage outputLanguage
       fun c => ε c.original *
         Pr{let w ← $ᵗ (g c.original).Word}[(g c.original).pass w = true] :=
   V.rbrSoundnessUsing_ofInserted h _ _ ProtocolSpec.InsertBound.withGrinding
 
-/-- **Round-by-round knowledge soundness of the verifier with grinding.** If `V` is round-by-round
-knowledge sound from `relIn` to `relOut` with uniform challenges and error `ε c` at each challenge
-node `c`, then `V.withGrinding g Nonce` is round-by-round knowledge sound from `relIn` to `relOut`
-on the transcript without grinding, with error `ε c.original` times the pass probability of
-`g c.original` at each challenge node `c`. The extractor is the extractor of `V`, run on the
-transcript without grinding: the construction is `KnowledgeStateFunction.ofInserted`, and
-`KnowledgeStateFunction.extractAlong_ofInserted` computes its extractor. -/
-theorem Verifier.rbrKnowledgeSoundness_withGrinding {WitIn : StmtIn → Type}
-    {W : StmtIn → Transcript p → Type} {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
-    {relOut : (stmt : StmtIn) → (tr : Transcript p) → StmtOut → W stmt tr → Prop}
-    (h : V.rbrKnowledgeSoundness impl relIn relOut ε) :
-    (V.withGrinding g Nonce).rbrKnowledgeSoundness impl
-      (W := fun stmt tr => W stmt (Transcript.dropGrinding tr)) relIn
-      (fun stmt tr stmtOut w => relOut stmt (Transcript.dropGrinding tr) stmtOut w)
+/-- If `V` is round-by-round knowledge sound with uniform challenges and node errors `ε`,
+then `V.withGrinding g Nonce` is round-by-round knowledge sound between the same relations.
+At each challenge node `c` the error is `ε c.original` times the pass probability of
+`g c.original`. The extractor runs on the transcript without grinding
+(`KnowledgeStateFunction.extractAlong_ofInserted`). -/
+theorem Verifier.rbrKnowledgeSoundness_withGrinding {WitIn WitOut : Type}
+    {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × WitOut)}
+    (h : V.rbrKnowledgeSoundness world inputRelation outputRelation ε) :
+    (V.withGrinding g Nonce).rbrKnowledgeSoundness world inputRelation outputRelation
       fun c => ε c.original *
         Pr{let w ← $ᵗ (g c.original).Word}[(g c.original).pass w = true] :=
   V.rbrKnowledgeSoundnessUsing_ofInserted h _ _ ProtocolSpec.InsertBound.withGrinding

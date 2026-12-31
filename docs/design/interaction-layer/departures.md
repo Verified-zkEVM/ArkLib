@@ -44,7 +44,7 @@ first four statuses. The [port table](port-logged-execution.md) explains them.
 | 18 | Agreement preserves general bundle inputs and statement-dependent RBR knowledge relations | equivalent: 3A uses the unchanged owner interfaces; see the [Agreement inventory](sumcheck.md#agreement-universes-and-parent-limits) |
 | 18 | Run outputs and a prover's ambient index lie in `Type`, the monad's value universe | equivalent: since step 3 of the D2 migration, the prover's monad is `OracleComp ambient : Type → Type`; neither P1 nor P2 changes this contract |
 | 18 | The full-log runner returns only small bundle-query logs; ambient-log execution supports arbitrary bundle-query universes | retired: under record D2's universe policy, bundle-query indices lie in `Type`, and since step 4 of its migration `runWithLog` accepts every oracle verifier. `runWithAmbientLog` and `runWithAmbientQueriesByMove` were later deleted when oracle reductions dropped the ambient oracle |
-| 26 | Full-prefix knowledge composition with independent witness carriers and measured root, step and leaf maps | equivalent; node-indexed bounds specialize full-prefix bounds, see the knowledge inventory below |
+| 26 | Full-prefix knowledge composition with independent witness carriers and measured root, step and leaf maps | narrowed: knowledge state functions and their maps read the full prefix, but challenge draws and local errors read only the challenge node; no protocol draws from the full prefix, see the knowledge inventory below |
 | 21 | Round-by-round soundness implies soundness for lawful distribution monads, with prefix-indexed freshness | equivalent; see the soundness disposition record below |
 | 27 | Completeness of appended reductions and oracle reductions, with error `ε₁ + ε₂`, under a glue premise on the handed-over witness and (for plain reductions) a decision-order premise (`hreorder`) | plain reductions are premise-required (`hreorder`, discharged for a pure prefix decision or stateless ambient implementation); oracle reductions are unconditional because oracle verifiers have no ambient oracle |
 
@@ -149,12 +149,12 @@ path data and output maps rather than a run.
   give `embedOracleVerifier_rbrSoundnessUsing`, `rbrSoundness_of_embedOracleVerifier`,
   `embedOracleVerifier_rbrKnowledgeSoundnessUsing` and
   `rbrKnowledgeSoundness_of_embedOracleVerifier`.
-- `oracleNonAdaptiveKnowledgeSoundnessWith_iff` and `oracleNonAdaptiveKnowledgeSoundness_iff` transfer straight-line
-  knowledge soundness, with the same relations, error, rejection semantics and explicit
-  extraction failure. They rest on the logged form of the oracle correspondence
-  (`runEq_ambientLogged_oracleProver`, `oracleExtractionGame_embed`): specialized to legacy spec
-  `[]ₒ`, the decoded transcript, outputs and (empty) shared-oracle logs agree with the legacy
-  knowledge game.
+- `oracleNonAdaptiveKnowledgeSoundnessWithExtractor_iff` and
+  `oracleNonAdaptiveKnowledgeSoundness_iff` transfer straight-line knowledge soundness, with the
+  same relations, error, rejection semantics and explicit extraction failure. They rest on the
+  logged form of the oracle correspondence (`runEq_ambientLogged_oracleProver`,
+  `oracleExtractionGame_embed`): specialized to legacy spec `[]ₒ`, the decoded transcript, outputs
+  and (empty) shared-oracle logs agree with the legacy knowledge game.
 - `OracleMap.ofLegacySimulation` turns a legacy output-oracle simulation into an oracle map, and
   `legacyOutputMap` is defined through it.
 
@@ -201,10 +201,10 @@ The [assertion disposition record](knowledge-composition-disposition.md) maps th
 production laws and acceptance assertions to the composition and measured-extraction port. It
 records the public prover selector required by P2, the explicit zero root and leaf budgets that
 recover the frozen bound, and VCVio's small-carrier restriction on measured programs. Pure
-backward maps accept large leaf and seam witnesses directly. The shared full-prefix sampler
-retains earlier public challenges and prover messages in both distributions and local errors.
-Oracle verifiers draw from the verifier view, which erases oracle messages; their errors keep the
-full prefix. P1 retires only challenge selection that depends on oracle messages and effectful
+backward maps accept large leaf and seam witnesses directly. Challenge draws and local errors
+are indexed by the challenge node, which fixes the earlier public prover messages that select
+the branch. Knowledge state functions and their backward maps read the full prefix, oracle
+messages included. P1 retires only challenge selection that depends on oracle messages and effectful
 receiver actions. The inventory marks the already constant KC-065 schedule equivalent.
 
 ## Oracle-access acceptance tests

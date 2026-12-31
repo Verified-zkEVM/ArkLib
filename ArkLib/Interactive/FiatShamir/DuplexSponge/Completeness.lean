@@ -220,10 +220,10 @@ theorem Reduction.duplexSpongeFiatShamir_completeness_fixed {δ : Nat}
     (codec : Codec protocol U) (salt : Vector U δ)
     {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × WitOut)}
     {ε : ℝ≥0∞}
-    (h : ∀ stmt, R.completeness (fixedChallengeWorld world f codec stmt salt)
+    (h : ∀ stmt, R.completenessWithOracle (fixedChallengeWorld world f codec stmt salt)
       {x ∈ inputRelation | x.1 = stmt} outputRelation ε) :
     (Reduction.duplexSpongeFiatShamir R codec δ (pure salt)).completeness
-      ((fixedSpongeWorld world f).prod (.fresh _)) inputRelation outputRelation ε := by
+      (fixedSpongeWorld world f) inputRelation outputRelation ε := by
   intro stmt wit hrel
   have hbound := h stmt stmt wit ⟨hrel, rfl⟩
   dsimp only at hbound ⊢
@@ -233,6 +233,8 @@ theorem Reduction.duplexSpongeFiatShamir_completeness_fixed {δ : Nat}
   have hf : @Measurable _ _ ⊤ ⊤ (ofOutcome (protocol := protocol)
     (Out := StmtOut × WitOut) (StmtOut := StmtOut) salt) :=
     Measurable.of_discrete
+  change 1 - ε ≤ 𝒟[((fixedSpongeWorld world f).prod (.fresh _)).experiment
+    ((Reduction.duplexSpongeFiatShamir R codec δ (pure salt)).runOutcome stmt wit)] _
   rw [Reduction.experiment_duplexSpongeFiatShamir_fixed R world f codec stmt wit salt,
     evalDist_map _ hf, Measure.map_apply hf MeasurableSpace.measurableSet_top]
   exact hbound
@@ -319,8 +321,8 @@ private theorem perfectCompleteness_route_of_fresh
     (world : StatefulOracle unifSpec ambient)
     (answers : QueryImpl (challengeSpec plainRoles protocol) Id)
     {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × WitOut)}
-    (h : R.completeness (world.prod (.fresh _)) inputRelation outputRelation 0) :
-    R.completeness (world.route ((QueryImpl.id' ambient).addLift
+    (h : R.completeness world inputRelation outputRelation 0) :
+    R.completenessWithOracle (world.route ((QueryImpl.id' ambient).addLift
       (⟨fun q => (pure (answers q) : OracleComp ambient _)⟩ :
         QueryImpl (challengeSpec plainRoles protocol) (OracleComp ambient))))
           inputRelation outputRelation 0 := by
@@ -348,9 +350,9 @@ theorem Reduction.duplexSpongeFiatShamir_perfectCompleteness_fixed
     (world : StatefulOracle unifSpec ambient) (f : DuplexSpongeOracleFamily StmtIn U)
     (codec : Codec protocol U) {δ : Nat} (salt : Vector U δ)
     {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × WitOut)}
-    (h : R.completeness (world.prod (.fresh _)) inputRelation outputRelation 0) :
+    (h : R.completeness world inputRelation outputRelation 0) :
     (Reduction.duplexSpongeFiatShamir R codec δ (pure salt)).completeness
-      ((fixedSpongeWorld world f).prod (.fresh _)) inputRelation outputRelation 0 := by
+      (fixedSpongeWorld world f) inputRelation outputRelation 0 := by
   apply Reduction.duplexSpongeFiatShamir_completeness_fixed R world f codec salt
   intro stmt
   let answers : QueryImpl (challengeSpec plainRoles protocol) Id :=
@@ -492,9 +494,9 @@ theorem Reduction.duplexSpongeFiatShamir_perfectCompleteness
     (world : StatefulOracle unifSpec ambient) (codec : Codec protocol U) {δ : Nat}
     (sampleSalt : ProbComp (Vector U δ))
     {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × WitOut)}
-    (h : R.completeness (world.prod (.fresh _)) inputRelation outputRelation 0) :
+    (h : R.completeness world inputRelation outputRelation 0) :
     (Reduction.duplexSpongeFiatShamir R codec δ (liftM sampleSalt)).completeness
-      ((world.prod (randomSpongeOracle StmtIn U)).prod (.fresh _))
+      (world.prod (randomSpongeOracle StmtIn U))
         inputRelation outputRelation 0 := by
   intro stmt wit hinput
   let Result := Outcome plainRoles (ProtocolSpec.narg (Proof U δ protocol))
