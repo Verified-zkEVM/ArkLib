@@ -6,7 +6,7 @@ Authors: Julian Sutherland
 module
 
 public import ArkLib.Interactive.Choreo.Notation
-public import ArkLib.ProofSystem.Zook.Shared.HonestRound
+public import ArkLib.ProofSystem.Zook.HonestRound
 
 /-! # ZOOK: the zero-knowledge sumcheck as a `Choreo` script
 

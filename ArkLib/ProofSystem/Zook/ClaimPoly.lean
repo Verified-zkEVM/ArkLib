@@ -5,7 +5,7 @@ Authors: Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Zook.Shared.Fold
+public import ArkLib.ProofSystem.Zook.Fold
 
 /-! # ZOOK: the round polynomial of the claim on the message
 

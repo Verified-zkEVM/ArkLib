@@ -5,7 +5,7 @@ Authors: Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Zook.Shared.CodeSwitchBounds
+public import ArkLib.ProofSystem.Zook.CodeSwitchBounds
 
 /-! # ZOOK: the soundness bounds of the base case
 

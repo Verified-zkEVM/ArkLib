@@ -8,8 +8,8 @@ module
 public import ArkLib.Interactive.Choreo.Soundness
 public import ArkLib.Interactive.Security.Implications.BadEvents
 public import ArkLib.ProofSystem.Zook.Interaction.Sumcheck
-public import ArkLib.ProofSystem.Zook.Shared.Fold
-public import ArkLib.ProofSystem.Zook.Shared.RoundCore
+public import ArkLib.ProofSystem.Zook.Fold
+public import ArkLib.ProofSystem.Zook.RoundCore
 
 /-! # ZOOK: round-by-round soundness of the zero-knowledge sumcheck
 

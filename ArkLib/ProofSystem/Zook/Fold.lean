@@ -5,8 +5,8 @@ Authors: Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Zook.Shared.Bounds
-public import ArkLib.ProofSystem.Zook.Shared.PolyFun
+public import ArkLib.ProofSystem.Zook.Bounds
+public import ArkLib.ProofSystem.Zook.PolyFun
 
 /-! # ZOOK: one fold of a word, a message and a claim
 

@@ -5,7 +5,7 @@ Authors: Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Zook.Shared.MaskTranscript
+public import ArkLib.ProofSystem.Zook.MaskTranscript
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Interleave
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Masking
 

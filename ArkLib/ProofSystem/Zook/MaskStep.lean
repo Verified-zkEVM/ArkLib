@@ -5,7 +5,7 @@ Authors: Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Zook.Shared.MaskTranscript
+public import ArkLib.ProofSystem.Zook.MaskTranscript
 
 /-! # ZOOK: the honest round polynomials of the mask polynomial
 
@@ -13,7 +13,7 @@ Construction 6.4 of [CFW26] reads the randomness of the interleaved code as a ma
 seeds of the rows: the mask of the row `b` is `s_b(σ)`. The honest prover sends the mask sum
 `∑_b U_{σ,m}(b)` and, in every round, the round polynomial of the mask polynomial `U_{σ,m}` with
 the challenges so far fixed. This file computes both from the columns of `σ`
-(`Shared/MaskSumcheck.lean`), and relates them to the sum `Ψ_j` of the proof of Lemma 6.6.
+(`MaskSumcheck.lean`), and relates them to the sum `Ψ_j` of the proof of Lemma 6.6.
 
 After the prefix `γ` is fixed, the mask polynomial depends on `γ` through the mask with its first
 variables fixed (`maskFix`) and through the power sums of `γ` (`roundWeights`).

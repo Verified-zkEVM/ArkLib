@@ -5,7 +5,7 @@ Authors: Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Zook.Shared.RoundCore
+public import ArkLib.ProofSystem.Zook.RoundCore
 
 /-! # ZOOK: one sumcheck round, abstractly, with its bad event
 

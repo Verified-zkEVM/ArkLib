@@ -5,7 +5,7 @@ Authors: Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Zook.Shared.Polynomial
+public import ArkLib.ProofSystem.Zook.Polynomial
 public import CompPoly.Univariate.ToPoly
 
 /-! # ZOOK: coefficient vectors and CompPoly polynomials

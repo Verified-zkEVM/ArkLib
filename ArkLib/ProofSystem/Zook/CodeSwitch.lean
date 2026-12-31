@@ -5,7 +5,7 @@ Authors: Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Zook.Shared.Bounds
+public import ArkLib.ProofSystem.Zook.Bounds
 
 /-! # ZOOK: the data of the code switch
 

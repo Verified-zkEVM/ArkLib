@@ -5,8 +5,8 @@ Authors: Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Zook.Shared.Fold
-public import ArkLib.ProofSystem.Zook.Shared.MaskSumcheck
+public import ArkLib.ProofSystem.Zook.Fold
+public import ArkLib.ProofSystem.Zook.MaskSumcheck
 
 /-! # ZOOK: the sumcheck transcript of the mask polynomial
 
@@ -16,7 +16,7 @@ degree `dₛ = d + 2`.
 Fixing the first variable of `ŝ` to `x` gives the polynomial `ŝ` of the mask `maskFix σ x`
 (`s_hat_cons`). The mask polynomial with a prefix of fixed variables is `maskPolyAt`: the weights
 `g` hold the power sums of the prefix. Its sums over the hypercube are computed by
-`Shared/MaskSumcheck.lean` from the columns `maskCols m σ`.
+`MaskSumcheck.lean` from the columns `maskCols m σ`.
 
 ## Main statements
 

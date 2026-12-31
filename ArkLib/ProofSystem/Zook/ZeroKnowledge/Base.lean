@@ -5,7 +5,7 @@ Authors: Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Zook.Shared.Base
+public import ArkLib.ProofSystem.Zook.Base
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.View
 
 /-! # ZOOK: zero knowledge of the base case

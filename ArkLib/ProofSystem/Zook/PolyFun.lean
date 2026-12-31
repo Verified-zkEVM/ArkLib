@@ -5,7 +5,7 @@ Authors: Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Zook.Shared.Polynomial
+public import ArkLib.ProofSystem.Zook.Polynomial
 
 /-! # ZOOK: functions that are polynomials at central points
 

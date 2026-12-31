@@ -5,7 +5,7 @@ Authors: Julian Sutherland
 -/
 import ArkLib.ProofSystem.Zook.Interaction.ProtocolKnowledge
 import ArkLib.ProofSystem.Zook.ZeroKnowledge.Protocol
-import ArkLib.ProofSystem.Zook.Shared.CompPoly
+import ArkLib.ProofSystem.Zook.CompPoly
 
 /-!
 # Runs of the ZOOK scripts

@@ -6,8 +6,8 @@ Authors: Julian Sutherland
 module
 
 public import Mathlib.Data.Sym.Card
-public import ArkLib.ProofSystem.Zook.Shared.CodeSwitch
-public import ArkLib.ProofSystem.Zook.Shared.RoundCore
+public import ArkLib.ProofSystem.Zook.CodeSwitch
+public import ArkLib.ProofSystem.Zook.RoundCore
 
 /-! # ZOOK: the soundness bounds of the code switch
 

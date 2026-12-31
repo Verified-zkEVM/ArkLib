@@ -6,7 +6,7 @@ Authors: Julian Sutherland
 module
 
 public import ArkLib.ProofSystem.Zook.Interaction.SumcheckKnowledge
-public import ArkLib.ProofSystem.Zook.Shared.RoundCoreKnowledge
+public import ArkLib.ProofSystem.Zook.RoundCoreKnowledge
 
 /-! # ZOOK: knowledge soundness of a sumcheck round, and of the sumcheck
 

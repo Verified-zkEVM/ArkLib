@@ -5,8 +5,8 @@ Authors: Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Zook.Shared.ClaimPoly
-public import ArkLib.ProofSystem.Zook.Shared.MaskStep
+public import ArkLib.ProofSystem.Zook.ClaimPoly
+public import ArkLib.ProofSystem.Zook.MaskStep
 
 /-! # ZOOK: the honest round polynomial
 

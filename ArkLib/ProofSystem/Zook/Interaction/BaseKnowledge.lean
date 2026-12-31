@@ -8,7 +8,7 @@ module
 public import ArkLib.ProofSystem.Zook.Interaction.Base
 public import ArkLib.ProofSystem.Zook.Interaction.CodeSwitchKnowledge
 public import ArkLib.ProofSystem.Zook.Interaction.SumcheckRoundKnowledge
-public import ArkLib.ProofSystem.Zook.Shared.BaseKnowledge
+public import ArkLib.ProofSystem.Zook.BaseKnowledge
 
 /-! # ZOOK: knowledge soundness of the base case
 

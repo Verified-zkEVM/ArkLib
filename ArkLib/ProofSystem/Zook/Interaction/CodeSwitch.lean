@@ -6,7 +6,7 @@ Authors: Julian Sutherland
 module
 
 public import ArkLib.Interactive.Choreo.Notation
-public import ArkLib.ProofSystem.Zook.Shared.CodeSwitch
+public import ArkLib.ProofSystem.Zook.CodeSwitch
 
 /-! # ZOOK: the code switch as a `Choreo` script
 

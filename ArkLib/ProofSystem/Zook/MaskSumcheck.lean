@@ -5,7 +5,7 @@ Authors: Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Zook.Shared.Polynomial
+public import ArkLib.ProofSystem.Zook.Polynomial
 
 /-! # ZOOK: the sumcheck transcript of the mask polynomial, on columns
 

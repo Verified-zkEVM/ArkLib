@@ -8,7 +8,7 @@ module
 public import ArkLib.Interactive.Choreo.Soundness
 public import ArkLib.Interactive.Security.Implications.BadEvents
 public import ArkLib.ProofSystem.Zook.Interaction.CodeSwitch
-public import ArkLib.ProofSystem.Zook.Shared.CodeSwitchBounds
+public import ArkLib.ProofSystem.Zook.CodeSwitchBounds
 
 /-! # ZOOK: round-by-round soundness of the code switch
 

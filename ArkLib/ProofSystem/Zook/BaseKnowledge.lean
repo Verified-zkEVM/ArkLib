@@ -5,7 +5,7 @@ Authors: Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Zook.Shared.Base
+public import ArkLib.ProofSystem.Zook.Base
 
 /-! # ZOOK: the bad events of the base case
 
