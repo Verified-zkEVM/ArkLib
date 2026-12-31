@@ -257,14 +257,6 @@ structure Verifier {ι : Type} (oSpec : OracleSpec ι)
     (StmtIn StmtOut : Type) {n : ℕ} (pSpec : ProtocolSpec n) where
   verify : StmtIn → FullTranscript pSpec → OptionT (OracleComp oSpec) StmtOut
 
-/-- Embed the verifier's queries into another oracle specification. -/
-def Verifier.liftOracles {ι κ : Type} {oSpec : OracleSpec ι} {targetSpec : OracleSpec κ}
-    [MonadLiftT (OracleQuery oSpec) (OracleQuery targetSpec)]
-    {StmtIn StmtOut : Type} {n : ℕ} {pSpec : ProtocolSpec n}
-    (V : Verifier oSpec StmtIn StmtOut pSpec) :
-    Verifier targetSpec StmtIn StmtOut pSpec where
-  verify x tr := OptionT.mk (liftComp (V.verify x tr).run targetSpec)
-
 /-- Route a prover's round and output queries while retaining its private states. -/
 def Prover.mapOracles {ι κ : Type} {oSpec : OracleSpec ι} {targetSpec : OracleSpec κ}
     {StmtIn WitIn StmtOut WitOut : Type} {n : ℕ} {pSpec : ProtocolSpec n}
@@ -779,17 +771,6 @@ interface for its uninhabited output-oracle family. -/
   @OracleReduction.verifier ι oSpec Statement ιₛ OStatement Witness
     Bool Empty (fun _ : Empty => Unit) Unit n pSpec Oₛ
       Oₘ (fun i => nomatch i) oracleProof
-
-/-- A **non-interactive prover** is a prover that only sends a single message to the verifier. -/
-@[reducible] def NonInteractiveProver (Message : Type) {ι : Type} (oSpec : OracleSpec ι)
-    (StmtIn WitIn StmtOut WitOut : Type) :=
-  Prover oSpec StmtIn WitIn StmtOut WitOut ⟨!v[.P_to_V], !v[Message]⟩
-
-/-- A **non-interactive verifier** is a verifier that only receives a single message from the
-  prover. -/
-@[reducible] def NonInteractiveVerifier (Message : Type) {ι : Type} (oSpec : OracleSpec ι)
-    (StmtIn StmtOut : Type) :=
-  Verifier oSpec StmtIn StmtOut ⟨!v[.P_to_V], !v[Message]⟩
 
 /-- A **non-interactive reduction** is an interactive reduction with only a single message from the
   prover to the verifier (and none in the other direction). -/

@@ -352,16 +352,6 @@ end MessagesUpTo
 
 namespace Messages
 
-/-- Read a complete message tuple at a message round, exposing the protocol's ambient round type
-rather than the proof-indexed `Message` alias. -/
-def get (messages : Messages pSpec) (i : Fin n) (hi : pSpec.dir i = .P_to_V) :
-    pSpec.«Type» i :=
-  messages ⟨i, hi⟩
-
-/-- View a complete message tuple as the prefix containing all protocol rounds. -/
-def asUpTo (messages : Messages pSpec) : MessagesUpTo (Fin.last n) pSpec :=
-  fun ⟨i, hi⟩ => get messages i (by exact hi)
-
 /-- Take the messages up to round `j : Fin (n + 1)` -/
 def take (j : Fin (n + 1)) (messages : Messages pSpec) : MessagesUpTo j pSpec :=
   by exact (by exact messages : MessagesUpTo (Fin.last n) pSpec).take j
@@ -497,22 +487,6 @@ def extend {k : Fin n} (challenges : ChallengesUpTo k.castSucc pSpec)
   --     haveI := i.property
   --     simp_all [Fin.castLE])
 
-/-- Read the challenge at the final round of a nonempty challenge prefix. -/
-def last {k : Fin n} (cs : ChallengesUpTo k.succ pSpec) (h : pSpec.dir k = .V_to_P) :
-    pSpec.Challenge ⟨k, h⟩ :=
-  cs ⟨Fin.last k.val, by
-    have hlast : (Fin.last k.val).castLE (by omega) = k := by ext; rfl
-    change pSpec.dir ((Fin.last k.val).castLE (by omega)) = .V_to_P
-    rw [hlast]
-    exact h⟩
-
-/-- Read a globally indexed challenge from a prefix known to contain its round. -/
-def getAt {k : Fin (n + 1)} (cs : ChallengesUpTo k pSpec) (i : pSpec.ChallengeIdx)
-    (hi : i.val.val < k.val) : pSpec.Challenge i :=
-  cs ⟨⟨i.val.val, hi⟩, by
-    change pSpec.dir i.val = .V_to_P
-    exact i.property⟩
-
 end ChallengesUpTo
 
 namespace Transcript
@@ -543,12 +517,6 @@ instance : Unique (Transcript 0 pSpec) where
 abbrev concat {m : Fin n} (msg : pSpec.«Type» m) (T : Transcript m.castSucc pSpec) :
     Transcript m.succ pSpec :=
   Fin.snoc T msg
-
-/-- Append one protocol-round value while keeping the restricted transcript representation opaque
-to downstream rewriting tactics. -/
-def appendRound {m : Fin n} (msg : pSpec.«Type» m) (T : Transcript m.castSucc pSpec) :
-    Transcript m.succ pSpec :=
-  concat msg T
 
 /-- Appending a message preserves every earlier transcript entry. -/
 @[simp]

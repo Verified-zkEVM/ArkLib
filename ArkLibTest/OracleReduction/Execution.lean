@@ -187,7 +187,7 @@ def sumOutputs (r : RunResult (Nat × ∀ i, OutSum i)) :
     Option (Nat × Nat × Nat × Nat × Nat × Nat) :=
   r.map fun x => (show Nat from x.1.1 2, x.1.2.1.1, x.1.2.1.2 (), x.1.2.2, x.2.1, x.2.2 ())
 
-/-- The same outputs with forwarded output oracles, read at both indices. -/
+/-- Read both output statements, both pairs of oracle values and the prover's witness. -/
 def copyOutputs (r : RunResult (Nat × ∀ i, OutCopy i)) :
     Option (Nat × (Nat × Nat) × Nat × Nat × (Nat × Nat)) :=
   r.map fun x => (x.1.2.1.1, (x.1.2.1.2 true, x.1.2.1.2 false), x.1.2.2, x.2.1,

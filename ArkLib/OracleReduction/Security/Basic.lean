@@ -443,15 +443,6 @@ class Extractor.Straightline.IsMonotone
 
 end Verifier
 
-/-- Extraction-failure event for ArkLib's relation-valued reduction and state-restoration
-interfaces. Unlike the paper's NARG event, these interfaces genuinely carry an output witness. -/
-def relationKSFailEvent {StmtIn WitIn StmtOut WitOut : Type}
-    (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut)) :
-    StmtIn × Option WitIn × Option StmtOut × WitOut → Prop
-  | (x, some witIn, some stmtOut, witOut) => (stmtOut, witOut) ∈ relOut ∧ (x, witIn) ∉ relIn
-  | (_, none, some stmtOut, witOut) => (stmtOut, witOut) ∈ relOut
-  | _ => False
-
 end Soundness
 
 namespace Reduction
