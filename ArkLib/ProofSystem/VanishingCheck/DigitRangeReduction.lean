@@ -12,9 +12,13 @@ public import ArkLib.ProofSystem.VanishingCheck.DigitRangeFrontier
 
 `reduction` runs the digit range tree of Akita §6.1 for bases 4, 8, 16, 32 and 64.
 The input is one fixed table of field elements. The verifier draws the range point,
-runs the root Sum-check and descends the tree. At each internal boundary it checks
-the reported child values against the current target before drawing the batching seed.
-All stages use the equality-factored rounds of §3.5 without norm fusion.
+runs the root Sum-check and descends the tree. At each internal boundary the script places
+the check of the reported child values against the current target before the draw of the
+batching seed, so the check reads only data fixed before the seed. The check does not stop the
+run: the verifier runs the whole interaction, including the seed, and evaluates every check on
+the completed transcript. The soundness proof uses only that the report and the target are fixed
+before the seed is drawn. All stages use the equality-factored rounds of §3.5 without norm
+fusion.
 
 The algebra in `Frontier` relates successive stages on child oracles. Here the
 original digit table stays available throughout. A stage restricts the summand by
@@ -290,7 +294,9 @@ private theorem finish_bound [Fintype F] :
 
 open Frontier (combine values values_children mem_products_iff)
 
-/-- Check the weighted products of the reported children before drawing a new seed. -/
+/-- Check the weighted products of the reported children. The script places the check before the
+draw of the next seed, so it reads only the report and the target; the verifier evaluates it on
+the completed transcript. -/
 def report (d : ℕ) (t : Tree) (start : Fin m → ℕ) :
     Choreo.OracleScript (End F k m) (table F k) ((Fin (m * d) → F) × (Fin k → F)) (table F k)
       (OracleProtocolSpec.message (Fin (m * d) → F) fun _ ↦ OracleProtocolSpec.done) :=
