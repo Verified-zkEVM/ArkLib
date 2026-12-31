@@ -29,7 +29,7 @@ univariate multiplicity codes and refines the proximity-gap analysis of `GG25` f
   `CodingTheory.IsCurveDecodable.mcaError_le_of_mul_floor_add_one` proves the conclusion from
   `b ≥ ℓ (⌊δ n⌋ + 1) + 1`, which is at most `⌊ℓ δ n + ℓ⌋ + 1`, also with no condition on `q`.
   The two thresholds agree for `ℓ = 1`, the case of
-  `CodingTheory.IsLineDecodable.mcaError_le_of_floor_add_two`, which still assumes `n < q`.
+  `CodingTheory.IsLineDecodable.mcaError_le_of_floor_add_two`, which assumes `n < q`.
 
 ## Main ArkLib Touchpoints
 

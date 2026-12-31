@@ -33,9 +33,10 @@ nearby codewords along a sampled curve must align with one curve of codewords
 interpolation bound of [GG25] Lemma 3.3, with no condition on `|F|`. This file proves it from
 `ℓ (⌊δ n⌋ + 1) + 1 ≤ ⌊ℓ δ n + ℓ⌋ + 1` aligned challenges, also with no condition on `|F|`, so
 the threshold of Theorem 4.9 suffices for the powers generator. For a nonzero code the proof
-follows the non-covering argument of [Jo26] Lemma 5.4: curve decodability leaves no word within
-`δ` of every codeword. For `ℓ = 1` the smaller threshold is `⌊δ n⌋ + 2`, the threshold of
-`CodingTheory.IsLineDecodable.mcaError_le_of_floor_add_two`, which also assumes `n < |F|`.
+follows the non-covering argument of [Jo26] Lemma 5.4: when `a ≤ |F|` and `b > ℓ + 1`, curve
+decodability leaves no word within `δ` of every codeword. For `ℓ = 1` the smaller threshold is
+`⌊δ n⌋ + 2`, the threshold of `CodingTheory.IsLineDecodable.mcaError_le_of_floor_add_two`,
+which also assumes `n < |F|`.
 
 ## References
 
@@ -403,7 +404,8 @@ private theorem exists_relHammingDist_gt_of_isCurveDecodable (C : ModuleCode ι 
 
 omit [DecidableEq ι] [DecidableEq F] [Fintype A] in
 open scoped NNReal in
-/-- For a nonzero code, every word has a codeword farther than `δ`. With `⌊δ n⌋ = 0`, closeness
+/-- For a nonzero `(ℓ, δ, a, b)`-curve-decodable code with `a ≤ |F|` and
+`b ≥ ℓ (⌊δ n⌋ + 1) + 1`, every word has a codeword farther than `δ`. With `⌊δ n⌋ = 0`, closeness
 is equality and the code has two codewords. Otherwise `b ≥ 2 ℓ + 1 > ℓ + 1`, and
 `exists_relHammingDist_gt_of_isCurveDecodable` applies. -/
 private theorem exists_far_codeword
@@ -432,9 +434,9 @@ private theorem exists_far_codeword
 
 omit [DecidableEq ι] [DecidableEq F] [Fintype A] in
 open scoped NNReal ProbabilityTheory in
-/-- At most `a` bad challenges for a nonzero code. On the bad set `B` the curve is close to the
-witness codewords; off `B` it is replaced by a far codeword, so every decoded challenge lies in
-`B` and carries a mismatch. -/
+/-- At most `a` bad challenges for a nonzero code. The codeword family `U` takes the witness
+codeword on the bad set `B`, which is close to the curve, and a codeword far from the curve off
+`B`. So every decoded challenge lies in `B` and carries a mismatch. -/
 private theorem curve_nontrivial_bad_set_card_le_a
     (C : ModuleCode ι F A) [Nontrivial C] (δ : ℝ≥0) (ℓ : ℕ) (hℓ : 1 ≤ ℓ) (a b : ℕ)
     (hbe : ℓ * (Nat.floor (δ * Fintype.card ι) + 1) + 1 ≤ b)
