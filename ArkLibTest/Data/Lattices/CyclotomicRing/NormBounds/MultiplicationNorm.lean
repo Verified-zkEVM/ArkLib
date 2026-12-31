@@ -16,7 +16,8 @@ of $b = 8 + 8X$ it gives an integer vector that reduces modulo $17$ to the coeff
 In $\mathbb{Z}_{17}[X]/(X^2+1)$, the stacked matrix of the vector $(1 + X, 3 - X)$ is evaluated.
 The multiplication norm of $u = 1 + X$ is $\sqrt 2$ while $\|u\|_1 = 2$, so the bound by the
 multiplication norm, $\|u b\|_2^2 \le 2 \|b\|_2^2$, is strictly better than the bound by the
-$\ell_1$ norm, $\|u b\|_2^2 \le 4 \|b\|_2^2$. At $b = u$ it holds with equality.
+$\ell_1$ norm, $\|u b\|_2^2 \le 4 \|b\|_2^2$. At $b = u$ it holds with equality. Multiplication by
+$u$ on three blocks also has norm $\sqrt 2$.
 The multiplication norm of the vector $v = (u, w)$ with $w = 3 - X$ is $\sqrt{12}$. At $v$, the
 bound by it, $\|u v\|_2^2 \le \|u\|_2^2 \, \|v\|_{mul,2}^2$, holds with equality:
 $24 = 2 \cdot 12$.
@@ -138,6 +139,14 @@ private theorem mulOpNorm_u_sq : Rq.mulOpNorm u ^ 2 = 2 := by
   rw [Rq.mulOpNorm, hM, sq, ← Matrix.l2_opNorm_conjTranspose_mul_self, hMM, norm_smul, norm_one,
     mul_one, Real.norm_two]
 
+open scoped Matrix.Norms.L2Operator in
+-- Multiplication by `u` on three blocks, the block-diagonal matrix with three copies of the matrix
+-- of `u`, also has norm `√2`.
+example :
+    ‖Matrix.blockDiagonal fun _ : Fin 3 => (Rq.negacyclicMatrix u).map (Int.cast : ℤ → ℝ)‖ ^ 2
+      = 2 := by
+  rw [Rq.l2_opNorm_blockDiagonal_negacyclicMatrix, mulOpNorm_u_sq]
+
 /-- info: [2, 2] -/
 #guard_msgs in
 #eval [Rq.l1Norm _ u, Rq.l2NormSq _ u]
@@ -223,6 +232,14 @@ info: 'ArkLib.Lattices.CyclotomicModulus.vecMulOpNorm_eq_mulOpNorm' depends on a
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms vecMulOpNorm_eq_mulOpNorm
+
+/--
+info: 'ArkLib.Lattices.CyclotomicModulus.Rq.l2_opNorm_blockDiagonal_negacyclicMatrix'
+depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Rq.l2_opNorm_blockDiagonal_negacyclicMatrix
 
 /--
 info: 'ArkLib.Lattices.CyclotomicModulus.Rq.l2NormSq_mul_le_mulOpNorm' depends on axioms:
