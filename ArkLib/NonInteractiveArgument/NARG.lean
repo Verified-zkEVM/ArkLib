@@ -20,12 +20,7 @@ oracle state is shared, and private samples are excluded from query budgets and 
 This module defines the failure events, the adversary, verifier and extractor types, the
 experiments, and the security predicates. A NARG verifier is a plain function
 `Statement → NARGString → OptionT (OracleComp oSpec) StmtOut`, so the module depends on no
-protocol layer. A protocol layer reaches these predicates through an adapter. For the legacy
-layer, `Verifier.toNARG` in `ArkLib.OracleReduction.NARG.Adapter` turns a one-message
-`NonInteractiveVerifier` into a NARG verifier. `ArkLib.OracleReduction.InteractiveProof.Soundness`
-proves each predicate equal to the adaptive interactive predicate at the one-message protocol
-`⟨!v[.P_to_V], !v[Proof]⟩`. The games impose no
-running-time bound.
+protocol layer. The games impose no running-time bound.
 
 ## References
 
@@ -86,8 +81,7 @@ end HonestArgument
 `Option (StmtIn × StmtOut)`: the prover output a false statement (`x ∉ langIn`) the verifier
 accepted into `stmtOut ∈ langOut`. The unbounded and query-bounded predicates use the
 same event. A statement-size bound `size x ≤ n` belongs in the event: take
-`langIn := {x | size x ≤ n → x ∈ L}`, or let the verifier reject larger statements (for a legacy
-Boolean verifier, `Verifier.restrictSize size n`). -/
+`langIn := {x | size x ≤ n → x ∈ L}`, or let the verifier reject larger statements. -/
 def nargSoundFailEvent {StmtIn StmtOut : Type} (langIn : Set StmtIn) (langOut : Set StmtOut) :
     Option (StmtIn × StmtOut) → Prop
   | some (x, stmtOut) => x ∉ langIn ∧ stmtOut ∈ langOut

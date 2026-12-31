@@ -54,15 +54,7 @@ event is exactly
 no w satisfies relIn(x, w)  AND  relOut(stmtOut, witOut).
 ```
 
-[`Verifier.knowledgeSoundness_iff_relationSoundness`](../../ArkLib/OracleReduction/Security/UnboundedExtraction.lean)
-already proves the exact equivalence with `Verifier.relationSoundness` for the current game,
-which retains the fixed output-witness type and the actual prover-supplied witness. The classical
-selector establishes one direction. The current `StateT σ ProbComp` interpreter is lossless,
-so the reverse direction needs no additional theorem premise. An interpreter with missing
-probability mass would need the corresponding losslessness condition: otherwise extraction could
-hide part of the valid-output event by losing mass.
-
-The interaction layer has the same result in
+The interaction layer proves the non-adaptive equivalence in
 [`Interactive/Security/UnboundedExtraction.lean`](../../ArkLib/Interactive/Security/UnboundedExtraction.lean):
 `Verifier.nonAdaptiveKnowledgeSoundness_iff_relationSoundness`, with an oracle-verifier form and a
 form for transcript-only extractors. The plain theorem uses
@@ -77,10 +69,9 @@ derives the whole measured contract at budget `0` from relation soundness, for t
 selector and a program without operations. It also gives a game in which that selector succeeds and
 another named extractor fails.
 
-The legacy relation-aware equivalence does not identify the contract with `Verifier.soundness`.
-That definition tests membership in an output *language* and quantifies over arbitrary output
-witness types; the knowledge game fixes `WitOut` and tests `relOut` on the witness actually
-supplied. `Verifier.relationSoundness_of_soundness` gives the language-to-relation implication.
+The legacy `Verifier.soundness` tests membership in an output *language* and quantifies over
+arbitrary output witness types. The knowledge game fixes `WitOut` and tests `relOut` on the
+witness the prover supplies. Language soundness therefore implies relation soundness.
 A converse needs the relevant witness-supply and execution assumptions: an output statement may
 have a witness that the prover cannot supply at the required time. The trivial output relation of
 an IOP is an appropriate first specialization.
@@ -100,38 +91,31 @@ notion needs its own statement of what its unbounded form means, with its actual
 
 | Notion | Extractor in ArkLib | Content without a cost bound | Additional obligation for efficient extraction |
 |---|---|---|---|
-| Terminal knowledge soundness | `Extractor.Straightline` | Relation soundness, by the collapse above | Complete execution of the named extractor in its declared access model |
-| Round-by-round knowledge soundness | Legacy `Extractor.RoundByRound`; the backward witness maps of an interaction-layer `KnowledgeStateFunction` | The legacy notion coincides with round-by-round soundness of the induced languages when input-witness types are inhabited; interaction-layer certificates retain their local obligations | Execution of each stage on its available prefix, intermediate witness sizes, and their composition |
+| Terminal | `Extractor.Straightline` | Classical witness choice | Complete execution cost |
+| Round-by-round | Backward maps | Local bounds on bad challenges | Stage and composition costs |
 | Special soundness and CWSS | `Extractor.TreeBased`, from the statement, a transcript tree and its leaf witnesses | Each structured accepting tree with valid leaf witnesses yields an input witness, or exhibits an escape event; with a classical selector, the input statement lies in the language of the input relation | Tree processing; a knowledge corollary also bounds obtaining the tree and producing any escape |
 | State-restoration knowledge soundness | `SRExtractor` | One extractor per budget; below | One extractor for every budget, realized by a measured program within a cost bound (`srKnowledgeSoundnessWithResources`); below |
 
-**Round-by-round knowledge soundness.** The legacy existential notion `rbrKnowledgeSoundness`
-admits a round-by-round extractor built directly by classical choice, so it carries no efficiency
-content. Bare interaction-layer knowledge state functions assert no extraction efficiency;
+For terminal knowledge soundness, bound the named extractor in its declared access model.
+For round-by-round knowledge soundness, the backward maps belong to `Extractor.RoundByRound`
+in the legacy layer and `KnowledgeStateFunction` in the interaction layer. Bound each stage
+on its available prefix, intermediate witness sizes and the cost of composing the stages.
+
+**Round-by-round knowledge soundness.** Neither layer requires efficient extraction in its
+unmeasured round-by-round knowledge soundness predicate.
 `Interactive.MeasuredKnowledgeStateFunction` adds an operation-count budget for each stage,
 under the scope limits stated in `Interactive/Security/RoundByRound/MeasuredExtraction.lean`.
 `MeasuredStages.programAlong` composes these named programs along a completed transcript.
 `programAlong_budget_le` bounds their sum by the leaf bound, the step bound once per move and the
 root bound under `BudgetAtMost`;
-a per-stage bound alone supplies no uniform total on an unbounded-depth tree. For
-inhabited input-witness types, the legacy notion coincides with round-by-round soundness of the
-languages of the input and output relations, as proved in
-[#1376](https://github.com/Verified-zkEVM/ArkLib/pull/1376). The reverse implication from knowledge
-soundness to soundness needs no inhabitation assumption. These results preserve the
-prefix quantifiers and terminal semantics; they are distinct from the terminal
-relation-soundness equivalence.
+a per-stage bound alone supplies no uniform total on an unbounded-depth tree.
 
-`Verifier.forall_rbrSoundness_iff_rbrKnowledgeSoundness_iff` in
-`ArkLib/OracleReduction/Security/Implications.lean` characterizes the remaining carrier cases: the
-equivalence holds uniformly over relations and errors exactly when the input-witness type is
-inhabited or `StmtIn × FullTranscript pSpec × WitOut` is empty. Otherwise total backward extraction
-is impossible, even for rejected transcripts and unrelated output witnesses. This is a constraint of
-the total extractor type. Unlike the optional terminal extractor, it must return an earlier witness
-even on rejected or irrelevant data. The
-[open-problems audit](../kb/audits/open-problems-list-decoding-and-correlated-agreement.md) records
-how this compares with ABF26's single carrier. An option-valued legacy round extractor is a possible
-redesign, not an implemented fix. The interaction-layer certificates are not characterized by these
-results.
+The legacy round-by-round extractor must return an earlier witness even on rejected or
+irrelevant data. If the input-witness type is empty, such an extractor exists only when
+`StmtIn × FullTranscript pSpec × WitOut` is empty (`Extractor.RoundByRound.exists_nonempty_iff`).
+The [open-problems audit](../kb/audits/open-problems-list-decoding-and-correlated-agreement.md)
+compares this with ABF26's single carrier. An option-valued legacy round extractor is a possible
+redesign.
 
 Per-round measured programs supply declared operation counts for named stage extractors. They
 supply extraction-time evidence only after the E3 execution and uniformity obligations are proved.

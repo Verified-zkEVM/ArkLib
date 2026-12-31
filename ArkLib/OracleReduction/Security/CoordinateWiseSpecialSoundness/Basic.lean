@@ -48,8 +48,7 @@ public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Blo
   `D.toShape`, so the generic theory — the shape transports, the classical closer, the composition
   theorems — applies at the CWSS shape with no separate proof.
 
-  Plain `(k)`-special soundness is the `ℓᵢ = 1` case (`Verifier.specialSound` in
-  `Security.SpecialSoundness`).
+  Plain `(k)`-special soundness is the `ℓᵢ = 1` case.
 
   ## References
 
@@ -99,8 +98,7 @@ def coordinateWiseSpecialSoundWith (D : BlockCWSSStructure pSpec)
 
 /-- Coordinate-wise special soundness for the tree shape induced by `D`, with input relation
 `relIn` and output relation `relOut`. Acceptance is represented by the output relation's language.
-At `D = (CWSSStructure.ofSpecialSound k hk).toBlock` it is ordinary `k`-special soundness
-(`Verifier.coordinateWiseSpecialSound_ofSpecialSound_iff`).
+At `D = (CWSSStructure.ofSpecialSound k hk).toBlock` it is ordinary `k`-special soundness.
 
 This form quantifies existentially over an extractor; `coordinateWiseSpecialSoundWith` retains
 its identity. Neither form bounds extraction time. Use the escape variants when the conclusion
