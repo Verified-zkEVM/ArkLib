@@ -1,0 +1,369 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Alexander Hicks, Quang Dao
+-/
+
+import ArkLib.Interactive.BCS.Stability
+import ArkLib.Commitments.FunctionalCommitment.Merkle
+import VCVio.CryptoFoundations.MerkleTree.Salted.Defs
+
+/-!
+# Merkle openings in the interactive BCS compiler
+
+These tests adapt the tagged slots of #1866 to one-position checks. Each proof carries a
+partial vector of paths. This lets the test submit missing and surplus proofs even though
+the outer protocol fixes the number of opening messages. A symbolic hash distinguishes all
+inputs, so the rejection cases depend on the path, index, root or salt under test.
+
+## Main definitions
+
+* `integrity` checks transcripts with honest, moved, missing and corrupted openings.
+* `costs` counts the hash queries for the compiled verifier and for authentication alone.
+
+## Main statements
+
+The salted slot satisfies `CheckBound` at depth plus one for every submitted proof.
+
+## Implementation notes
+
+We count the actual oracle calls of the compiled verifier and compare them with those of
+the opening phase in isolation. The full surplus submission has valid paths for all its
+claims. Only the replay test excludes it.
+
+## References
+
+* [ChiesaYogev2024, Construction 24.1.1]
+* VCVio, `CryptoFoundations.MerkleTree.Salted.Defs`
+
+Parts of this file were produced with Claude (Anthropic) and Codex (OpenAI).
+-/
+
+open OracleComp OracleSpec MerkleTreeHashing Interactive Interaction
+
+namespace Interactive.BCS.MerkleTests
+
+/-- Each digest records its hash input. No input hashes to `junk`. -/
+inductive Digest where
+  | leaf (tag : ℕ) (value salt : Bool)
+  | node (tag : ℕ) (l r : Digest)
+  | junk
+  deriving DecidableEq
+
+/-- Leaf and node queries share an oracle, with a separate tag for each slot. -/
+abbrev Input := HashQuery ℕ ℕ (Bool × Bool) Digest
+
+/-- The symbolic hash used for both committing and checking. -/
+def hash : Input → Digest
+  | .leaf tag (value, salt) => .leaf tag value salt
+  | .node tag l r => .node tag l r
+
+/-- Assign the same slot tag to leaf and internal hashes. -/
+def encoding (tag : ℕ) : QueryEncoding Input Unit Unit (Bool × Bool) Digest where
+  leaf _ p := .leaf tag p
+  node _ c := .node tag c.1 c.2
+  leaf_injective _ := fun _ _ h => (HashQuery.leaf.inj h).2
+  node_injective _ := by
+    rintro ⟨a, b⟩ ⟨c, d⟩ h
+    obtain ⟨-, rfl, rfl⟩ := HashQuery.node.inj h
+    rfl
+
+/-- A proof can include paths at arbitrary positions. Verification requires exactly one. -/
+abbrev Proof (d : ℕ) := SaltedMerkle.Pf Digest Bool d
+
+/-- The word interface reads a bit at any leaf of the perfect binary tree. -/
+abbrev word (d : ℕ) : OracleInterface (Fin (2 ^ d) → Bool) := OracleInterface.instFunction
+
+/-- Use the salted scheme's commitment, opening and check with singleton answer domains. -/
+abbrev slot (tag d : ℕ) : Slot (Input →ₒ Digest) (word d) :=
+  let vc := SaltedMerkle.scheme (encoding tag) d
+  ⟨FunctionalCommitment.oneMessage (PP := Unit) (Cm := Digest)
+    (Aux := SaltedMerkle.Td Digest Bool d) (Proof := fun _ => Proof d) (pure ())
+    (fun _ => vc.commit) (fun _ _ _ td i => pure (vc.opening {i} td))
+    (fun _ root i b => vc.check root (PartialVec.restrict (fun _ => b) {i})), (),
+    inferInstanceAs (DecidableEq (Fin (2 ^ d)))⟩
+
+/-- Select either the first or the last result for each draw of private coins. -/
+def runProver {α : Type} (last : Bool) (oa : OracleComp (unifSpec + (Input →ₒ Digest)) α) :
+    α × List Input :=
+  (simulateQ (⟨fun
+    | .inl n => pure (if last then Fin.last n else (0 : Fin (n + 1)))
+    | .inr x => do modify (x :: ·); pure (hash x)⟩ :
+    QueryImpl (unifSpec + (Input →ₒ Digest)) (StateM (List Input))) oa).run []
+
+/-- Record both acceptance and the actual number of hash queries. -/
+def counted {α : Type} (oa : OracleComp (Input →ₒ Digest) (Option α)) : Bool × ℕ :=
+  let r := (simulateQ (⟨fun x => do modify (· + 1); pure (hash x)⟩ :
+    QueryImpl (Input →ₒ Digest) (StateM ℕ)) oa).run 0
+  (r.1.isSome, r.2)
+
+/-- Both positions 0 and 3 carry `true`, but their paths differ. -/
+def bits : Fin 4 → Bool := ![true, false, false, true]
+
+/-- Two depth-two commitments followed by a one-leaf commitment. -/
+abbrev source : OracleProtocolSpec :=
+  .oracle _ (word 2) (.oracle _ (word 2) (.oracle _ (word 0) .done))
+
+/-- Changing the second tag distinguishes the shared-tag control from separate slots. -/
+abbrev schemes (tag : ℕ) : Schemes (Input →ₒ Digest) source :=
+  (slot 1 2, slot tag 2, slot 3 0, PUnit.unit)
+
+/-- Read the designated index in each large word and the unique bit in the final word.
+Return the answers even if they disagree, so a false claim can pass replay. -/
+def decision : OracleVerifier source (Fin 4) (Bool × Bool × Bool) .empty .empty where
+  verify i v := match v with
+    | ⟨(), ⟨(), ⟨(), ⟨⟩⟩⟩⟩ =>
+      let E := (pathBundle .empty source ⟨(), ⟨(), ⟨(), ⟨⟩⟩⟩⟩).spec
+      OptionT.mk do
+        let a ← (liftM (E.query (.inr (.inl i))) : OracleComp E Bool)
+        let b ← (liftM (E.query (.inr (.inr (.inl i)))) : OracleComp E Bool)
+        let c ← (liftM (E.query (.inr (.inr (.inr (.inl (0 : Fin 1)))))) : OracleComp E Bool)
+        return some (a, b, c)
+  outputMap _ _ := OracleMap.toEmpty _
+
+/-- The parts of an opening that can be corrupted independently of the claim list. -/
+structure Record where
+  /-- First root. -/
+  first : Digest
+  /-- Second root. -/
+  second : Digest
+  /-- One-leaf root. -/
+  single : Digest
+  /-- First proof. -/
+  left : Proof 2
+  /-- Second proof. -/
+  right : Proof 2
+  /-- One-leaf proof. -/
+  leaf : Proof 0
+
+/-- Commit to two identical words and a single set bit, then open their requested positions. -/
+def honest (tag : ℕ) (i : Fin 4) : Record :=
+  let a := (runProver false ((slot 1 2).fc.commit () bits)).1
+  let b := (runProver false ((slot tag 2).fc.commit () bits)).1
+  let c := (runProver false ((slot 3 0).fc.commit () (fun _ => true))).1
+  ⟨a.1, b.1, c.1, SaltedMerkle.opening 2 {i} a.2, SaltedMerkle.opening 2 {i} b.2,
+    SaltedMerkle.opening 0 {0} c.2⟩
+
+/-- Claims for the selected positions, with a configurable first answer. -/
+abbrev claims (tag : ℕ) (i : Fin 4) (bit : Bool) :
+    Claims (schemes tag) ⟨(), ⟨(), ⟨(), ⟨⟩⟩⟩⟩ :=
+  (⟨[i], fun _ => bit⟩, ⟨[i], fun _ => bits i⟩, ⟨[(0 : Fin 1)], fun _ => true⟩, ())
+
+/-- Run the full compiled verifier, with the public index and all three openings. -/
+def check (tag : ℕ) (i : Fin 4) (bit : Bool) (r : Record) : Bool × ℕ :=
+  counted ((verifier (schemes tag) decision).verify (i, ())
+    ⟨r.first, ⟨r.second, ⟨r.single, ⟨claims tag i bit, ⟨r.left, ⟨r.right, ⟨r.leaf, ⟨⟩⟩⟩⟩⟩⟩⟩⟩).run
+
+/-- Replace both child digests at every edge with an impossible digest. -/
+def corrupt (p : Proof 2) : Proof 2 :=
+  fun i => (p i).map fun pp => ⟨pp.salt, pp.path.map fun _ => (.junk, .junk)⟩
+
+/-- Exercise honest and malformed proofs, position changes and root substitutions. -/
+def integrity : List (Bool × ℕ) :=
+  let r := honest 2 0
+  let r' := honest 2 3
+  [check 2 0 true r,
+   check 2 0 true { r with left := corrupt r.left },
+   check 2 0 true { r with right := corrupt r.right },
+   check 2 0 true { r with first := r.second, second := r.first },
+   check 2 0 true { r with single := .junk },
+   check 2 0 false r,
+   check 2 0 true { r with left := fun _ => none },
+   check 2 0 true { r with left := fun j => (r.left j).or (r'.left j) },
+   check 2 3 true r',
+   check 2 3 true { r' with left := fun j => if j = 3 then r.left 0 else none }]
+
+/-- Replay alone accepts the wrong first answer. -/
+example : replay (schemes 2) decision (0, ()) ⟨(), ⟨(), ⟨(), ⟨⟩⟩⟩⟩ (claims 2 0 false) =
+    some (false, true, true) := by decide
+
+/-- info: [true, false, false, false, false, false, false, false, true, false] -/
+#guard_msgs in
+#eval integrity.map Prod.fst
+
+/-- info: [7, 3, 6, 3, 7, 3, 0, 0, 7, 3] -/
+#guard_msgs in
+#eval integrity.map Prod.snd
+
+/-- Copying the proof across distinct tags fails. With equal tags the copy is authentic. -/
+def copy (tag : ℕ) : Bool :=
+  let r := honest tag 0
+  (check tag 0 true { r with right := r.left }).1
+
+/-- info: [false, true] -/
+#guard_msgs in
+#eval [copy 2, copy 1]
+
+/-- Read the tagged leaf inputs sent by the actual commitment algorithm. -/
+def leafInputs (last : Bool) : List (ℕ × Bool × Bool) :=
+  (runProver last ((slot 7 1).fc.commit () ![true, false])).2.reverse.filterMap fun
+    | .leaf tag pair => some (tag, pair)
+    | .node .. => none
+
+/-- info: [[(7, true, true), (7, false, true)], [(7, true, false), (7, false, false)]] -/
+#guard_msgs in
+#eval [leafInputs false, leafInputs true]
+
+/-! ### A depth-four opening and the same batch without replay -/
+
+/-- Read only the first entry of a sixteen-entry word. -/
+abbrev deep : OracleProtocolSpec := .oracle _ (word 4) .done
+
+/-- Use tag seven for the large tree. -/
+abbrev large : Schemes (Input →ₒ Digest) deep := (slot 7 4, PUnit.unit)
+
+/-- Return the first bit. -/
+def firstBit : OracleVerifier deep Unit Bool .empty .empty where
+  verify _ v := match v with
+    | ⟨(), ⟨⟩⟩ =>
+      let E := (pathBundle .empty deep ⟨(), ⟨⟩⟩).spec
+      OptionT.mk do
+        let a ← (liftM (E.query (.inr (.inl (0 : Fin 16)))) : OracleComp E Bool)
+        return some a
+  outputMap _ _ := OracleMap.toEmpty _
+
+/-- The honest opening state for a word whose first bit alone is set. -/
+def largeCommit : Digest × SaltedMerkle.Td Digest Bool 4 :=
+  (runProver false ((slot 7 4).fc.commit () fun i => decide (i = 0))).1
+
+/-- Answer and open the entire supplied list, even if the decision reads fewer bits. -/
+abbrev largeClaims (qs : List (Fin 16)) : Claims large ⟨(), ⟨⟩⟩ :=
+  (⟨qs, fun i => decide (qs[i] = 0)⟩, ())
+
+/-- Optionally change the salt at the first position, preserving the proof domain. -/
+def largeProofs (changeSalt : Bool) : (qs : List (Fin 16)) →
+    Transcript (openings large ⟨(), ⟨⟩⟩ (largeClaims qs))
+  | [] => ⟨⟩
+  | q :: qs =>
+    let p := SaltedMerkle.opening 4 {q} largeCommit.2
+    let altered : Proof 4 := fun j => (p j).map fun pp => { pp with salt := !pp.salt }
+    ⟨if changeSalt then altered else p, largeProofs false qs⟩
+
+/-- Count calls with and without exact-domain replay on the same submission. -/
+def costs (qs : List (Fin 16)) (changeSalt : Bool) : (Bool × ℕ) × (Bool × ℕ) :=
+  let c := largeClaims qs
+  let t := largeProofs changeSalt qs
+  let cm := largeCommit.1
+  (counted ((verifier large firstBit).verify ((), ()) ⟨cm, ⟨c, t⟩⟩).run,
+   counted ((openVerifier large ⟨(), ⟨⟩⟩ c (cm, ())).verify ⟨⟩ t).run)
+
+/-- info: [((true, 5), true, 5), ((false, 0), true, 80), ((false, 0), false, 5)] -/
+#guard_msgs in
+#eval [costs [0] false, costs (List.finRange 16) false, costs (List.finRange 16) true]
+
+/-- The prefilled key suppresses the first leaf query. The second run reuses the entire path. -/
+def cachedChecks : Bool × Bool × ℕ :=
+  let c := largeClaims [0]
+  let t := largeProofs false [0]
+  let verify := ((verifier large firstBit).verify ((), ()) ⟨largeCommit.1, ⟨c, t⟩⟩).run
+  let init := (∅ : (Input →ₒ Digest).QueryCache).cacheQuery
+    (.leaf 7 (true, true)) (.leaf 7 true true)
+  let run := (simulateQ (Input →ₒ Digest).cachingOracle (do
+    let a ← verify
+    let b ← verify
+    pure (a.isSome, b.isSome))).run' init
+  let r := (simulateQ (⟨fun x => do modify (· + 1); pure (hash x)⟩ :
+    QueryImpl (Input →ₒ Digest) (StateM ℕ)) run).run 0
+  (r.1.1, r.1.2, r.2)
+
+/-- info: (true, true, 4) -/
+#guard_msgs in
+#eval cachedChecks
+
+/-- Rechecking makes at most one call per log entry, including after a mismatch. -/
+private theorem recheck_bound (log : (Input →ₒ Digest).QueryLog) :
+    IsTotalQueryBound log.recheck log.length := by
+  unfold QueryLog.recheck
+  generalize true = acc
+  induction log generalizing acc with
+  | nil => exact isTotalQueryBound_pure _ _
+  | cons pair rest ih =>
+    rw [List.foldlM_cons, QueryLog.recheckStep, bind_assoc,
+      isTotalQueryBound_query_bind_iff, List.length_cons]
+    refine ⟨Nat.succ_pos _, fun u => ?_⟩
+    rw [pure_bind, Nat.add_sub_cancel]
+    exact ih _
+
+/-- The BCS cost premise holds even for malformed proofs and wrong answers. -/
+example (tag d : ℕ) : CheckBound ⟨_, word d, slot tag d⟩ (d + 1) := by
+  intro i pp root b tr
+  let ans := PartialVec.restrict (fun _ => b) {i}
+  rw [isQueryBoundP_true_iff]
+  change IsTotalQueryBound ((fun ok => if ok then some PUnit.unit else none) <$>
+    (SaltedMerkle.pairs (encoding tag) d root ans tr.1).elim (pure false) QueryLog.recheck) _
+  rw [isTotalQueryBound_map_iff]
+  cases h : SaltedMerkle.pairs (encoding tag) d root ans tr.1 with
+  | none => exact isTotalQueryBound_pure _ _
+  | some log =>
+    refine (recheck_bound log).mono ?_
+    simpa only [ans, PartialVec.dom_restrict, Finset.card_singleton, one_mul] using
+      SaltedMerkle.length_pairs_le (encoding tag) root ans tr.1 log h
+
+/-! ### ArkLib's unsalted Merkle backend -/
+
+open BinaryTree FunctionalCommitment
+
+/-- One internal node with two bit leaves. -/
+abbrev shape : Skeleton := .internal .leaf .leaf
+
+/-- The built-in Merkle commitment as a BCS slot. -/
+abbrev plainSlot : Slot (InductiveMerkleTree.spec Bool) (Merkle.leafInterface Bool shape) :=
+  ⟨Merkle.functionalCommitment Bool shape, ⟨⟩, (SkeletonLeafIndex.perfectEquiv 1).symm.decidableEq⟩
+
+/-- The built-in Merkle slot is stable from every initial random-oracle cache. -/
+example (cache : (InductiveMerkleTree.spec Bool).QueryCache) :
+    Stable (.ofHandler (InductiveMerkleTree.spec Bool).randomOracle cache)
+      ⟨_, _, plainSlot⟩ :=
+  stable_randomOracle cache _
+
+/-- Stability also applies when every hash query uses a fixed answer table. -/
+example (table : QueryImpl (InductiveMerkleTree.spec Bool) Id) :
+    Stable (.ofStateless (table.liftTarget ProbComp)) ⟨_, _, plainSlot⟩ :=
+  stable_of_stateless _ _
+
+/-- Open the left leaf with a sibling supplied by the test. -/
+def plainCheck (root sibling : Bool) :
+    OracleComp (InductiveMerkleTree.spec Bool) (Option PUnit) :=
+  let idx : SkeletonLeafIndex shape := .ofLeft .ofLeaf
+  let proof : List.Vector Bool idx.depth := ⟨[sibling], rfl⟩
+  ((plainSlot.fc.sequentialBatch.verifier [idx]).verify
+    (⟨⟩, root, fun _ => true) ⟨proof, ⟨⟩⟩).run
+
+/-- Commit to two bits and compare the honest proof with a changed sibling under XOR. -/
+def plainResults : Bool × Bool × Bool :=
+  let H := InductiveMerkleTree.spec Bool
+  let handler : QueryImpl H Id := ⟨fun p => xor p.1 p.2⟩
+  let coins : QueryImpl (unifSpec + H) Id :=
+    ⟨fun | .inl n => (0 : Fin (n + 1)) | .inr q => handler q⟩
+  let data : LeafData Bool shape := .internal (.leaf true) (.leaf false)
+  let idx : SkeletonLeafIndex shape := .ofLeft .ofLeaf
+  let (root, aux) := simulateQ coins (plainSlot.fc.commit ⟨⟩ data)
+  let proof := (simulateQ coins (plainSlot.fc.prover idx ⟨⟩ root true data aux)).1
+  let sibling := (show List.Vector Bool 1 from proof).head
+  (root, (simulateQ handler (plainCheck root sibling)).isSome,
+    (simulateQ handler (plainCheck root (!sibling))).isSome)
+
+/-- info: (true, true, false) -/
+#guard_msgs in
+#eval plainResults
+
+/-- The cached answer fixes the first opening. Only one fresh sample is needed for the
+other sibling, even when we check it twice with opposite claimed roots. -/
+def cachedPlain : (Bool × Bool × Bool × Bool) × ℕ :=
+  let H := InductiveMerkleTree.spec Bool
+  let cache := (∅ : H.QueryCache).cacheQuery (true, false) false
+  let checks := do
+    let a ← plainCheck true false
+    let b ← plainCheck false false
+    let c ← plainCheck true true
+    let d ← plainCheck false true
+    pure (a.isSome, b.isSome, c.isSome, d.isSome)
+  let experiment := (simulateQ H.randomOracle checks).run' cache
+  (simulateQ (⟨fun n => do modify (· + 1); pure (0 : Fin (n + 1))⟩ :
+    QueryImpl unifSpec (StateM ℕ)) experiment).run 0
+
+/-- info: ((false, true, true, false), 1) -/
+#guard_msgs in
+#eval cachedPlain
+
+end Interactive.BCS.MerkleTests
