@@ -1517,6 +1517,7 @@ public import ArkLib.ProofSystem.ToyProblem.Spec.General
 public import ArkLib.ProofSystem.ToyProblem.Spec.KnowledgeSoundness
 public import ArkLib.ProofSystem.ToyProblem.Spec.SimplifiedIOR
 public import ArkLib.ProofSystem.VanishingCheck.DigitRange
+public import ArkLib.ProofSystem.VanishingCheck.DigitRangeFrontier
 public import ArkLib.ProofSystem.VanishingCheck.DigitRangeStage
 public import ArkLib.ProofSystem.VanishingCheck.Univariate.GeneratorBatch
 public import ArkLib.ProofSystem.VanishingCheck.Univariate.GrandProduct
