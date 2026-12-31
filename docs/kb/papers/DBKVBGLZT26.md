@@ -54,7 +54,9 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   second. They bound the squared centered `ℓ₂` norms. (18) is `Rq.lInftyNorm_mul_le` for ring
   elements and `vecLInftyNorm_scalarVecMul_le` for vectors, whose hypothesis
   `powTwoCyclotomic_hasMulLInftyBound` discharges. The paper takes `q` odd. The statements hold
-  for every prime `q`.
+  for every prime `q`. The remark of Section 3.1 that multiplication by `a` on `n` blocks has
+  operator norm `‖a‖mul,2` is `Rq.l2_opNorm_blockDiagonal_negacyclicMatrix`: for `n > 0` the real
+  block-diagonal matrix with `n` copies of `rot(a)` has the spectral norm of `rot(a)`.
 - **Lemma 4.2 (challenge-subring embedding).** For dimensions `2^β ≤ 2^α`,
   `CyclotomicModulus.subringEmbedding` is the map (38), `Y ↦ X^{2^{α-β}}`, with `2^{α-β}` in the
   role of `k h_car`. It is a ring homomorphism over every coefficient field, and
@@ -263,10 +265,7 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 - The bridge from `Layout.nested` to `Rewinding.VecTree.toNested`: the points of a nested layout
   are `Fin 1 → A b`, so the tree is transported along a round-wise equivalence first.
 - The closed forms of the multiplication norms in Section 3.1, `‖a‖mul,2 = max_t |a(ζ_t)|` and
-  `‖v‖mul,2 = max_t (Σ_j |v_j(ζ_t)|²)^{1/2}`, and the remark that multiplication by `a` on `n`
-  blocks has operator norm `‖a‖mul,2`: for `n > 0` the real block-diagonal matrix with `n` copies
-  of `rot(a)` has the same spectral norm as `rot(a)`. ArkLib proves only the bound
-  (`vecL2NormSq_scalarVecMul_le_mulOpNorm`). These are norms of real matrices with the multiplier
+  `‖v‖mul,2 = max_t (Σ_j |v_j(ζ_t)|²)^{1/2}`. These are norms of real matrices with the multiplier
   lifted to centered coefficients, before reduction modulo `q`.
 - Mixed trees with a Fiat–Shamir factor, and checkpoint extraction (Definitions 10.15 and 10.16,
   Theorem 10.17). Everything after the interpolation lemma is open; the design is tracked in

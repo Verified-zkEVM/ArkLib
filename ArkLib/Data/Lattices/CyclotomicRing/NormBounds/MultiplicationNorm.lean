@@ -39,6 +39,10 @@ squared $\ell_2$ norm of an entrywise product $a v$:
 $\|a v\|_2^2 \le \|a\|_{mul,2}^2 \, \|v\|_2^2$ and $\|a v\|_2^2 \le \|a\|_2^2 \, \|v\|_{mul,2}^2$.
 They complement `Rq.l2NormSq_mul_le`, the bound by $\|a\|_1^2$.
 
+Multiplication by $a$ on $n > 0$ blocks at once, the block-diagonal matrix with $n$ copies of
+`Rq.negacyclicMatrix a`, has the same norm $\|a\|_{mul,2}$
+(`Rq.l2_opNorm_blockDiagonal_negacyclicMatrix`).
+
 For $\beta \le \alpha$, `subringEmbedding β α` maps the ring of dimension $2^\beta$ into the ring
 of dimension $2^\alpha$ by $Y \mapsto X^s$, with stride $s = 2^{\alpha-\beta}$. Multiplication by
 the image of $c$ acts on each residue class of positions modulo $s$ as multiplication by $c$. After
@@ -52,7 +56,9 @@ are `noncomputable`: they are real operator norms, suprema over `ℝ`.
 
 The multiplication norm is the norm $\|\cdot\|_{mul,2}$ of [DBKVBGLZT26], Section 3.1, and the two
 bounds are the second and third Euclidean bounds of Lemma 3.1 (19) there.
-`Rq.mulOpNorm_subringEmbedding` is part (3) of Lemma 4.2 there. See
+`Rq.l2_opNorm_blockDiagonal_negacyclicMatrix` is the remark in Section 3.1 that multiplication by
+$a$ on $n$ blocks has operator norm $\|a\|_{mul,2}$. `Rq.mulOpNorm_subringEmbedding` is part (3) of
+Lemma 4.2 there. See
 [the paper page](../../../../../docs/kb/papers/DBKVBGLZT26.md) for the correspondence.
 
 ## Main definitions
@@ -72,6 +78,8 @@ bounds are the second and third Euclidean bounds of Lemma 3.1 (19) there.
   $\|a b\|_2^2 \le \|a\|_{mul,2}^2 \, \|b\|_2^2$, for a ring element and entrywise for a vector.
 * `vecL2NormSq_scalarVecMul_le_vecMulOpNorm`: $\|a v\|_2^2 \le \|a\|_2^2 \, \|v\|_{mul,2}^2$.
 * `vecMulOpNorm_eq_mulOpNorm`: for a vector with one entry the two norms agree.
+* `Rq.l2_opNorm_blockDiagonal_negacyclicMatrix`: the block-diagonal matrix with $n > 0$ copies of
+  the negacyclic matrix of `a` has norm `Rq.mulOpNorm a`.
 * `Rq.negacyclicMatrix_subringEmbedding`: after reindexing, the negacyclic matrix of
   `subringEmbedding β α c` is block diagonal with $2^{\alpha-\beta}$ copies of that of `c`.
 * `Rq.mulOpNorm_subringEmbedding`: the subring embedding preserves the multiplication norm.
@@ -192,6 +200,63 @@ theorem vecMulOpNorm_eq_mulOpNorm (v : PolyVec (Rq Φ) 1) :
   · rw [← hsum]
     exact sum_sq_mulVec_le _ x
 
+/-- The block-diagonal matrix whose blocks all equal `B` applies `B` to the coordinates of each
+block separately. -/
+private theorem blockDiagonal_const_mulVec {m n o : Type*} [Fintype n] [Fintype o]
+    [DecidableEq o] (B : Matrix m n ℝ) (x : n × o → ℝ) (i : m) (k : o) :
+    (Matrix.blockDiagonal fun _ : o => B).mulVec x (i, k) = B.mulVec (fun j => x (j, k)) i := by
+  simp [Matrix.mulVec, dotProduct, Fintype.sum_prod_type, Matrix.blockDiagonal_apply', ite_mul]
+
+/-- A block-diagonal real matrix whose blocks all equal `B`, with at least one block, has the
+operator norm of `B`. -/
+private theorem l2_opNorm_blockDiagonal_const {m n o : Type*} [Fintype m] [Fintype n]
+    [Fintype o] [DecidableEq n] [DecidableEq o] [Nonempty o] (B : Matrix m n ℝ) :
+    ‖Matrix.blockDiagonal fun _ : o => B‖ = ‖B‖ := by
+  refine le_antisymm (l2_opNorm_le_of_sum_sq_le _ (norm_nonneg _) fun x => ?_)
+    (l2_opNorm_le_of_sum_sq_le _ (norm_nonneg _) fun y => ?_)
+  · calc ∑ p, (Matrix.blockDiagonal fun _ : o => B).mulVec x p ^ 2
+        = ∑ k, ∑ i, B.mulVec (fun j => x (j, k)) i ^ 2 := by
+          rw [Fintype.sum_prod_type, Finset.sum_comm]
+          simp only [blockDiagonal_const_mulVec]
+      _ ≤ ∑ k, ‖B‖ ^ 2 * ∑ j, x (j, k) ^ 2 :=
+          Finset.sum_le_sum fun k _ => sum_sq_mulVec_le B _
+      _ = ‖B‖ ^ 2 * ∑ p, x p ^ 2 := by
+          rw [← Finset.mul_sum, Fintype.sum_prod_type, Finset.sum_comm]
+  · obtain ⟨k₀⟩ := ‹Nonempty o›
+    -- Put `y` in block `k₀` and zeros in the other blocks.
+    let x : n × o → ℝ := fun p => if p.2 = k₀ then y p.1 else 0
+    have hmul : ∀ i k, (Matrix.blockDiagonal fun _ : o => B).mulVec x (i, k)
+        = if k = k₀ then B.mulVec y i else 0 := by
+      intro i k
+      rw [blockDiagonal_const_mulVec]
+      by_cases hk : k = k₀
+      · subst hk
+        simp [x]
+      · simp [x, hk, Matrix.mulVec, dotProduct]
+    calc ∑ i, B.mulVec y i ^ 2
+        = ∑ p, (Matrix.blockDiagonal fun _ : o => B).mulVec x p ^ 2 := by
+          rw [Fintype.sum_prod_type]
+          refine Finset.sum_congr rfl fun i _ => ?_
+          rw [Finset.sum_eq_single k₀ (fun k _ hk => by simp [hmul, hk]) (by simp), hmul,
+            ite_eq_left rfl]
+      _ ≤ ‖Matrix.blockDiagonal fun _ : o => B‖ ^ 2 * ∑ p, x p ^ 2 := sum_sq_mulVec_le _ x
+      _ = ‖Matrix.blockDiagonal fun _ : o => B‖ ^ 2 * ∑ j, y j ^ 2 := by
+          rw [Fintype.sum_prod_type]
+          refine congrArg (_ * ·) (Finset.sum_congr rfl fun j _ => ?_)
+          rw [Finset.sum_eq_single k₀ (fun k _ hk => by simp [x, hk]) (by simp)]
+          simp [x]
+
+/-- **Multiplication on several blocks.** For a nonempty index type `o`, the real block-diagonal
+matrix with one copy of the negacyclic matrix of `a` for each `i : o` has Euclidean operator norm
+`Rq.mulOpNorm a`. It acts on real vectors indexed by pairs `(k, i)`, coefficient `k` of block `i`,
+and multiplies each block by the centered lift of `a`. For `o = Fin n` with $n > 0$ this is
+entrywise multiplication by `a` on $R_q^n$, read on real coefficient vectors. -/
+theorem Rq.l2_opNorm_blockDiagonal_negacyclicMatrix {o : Type*} [Fintype o] [DecidableEq o]
+    [Nonempty o] (a : Rq Φ) :
+    ‖Matrix.blockDiagonal fun _ : o => (Rq.negacyclicMatrix a).map (Int.cast : ℤ → ℝ)‖
+      = Rq.mulOpNorm a :=
+  l2_opNorm_blockDiagonal_const _
+
 /-! ### The Euclidean product bounds -/
 
 /-- The centered squared `ℓ₂` norm as the real sum of squares of the centered coefficients. -/
@@ -287,52 +352,6 @@ private theorem l2_opNorm_submatrix_equiv {ι κ ι' κ' : Type*} [Fintype ι] [
         rw [Matrix.submatrix_submatrix, Equiv.self_comp_symm, Equiv.self_comp_symm,
           Matrix.submatrix_id_id]
     _ ≤ ‖A.submatrix e₁ e₂‖ := l2_opNorm_submatrix_equiv_le _ _ _
-
-/-- The block-diagonal matrix whose blocks all equal `B` applies `B` to the coordinates of each
-block separately. -/
-private theorem blockDiagonal_const_mulVec {m n o : Type*} [Fintype n] [Fintype o]
-    [DecidableEq o] (B : Matrix m n ℝ) (x : n × o → ℝ) (i : m) (k : o) :
-    (Matrix.blockDiagonal fun _ : o => B).mulVec x (i, k) = B.mulVec (fun j => x (j, k)) i := by
-  simp [Matrix.mulVec, dotProduct, Fintype.sum_prod_type, Matrix.blockDiagonal_apply', ite_mul]
-
-/-- A block-diagonal real matrix whose blocks all equal `B`, with at least one block, has the
-operator norm of `B`. -/
-private theorem l2_opNorm_blockDiagonal_const {m n o : Type*} [Fintype m] [Fintype n]
-    [Fintype o] [DecidableEq n] [DecidableEq o] [Nonempty o] (B : Matrix m n ℝ) :
-    ‖Matrix.blockDiagonal fun _ : o => B‖ = ‖B‖ := by
-  refine le_antisymm (l2_opNorm_le_of_sum_sq_le _ (norm_nonneg _) fun x => ?_)
-    (l2_opNorm_le_of_sum_sq_le _ (norm_nonneg _) fun y => ?_)
-  · calc ∑ p, (Matrix.blockDiagonal fun _ : o => B).mulVec x p ^ 2
-        = ∑ k, ∑ i, B.mulVec (fun j => x (j, k)) i ^ 2 := by
-          rw [Fintype.sum_prod_type, Finset.sum_comm]
-          simp only [blockDiagonal_const_mulVec]
-      _ ≤ ∑ k, ‖B‖ ^ 2 * ∑ j, x (j, k) ^ 2 :=
-          Finset.sum_le_sum fun k _ => sum_sq_mulVec_le B _
-      _ = ‖B‖ ^ 2 * ∑ p, x p ^ 2 := by
-          rw [← Finset.mul_sum, Fintype.sum_prod_type, Finset.sum_comm]
-  · obtain ⟨k₀⟩ := ‹Nonempty o›
-    -- Put `y` in block `k₀` and zeros in the other blocks.
-    let x : n × o → ℝ := fun p => if p.2 = k₀ then y p.1 else 0
-    have hmul : ∀ i k, (Matrix.blockDiagonal fun _ : o => B).mulVec x (i, k)
-        = if k = k₀ then B.mulVec y i else 0 := by
-      intro i k
-      rw [blockDiagonal_const_mulVec]
-      by_cases hk : k = k₀
-      · subst hk
-        simp [x]
-      · simp [x, hk, Matrix.mulVec, dotProduct]
-    calc ∑ i, B.mulVec y i ^ 2
-        = ∑ p, (Matrix.blockDiagonal fun _ : o => B).mulVec x p ^ 2 := by
-          rw [Fintype.sum_prod_type]
-          refine Finset.sum_congr rfl fun i _ => ?_
-          rw [Finset.sum_eq_single k₀ (fun k _ hk => by simp [hmul, hk]) (by simp), hmul,
-            ite_eq_left rfl]
-      _ ≤ ‖Matrix.blockDiagonal fun _ : o => B‖ ^ 2 * ∑ p, x p ^ 2 := sum_sq_mulVec_le _ x
-      _ = ‖Matrix.blockDiagonal fun _ : o => B‖ ^ 2 * ∑ j, y j ^ 2 := by
-          rw [Fintype.sum_prod_type]
-          refine congrArg (_ * ·) (Finset.sum_congr rfl fun j _ => ?_)
-          rw [Finset.sum_eq_single k₀ (fun k _ hk => by simp [x, hk]) (by simp)]
-          simp [x]
 
 /-- Two positions `r + s * a` and `r' + s * t` with residues `r, r' < s` are equal only if the
 residues are. -/
@@ -436,6 +455,6 @@ theorem Rq.mulOpNorm_subringEmbedding {β : ℕ} (h : β ≤ α)
           (Rq.negacyclicMatrix c).map (Int.cast : ℤ → ℝ)‖ := by
         rw [Matrix.submatrix_map, Rq.negacyclicMatrix_subringEmbedding h,
           Matrix.blockDiagonal_map _ _ Int.cast_zero]
-    _ = Rq.mulOpNorm c := l2_opNorm_blockDiagonal_const _
+    _ = Rq.mulOpNorm c := Rq.l2_opNorm_blockDiagonal_negacyclicMatrix c
 
 end ArkLib.Lattices.CyclotomicModulus
