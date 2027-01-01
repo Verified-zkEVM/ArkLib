@@ -4,8 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Alexander Hicks, Quang Dao
 -/
 
+import ArkLib.Interactive.BCS.Merkle
 import ArkLib.Interactive.BCS.Stability
+import ArkLib.Interactive.Choreo.Notation
 import ArkLib.Commitments.FunctionalCommitment.Merkle
+import ToMathlib.Data.IndexedBinaryTree.Perfect
 import VCVio.CryptoFoundations.MerkleTree.Inductive.QueryBound
 import VCVio.CryptoFoundations.MerkleTree.Salted.Defs
 
@@ -21,12 +24,18 @@ distinguishes all inputs, rejection depends on the path, index, root or salt und
 
 * `integrity` checks transcripts with honest, moved, missing and corrupted openings.
 * `costs` counts the hash queries for the compiled verifier and for authentication alone.
+* `wordScript` is a small oracle protocol in which the prover sends a word of four bits, and
+  `wordData` commits to the word by a Merkle tree over 256 digests.
 
 ## Main statements
 
 The salted adapter has a `CheckBound` of depth plus one because it hashes the leaf and
 checks the path. ArkLib's built-in `plainScheme` uses raw leaves and satisfies `CheckBound`
 at the tree depth. Both bounds include malformed proofs.
+
+The last section applies `bcs_boundedSoundness_merkle` and `bcs_boundedKnowledgeSoundness_merkle`
+to `wordScript`. The source protocol has error zero (`wordSoundness`, `wordKnowledge`), so the
+whole error comes from the Merkle tree. For ten hash queries it is `143 / 256` (`wordError`).
 
 ## Implementation notes
 
@@ -379,5 +388,226 @@ def cachedPlain : (Bool × Bool × Bool × Bool) × ℕ :=
 /-- info: ((false, true, true, false), 1) -/
 #guard_msgs in
 #eval cachedPlain
+
+/-! ### Security of a Merkle-compiled protocol -/
+
+open Interactive.Choreo PFunctor FreeM Interaction.TwoParty.Lens MeasureTheory
+open scoped Interactive.Choreo.ProtocolNotation ENNReal
+
+/-- The prover sends its witness, a word of four bits, as an oracle. The verifier checks that the
+statement is the first bit of the word, and outputs a bit at a random position. -/
+abbrev wordScript : (p : OracleProtocolSpec) ×
+    OracleScript (Option Bool) .empty Bool .empty p (Fin 4 → Bool) Unit :=
+  ⟨_, protocol
+    input x, witness word
+    prover sends oracle w : Fin 4 → Bool := word, witness ()
+    verifier sends challenge i : Fin 4
+    verifier queries a := w (0 : Fin 4)
+    verifier checks "first bit" : x = some a
+    verifier queries b := w i
+    output b⟩
+
+/-- The protocol that the script describes. -/
+abbrev wordSpec : OracleProtocolSpec := wordScript.1
+
+/-- The verifier that the script describes. -/
+abbrev wordVerifier : OracleVerifier wordSpec (Option Bool) Bool .empty .empty :=
+  Choreo.oracleVerifier wordScript.2
+
+/-- Store the word in a tree with four leaves. A bit `b` becomes the digest `b + 1`. -/
+def wordData : MerkleData (Fin 256) wordSpec :=
+  (⟨.perfect 2, .function (SkeletonLeafIndex.perfectEquiv 2) (fun b => if b then 2 else 1) (· == 2)
+    (by decide), inferInstanceAs (DecidableEq (Fin 4))⟩, ⟨⟩)
+
+/-- The verifier reads at most two positions of the word. -/
+abbrev wordReads : OracleNode wordSpec → ℕ := fun _ => 2
+
+instance wordSampleable (c : ChallengeNode oracleRoles wordSpec) :
+    SampleableType (challengeSpec oracleRoles wordSpec c) := by
+  rcases c with ⟨_ | ⟨_, _ | ⟨_, i⟩⟩, h⟩
+  · contradiction
+  · exact inferInstanceAs (SampleableType (Fin 4))
+  · exact i.elim
+
+instance (c : ChallengeNode plainRoles (BCS.protocol (merkleSchemes wordData))) :
+    SampleableType (challengeSpec plainRoles (BCS.protocol (merkleSchemes wordData)) c) :=
+  protocolSampleable _ wordSampleable (merkleOpeningSampleable wordData) c
+
+/-- Reading the first position and position `i` makes at most two distinct reads. -/
+theorem twoReads : ∀ i : Fin 4, (distinct (inferInstanceAs (DecidableEq (Fin 4)))
+    ([.inl 0, .inl i] : List (Fin 4 ⊕ Empty))).length ≤ 2 := by decide
+
+/-- The bound of two reads holds for every sequence of oracle answers. -/
+theorem wordReadBound (fill : Fin 256) :
+    ReadBound (merkleSchemes wordData) (merkleBudgets wordData fill wordReads) wordVerifier := by
+  rintro x ⟨⟨⟩, i, ⟨⟩⟩ result log h
+  let i : Fin 4 := i
+  let path : Path wordSpec := ⟨(), ⟨(), ⟨⟩⟩⟩
+  let reads := (pathBundle .empty wordSpec path).spec
+  let read (j : Fin 4) : OracleComp reads Bool := liftM (reads.query (.inr (.inl j)))
+  change (result, log) ∈ support (withQueryLog (do
+    let a ← read 0
+    if decide (x = some a) then do
+      let b ← read i
+      pure (some b)
+    else pure none)) at h
+  simp only [read, withQueryLog_bind, withQueryLog_query, mem_support_bind_iff] at h
+  obtain ⟨_, ⟨a, _, hfirst⟩, h⟩ := h
+  rw [mem_support_pure_iff] at hfirst
+  subst hfirst
+  split_ifs at h
+  · rw [_root_.support_map] at h
+    obtain ⟨_, hrest, hlog⟩ := h
+    simp only [withQueryLog_bind, withQueryLog_query, withQueryLog_pure,
+      LawfulApplicative.map_pure, mem_support_bind_iff, mem_support_pure_iff] at hrest
+    obtain ⟨_, ⟨b, _, rfl⟩, rfl⟩ := hrest
+    obtain rfl := congrArg Prod.snd hlog
+    exact ⟨twoReads i, trivial⟩
+  · rw [withQueryLog_pure, LawfulApplicative.map_pure, mem_support_pure_iff] at h
+    obtain rfl := congrArg Prod.snd h
+    exact ⟨(by decide : 1 ≤ 2), trivial⟩
+
+/-- No word has the first bit `none`, so the statement `none` is false. -/
+def wordLanguage : Set (Option Bool × OracleBundle.empty.Data) := {x | x.1.isSome}
+
+/-- A witness is a word whose first bit is the statement. -/
+def wordRelation : Set ((Option Bool × OracleBundle.empty.Data) × (Fin 4 → Bool)) :=
+  {z | z.1.1 = some (z.2 0)}
+
+/-- The source verifier accepts exactly when the statement is the first bit of the word. -/
+theorem wordVerifier_eq (x : Option Bool) (tr : OracleTranscript wordSpec) :
+    wordVerifier.verifyWith x (toView wordSpec tr) ((), viewMessages wordSpec tr) =
+      if x = some (tr.1 0) then some (tr.1 tr.2.1) else none := by
+  rw [(Choreo.oracleVerifier_verifyWith_eq wordScript.2 x () tr).1]
+  change (if (decide (x = some (tr.1 0)) && true) = true then some (tr.1 tr.2.1) else none) = _
+  simp
+
+/-- The source verifier never accepts a false statement. -/
+theorem wordSoundness : wordVerifier.nonAdaptiveSoundness wordLanguage
+    {y | y.1 ∈ (Set.univ : Set Bool)} 0 := by
+  refine (wordVerifier.nonAdaptiveSoundness_iff (.fresh _) _ _ _).mpr ?_
+  rintro O' ⟨_ | b, u⟩ hx prover
+  · let : MeasurableSpace (Outcome oracleRoles wordSpec O'
+      (Bool × OracleBundle.empty.Data)) := ⊤
+    refine le_of_eq (evalDist.apply_eq_zero_of_disjoint_support _
+      MeasurableSpace.measurableSet_top ?_)
+    rintro z hz ⟨y, hy, _⟩
+    have h := StatefulOracle.support_experiment_subset _ _ hz
+    rw [OracleVerifier.run_eq, mem_support_bind_iff] at h
+    obtain ⟨⟨tr, out, _⟩, _, h⟩ := h
+    rw [mem_support_pure_iff] at h
+    subst z
+    have reject := wordVerifier_eq none tr
+    dsimp only at hy
+    obtain ⟨_, accepted, _⟩ := Option.map_eq_some_iff.mp hy
+    exact absurd (reject.symm.trans accepted) (by simp)
+  · exact (hx rfl).elim
+
+/-- The source extractor returns the word in the transcript. -/
+def wordExtractor : Extractor.OracleStraightLine wordSpec
+    (Option Bool × OracleBundle.empty.Data) (Fin 4 → Bool) Unit :=
+  fun _ tr _ => pure tr.1
+
+/-- Acceptance forces the first bit of the word to be the statement. -/
+theorem wordKnowledge {O : Transcript (BCS.protocol (merkleSchemes wordData)) → Type}
+    (D : Option Bool × OracleBundle.empty.Data →
+      Extractor.OutputDecoder (roles := plainRoles) (ProverOut := O) Bool Unit) :
+    wordVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor wordRelation
+      {z | (z.1.1, z.2) ∈ (Set.univ : Set (Bool × Unit))} (sourceDecoder wordSpec D)
+      wordExtractor 0 := by
+  unfold OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor
+    OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractorUsing
+  rw [OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff]
+  simp only [OracleVerifier.nonAdaptiveStraightLine, OracleVerifier.nonAdaptiveModel,
+    AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff]
+  intro x prover
+  refine ⟨wordVerifier.nonAdaptiveStraightLine_marginal (Fin 4 → Bool) (.fresh _) _
+    wordExtractor x prover, le_rfl, ?_⟩
+  let : MeasurableSpace (Outcome oracleRoles wordSpec
+    (fun _ => BCS.Record (Option Bool × OracleBundle.empty.Data) _ O)
+    (Bool × OracleBundle.empty.Data) × Option (Fin 4 → Bool)) := ⊤
+  refine le_of_eq (evalDist.apply_eq_zero_of_disjoint_support _
+    MeasurableSpace.measurableSet_top ?_)
+  rintro z hz ⟨⟨y, hy, claimed, hclaimed, _⟩, hbad⟩
+  have h := StatefulOracle.support_experiment_subset _ _ hz
+  rw [OracleVerifier.extractionGame, mem_support_bind_iff] at h
+  obtain ⟨⟨tr, out, dec⟩, hrun, h⟩ := h
+  rw [_root_.support_map] at h
+  obtain ⟨w, hw, rfl⟩ := h
+  change dec = some y at hy
+  subst dec
+  change (sourceDecoder wordSpec D).witness ⟨tr, out, some y⟩ y rfl = some claimed at hclaimed
+  change w ∈ support (((sourceDecoder wordSpec D).witness ⟨tr, out, some y⟩ y rfl).elim
+    (pure none) fun _ => pure (some tr.1) :
+      OracleComp (unifSpec + challengeSpec oracleRoles wordSpec) (Option (Fin 4 → Bool))) at hw
+  rw [hclaimed, Option.elim_some, mem_support_pure_iff] at hw
+  subst w
+  apply hbad tr.1 rfl
+  rw [OracleVerifier.run_eq, mem_support_bind_iff] at hrun
+  obtain ⟨⟨t, o, _⟩, _, h⟩ := hrun
+  rw [mem_support_pure_iff] at h
+  have ht := congrArg Sigma.fst h
+  change tr = t at ht
+  subst t
+  have accepted := congrArg (fun z => z.2.2) h
+  obtain ⟨_, accepted, _⟩ := Option.map_eq_some_iff.mp accepted.symm
+  have accepted := (wordVerifier_eq x.1 tr).symm.trans accepted
+  by_contra wrong
+  rw [ite_eq_right (show ¬ x.1 = some (tr.1 0) from wrong)] at accepted
+  contradiction
+
+/-- One word, two reads of depth two and ten hash queries give the error
+`(45 + min 7 21 * (10 + 4)) / 256`. -/
+theorem wordError : merkleExtractionError wordData wordReads 10 = 143 / 256 := by
+  have single (f : OracleNode wordSpec → ℝ≥0∞) : ∑' i, f i = f (.inl ()) :=
+    tsum_eq_single _ (by rintro (⟨⟩ | i) h; exacts [(h rfl).elim, i.elim])
+  rw [merkleExtractionError, single]
+  change Merkle.onlineExtractionError (Fin 256) 4 10 (2 * 2) 1 = _
+  simp [Merkle.onlineExtractionError, Nat.choose]
+
+/-- An adaptive prover with ten hash queries proves a false statement with probability at most
+`143 / 256`. -/
+example : (verifier (merkleSchemes wordData) wordVerifier).boundedSoundness (merkleWorld (Fin 256))
+    (fun _ => True) wordLanguage Set.univ 10 (143 / 256) := by
+  simpa only [zero_add, wordError] using bcs_boundedSoundness_merkle wordVerifier 0 10 wordData
+    wordReads (fill := 0) wordLanguage Set.univ wordSoundness (wordReadBound 0)
+
+/-- Against a prover with ten hash queries, the verifier accepts, `D` decodes an output witness and
+the compiled extractor still misses a word with the right first bit with probability at most
+`143 / 256`. -/
+example {O : Transcript (BCS.protocol (merkleSchemes wordData)) → Type}
+    (D : Option Bool × OracleBundle.empty.Data →
+      Extractor.OutputDecoder (roles := plainRoles) (ProverOut := O) Bool Unit) :
+    (verifier (merkleSchemes wordData) wordVerifier).boundedKnowledgeSoundnessWithExtractor
+      (merkleWorld (Fin 256)) (fun _ => True) wordRelation Set.univ 10 D
+      (bcsExtractor _ (merkleExtractors 0 wordData) wordExtractor) (143 / 256) := by
+  simpa only [zero_add, wordError] using bcs_boundedKnowledgeSoundness_merkle wordVerifier 0 10
+    wordData wordReads 0 wordRelation Set.univ wordExtractor D (wordKnowledge D) (wordReadBound 0)
+
+/-- The commitment extractor of the compiler runs. An empty hash log determines no leaf. -/
+def emptyLogWord (fill : Fin 256) : List Bool :=
+  List.ofFn ((merkleExtractors fill wordData (.inl ())).extract ⟨⟩ (7 : Fin 256) [])
+
+/-- info: [[false, false, false, false], [true, true, true, true]] -/
+#guard_msgs in
+#eval [emptyLogWord 1, emptyLogWord 2]
+
+/-! Both theorems depend only on the standard axioms. -/
+
+/--
+info: 'Interactive.BCS.bcs_boundedSoundness_merkle' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms bcs_boundedSoundness_merkle
+
+/--
+info: 'Interactive.BCS.bcs_boundedKnowledgeSoundness_merkle' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms bcs_boundedKnowledgeSoundness_merkle
 
 end Interactive.BCS.MerkleTests

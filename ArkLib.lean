@@ -88,6 +88,12 @@ public import ArkLib.Commitments.FunctionalCommitment.Extraction
 public import ArkLib.Commitments.FunctionalCommitment.JointBinding
 public import ArkLib.Commitments.FunctionalCommitment.Merkle
 public import ArkLib.Commitments.FunctionalCommitment.MerkleBinding
+public import ArkLib.Commitments.FunctionalCommitment.MerkleExtraction
+public import ArkLib.Commitments.FunctionalCommitment.MerkleExtraction.BatchClaims
+public import ArkLib.Commitments.FunctionalCommitment.MerkleExtraction.FixedTable
+public import ArkLib.Commitments.FunctionalCommitment.MerkleExtraction.MoveGame
+public import ArkLib.Commitments.FunctionalCommitment.MerkleExtraction.SingleLeafOpening
+public import ArkLib.Commitments.FunctionalCommitment.MerkleExtraction.VerificationCount
 public import ArkLib.Commitments.FunctionalCommitment.OneMessage
 public import ArkLib.Commitments.FunctionalCommitment.Security
 public import ArkLib.Commitments.Ordinary.Ajtai.Simple
@@ -876,6 +882,7 @@ public import ArkLib.Interactive.BCS.Execution
 public import ArkLib.Interactive.BCS.Game
 public import ArkLib.Interactive.BCS.Interleaving
 public import ArkLib.Interactive.BCS.KnowledgeSoundness
+public import ArkLib.Interactive.BCS.Merkle
 public import ArkLib.Interactive.BCS.OpeningCorrectness
 public import ArkLib.Interactive.BCS.OpeningGame
 public import ArkLib.Interactive.BCS.OpeningPhaseGame
