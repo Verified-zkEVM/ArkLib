@@ -93,27 +93,6 @@ variable {ι : Type} {ambient : OracleSpec.{0, 0} ι} {p : OracleProtocolSpec}
 
 variable (s : CommitPlan ambient p) (phase : OpeningPhase s)
 
-/-- The decision of the compiled verifier as a function of the parsed run: the replay, and then the
-verifier of the opening phase if the replay accepts. -/
-private def decideRun (V : OracleVerifier p S T B .empty) (stmt : S) (data : B.Data)
-    (run : ParsedRun s (claimsThenOpening s phase)) : OracleComp ambient (Option T) :=
-  match (simulateQ ((B.sum (commitmentOracles s run.source.path
-      run.commitmentViews.toCommitments)).answer (data, run.oracles))
-      (checkedReplay s V stmt run.source run.commitmentViews.toCommitments run.rest.view.1).run :
-        Id (Option T)) with
-  | none => pure none
-  | some out => Option.map (fun _ => out) <$>
-    ((phase.verifier run.source.path run.commitmentViews run.rest.view.1).verifyWith ⟨⟩
-      run.rest.view.2 (run.oracles, run.rest.messages)).run
-
-/-- The compiled verifier decides by `decideRun`. -/
-private theorem verifier_verifyWith_eq_decideRun (V : OracleVerifier p S T B .empty) (stmt : S)
-    (data : B.Data) (tr : OracleTranscript (protocolWith s phase)) :
-    ((verifier s phase V).verifyWith stmt (toView _ tr) (data, viewMessages _ tr)).run =
-      decideRun s phase V stmt data (parseRun s (claimsThenOpening s phase)
-        (viewWithMessages _ tr)) :=
-  congrArg OptionT.run (verifier_verifyWith s phase V stmt (toView _ tr) (data, viewMessages _ tr))
-
 /-- The honest prover sends the claims and then runs the prover of the opening phase. -/
 private theorem run_claimsThenOpeningProver (V : OracleVerifier p S T B .empty) (stmt : S)
     (data : B.Data) (v : ViewTranscript p) (messages : (oracleMessageBundle p v.path).Data)

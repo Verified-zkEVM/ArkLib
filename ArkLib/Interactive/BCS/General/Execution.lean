@@ -23,12 +23,15 @@ protocol, then all commit phases, then the claims and the opening phase
   its parts. The split reads the view through `parse` and the oracle messages through `route`.
 * `commitDraws s k draw r`, `restDraws s k draw r commitments`: the challenges that `draw` gives to
   the commit phases and to the continuation.
+* `decideRun s phase V stmt data run`: the decision of the compiled verifier as a function of the
+  parsed run: the replay, and then the verifier of the opening phase if the replay accepts.
 
 ## Main statements
 
 * `CommitChoice.run_commitProver`: the run of one commit phase and its continuation.
 * `run_commitProver_evalDistEq`: the compiled run has the distribution of a source run followed by
   all commit phases and the continuation.
+* `verifier_verifyWith_eq_decideRun`: the compiled verifier decides by `decideRun`.
 
 ## Implementation notes
 
@@ -322,5 +325,34 @@ theorem run_commitProver_evalDistEq (table : QueryImpl ambient Id) {p : OraclePr
       refine congrArg (simulateQ (unifFwdAnswerImpl table))
         ((bind_assoc _ _ _).trans (bind_congr fun states => ?_))
       exact LawfulMonad.pure_bind _ _
+
+/-! ### The decision of the compiled verifier -/
+
+section Decision
+
+variable {S T : Type} {B : OracleBundle} (s : CommitPlan ambient p) (phase : OpeningPhase s)
+
+/-- The decision of the compiled verifier as a function of the parsed run: the replay, and then the
+verifier of the opening phase if the replay accepts. -/
+def decideRun (V : OracleVerifier p S T B .empty) (stmt : S) (data : B.Data)
+    (run : ParsedRun s (claimsThenOpening s phase)) : OracleComp ambient (Option T) :=
+  match (simulateQ ((B.sum (commitmentOracles s run.source.path
+      run.commitmentViews.toCommitments)).answer (data, run.oracles))
+      (checkedReplay s V stmt run.source run.commitmentViews.toCommitments run.rest.view.1).run :
+        Id (Option T)) with
+  | none => pure none
+  | some out => Option.map (fun _ => out) <$>
+    ((phase.verifier run.source.path run.commitmentViews run.rest.view.1).verifyWith ⟨⟩
+      run.rest.view.2 (run.oracles, run.rest.messages)).run
+
+/-- The compiled verifier decides by `decideRun`. -/
+theorem verifier_verifyWith_eq_decideRun (V : OracleVerifier p S T B .empty) (stmt : S)
+    (data : B.Data) (tr : OracleTranscript (protocolWith s phase)) :
+    ((verifier s phase V).verifyWith stmt (toView _ tr) (data, viewMessages _ tr)).run =
+      decideRun s phase V stmt data (parseRun s (claimsThenOpening s phase)
+        (viewWithMessages _ tr)) :=
+  congrArg OptionT.run (verifier_verifyWith s phase V stmt (toView _ tr) (data, viewMessages _ tr))
+
+end Decision
 
 end Interactive.BCS.General
