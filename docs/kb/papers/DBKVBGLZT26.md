@@ -25,6 +25,7 @@ related_modules:
   - ArkLib/ProofSystem/RingSwitching/Residue/Recurrence.lean
   - ArkLib/ProofSystem/RingSwitching/Residue/Soundness.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean
+  - ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Basic.lean
   - ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Direct.lean
   - ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Expanded.lean
   - ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Verification.lean
@@ -284,6 +285,9 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   `LayoutVecTree.lean` and `LayoutTreeFinder.lean` it is one of the three files of the
   coordinate-wise special-soundness layer that import the VCVio rewinding finder. `CoordEq` is
   VCVio's `Function.DiffersOnlyAt`.
+- [`ResponseNorm.energy`](../../../ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Basic.lean)
+  is the integer squared norm of (81) and (82). `vecL2NormSq_le_energy` bounds the squared
+  norm of the centered response by it, as in (184). Both checks below use this file.
 - [Direct response norms](../../../ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Direct.lean)
   use the digit bound in (84) to recover the integer square sum from (85).
   [Digit-plane reconstruction](../../../ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Expanded.lean)

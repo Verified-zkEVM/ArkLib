@@ -12,9 +12,10 @@ public import VCVio.OracleComp.Constructions.SampleableType.Measure
 # A shared evaluation point for quotient lifts of different degrees
 
 Each row has its own ring presentation and width. All rows use one coefficient ring and
-one embedding into the evaluation field. Fixing a quotient for each row before choosing the point
-gives the simultaneous check of [DBKVBGLZT26], §7.3, equation (116). One false row bounds
-the number of common passing points. If all modulus degrees are at most `D`, then
+one embedding into the evaluation field. Fixing a quotient for each row before choosing the
+point, with degree below that row's modulus, gives the simultaneous check of [DBKVBGLZT26],
+§7.3, equation (116). One false row bounds the number of common passing points.
+If all modulus degrees are at most `D`, then
 `RingRow.holds_of_passes` recovers every row from `2 * D` distinct passing points.
 `card_checkAt_le_of_mulVec_ne` bounds the passing points of a fixed single-degree opening.
 

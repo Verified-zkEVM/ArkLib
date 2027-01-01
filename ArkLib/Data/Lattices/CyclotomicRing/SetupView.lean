@@ -69,7 +69,7 @@ def read (s : Fin N → R) :
     PolyMatrix (Rq (powTwoCyclotomic (R := R) α)) rows cols :=
   (split α rows cols fit s).1
 
-/-- In (35), entry `(i, j)` takes its coefficient of degree `k` from setup index
+/-- Entry `(i, j)` takes its coefficient of degree `k` from setup index
 `(i * cols + j) * 2 ^ α + k`. -/
 theorem read_coeff (s : Fin N → R) (i : Fin rows) (j : Fin cols) (k : Fin (2 ^ α)) :
     (read α rows cols fit s i j).val.coeff k.val =

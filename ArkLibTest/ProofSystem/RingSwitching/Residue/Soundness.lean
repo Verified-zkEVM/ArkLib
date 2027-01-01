@@ -14,8 +14,10 @@ import Mathlib.FieldTheory.Finite.Basic
 Over $\mathbb F_{17}$, the dimension-two residual is zero and the dimension-four residual
 is $X^3 + X$. The shared check passes at zero and at both roots of the smaller modulus.
 
-Exactly three of the four points $0, 1, 4, 13$ pass. At $-1$, the cubic evaluates to
-$-2$. A batching challenge of $-1$ gives its slot weight $-1$ and a batch value of $2$.
+Exactly three of the four points $0, 1, 4, 13$ pass. Placing the two residuals in the
+slots of one batching coordinate gives a batch that is zero with probability at most $4/17$.
+At $-1$, the cubic evaluates to $-2$. A batching challenge of $-1$ gives its slot weight $-1$
+and a batch value of $2$.
 
 The two-variable table lists $1, 2, 3, 7$ in lexicographic order. Its multilinear
 extension $1 + 2x + y + 3xy$ evaluates to $9$ at $(2, 3)$ modulo $17$.
@@ -100,6 +102,18 @@ example : Pr{let a ← $ᵗ ↥points}[Vanishes (RingHom.id _) rows a] = (3 : �
 
 private def mixedTable (a : ZMod 17) (j : Fin 1 → Fin 2) : ZMod 17 :=
   if j 0 = 0 then 0 else a ^ 3 + a
+
+example :
+    Pr{let y ← batch mixedTable}[y = 0] ≤ (4 : ℝ≥0∞) / 17 ∧ (4 : ℝ≥0∞) / 17 < 1 := by
+  constructor
+  · have h := prEvent_batch_eq_zero_le_of_mixed (RingHom.id _) rows dimensions false_row
+      mixedTable (fun i _ ↦ if i then 1 else 0) (by
+        rintro a (_ | _)
+        · simp [mixedTable, rows, toPoly_zero]
+        · simp [mixedTable, eval_cubic])
+    norm_num [ZMod.card] at h ⊢
+    exact h
+  · exact (ENNReal.div_lt_iff (by norm_num) (by simp)).mpr (by norm_num)
 
 /-- info: 2 -/
 #guard_msgs in
