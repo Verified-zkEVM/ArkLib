@@ -98,8 +98,8 @@ proof derives the check from Theorem 2 (`traceH_psi_mul_conj`) and does not use 
   verifier aborts on a failed check (`failure`), so rejection is absorbing. `traceHeadPackage`
   composes in front of `bridgePackage ▷ quadEvalPackage` with no adapter, and the composite starts
   at `relScalarEval` and ends at the evaluation step's output relation
-  (`ArkLibTest/Commitments/Functional/Hachi/TraceHead/Composition.lean`). The composite carries the
-  evaluation step's own escape event.
+  (`ArkLibTest/Commitments/Functional/Hachi/Legacy/TraceHead/Composition.lean`). The composite
+  carries the evaluation step's own escape event.
 - **Non-vacuity:** the library module `TraceHead/Conformance.lean` states the accepting condition
   through the shared layer (`trace_head_conforms`) and the exact correspondence
   `check ∧ relPolyEval(output) ↔ relScalarEval ∧ Y = honestMessage` (`trace_head_accepts_iff`).

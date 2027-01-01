@@ -14,6 +14,8 @@ public import ArkLib.Commitments.Functional.Hachi.QuadEval.Basic
 public import ArkLib.Commitments.Functional.Hachi.RingSwitch.Basic
 public import ArkLib.Commitments.Functional.Hachi.ZeroCheck.Basic
 public import ArkLib.Commitments.Functional.Hachi.Sumcheck.Basic
+public import ArkLib.Commitments.Functional.Hachi.Concrete
+public import ArkLib.Commitments.Functional.Hachi.Params
 
 /-!
 # Hachi: a Lattice-Based Multilinear Polynomial Commitment
@@ -27,15 +29,14 @@ to a single evaluation claim on the committed table, closed by an end-piece that
 table. Each link is certified in both security directions: coordinate-wise special soundness
 (CWSS) — a witness is extracted from a structured tree of accepting transcripts, with the
 cryptographic failure modes of extraction appearing as *escape events* rather than as witnesses —
-and perfect completeness. `Composition.lean` chains the soundness certificates,
-`HonestChain.lean` the honest provers, and `Correctness.lean` packages the result as a
-`Commitment.Scheme` with perfect correctness.
+and perfect completeness. The soundness side lives in the legacy oracle-reduction layer
+(`Legacy/`). The completeness side has a native interaction-layer implementation: one plain
+script per link, composed into `hachiOpening` (`Opening.lean`) and packaged as a
+`FunctionalCommitment` with correctness (`Correctness.lean`).
 
-The scheme is the nonrecursive `hachiNonrecursive`: one iteration closed by revealing the
-reduced witness. The recursive opening of [NOZ26] §4.5 is not formalized; the reason is recorded
-in `docs/kb/audits/noz26-recursion-z-packing.md`. The composed completeness and correctness use
-proved state-aware composition: pure verifier forms for the prefix and guarded forms for
-sumcheck, with suffix completeness from every shared oracle state.
+The scheme is nonrecursive: one iteration closed by revealing the reduced witness. The
+recursive opening of [NOZ26] §4.5 is not formalized; the reason is recorded in
+`docs/kb/audits/noz26-recursion-z-packing.md`.
 
 ## Folder structure
 
@@ -51,29 +52,38 @@ re-export, and this file is the umbrella for the whole development.
   parameters — see `Params.lean`).
 * `TraceHead/` (§3.1) — the one-message scalar trace head, coefficient packing, and
   honest-committer coverage into the message-bounded scalar relation `relScalarEvalMsgShort`.
+  The native script `traceHead` is not a link of `hachiOpening`: it composes in front of the
+  bridge into `QuadEval` at `relPolyEval` (`quadEvalBridge_perfectlyComplete`).
 * `EvalSplit.lean` (§4, Eq. (12)) — multilinear evaluation as the vector–matrix–vector product
   `mb(xl) ⬝ᵥ (toMatrix p *ᵥ mb(xh))`.
 * `InnerOuter/` (§4.1) — the inner-outer Ajtai commitment: the scheme with its weak openings
   (`Scheme`), perfect correctness (`Correctness`), the weak-binding reduction to Module-SIS
   (`Security`), and the pinned power-of-two ring (`Arithmetic`).
 * `QuadEval/` (§4.2, Figure 3) — the quadratic polynomial-evaluation reduction: gadget algebra
-  (`Gadgets`), protocol data and relations (`Reduction`), Lemma 8 special soundness
-  (`Soundness`), completeness (`Completeness`), and the zero-round polynomial-level bridge
-  (`Bridge`).
+  (`Gadgets`), relations and norm constants (`Relations`), the honest response
+  (`HonestResponse`), the native script and its completeness (`Reduction`), and the zero-round
+  polynomial-level bridge (`Bridge`). Lemma 8 special soundness and the legacy completeness proofs
+  are in `Legacy/QuadEval/Soundness.lean` and `Legacy/QuadEval/Completeness.lean`.
 * `RingSwitch/`, `ZeroCheck/`, `Sumcheck/` (§4.3) — the HMZ25 lift, the zero-check, and the
-  sumcheck loop, each with its own `Completeness.lean`.
+  sumcheck loop, each with its native script and completeness theorem. The legacy completeness
+  proofs are in the matching `Legacy/` folders.
 * `EndPiece/` (§4.3, closing) — the terminal link: the prover reveals the reduced witness and the
   guarded verifier checks the evaluation claim against it directly.
-* `Composition.lean` — the composed soundness certificate: the `iteration` (the nine chained
-  subprotocols) and `evaluation` = iteration ⧺ end-piece.
-* `Commitment.lean` — the `Commitment.Scheme` interface: the multilinear eval oracle, honest
-  `keygen` / `commit`, and the honest-committer facts feeding `QuadEval`'s input relation.
-* `HonestChain.lean` — the honest side's parameter bookkeeping (`HonestRangeParams`) and the
-  composed honest chain from the polynomial-evaluation claim through the sumcheck.
-* `Correctness.lean` — the complete nonrecursive opening: the terminal reveal-and-check, the
-  commitment-input adapter, the scheme `hachiNonrecursive`, and its perfect correctness.
-* `Concrete.lean` — the same scheme at the concrete Ajtai lift commitment `D · (z ‖ ρ)`, where
-  the whole honest run is computable; `scripts/HachiRuntime.lean` runs it.
+* `Commitment.lean` — the multilinear evaluation oracle and the honest `keygen` / `commit`.
+* `Script.lean`, `CommitInput.lean`, `RangeParams.lean` — the plain-relation view of the native
+  scripts, the commitment-input adapter script, and the honest range parameters
+  `HonestRangeParams` shared by every link.
+* `Opening.lean` — the local sum-check `nestedSumcheck` and the composed nonrecursive opening
+  `hachiOpening`, each with perfect completeness.
+* `Correctness.lean` — the opening as a `FunctionalCommitment` (`hachiCommitment`), with
+  fixed-oracle and random-oracle correctness.
+* `Concrete.lean` — the same commitment at the concrete Ajtai lift commitment `D · (z ‖ ρ)`,
+  where the whole honest run is computable; `scripts/HachiRuntime.lean` runs it.
+* `Legacy/` — the legacy oracle-reduction layer: each link as a `Reduction` with
+  coordinate-wise special soundness and completeness, the composed soundness certificate
+  (`Composition.lean`), the composed honest chain (`HonestChain.lean`), the nonrecursive
+  `Commitment.Scheme` with perfect correctness (`Correctness.lean`, `Concrete.lean`), and the
+  profile statements that need this layer (`Params.lean`).
 * `Params.lean` — the [NOZ26] Figure 9 `ℓ = 30` parameters (`q = 4294967197`, `b = 16`,
   `δ = 8`, `r = m = 10`, `ω = 16`, `α = 10`) **at `τ = 5`** rather than Figure 9's tabulated
   `τ = 4`, plus the arithmetic facts the chain consumes at them: `16⁵ < q` — five balanced digits

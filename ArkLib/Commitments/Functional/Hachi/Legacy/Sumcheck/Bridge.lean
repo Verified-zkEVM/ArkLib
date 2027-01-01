@@ -6,6 +6,7 @@ Authors: Pablo Martín Vinuelas, Tobias Rothmann
 module
 
 public import ArkLib.Commitments.Functional.Hachi.Legacy.ZeroCheck.Reduction
+public import ArkLib.Commitments.Functional.Hachi.Sumcheck.Bridge
 
 /-!
   # Sumcheck bridge — point claims to hypercube sums (zero-round)
@@ -47,78 +48,6 @@ variable {q : ℕ} [NeZero q] [Fact (Nat.Prime q)] [BEq (ZMod q)] [LawfulBEq (ZM
 variable {n μ : ℕ} {F : Type} [Field F] [BEq F] [LawfulBEq F]
 variable (m₀ m₁ : ℕ) (bound bDig : ℕ)
 variable {ι : Type} {oSpec : OracleSpec ι} {σ : Type}
-
-/-- The bridge's statement map. It retains the independently sampled scalar-round
-points and installs the empty sumcheck challenge prefix and initial target pair. -/
-def nestedToRoundStatement {TCom : Type} (φF : ZMod q →+* F)
-    (s : NestedZeroCheckStatement Φ TCom F n μ m₀ m₁) :
-    NestedRoundStatement Φ TCom F n μ m₀ m₁ 0 :=
-  ⟨s, fun j => j.elim0, 0, zcTargetAlpha Φ m₁ φF s.rlin s.α s.τα⟩
-
-omit [NeZero q] in
-/-- Sum-to-point pull-back: the initial hypercube-sum claims at the installed targets imply
-the zero-check's direct point-evaluation claims, through the identities
-`∑ F_{0,τ₀} = H₀(τ₀)` and `∑ F_{α,τ_α} = H_α(τ_α) + zcTargetAlpha`. The commitment,
-shortness and bound-sanity conjuncts are shared verbatim. -/
-theorem mem_relNestedZeroCheck_of_nestedRoundRel
-    (K : LiftCom (LiftedWitness Φ μ n) (liftShort Φ bound bDig))
-    (φF : ZMod q →+* F) (b : ℕ)
-    (s : NestedZeroCheckStatement Φ K.TCom F n μ m₀ m₁)
-    (w : LiftedWitness Φ μ n)
-    (hb : 1 < b) (hd : 0 < Φ.φ.natDegree)
-    (hμn : (μ + n * rhoDigitCount q b) * Φ.φ.natDegree ≤ 2 ^ m₀)
-    (h : (nestedToRoundStatement Φ m₀ m₁ φF s, w) ∈
-      nestedRoundRel Φ m₀ m₁ bound bDig K φF b 0) :
-    (s, w) ∈ relNestedZeroCheck Φ m₀ m₁ bound bDig K φF b := by
-  rw [nestedRoundRel, Set.mem_ofPred_eq] at h
-  rw [relNestedZeroCheck, Set.mem_ofPred_eq]
-  rcases h with ⟨hCom, hShort, hZero, hAlpha, hBound⟩
-  change K.com w = s.t at hCom
-  change hypercubeSum m₀ (sumcheckPolyZero Φ m₀ φF b s.τ₀ w) 0
-    (fun j => j.elim0) = 0 at hZero
-  change hypercubeSum m₀ (sumcheckPolyAlpha Φ m₀ m₁ φF b s.rlin s.α s.τα w) 0
-    (fun j => j.elim0) = zcTargetAlpha Φ m₁ φF s.rlin s.α s.τα at hAlpha
-  change bound ≤ s.rlin.bound at hBound
-  refine ⟨hCom, hShort, ?_, ?_, hBound⟩
-  · rw [hZero_eval_eq]
-    rw [sum_sumcheckPolyZero Φ m₀ φF b s.τ₀ w] at hZero
-    exact hZero
-  · rw [hAlpha_eval_eq]
-    rw [sum_sumcheckPolyAlpha Φ m₀ m₁ φF b hb s.rlin s.α s.τα w hd hμn] at hAlpha
-    exact add_eq_right.mp hAlpha
-
-/-! ## The honest direction -/
-
-omit [NeZero q] in
-/-- **Point-to-sum push-forward** (converse of `mem_relNestedZeroCheck_of_nestedRoundRel`): the
-zero-check's direct point claims give the initial hypercube-sum claims at the installed targets.
-
-The same two identities, run the other way: `∑ F_{0,τ₀} = H₀(τ₀)` turns `H₀(τ₀) = 0` into the
-initial target `0`, and `∑ F_{α,τ_α} = H_α(τ_α) + zcTargetAlpha` turns `H_α(τ_α) = 0` into the
-initial target `zcTargetAlpha`. Commitment, shortness and bound sanity pass through verbatim, so
-with the pull-back this makes `nestedRoundRel 0` at the mapped statement *equivalent* to
-`relNestedZeroCheck`. -/
-theorem mem_nestedRoundRel_of_relNestedZeroCheck
-    (K : LiftCom (LiftedWitness Φ μ n) (liftShort Φ bound bDig))
-    (φF : ZMod q →+* F) (b : ℕ)
-    (hb : 1 < b) (hd : 0 < Φ.φ.natDegree)
-    (hμn : (μ + n * rhoDigitCount q b) * Φ.φ.natDegree ≤ 2 ^ m₀)
-    (s : NestedZeroCheckStatement Φ K.TCom F n μ m₀ m₁)
-    (w : LiftedWitness Φ μ n)
-    (h : (s, w) ∈ relNestedZeroCheck Φ m₀ m₁ bound bDig K φF b) :
-    (nestedToRoundStatement Φ m₀ m₁ φF s, w) ∈
-      nestedRoundRel Φ m₀ m₁ bound bDig K φF b 0 := by
-  rw [relNestedZeroCheck, Set.mem_ofPred_eq] at h
-  rcases h with ⟨hCom, hShort, hZero, hAlpha, hBound⟩
-  rw [hZero_eval_eq] at hZero
-  rw [hAlpha_eval_eq] at hAlpha
-  refine ⟨hCom, hShort, ?_, ?_, hBound⟩
-  · change hypercubeSum m₀ (sumcheckPolyZero Φ m₀ φF b s.τ₀ w) 0 (fun j => j.elim0) = 0
-    rw [sum_sumcheckPolyZero Φ m₀ φF b s.τ₀ w]
-    exact hZero
-  · change hypercubeSum m₀ (sumcheckPolyAlpha Φ m₀ m₁ φF b s.rlin s.α s.τα w) 0
-      (fun j => j.elim0) = zcTargetAlpha Φ m₁ φF s.rlin s.α s.τα
-    rw [sum_sumcheckPolyAlpha Φ m₀ m₁ φF b hb s.rlin s.α s.τα w hd hμn, hAlpha, zero_add]
 
 /-- **The sumcheck bridge as a protocol object**: the zero-round `ReduceClaim` reduction at
 `mapStmt := nestedToRoundStatement`, with the witness passed through. Its verifier is

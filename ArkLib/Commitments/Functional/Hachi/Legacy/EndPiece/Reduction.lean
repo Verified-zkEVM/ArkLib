@@ -6,6 +6,7 @@ Authors: Tobias Rothmann, Pablo Martin
 module
 
 public import ArkLib.Commitments.Functional.Hachi.Legacy.Sumcheck.FinalEval
+public import ArkLib.Commitments.Functional.Hachi.EndPiece.Reduction
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Guarded
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.NoChallenge
 
@@ -106,50 +107,6 @@ variable {n μ : ℕ} {F : Type} [Field F] [BEq F] [LawfulBEq F]
 variable (m₀ : ℕ) (bound bDig : ℕ) (b : ℕ)
 variable {ι : Type} {oSpec : OracleSpec ι} {σ : Type}
 
-/-- Decides `RhoDigitsShort` by checking only the `δ` digit indices and the `d` coefficient
-positions a digit actually occupies: `rhoDigits` truncates at `deg φ`, so every coefficient beyond
-it is `0` and satisfies the bound vacuously (`rhoDigitsShortCheck_eq_true_iff`).
-
-It range-checks the committed digits rather than the raw quotient rows, which is what lets it pass
-at a small bound: a raw quotient is only `q/2`-bounded (`rhoShort_half`). -/
-def rhoDigitsShortCheck (ρ : Fin n → CPolynomial (ZMod q)) : Bool :=
-  decide (∀ i, ∀ u < rhoDigitCount q bDig, ∀ k < Φ.φ.natDegree,
-    ((rhoDigits Φ bDig (ρ i) u).coeff k).valMinAbs.natAbs ≤ bound)
-
-omit [NeZero q] [IsCyclotomic Φ] [Field F] [BEq F] [LawfulBEq F] in
-/-- The truncated check decides exactly `RhoDigitsShort`: `rhoDigits` is supported below `deg φ`
-(`rhoDigits_coeff`), and `0` satisfies any bound. -/
-theorem rhoDigitsShortCheck_eq_true_iff (ρ : Fin n → CPolynomial (ZMod q)) :
-    rhoDigitsShortCheck Φ bound bDig ρ = true ↔ RhoDigitsShort Φ bound bDig ρ := by
-  rw [rhoDigitsShortCheck, decide_eq_true_iff]
-  constructor
-  · intro h i u k
-    by_cases hk : k < Φ.φ.natDegree
-    · exact h i u u.isLt k hk
-    · rw [rhoDigits_coeff, ite_eq_right hk]
-      simp
-  · exact fun h i u hu k _ => h i ⟨u, hu⟩ k
-
-/-- Decides `liftShort`: the `ℓ∞` bound on `z` plus the truncated digit check. -/
-def liftShortCheck (w : LiftedWitness Φ μ n) : Bool :=
-  decide (vecLInftyNorm Φ w.z ≤ bound) && rhoDigitsShortCheck Φ bound bDig w.ρ
-
-omit [NeZero q] [IsCyclotomic Φ] in
-/-- `liftShortCheck` decides exactly `liftShort`. -/
-theorem liftShortCheck_eq_true_iff (w : LiftedWitness Φ μ n) :
-    liftShortCheck Φ bound bDig w = true ↔ liftShort Φ bound bDig w := by
-  rw [liftShortCheck, Bool.and_eq_true, decide_eq_true_iff, rhoDigitsShortCheck_eq_true_iff]
-  rfl
-
-/-- Decides `relWEvalClaim` on the witness the prover sent: the commitment recomputes to the
-claimed `t`, the opening is short (`liftShortCheck`), and the table's multilinear extension takes
-the claimed value at the sumcheck point. -/
-def endPieceCheck (K : LiftCom (LiftedWitness Φ μ n) (liftShort Φ bound bDig))
-    [BEq K.TCom] (φF : ZMod q →+* F)
-    (stmt : WEvalStatement K.TCom F m₀) (w : LiftedWitness Φ μ n) : Bool :=
-  (K.com w == stmt.t) && liftShortCheck Φ bound bDig w &&
-    (wTableMleEval Φ m₀ φF b w stmt.point == stmt.value)
-
 /-- Accepts when `endPieceCheck` passes, rejects otherwise. The output statement is trivial. -/
 def endPieceVerifier (K : LiftCom (LiftedWitness Φ μ n) (liftShort Φ bound bDig))
     [BEq K.TCom] (φF : ZMod q →+* F) :
@@ -219,26 +176,6 @@ theorem endPiece_coordinateWiseSpecialSoundWith
   exact ⟨hcheck.1.1, (liftShortCheck_eq_true_iff Φ bound bDig _).mp hcheck.1.2, hcheck.2⟩
 
 /-! ## The honest direction -/
-
-omit [NeZero q] [IsCyclotomic Φ] in
-/-- **Full reflection**: `endPieceCheck` decides exactly `relWEvalClaim`. This is the *single*
-decision procedure of the terminal claim: the guarded soundness verifier (`endPieceVerifier`)
-guards on it, and the nonrecursive scheme's verdict-returning terminal verifier
-(`Correctness.lean`) returns it — so the two security directions of the closing link cannot
-drift onto different checks. -/
-theorem endPieceCheck_eq_true_iff
-    (K : LiftCom (LiftedWitness Φ μ n) (liftShort Φ bound bDig))
-    [BEq K.TCom] [LawfulBEq K.TCom] (φF : ZMod q →+* F)
-    (stmt : WEvalStatement K.TCom F m₀) (w : LiftedWitness Φ μ n) :
-    endPieceCheck Φ m₀ bound bDig b K φF stmt w = true ↔
-      (stmt, w) ∈ relWEvalClaim Φ m₀ bound bDig b K φF := by
-  rw [endPieceCheck, Bool.and_eq_true, Bool.and_eq_true, beq_iff_eq, beq_iff_eq,
-    liftShortCheck_eq_true_iff]
-  constructor
-  · rintro ⟨⟨hcom, hshort⟩, hval⟩
-    exact ⟨hcom, hshort, hval⟩
-  · rintro ⟨hcom, hshort, hval⟩
-    exact ⟨⟨hcom, hshort⟩, hval⟩
 
 /-- The end-piece honest prover: sends the witness `w̃` in the clear. Nothing remains to compute —
 the output statement and witness are trivial. -/

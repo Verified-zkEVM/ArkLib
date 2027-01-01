@@ -56,11 +56,12 @@ This directory contains various utility scripts for the ArkLib project.
   the rejection of a false initial claim, the verifier's decision on the honest transcript, and
   the rejection of a cheating first message and of a changed second message.
 - **`HachiRuntime.lean`** (`lake exe hachi-runtime`) - Compiled small-parameter checks that the
-  nonrecursive Hachi honest-prover path executes: the balanced committer, the computable honest
-  lift quotient, the concrete Ajtai lift commitment, and the terminal reveal-and-check. `--full`
-  additionally runs the whole composed opening and checks the verifier accepts — it passes, in
-  about six minutes, which is why it is not gated: the honest sumcheck prover dominates the cost
-  of the entire chain. `--timing` reports per-check costs
+  nonrecursive Hachi opening executes. It checks the balanced committer, the computable honest
+  lift quotient, the concrete Ajtai lift commitment and the terminal reveal-and-check. It then
+  runs the native composed opening `hachiOpening` twice with fixed challenges: the verifier must
+  accept the honest claim and reject a wrong one. Each composed run takes about 40 ms, so every
+  check runs by default and `validate.sh` gates on all of them. The executable imports no legacy
+  module. `--timing` reports per-check costs
 - **`check-docs-integrity.py`** - Check the canonical agent guide, local documentation links, and
   that the doc-gen4 tag in `docbuild/lakefile.toml` matches `lean-toolchain`
 - **`check-pr-title.py`** - Check a pull request title against the format in `CONTRIBUTING.md`
@@ -164,8 +165,7 @@ lake exe toyproblem-runtime
 
 ### Nonrecursive-Hachi Runtime Gate
 ```bash
-lake exe hachi-runtime            # the fast checks; this is what validate.sh gates on
-lake exe hachi-runtime --full     # also runs the composed opening (slow)
+lake exe hachi-runtime            # every check, including both composed openings
 lake exe hachi-runtime --timing   # per-check timings
 ```
 

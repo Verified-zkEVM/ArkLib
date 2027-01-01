@@ -7,6 +7,7 @@ module
 
 public import ArkLib.Commitments.Functional.Hachi.Commitment
 public import ArkLib.Commitments.Functional.Hachi.QuadEval.PolyEval
+public import ArkLib.Commitments.Functional.Hachi.Script
 
 /-!
 # The Hachi commitment-input relation
@@ -18,20 +19,24 @@ honest committer's output lands in the chain's input relation. The evaluation qu
 the low and high point halves, the claimed response becomes the claimed evaluation, the commitment
 passes through, and the decommitment becomes the honest weak opening at the trivial challenge.
 
-The zero-round protocol that applies these maps, `commitInputReduction`, is in
-`Correctness.lean`. This file does not depend on the oracle-reduction layer.
+The native script `commitInput` applies these maps with no moves. The legacy zero-round reduction
+`commitInputReduction` (`Legacy/Correctness.lean`) does the same in the oracle-reduction layer.
+This file does not depend on that layer.
 
 ## Main definitions
 
 * `CommitInputStatement`, `CommitInputWitness`: the commitment API's statement and witness.
 * `commitInputStmtMap`, `commitInputWitMap`: the statement and witness maps into the chain.
 * `relCommitInput`: the honest commitment-input relation.
+* `commitInput`: the native script that applies the two maps.
 
 ## Main statements
 
 * `mem_relPolyEvalMsgShort_of_relCommitInput`: the honest commitment input satisfies
   `relPolyEvalMsgShort`.
 * `mem_relPolyEval_of_relCommitInput`: its corollary for `relPolyEval`.
+* `commitInput_perfectlyComplete`: `commitInput` is perfectly complete from `relCommitInput` to
+  `relPolyEvalMsgShort`.
 
 ## References
 
@@ -45,6 +50,7 @@ namespace ArkLib.Lattices.Ajtai.InnerOuter
 
 open CompPoly ArkLib.Lattices ArkLib.Lattices.CyclotomicModulus
 open WeakBinding
+open OracleComp Interactive
 
 section InputAdapter
 
@@ -203,6 +209,37 @@ theorem mem_relPolyEval_of_relCommitInput {βSq γ κ : ℕ} (hb : 1 < b)
       commitInputWitMap b w) ∈ relPolyEval 𝓜(q, α) pp (b : ZMod q) βSq γ κ :=
   relPolyEvalMsgShort_subset_relPolyEval 𝓜(q, α) pp (b : ZMod q) βSq γ κ (b / 2)
     (mem_relPolyEvalMsgShort_of_relCommitInput b hb hκ hβSq hγ pp s w h)
+
+open scoped Interactive.Choreo.ProtocolNotation in
+/-- **The commitment-input adapter as a native script.** It has no moves: the verifier outputs the
+chain's statement `commitInputStmtMap b s`, and the prover turns the data and its decommitment
+into the weak opening `commitInputWitMap b w`. It replaces the legacy `commitInputReduction`. -/
+def commitInput :
+    Choreo.PlainScript (CommitInputStatement q α outerRows m r)
+      (PolyEvalStatement 𝓜(q, α) innerRows (Nat.clog b q) outerRows (Nat.clog b q) dRows m r)
+      ProtocolSpec.done (CommitInputWitness b q α innerRows m r)
+      (QuadEvalWitness 𝓜(q, α) innerRows (2 ^ m) (Nat.clog b q) (2 ^ r) (Nat.clog b q)) :=
+  protocol
+    input s, witness w
+    output commitInputStmtMap (innerRows := innerRows) (dRows := dRows) b s,
+      witness commitInputWitMap b w
+
+/-- **Perfect completeness of the commitment-input adapter**, from `relCommitInput` to
+`relPolyEvalMsgShort` (`mem_relPolyEvalMsgShort_of_relCommitInput`). It replaces the legacy
+`commitInputReduction_perfectCompleteness`. -/
+theorem commitInput_perfectlyComplete {βSq γ κ : ℕ} (hb : 1 < b) (hκ : 1 ≤ κ)
+    (hβSq : (2 ^ m) * Nat.clog b q * (𝓜(q, α).φ.natDegree * (b / 2) ^ 2) ≤ βSq)
+    (hγ : b / 2 ≤ γ)
+    (pp : Hachi.PublicParamsD 𝓜(q, α) innerRows (2 ^ m) (Nat.clog b q) outerRows (2 ^ r)
+      (Nat.clog b q) dRows) :
+    Choreo.PerfectlyComplete (commitInput (innerRows := innerRows) (dRows := dRows) b)
+      (plainRel (relCommitInput b hb pp))
+      (plainRel (relPolyEvalMsgShort 𝓜(q, α) pp (b : ZMod q) βSq γ κ (b / 2))) := by
+  rintro ⟨s, u⟩ w hIn obs hobs
+  simp only [Choreo.jointRun, commitInput, Choreo.jointRunAux_proverUpdate, Choreo.liftUnif_pure,
+    pure_bind, Choreo.jointRunAux_finish, mem_support_pure_iff] at hobs
+  subst hobs
+  exact ⟨rfl, mem_relPolyEvalMsgShort_of_relCommitInput b hb hκ hβSq hγ pp s w hIn⟩
 
 end InputAdapter
 

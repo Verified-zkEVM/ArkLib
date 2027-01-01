@@ -136,8 +136,8 @@ lake exe toyproblem-runtime
 
 echo ""
 echo "# Running nonrecursive-Hachi compiled runtime checks"
-# Default target only: the composed opening run (`--full`) is dominated by the honest sumcheck
-# prover and is far too slow to gate on. See scripts/HachiRuntime.lean.
+# Runs every check, including the composed native opening on an honest and on a wrong claim
+# (about 40 ms each). See scripts/HachiRuntime.lean.
 lake exe hachi-runtime
 
 echo ""

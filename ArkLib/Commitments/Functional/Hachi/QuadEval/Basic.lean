@@ -10,6 +10,8 @@ public import ArkLib.Commitments.Functional.Hachi.Legacy.QuadEval.Completeness
 public import ArkLib.Commitments.Functional.Hachi.Legacy.QuadEval.Bridge
 public import ArkLib.Commitments.Functional.Hachi.QuadEval.HonestResponse
 public import ArkLib.Commitments.Functional.Hachi.QuadEval.PolyEval
+public import ArkLib.Commitments.Functional.Hachi.QuadEval.Bridge
+public import ArkLib.Commitments.Functional.Hachi.QuadEval.Reduction
 
 /-!
 # Hachi Polynomial-Evaluation Reduction `QuadEval`
@@ -30,9 +32,17 @@ inner-outer lift of Greyhound's [NS24, §3.1] folding protocol.
   lemmas at the heart of the Lemma 8 extraction.
 * `QuadEval/Relations.lean`, `QuadEval/HonestResponse.lean` and `QuadEval/PolyEval.lean` hold
   the types, relations, honest computations and honest-response lemmas described below for
-  `Reduction`, `Completeness` and `Bridge`. They do not depend on the oracle-reduction layer; the
-  three protocol files import them and add the legacy protocol objects and security theorems.
-* `QuadEval/Reduction.lean` — the two-round protocol data: the statement/response/witness types,
+  `Reduction`, `Completeness` and `Bridge`. They do not depend on the oracle-reduction layer.
+* `QuadEval/Bridge.lean` and `QuadEval/Reduction.lean` — the native interaction-layer scripts
+  `quadEvalBridge` and `quadEval`, with their perfect completeness: the bridge from `relPolyEval`
+  to `relIn` and at the message-bounded relations, and `quadEval` in both readings described
+  below (`quadEval_perfectlyComplete`, `quadEval_perfectlyComplete_paperRelOut` and their
+  bounded-balanced-digit forms).
+
+The remaining bullets describe the legacy oracle-reduction files under `Legacy/QuadEval/`, which
+import the relation files and add the legacy protocol objects and security theorems.
+* `Legacy/QuadEval/Reduction.lean` — the two-round protocol data: the
+  statement/response/witness types,
   the challenge space `ShortChallenge`, the ordinary relations `relIn` (an eval-consistent weak
   opening) and `relOut` (Eq. (20) + the range checks) over the fixed commitment key `pp`, the
   `QuadEvalSISBreak`/`quadEvalSISSet` break vocabulary for the Module-SIS(B/D) extraction outcomes
@@ -46,20 +56,21 @@ inner-outer lift of Greyhound's [NS24, §3.1] folding protocol.
   carries the one
   extra invariant that bound needs, with `relInMsgShort_subset_relIn` keeping the soundness-side
   relation untouched.
-* `QuadEval/Soundness.lean` — **Hachi Lemma 8**: the subtract-and-divide extraction
+* `Legacy/QuadEval/Soundness.lean` — **Hachi Lemma 8**: the subtract-and-divide extraction
   (`buildWitness`, split into the plain assembler `quadEvalMkWitness` and the escape event
   `quadEvalEscLocal`) and the escape-threaded coordinate-wise special soundness
   `quadEval_coordinateWiseSpecialSoundWithEscape` at the **plain** relations, bundled as the
-  composable `quadEvalPackage`; also the reduction's derived norm constants `B_z` / `βSq`. Its
+  composable `quadEvalPackage`. The reduction's derived norm constants `B_z` / `βSq`
+  (`quadEvalZL2SqBound`, `quadEvalBetaSq`) are in `QuadEval/Relations.lean`. Its
   one deep input is Lyubashevsky–Seiler short-element invertibility, `isUnit_of_l1Norm_le`.
-* `QuadEval/Completeness.lean` — the honest direction, in **two readings** that must not be
+* `Legacy/QuadEval/Completeness.lean` — the honest direction, in **two readings** that must not be
   conflated (both at error `0`; the file's docstring is the reference):
   - *ball-relaxed*, into ArkLib's `relOut`: `quadEvalReduction_perfectCompleteness`, concretely
     `…_boundedBalancedDigits` at `τ` chosen from the honest bound;
   - *paper-exact*, into `paperRelOut` (Eq. (20) verbatim, box `S_b`):
     `quadEvalReduction_perfectCompleteness_paperRelOut`, concretely
     `…_boundedBalancedDigits_paperRelOut` at the bounded balanced digits, from the box-carrying
-    input relation `relInBox`.
+    input relation `relInBoxMsgShort`.
 
   The shared linear content is `honestRows_of_relIn` (Eq.-(20) rows c1–c5 at *every* challenge
   vector — hence error `0`); the deterministic shortness of `z` is `vecLInftyNorm_honestZ_le`
@@ -68,13 +79,14 @@ inner-outer lift of Greyhound's [NS24, §3.1] folding protocol.
   reading.
   `quadEvalPackage_verifier_eq_quadEvalReduction_verifier`
   (in `Soundness.lean`) checks that the two security directions speak about the same verifier.
-* `QuadEval/Bridge.lean` — the zero-round polynomial-level head: reinterprets a `CMlPolynomial`
+* `Legacy/QuadEval/Bridge.lean` — the zero-round polynomial-level head: reinterprets a
+  `CMlPolynomial`
   evaluation statement (`PolyEvalStatement`) as a `QuadEvalStatement` via the monomial tensor
   bases, with the pulled-back relation `relPolyEval` and the composable `bridgePackage`.
 
-This umbrella re-exports the whole folder (`Soundness`, `Completeness` and `Bridge` transitively
-import `Reduction` and `Gadgets`). The chain `bridgePackage ▷ quadEvalPackage` is composed in the
-sibling `Composition.lean`.
+This umbrella re-exports the native scripts and the legacy files (`Soundness`, `Completeness` and
+`Bridge` transitively import `Reduction` and `Gadgets`). The chain `bridgePackage ▷ quadEvalPackage`
+is composed in `Legacy/Composition.lean`.
 
 ## References
 

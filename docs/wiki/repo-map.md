@@ -478,10 +478,12 @@ home_page/            site assets and assembled website root
     `PackingData.packedMLE` of a monomial-coefficient `ClaimLayout`
     (`traceHeadLayout`, one opening coordinate); `Coordinates` indexes `psi` by the monomials
     and turns the trace check into a coefficient inner product, `Relations` holds the statement,
-    the trace check and the relations (no legacy-layer dependency), `Protocol` is the aborting
-    verifier
-    with its `CheckedObservation` read-back and coordinate-wise special soundness into
-    `relPolyEval`, `Completeness` proves perfect completeness (also at the message-bounded
+    the trace check and the relations (no legacy-layer dependency). The native `Protocol` is the
+    plain script `traceHead`, whose check `checkComp` runs through the computable `traceHComp`,
+    with perfect completeness into `relPolyEval`. `Legacy/TraceHead/Protocol` is the legacy
+    aborting verifier with its `CheckedObservation` read-back and coordinate-wise special
+    soundness into `relPolyEval`, and `Legacy/TraceHead/Completeness` proves perfect completeness
+    (also at the message-bounded
     relations), and `Commitment` covers the honest committer. The fixed subring is used as a ring;
     nothing here depends on its field identification. The importable library module
     `TraceHead/Conformance.lean` states the accepting condition through the shared `sliceRel`
@@ -505,27 +507,36 @@ home_page/            site assets and assembled website root
     the name `QuadEval`); it is Hachi's multilinear/inner-outer lift of Greyhound's [NS24, §3.1]
     folding protocol. `QuadEval/Gadgets` holds the gadget algebra (`PublicParamsD`, the
     honest-prover carrier/short commitment `v = D ŵ`, the `J`-decomposition of `z`, and the
-    `tensorG`/`tensorG1` challenge combinations). `QuadEval/Reduction` is the 2-round protocol with
-    its types, plain `relOut` (Eq. (20) + range balls), plain `relIn` (eval-consistent weak
+    `tensorG`/`tensorG1` challenge combinations). The native `QuadEval/Reduction` and
+    `QuadEval/Bridge` are the plain scripts `quadEval` and `quadEvalBridge`; the rest of this
+    bullet describes the legacy files under `Legacy/QuadEval/`, over the layer-free types and
+    relations of `QuadEval/Relations`, `QuadEval/HonestResponse` and `QuadEval/PolyEval`.
+    `Legacy/QuadEval/Reduction` is the 2-round protocol with its types, plain `relOut` (Eq. (20) +
+    range balls), plain `relIn` (eval-consistent weak
     opening), and the `QuadEvalSISBreak`/`quadEvalSISSet` **break vocabulary** for MSIS(B/D)
     outcomes — key-tied: breaks are validated against the fixed key parameter `pp`, which (like
     the relations' key) is never statement data. The types, relations, break vocabulary and
     honest computations themselves live in `QuadEval/Relations`, the honest-response lemmas
     (`honestRows_of_relIn`, `relInBox`, `mem_paperRelOut_of_relIn`) in `QuadEval/HonestResponse`,
     and the polynomial-level `PolyEvalStatement`, `toQuadEvalStatement` and `relPolyEval` in
-    `QuadEval/PolyEval`. These three files do not depend on the legacy oracle-reduction layer;
-    `Reduction`, `Completeness` and `Bridge` import them and add the protocol objects.
-    `QuadEval/Soundness` is the subtract-and-divide extraction `buildWitness`, split into the plain
+    `QuadEval/PolyEval`. These three files do not depend on the legacy oracle-reduction layer.
+    The native `Reduction` and `Bridge` import them and add the native scripts with their
+    completeness theorems; `Legacy/QuadEval/{Reduction,Completeness,Bridge}` add the legacy
+    protocol objects. `Legacy/QuadEval/Soundness` is the subtract-and-divide extraction
+    `buildWitness`, split into the plain
     assembler `quadEvalMkWitness` and the **escape event** `quadEvalEscLocal`, and **Lemma 8**
     (coordinate-wise special soundness) as the single
     `quadEval_coordinateWiseSpecialSoundWithEscape` (named-extractor, *plain* input and output
     relations, escape as a disjunct of the conclusion; `sorryAx`-free) feeding the package,
     the composable `quadEvalPackage`, and the reduction's derived norm constants
-    `quadEvalZL2SqBound` = `B_z` / `quadEvalBetaSq` = `4·B_z` (the generic tree plumbing lives in
+    `quadEvalZL2SqBound` = `B_z` / `quadEvalBetaSq` = `4·B_z`, which live in the native
+    `QuadEval/Relations` (the generic tree plumbing lives in
     `Security/CoordinateWiseSpecialSoundness/SingleRound`; the supporting norm growth is in
     `Data/Lattices/CyclotomicRing/NormBounds/Basic` and `Gadget/Norms`; the executable division
-    the extraction divides by is `Data/Lattices/CyclotomicRing/Inverse`). `QuadEval/Bridge` is the
-    **polynomial-level bridge**: a zero-round `ReduceClaim` head (`bridgeVerifier`) reinterpreting a
+    the extraction divides by is `Data/Lattices/CyclotomicRing/Inverse`). `Legacy/QuadEval/Bridge`
+    is
+    the **polynomial-level bridge**: a zero-round `ReduceClaim` head (`bridgeVerifier`)
+    reinterpreting a
     `CMlPolynomial`-level `PolyEvalStatement` as a `QuadEvalStatement` via the monomial tensor bases
     (`toQuadEvalStatement`, from `QuadEval/PolyEval`), the pulled-back input relation
     `relPolyEval`, and its CWSS
@@ -535,33 +546,41 @@ home_page/            site assets and assembled website root
     `relPolyEval` exactly the pull-back of `relIn` — and `bridgeReduction_perfectCompleteness`
     (error `0`, straight from the generic `ReduceClaim.reduction_completeness`: a zero-round
     `ReduceClaim` head draws no challenge and performs no check, so all of its content is that
-    relation equivalence). `QuadEval/Completeness` is the **honest direction**, in
+    relation equivalence). `Legacy/QuadEval/Completeness` is the **honest direction**, in
     two readings that must not be conflated. *Ball-relaxed*
     (`quadEvalReduction_perfectCompleteness`, concretely `…_boundedBalancedDigits`)
     reaches ArkLib's `relOut`, whose c6 is the symmetric ball, **not** Eq. (20)'s box `S_b` — the
     containment
     `paperRelOut ⊆ relOut` transports *soundness* to the paper's verifier and is useless in the
-    honest direction. *Paper-exact* (`…_paperRelOut`, `…_balancedDigits`) reaches `paperRelOut`
-    itself, using the balanced digits `balancedZmodDigitDecomposition` whose range *is* `S_b`
-    (`balancedZmodDigit_valMinAbs_mem`), from the box-carrying input relation `relInBox`;
-    `…_relOut_of_balancedDigits` then derives the relaxed conclusion, making the containment's
-    direction explicit. Shared linear content: `honestRows_of_relIn` (rows c1–c5 at every challenge
+    honest direction. *Paper-exact* (`…_paperRelOut`, `…_boundedBalancedDigits_paperRelOut`)
+    reaches `paperRelOut` itself, using balanced digits whose range *is* `S_b`
+    (`balancedZmodDigit_valMinAbs_mem`, `boundedBalancedZmodDigit_valMinAbs_mem`), from the
+    box-carrying input relation `relInBoxMsgShort`. The native `quadEval` proves both readings with
+    the same statements (`quadEval_perfectlyComplete`, `quadEval_perfectlyComplete_paperRelOut` and
+    their bounded-balanced-digit forms), and the native bridge proves both the unrestricted
+    `quadEvalBridge_perfectlyComplete` (`relPolyEval → relIn`) and the message-bounded
+    `quadEvalBridge_perfectlyComplete_msgShort`. Shared linear content: `honestRows_of_relIn` (rows
+    c1–c5 at every challenge
     vector — hence error `0`). The certificate is tied to the same verifier by
     `quadEvalPackage_verifier_eq_quadEvalReduction_verifier`.
-    `QuadEval/Basic.lean` re-exports the reduction, its soundness, its completeness,
-    and the bridge.
+    `QuadEval/Basic.lean` re-exports the native scripts and the legacy reduction, soundness,
+    completeness and bridge.
   - §4.3 (Hachi's sumcheck-based opening, Figures 4–7) is split into one flat folder per paper
     subprotocol figure (peers of `QuadEval/`), each file exporting a CWSS package
     in the weakest kind it honestly lives in: plain `CWSSPackage`/`GCWSSPackage` for the reshaping
     and guarded-check links, `EscapeCWSSPackage`/`EscapeGCWSSPackage` (plain relations plus an
     escape *event*) for the links whose extraction can break an assumption. The nine-link
     iteration's soundness side is **complete and axiom-clean**, with a **computable**
-    composed extractor — as is the closing `EndPiece/`. The honest nonrecursive chain is in
-    `Correctness.lean`; its composed completeness uses the proved guarded append completeness.
+    composed extractor — as is the closing `EndPiece/`. The legacy honest nonrecursive chain is in
+    `Legacy/Correctness.lean`; its composed completeness uses the proved guarded append
+    completeness. The native chain is described under "The native opening" below.
   - `RingSwitch/` (§4.3 entry, Figure 4 / Lemma 9) — the HMZ25 **ring-switching lift** reducing
     `R^lin` to a claim about the committed lifted witness evaluated at a random `α`.
-    `RingSwitch/Rlin` is the zero-round Eq. (20) → `R^lin` adapter (a plain `CWSSPackage`, pure
-    statement reshaping, **proven**); `RingSwitch/Reduction` is the **cyclotomic instance** of the
+    The native `RingSwitch/Rlin` and `RingSwitch/Reduction` are the plain scripts `rlin` and
+    `cyclotomicLift`; the legacy files are under `Legacy/RingSwitch/`.
+    `Legacy/RingSwitch/Rlin` is the zero-round Eq. (20) → `R^lin` adapter (a plain `CWSSPackage`,
+    pure statement reshaping, **proven**); `Legacy/RingSwitch/Reduction` is the **cyclotomic
+    instance** of the
     generic `Lift` switch (`ProofSystem/RingSwitching/Lift/`): `cyclotomicPresentation` +
     `IsPresentation` laws (discharged from `Data/Lattices/CyclotomicRing/QuotientLift.lean`), the
     generic `checkAt`, and the generic interpolation/descent engine, assembled through the
@@ -570,9 +589,10 @@ home_page/            site assets and assembled website root
     link is an `EscapeCWSSPackage`; **proven** Lemma 9 CWSS). The layer-free halves of these two
     files are `RingSwitch/RlinRelations` (`RlinStatement`, `relRlin`, `rlinStmt`, the block-row
     equivalence and `relRlinImage`) and `RingSwitch/LiftRelations` (the presentation, the
-    shortness predicates, `LiftCom`, `hachiLiftCom`, `liftCheckAt` and `relLift`); `Rlin` and
-    `Reduction` keep only the packages. `RingSwitch/Completeness` is the
-    honest direction of **both** links, proven and axiom-clean and now **unconditional**:
+    shortness predicates, `LiftCom`, `hachiLiftCom`, `liftCheckAt` and `relLift`);
+    `Legacy/RingSwitch/Rlin` and `Legacy/RingSwitch/Reduction` keep only the packages.
+    `Legacy/RingSwitch/Completeness` is the honest direction of **both** links, proven and
+    axiom-clean and now **unconditional**:
     `rlinReduction_perfectCompleteness_image` lands in the *image* seam `relRlinImage` (the pairs
     that came from the adapter: `p = (rlinStmt X, stack w)` with `(X, w) ∈ relOut`), and
     `liftReduction_perfectCompleteness_image` consumes exactly that, discharging **both** halves of
@@ -598,7 +618,7 @@ home_page/            site assets and assembled website root
     `μ · 2d · βM · βz`, with **no wraparound hypothesis**. For the Hachi chain the only honest `βM`
     is `q/2` (the `R^lin` matrix carries the Ajtai key and gadget powers), so an *undecomposed*
     quotient can only be bounded by `q/2` (`rhoShort_half`); that is precisely why the digit
-    encoding is necessary rather than decorative, and `HonestChain.lean` records the parameter
+    encoding is necessary rather than decorative, and `RangeParams.lean` records the parameter
     collapse it removes.
     `RingSwitch/Basic.lean` re-exports the folder. (The §3 packing reduction is a distinct
     algebraic construction —
@@ -611,8 +631,12 @@ home_page/            site assets and assembled website root
     per-round seam `nestedRoundRel`), consumed by both this zero-check and `Sumcheck/`;
     `ZeroCheck/Batch` is the per-row/range ⇄ `H₀/H_α ≡ 0` batching bridge (proven **both ways** —
     `mem_relLift_of_relBatched` and `mem_relBatched_of_relLift` — and the place
-    `liftShort` is *derived* from `H₀ ≡ 0` rather than assumed); `ZeroCheck/Reduction` is the
-    corrected Lemma 10 (`m₀ + m₁` scalar challenge rounds with `k = 2` each, extracted through the
+    `liftShort` is *derived* from `H₀ ≡ 0` rather than assumed), with the native script
+    `batchingBridge`. Reading `relBatched` as the constraints of all `n` rows needs the row
+    coverage `n ≤ 2^m₁` (`hAlpha_eq_zero_iff_alphaDefect`); `H_α` ignores the rows `i ≥ 2^m₁`.
+    The native `ZeroCheck/Reduction` is the plain script `nestedZeroCheck`.
+    `Legacy/ZeroCheck/Reduction` is the corrected Lemma 10 (`m₀ + m₁` scalar challenge rounds with
+    `k = 2` each, extracted through the
     nested evaluation tree of `ArkLib/Data/MvPolynomial/NestedEvaluationTree.lean` — Mathlib-level,
     with `k i` branches at level `i` and individual degree `< k i`, so a tree may mix arities, and
     the Cartesian-grid zero test of `Data/MvPolynomial/Interpolation` is its path-independent
@@ -624,22 +648,27 @@ home_page/            site assets and assembled website root
     `ChallengeTree.LeafWitnesses`, with no runtime relation search; the weak-binding failure mode
     is the escape event `nestedZeroCheckEsc`, whose hardness target is `LiftCom.Collision`). Its
     module docstring carries the counterexample and the repair; the full analysis is
-    `docs/kb/audits/noz26-zero-check-lemma10.md`. `ZeroCheck/Completeness` is the honest direction
+    `docs/kb/audits/noz26-zero-check-lemma10.md`. `Legacy/ZeroCheck/Completeness` is the honest
+    direction
     (`nestedZeroCheckReduction_perfectCompleteness`, proven and axiom-clean, with error exactly
     zero — `relBatched` asserts the identities, so nothing about the challenge distribution is
     used). It also carries `batchReduction_perfectCompleteness`, the batching bridge's honest
     direction, so both links of this folder are certified in both directions.
     `ZeroCheck/Basic.lean` re-exports the folder.
   - `Sumcheck/` (§4.3, Figure 6 / Lemma 11 + Figure 7 tail) — the sumcheck loop finishing the
-    opening, **proven and axiom-clean throughout** (rows 7–9). `Sumcheck/Bridge` reshapes the
+    opening, **proven and axiom-clean throughout** (rows 7–9). The native `Sumcheck/Bridge`,
+    `Sumcheck/Rounds` and `Sumcheck/FinalEval` are the plain scripts `sumcheckBridge`,
+    `sumcheckRound` and `finalEval`; the legacy protocol files of the same names are under
+    `Legacy/Sumcheck/`. `Legacy/Sumcheck/Bridge` reshapes the
     zero-check's point claims into the initial hypercube sums; `Sumcheck/RoundPoly` is the
     round-polynomial layer (cube split, the partial sum as a univariate with its evaluation and
     degree lemmas — proof-side in Mathlib's `Polynomial`, plus the computable `computableRoundPoly`
-    the prover sends and the transfer lemma tying the two together); `Sumcheck/Rounds` is the
+    the prover sends and the transfer lemma tying the two together); `Legacy/Sumcheck/Rounds` is the
     `m₀`-round guarded paired sumcheck (Lemma 11, loop by recursion over `▷ᵍ`) with a computable
-    extractor that reads the supplied branch openings; `Sumcheck/FinalEval` is the guarded reveal
+    extractor that reads the supplied branch openings; `Legacy/Sumcheck/FinalEval` is the guarded
+    reveal
     of `w̃(a)` (Figure 7 tail) landing on the short-opening evaluation claim `relWEvalClaim`,
-    whose computable extractor reads the unique leaf opening; `Sumcheck/Completeness` is the
+    whose computable extractor reads the unique leaf opening; `Legacy/Sumcheck/Completeness` is the
     honest side — `honestComputeG`, one round's perfect completeness (axiom-clean), the `m₀`-fold
     honest chain sharing its verifier with `roundsChain`, and
     `bridge ▷ rounds ▷ final evaluation`. `Sumcheck/Basic.lean`
@@ -654,14 +683,44 @@ home_page/            site assets and assembled website root
     **`sorry`-free and axiom-clean**: extraction is the identity on the transcript message
     (`endPieceWitness`), and CWSS closes through the challenge-free bridge plus guarded
     acceptance. Certified in both directions about the same verifier: `endPieceReduction` /
-    `endPieceReduction_perfectCompleteness` is the honest side, and the full reflection lemma
-    `endPieceCheck_eq_true_iff` is shared with the nonrecursive scheme's terminal verdict
-    (`Correctness.lean`), so the closing link has one decision procedure.
-    `EndPiece/Basic.lean` re-exports `EndPiece/Reduction.lean`.
+    `endPieceReduction_perfectCompleteness` (`Legacy/EndPiece/Reduction.lean`) is the honest side,
+    and the full reflection lemma `endPieceCheck_eq_true_iff` is shared with the legacy
+    nonrecursive scheme's terminal verdict (`Legacy/Correctness.lean`) and with the native
+    `endPieceReveal` (`EndPiece/Reduction.lean`), so the closing link has one decision procedure.
+    `EndPiece/Basic.lean` re-exports the native and legacy end pieces.
   - The recursive opening (§4.5) is not formalized; `docs/kb/audits/noz26-recursion-z-packing.md`
     records why.
-  - `Composition.lean` — the **CWSS composition home**: `iteration` chains all nine subprotocol
-    links (rows 1–9 of the header's seam table) into one evaluation iteration, and
+  - **The native opening** (interaction layer). Each completeness link has a plain script in the
+    `protocol` notation with a `_perfectlyComplete` theorem: `commitInput` (`CommitInput.lean`),
+    `quadEvalBridge` and `quadEval` (`QuadEval/`), `rlin` and `cyclotomicLift` (`RingSwitch/`,
+    over the layer-free `lift` of `ProofSystem/RingSwitching/Lift/Protocol.lean`),
+    `batchingBridge` and `nestedZeroCheck` (`ZeroCheck/`), `sumcheckBridge`, `sumcheckRound` and
+    `finalEval` (`Sumcheck/`) and `endPieceReveal` (`EndPiece/Reduction.lean`).
+    `Opening.lean` composes them into the local sum-check `nestedSumcheck` and the opening
+    `hachiOpening`, with perfect completeness `hachiOpening_perfectlyComplete` by
+    `Choreo.PerfectlyComplete.bind` and `.repeatUp`. `Correctness.lean` packages the opening as the
+    `FunctionalCommitment` `hachiCommitment` via `ofPlainScript`, with
+    `hachiCommitment_fixedOracleCorrectness` and `hachiCommitment_correctness`; `Concrete.lean`
+    instantiates it at `nonrecursiveLiftCom`. `scripts/HachiRuntime.lean` (the `hachi-runtime`
+    executable) imports only native files. It runs the composed opening at toy parameters with
+    `τ = 1 < δ = 2`, so the bounded `z` decomposition is exercised; the verifier accepts the
+    honest opening and rejects a wrong claim. It also checks the bounded digit function at the
+    production digit parameters `b = 16` and `τ = 5`. The run fixes every challenge
+    (`FunctionalCommitment.fixedChallengeImpl`); the toy zero-check width `m₁ = 3` covers all five
+    `R^lin` rows, since rows `i ≥ 2^m₁` do not enter the linear sum-check. The completeness
+    theorems hold for every `m₁`; a verifier that checks every row needs `n₀ ≤ 2^m₁`, which the
+    legacy soundness composition assumes (`hn` in `Legacy/Composition.lean`).
+    The native trace head `traceHead` (`TraceHead/Protocol.lean`, whose check runs through the
+    computable `traceHComp`) is a separate script, not a link of `hachiOpening`. Its output
+    relation `relPolyEval` is the input of the unrestricted bridge theorem
+    `quadEvalBridge_perfectlyComplete`, so the two compose by `Choreo.PerfectlyComplete.bind`.
+    The legacy layer also proves completeness of two reusable partial chains
+    (`completePrefixReduction_perfectCompleteness` and
+    `completeThroughSumcheckReduction_perfectCompleteness`); the native layer has no counterpart
+    theorems for them, since `hachiOpening_perfectlyComplete` composes the per-link theorems
+    directly.
+  - `Legacy/Composition.lean` — the **CWSS composition home**: `iteration` chains all nine
+    subprotocol links (rows 1–9 of the header's seam table) into one evaluation iteration, and
     `hachi_iteration_coordinateWiseSpecialSoundWithEscape` states its composed named-extractor CWSS
     certificate (`sorry`-free and axiom-clean). `eval_coordinateWiseSpecialSoundWithEscape` states
     the same for the rows 1–2 front alone — the paper's Figure 3 reduction. `roundsChain` re-pins
@@ -685,10 +744,12 @@ home_page/            site assets and assembled website root
     `mem_relInBox_of_commit`: the honest opening satisfies paper-exact `QuadEval`'s input relation
     `relInBox`, given Eq. (15) evaluation consistency — the second one at the actual output of
     `commit`. Weak-opening validity, evaluation consistency and box membership stay separate
-    conjuncts. The **nonrecursive** scheme `hachiNonrecursive` in `Correctness.lean` is where the
-    same committer is packaged with a complete opening and perfect correctness is proved.
-  - `HonestChain.lean` — the honest side's **parameter interface** and prefix composition:
-    `HonestRangeParams` (digit base `b`, Eq. (20) ball radius `γ`, zero-check range base `bZero` —
+    conjuncts. The legacy **nonrecursive** scheme `hachiNonrecursive` in `Legacy/Correctness.lean`
+    and the native `hachiCommitment` in `Correctness.lean` are where the same committer is packaged
+    with a complete opening and correctness is proved.
+  - `Legacy/HonestChain.lean` — the honest side's **parameter interface** and prefix composition:
+    `HonestRangeParams` (native `RangeParams.lean`; digit base `b`, Eq. (20) ball radius `γ`,
+    zero-check range base `bZero` —
     which is also the base of the quotient's hidden gadget decomposition — with the box→ball
     condition, the batching bridge's *honest-direction* inequality, and the digit-base
     admissibility triple `DigitBaseOk q γ bZero`, plus the witness
@@ -702,8 +763,9 @@ home_page/            site assets and assembled website root
     each bounded by `⌊bZero/2⌋`. The batching bridge requires `bound ≤ bZero − 1`;
     `HonestRangeParams.pinned_of_soundness_orientations` gives `γ = bZero − 1 < q/2`
     when both pull-back orientations hold.
-  - `Correctness.lean` — **the complete nonrecursive opening and its perfect correctness**. The
-    chain is closed without the §4.5 recursion adapters by a `SendWitness`-style **terminal
+  - `Legacy/Correctness.lean` — **the complete nonrecursive opening and its perfect
+    correctness**. The chain is closed without the §4.5 recursion adapters by a
+    `SendWitness`-style **terminal
     reveal-and-check**: the prover sends the final `LiftedWitness`, the verifier decides the whole
     `relWEvalClaim` predicate on it by returning `endPieceCheck` — the very check the guarded
     `EndPiece/` verifier guards on, with reflection lemma `endPieceCheck_eq_true_iff`, both
@@ -729,12 +791,11 @@ home_page/            site assets and assembled website root
     (`rlinCols`), the lift key width and the sumcheck table width all depend on `τ`, so a
     correctness statement and the soundness-side `quadEvalBetaSq` cannot silently disagree about
     it. No `q ≤ P.b ^ τ` hypothesis exists on this path (it is false at the `ℓ = 30` parameters).
-  - `Concrete.lean` — the same scheme at the concrete Ajtai lift commitment `D · (z ‖ ρ)`
-    (`nonrecursiveLiftCom`), where every honest field is computable; it carries the same `τ` /
-    `zBound` parameters. `scripts/HachiRuntime.lean` (the `hachi-runtime` executable) runs it at
-    toy parameters with `τ = 1 < δ = 2`, so the bounded `z` decomposition is exercised, and checks
-    the bounded digit function directly at the production digit parameters `b = 16` and `τ = 5`.
-  - `Params.lean` — the [NOZ26] Figure 9 `ℓ = 30` parameters (`q = 4294967197` — primality proved
+  - `Legacy/Concrete.lean` — the same scheme at the concrete Ajtai lift commitment `D · (z ‖ ρ)`
+    (`nonrecursiveLiftCom`, native `Concrete.lean`), where every honest field is computable; it
+    carries the same `τ` / `zBound` parameters.
+  - `Params.lean` (native) and `Legacy/Params.lean` — the [NOZ26] Figure 9 `ℓ = 30` parameters
+    (`q = 4294967197` — primality proved
     by `norm_num`'s Pratt certificate — `b = 16`, `δ = 8`, `r = m = 10`, `ω = 16`, `α = 10`,
     `d = 1024`) **at `τ = 5`** rather than Figure 9's tabulated `τ = 4`. The `τ` divergence is
     deliberate and is the one place this profile departs from Figure 9's table — but it is *not* a
@@ -756,7 +817,10 @@ home_page/            site assets and assembled website root
     then instantiates the `τ = 5` `QuadEval` link
     with every hypothesis discharged, in **both** readings —
     `quadEvalLink_perfectCompleteness_atProfile` (ball-relaxed) and `…_paperRelOut` (Eq. (20)'s box
-    `S₁₆` verbatim) — which is the machine-checked form of "no `q ≤ 16⁵` is required". Finally it
+    `S₁₆` verbatim) — which is the machine-checked form of "no `q ≤ 16⁵` is required". The native
+    `quadEval_perfectlyComplete_atProfile` states the ball-relaxed reading for the native script.
+    The legacy instantiations, `packageAtProfile` and its coupling lemmas are in
+    `Legacy/Params.lean`, which imports the native file. Finally it
     pins the **two security directions to one `τ`**: `packageAtProfile` is Lemma 8's certificate at
     `zDigits = 5`, `packageAtProfile_relOut` equates its output relation with the completeness
     theorems' (a statement that cannot be written at two different `zDigits` — the

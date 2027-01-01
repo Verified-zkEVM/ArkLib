@@ -9,6 +9,7 @@ public import ArkLib.ProofSystem.RingSwitching.Lift.Presentation
 public import ArkLib.ProofSystem.RingSwitching.Lift.Relations
 public import ArkLib.ProofSystem.RingSwitching.Lift.Reduction
 public import ArkLib.ProofSystem.RingSwitching.Lift.MixedDegree
+public import ArkLib.ProofSystem.RingSwitching.Lift.Protocol
 
 /-!
 # `Lift`: lifting quotient-ring claims to field evaluations
@@ -63,6 +64,9 @@ collision of the committed value"), and relations and extractor stay ordinary.
 * `Reduction.lean` — the protocol layer over the committed-scalar shell: the verifier, prover and
   reduction, the escape-threaded CWSS theorem, the completeness theorems, and the
   `EscapeCWSSPackage` assembly.
+* `Relations.lean` and `Protocol.lean` — the layer-free lift relations and the lift as a native
+  interaction-layer script `lift` (`liftSpec`), with its perfect completeness
+  `lift_perfectlyComplete`. `Reduction.lean` is the legacy oracle-reduction counterpart.
 * `MixedDegree.lean` proves the counting, probability and recovery statements for rows
   with different modulus degrees at a shared point. The relations in `Relations.lean` and the
   protocol in `Reduction.lean` use a single presentation.
