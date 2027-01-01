@@ -118,6 +118,17 @@ noncomputable def advantage (rows cols : Nat) [SampleableType (PolyMatrix (Rq Φ
     (isShort : Solution Φ cols → Bool) (adv : Adversary Φ rows cols isShort) : ℝ≥0∞ :=
   SIS.advantage (problem Φ rows cols isShort) adv
 
+/-- The advantage is the probability that the adversary solves a uniform challenge. -/
+theorem advantage_eq_prEvent (rows cols : Nat) [SampleableType (PolyMatrix (Rq Φ) rows cols)]
+    [DecidableEq (PolyVec (Rq Φ) cols)] [DecidableEq (PolyVec (Rq Φ) rows)]
+    (isShort : Solution Φ cols → Bool) (adv : Adversary Φ rows cols isShort) :
+    advantage Φ rows cols isShort adv =
+      Pr{let A ← $ᵗ (PolyMatrix (Rq Φ) rows cols); let z ← adv A}[
+        relation Φ isShort A z = true] := by
+  refine (prEvent_eq_evalDist_of_discrete (experiment Φ rows cols isShort adv)
+    (fun b ↦ b = true)).symm.trans ?_
+  simp only [experiment, SIS.experiment, problem, prEvent_norm]
+
 end ModuleSIS
 
 end ArkLib.Lattices

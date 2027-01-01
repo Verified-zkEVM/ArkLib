@@ -9,28 +9,31 @@ public import ArkLib.Data.CodingTheory.ProximityGenerator.ZeroEvading
 public import ArkLib.ProofSystem.RingSwitching.Residue.Kernel
 public import ArkLib.ProofSystem.RingSwitching.Packing.Batching
 public import VCVio.EvalDist.ProbabilityBounds
-public import Mathlib.Basic.NNReal.Basic
 public import Mathlib.Data.Fintype.EquivFin
 
 /-!
-# Checking reduced residuals at a shared point
+# Probability bounds for quotient-free ring checks
 
-Each ring row supplies a fixed residual reduced modulo its own $X^{2^{α i}} + 1$. The check
-evaluates the canonical representatives at a single field point, which may be a root of a
-modulus. One false row bounds the number of points where all the evaluations vanish.
+This file proves the bounds in [DBKVBGLZT26, §7.3, Theorem 7.4(2), (3) and (122)].
+Each ring row has a fixed residual reduced modulo its own $X^{2^{α i}} + 1$. The check
+evaluates all representatives at one uniform point, which may be a root of a modulus.
+If some residual is nonzero and all dimensions are at most $D$, at most $D - 1$ points
+pass every row. For a uniform draw from a nonempty finite set $S$, `prEvent_vanishes_le`
+bounds the probability of passing by $(D - 1) / |S|$.
 
-`batch` samples the shared point and an independent multilinear challenge. It computes
-the weighted sum with `batchValue` and `CoreDefinitions.eqGenerator`. The specification
-`BatchingRule.eqFold` uses the noncomputable polynomial evaluation `MvPolynomial.eqTilde`.
-`batchValue_eq_eqFold` proves that the two sums agree. Batching and perfect completeness
-hold over commutative rings. The error bounds use a finite field.
+The caller supplies a table with a fixed Boolean slot for each ring row. `batch` samples
+the shared point and an independent multilinear challenge. It computes the weighted sum
+with `batchValue` and `CoreDefinitions.eqGenerator`. The specification `BatchingRule.eqFold`
+uses the noncomputable polynomial evaluation `MvPolynomial.eqTilde`. The two sums agree
+by `batchValue_eq_eqFold`. Over a finite field $F$, `prEvent_batch_eq_zero_le_of_mixed`
+bounds the probability of a zero batch by $(D - 1 + s) / |F|$, where $s$ is the number
+of slot bits. The single-row case `prEvent_batch_eq_zero_le_of_kernel` leaves the other
+slots unrestricted. A false scalar row alone gives the bound $s / |F|$.
 
-For the mixed dimensions in [DBKVBGLZT26, §7.3, Theorem 7.4], the caller supplies a
-table and a fixed Boolean slot for each ring row. If the dimensions are at most $D$
-and some row is false, `pr_batch_eq_zero_le_of_mixed` bounds the acceptance probability
-by $(D - 1 + s) / |F|$ as in (122), where $s$ is the number of slot bits.
-`pr_batch_eq_zero_le` needs only one false ring row in a fixed slot and leaves all
-other slots unrestricted. A false scalar row incurs only the batching error.
+`batch` and `prEvent_batch_eq_zero` need only a commutative ring with a uniform sampler.
+For Theorem 7.4(1), we prove only that an already zero table batches to zero. No theorem
+builds the table from the rows in (110). Without a quotient-free reduction, we have no
+proof of `dmax`-special soundness in `α`. The counting step is `card_le_of_vanishes`.
 
 ## References
 
@@ -45,10 +48,14 @@ Parts of this file were produced with OpenAI Codex.
 
 namespace RingSwitching.Residue
 
-open ArkLib.Lattices.CyclotomicModulus
-open scoped NNReal
+open ArkLib.Lattices.CyclotomicModulus OracleComp Packing
+open scoped ENNReal
 
-variable {R F ι : Type*} [Field R] [BEq R] [LawfulBEq R] [Field F] {α : ι → ℕ}
+variable {R ι : Type*} [Field R] [BEq R] [LawfulBEq R] {α : ι → ℕ}
+
+section Counting
+
+variable {F : Type*} [Field F]
 
 /-- All reduced residuals vanish at the same challenge `a` after mapping coefficients by `φ`. -/
 def Vanishes (φ : R →+* F) (z : ∀ i, Rq (powTwoCyclotomic (R := R) (α i))) (a : F) : Prop :=
@@ -62,7 +69,7 @@ theorem vanishes_of_eq_zero (hz : ∀ i, z i = 0) (a : F) : Vanishes φ z a := b
   simp [hz, CompPoly.CPolynomial.toPoly_zero]
 
 /-- A nonzero residual in row `i` limits the passing set to one less than its dimension. -/
-theorem card_le_of_ne_zero (i : ι) (hi : z i ≠ 0) (hS : ∀ a ∈ S, Vanishes φ z a) :
+theorem card_le_of_vanishes_of_ne_zero (i : ι) (hi : z i ≠ 0) (hS : ∀ a ∈ S, Vanishes φ z a) :
     S.card ≤ 2 ^ α i - 1 := by
   apply Nat.le_sub_one_of_lt
   by_contra! h
@@ -80,44 +87,18 @@ theorem card_le_of_ne_zero (i : ι) (hi : z i ≠ 0) (hS : ∀ a ∈ S, Vanishes
 
 /-- If some row is false, a common upper bound `D` on the row dimensions gives at most
 `D - 1` passing points, independently of the number of rows. -/
-theorem card_le {D : ℕ} (hd : ∀ i, 2 ^ α i ≤ D) (hz : ∃ i, z i ≠ 0)
+theorem card_le_of_vanishes {D : ℕ} (hd : ∀ i, 2 ^ α i ≤ D) (hz : ∃ i, z i ≠ 0)
     (hS : ∀ a ∈ S, Vanishes φ z a) : S.card ≤ D - 1 := by
   obtain ⟨i, hi⟩ := hz
-  exact (card_le_of_ne_zero i hi hS).trans (Nat.sub_le_sub_right (hd i) 1)
+  exact (card_le_of_vanishes_of_ne_zero i hi hS).trans (Nat.sub_le_sub_right (hd i) 1)
 
-/-- If some row is false and all row dimensions are at most `D`, a uniform point from a
-nonempty set `S` passes every row with probability at most $(D - 1) / |S|$. For empty `S`,
-both sides are zero because division by zero in `ℝ≥0` gives zero. -/
-theorem uniform_error_le {D : ℕ} (hd : ∀ i, 2 ^ α i ≤ D) (hz : ∃ i, z i ≠ 0)
-    [DecidablePred (Vanishes φ z)] :
-    ((S.filter (Vanishes φ z)).card : ℝ≥0) / S.card ≤ ((D - 1 : ℕ) : ℝ≥0) / S.card := by
-  have hcard := card_le hd hz (S := S.filter (Vanishes φ z))
-    (fun _ ha => (Finset.mem_filter.mp ha).2)
-  exact div_le_div_of_nonneg_right (Nat.cast_le.mpr hcard) (by positivity)
+end Counting
 
-open scoped ENNReal in
-/-- A uniform draw from a nonempty challenge set passes every row with probability at most
-$(D - 1) / |S|$ if some residual is nonzero and all row dimensions are at most `D`. -/
-theorem pr_vanishes_le {K : Type} [Field K] {φ : R →+* K} {S : Finset K} [SampleableType ↥S]
-    {D : ℕ} (hd : ∀ i, 2 ^ α i ≤ D) (hz : ∃ i, z i ≠ 0) :
-    Pr{let a ← $ᵗ ↥S}[Vanishes φ z a] ≤ ((D - 1 : ℕ) : ℝ≥0∞) / S.card := by
-  classical
-  rw [SampleableType.prEvent_uniformSample, Fintype.card_coe, Finset.univ_eq_attach,
-    Finset.filter_attach (Vanishes φ z), Finset.card_map, Finset.card_attach]
-  exact ENNReal.div_le_div_right (Nat.cast_le.mpr
-    (card_le hd hz (fun _ ha ↦ (Finset.mem_filter.mp ha).2))) _
+variable {F : Type} {s : ℕ}
 
-end RingSwitching.Residue
+section Batching
 
-namespace RingSwitching.Residue
-
-open ArkLib.Lattices.CyclotomicModulus OracleComp
-open scoped ENNReal
-open Packing
-
-section
-
-variable {F : Type} [CommRing F] {s : ℕ}
+variable [CommRing F]
 
 /-- Evaluate the multilinear extension of a residual table at the row challenge `r`. -/
 def batchValue (table : (Fin s → Fin 2) → F) (r : Fin s → F) : F :=
@@ -138,48 +119,60 @@ def batch (table : F → (Fin s → Fin 2) → F) : ProbComp F := do
   let r ← $ᵗ (Fin s → F)
   return batchValue (table a) r
 
-/-- With all rows satisfied at all points, the batched residual is always zero. -/
-theorem pr_batch_eq_zero (table : F → (Fin s → Fin 2) → F) (hz : ∀ a, table a = 0) :
+/-- If the table is zero at every point, the batch is zero with probability one. -/
+theorem prEvent_batch_eq_zero (table : F → (Fin s → Fin 2) → F) (hz : ∀ a, table a = 0) :
     Pr{let y ← batch table}[y = 0] = 1 := by
   simp [batch, batchValue_eq_eqFold, hz, prEvent_norm]
 
-end
+end Batching
 
-variable {F : Type} [Field F] [Fintype F] [SampleableType F] {s : ℕ}
+variable [Field F]
 
-/-- A table vanishing at most `n` times incurs an additional loss of at most
-$s / |F|$ when the rows are combined with multilinear weights. -/
-theorem pr_batch_eq_zero_le_of_card {table : F → (Fin s → Fin 2) → F} {n : ℕ}
-    (h : ∀ S : Finset F, (∀ a ∈ S, table a = 0) → S.card ≤ n) :
-    Pr{let y ← batch table}[y = 0] ≤ ((n + s : ℕ) : ℝ≥0∞) / Fintype.card F := by
+/-- A uniform draw from a nonempty challenge set passes every row with probability at most
+$(D - 1) / |S|$ if some residual is nonzero and all row dimensions are at most `D`. -/
+theorem prEvent_vanishes_le {φ : R →+* F} {z : ∀ i, Rq (powTwoCyclotomic (R := R) (α i))}
+    {S : Finset F} [SampleableType ↥S] {D : ℕ} (hd : ∀ i, 2 ^ α i ≤ D) (hz : ∃ i, z i ≠ 0) :
+    Pr{let a ← $ᵗ ↥S}[Vanishes φ z a] ≤ ((D - 1 : ℕ) : ℝ≥0∞) / S.card := by
   classical
-  rw [Nat.cast_add, ENNReal.add_div]
+  rw [← Fintype.card_coe, SampleableType.prEvent_uniformSample_le_div_iff,
+    Finset.univ_eq_attach, Finset.filter_attach (Vanishes φ z), Finset.card_map,
+    Finset.card_attach]
+  exact card_le_of_vanishes hd hz (fun _ ha ↦ (Finset.mem_filter.mp ha).2)
+
+variable [Fintype F] [SampleableType F]
+
+/-- If the table is zero at a uniform point with probability at most `ε`, batching with
+an independent multilinear challenge increases the bound by at most $s / |F|$. -/
+theorem prEvent_batch_eq_zero_le {table : F → (Fin s → Fin 2) → F} {ε : ℝ≥0∞}
+    (h : Pr{let a ← $ᵗ F}[table a = 0] ≤ ε) :
+    Pr{let y ← batch table}[y = 0] ≤ ε + (s : ℝ≥0∞) / Fintype.card F := by
   unfold batch
   refine (prEvent_bind_le_prEvent_add _ _ (fun a ↦ table a = 0) (· = 0)
-    (ε := (s : ℝ≥0∞) / Fintype.card F) ?_).trans (add_le_add ?_ le_rfl)
-  · intro a ha
-    simpa only [prEvent_norm, batchValue] using
-      CoreDefinitions.prob_dotProduct_eqGenerator_eq_zero_le (table a) ha
-  · rw [SampleableType.prEvent_uniformSample]
-    exact ENNReal.div_le_div_right (Nat.cast_le.mpr
-      (h _ fun a ha ↦ (Finset.mem_filter.mp ha).2)) _
+    (ε := (s : ℝ≥0∞) / Fintype.card F) ?_).trans (add_le_add h le_rfl)
+  intro a ha
+  simpa only [prEvent_norm, batchValue] using
+    CoreDefinitions.prob_dotProduct_eqGenerator_eq_zero_le (table a) ha
 
 /-- If some residual is nonzero and all dimensions are at most `D`, batching adds at most
 $s / |F|$ to the shared-point error. Each row must occupy its fixed slot at every point. -/
-theorem pr_batch_eq_zero_le_of_mixed {R ι : Type*} [Field R] [BEq R] [LawfulBEq R]
-    {α : ι → ℕ} {D : ℕ} (φ : R →+* F) (z : ∀ i, Rq (powTwoCyclotomic (R := R) (α i)))
+theorem prEvent_batch_eq_zero_le_of_mixed {D : ℕ}
+    (φ : R →+* F) (z : ∀ i, Rq (powTwoCyclotomic (R := R) (α i)))
     (hd : ∀ i, 2 ^ α i ≤ D) (hz : ∃ i, z i ≠ 0)
     (table : F → (Fin s → Fin 2) → F) (slot : ι → Fin s → Fin 2)
     (hslot : ∀ a i, table a (slot i) = evalAt φ a (z i).val.toPoly) :
     Pr{let y ← batch table}[y = 0] ≤ ((D - 1 + s : ℕ) : ℝ≥0∞) / Fintype.card F := by
-  refine pr_batch_eq_zero_le_of_card fun S hS ↦ card_le (φ := φ) hd hz ?_
+  classical
+  rw [Nat.cast_add, ENNReal.add_div]
+  apply prEvent_batch_eq_zero_le
+  rw [SampleableType.prEvent_uniformSample_le_div_iff]
+  refine card_le_of_vanishes (φ := φ) hd hz ?_
   intro a ha i
-  rw [← hslot, hS a ha]
+  rw [← hslot, (Finset.mem_filter.mp ha).2]
   rfl
 
-/-- Once a fixed slot contains a false row, arbitrary other slots are allowed. In
-particular the other rows can have different native degrees and can share coefficients. -/
-theorem pr_batch_eq_zero_le {R : Type*} [Field R] [BEq R] [LawfulBEq R] [DecidableEq R]
+/-- The single-row special case of `prEvent_batch_eq_zero_le_of_mixed`. One fixed slot
+contains the kernel sum for a false ring row. The other slots are unrestricted. -/
+theorem prEvent_batch_eq_zero_le_of_kernel [DecidableEq R]
     {α : ℕ} {O : Type*} [Fintype O] (φ : R →+* F)
     (A W : O → Rq (powTwoCyclotomic (R := R) α))
     (Y : Rq (powTwoCyclotomic (R := R) α)) (hne : ∑ o, A o * W o ≠ Y)
@@ -188,24 +181,19 @@ theorem pr_batch_eq_zero_le {R : Type*} [Field R] [BEq R] [LawfulBEq R] [Decidab
       (∑ o, ∑ j : Fin (2 ^ α), kernel φ a (A o) j * φ ((W o).val.coeff j)) -
         evalAt φ a Y.val.toPoly) :
     Pr{let y ← batch table}[y = 0] ≤ ((2 ^ α - 1 + s : ℕ) : ℝ≥0∞) / Fintype.card F := by
-  apply pr_batch_eq_zero_le_of_card
-  intro S hS
-  refine card_le_of_ne_zero (φ := φ) (α := fun _ : Unit ↦ α)
-    (z := fun _ ↦ (∑ o, A o * W o) - Y) () (sub_ne_zero.mpr hne) ?_
-  intro a ha _
-  rw [evalAt_sum_mul_sub, ← hi, hS a ha]
-  rfl
+  refine prEvent_batch_eq_zero_le_of_mixed (α := fun _ : Unit ↦ α) φ
+    (fun _ ↦ (∑ o, A o * W o) - Y) (fun _ ↦ le_rfl) ⟨(), sub_ne_zero.mpr hne⟩
+    table (fun _ ↦ i) ?_
+  intro a _
+  exact (hi a).trans (evalAt_sum_mul_sub φ a A W Y).symm
 
-/-- A nonzero scalar residual persists at every point, so only the row batching
-challenge contributes to the error. -/
-theorem pr_batch_eq_zero_le_of_scalar (table : F → (Fin s → Fin 2) → F)
+/-- If one scalar residual is nonzero at every point, only the batching challenge
+contributes to the error. -/
+theorem prEvent_batch_eq_zero_le_of_scalar (table : F → (Fin s → Fin 2) → F)
     (i : Fin s → Fin 2) (hne : ∀ a, table a i ≠ 0) :
     Pr{let y ← batch table}[y = 0] ≤ (s : ℝ≥0∞) / Fintype.card F := by
-  suffices h : ∀ S : Finset F, (∀ a ∈ S, table a = 0) → S.card ≤ 0 by
-    simpa using pr_batch_eq_zero_le_of_card h
-  intro S hS
-  apply le_of_eq
-  apply Finset.card_eq_zero.mpr
-  exact Finset.eq_empty_iff_forall_notMem.mpr fun a ha ↦ hne a (congrFun (hS a ha) i)
+  have h : Pr{let a ← $ᵗ F}[table a = 0] = 0 :=
+    prEvent_eq_zero_of_forall_not _ _ fun a ha ↦ hne a (congrFun ha i)
+  simpa only [zero_add] using prEvent_batch_eq_zero_le (table := table) h.le
 
 end RingSwitching.Residue

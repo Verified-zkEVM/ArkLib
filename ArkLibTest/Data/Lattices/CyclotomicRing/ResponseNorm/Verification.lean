@@ -126,4 +126,18 @@ example : checkExpanded 4 planes 25 24 = false := by decide
 
 end BaseFour
 
+/--
+info: 'ArkLib.Lattices.CyclotomicModulus.ResponseNorm.checkDirect_iff_validClaim'
+depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms checkDirect_iff_validClaim
+
+/--
+info: 'ArkLib.Lattices.CyclotomicModulus.ResponseNorm.checkExpanded_iff_validClaim'
+depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms checkExpanded_iff_validClaim
+
 end ArkLib.Lattices.CyclotomicModulus.ResponseNorm

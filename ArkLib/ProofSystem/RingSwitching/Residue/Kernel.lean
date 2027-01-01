@@ -6,7 +6,7 @@ Authors: Nico Arqueros
 module
 
 public import ArkLib.Data.Lattices.CyclotomicRing.Subfield.Basis
-public import ArkLib.ProofSystem.RingSwitching.Lift.Presentation
+public import ArkLib.ProofSystem.RingSwitching.Transport.Eval
 
 /-!
 # Residue kernels for negacyclic products
@@ -16,13 +16,10 @@ the evaluation of a reduced product as a weighted sum of witness coefficients. T
 target can be any commutative ring `F` with a coefficient map `φ : R →+* F`. Reducing before
 evaluation makes the identity valid at every point of `F`.
 
-`representative` and `kernel` use `CPolynomial.toPoly`, the noncomputable map to
-Mathlib polynomials. In `Residue.Recurrence`, `kernelTable` computes the same weights
-directly from the coefficients. The theorem `kernelTable_eq_ofFn` proves agreement.
-
-For a matrix row, the reduced residual agrees with the lifted defect when the quotient
-comes from the actual product. This identity holds for every claimed target. An arbitrary
-quotient witness need not give the same evaluation.
+`kernel` gives the weight in (117) of each witness coefficient. It uses
+`CPolynomial.toPoly`, the noncomputable map to Mathlib polynomials.
+In `Residue.Recurrence`, `kernelTable` computes the same weights directly from the
+coefficients. The theorem `kernelTable_eq_ofFn` proves agreement.
 
 ## References
 
@@ -39,25 +36,13 @@ open ArkLib.Lattices.CyclotomicModulus CompPoly
 
 namespace RingSwitching.Residue
 
-open ArkLib.Lattices in
-/-- The quotient of the actual product removes the wrapped terms from the lifted row,
-even when the claimed target `y` is wrong. -/
-theorem evalAt_residual_eq_lift {R S F : Type*} [CommRing R] [CommRing S] [CommSemiring F]
-    (P : Lift.Presentation R S) [Lift.IsPresentation P] (φ : R →+* F) (a : F)
-    {n μ : ℕ} (M : PolyMatrix S n μ) (z : PolyVec S μ) (y : PolyVec S n) (i : Fin n) :
-    evalAt φ a (P.rep ((M *ᵥ z) i - y i)).toPoly =
-      evalAt φ a (P.rowSum M z i - (P.rep (y i)).toPoly -
-        P.modulus.toPoly * P.quotient M z (M *ᵥ z) i) := by
-  rw [P.rowSum_eq_of_mulVec_eq (y := M *ᵥ z) rfl, sub_right_comm, add_sub_cancel_right,
-    sub_eq_add_neg, P.rep_add, P.rep_neg, sub_eq_add_neg]
-
 variable {R F : Type*} [Field R] [BEq R] [LawfulBEq R] [DecidableEq R] [CommRing F]
   {α : ℕ} (φ : R →+* F) (a : F)
 
 local notation "Φ" => powTwoCyclotomic (R := R) α
 
-/-- The weight of coefficient `j` evaluates the reduced shift of `A` through the
-noncomputable polynomial view `toPoly`. -/
+/-- The residue kernel gives the weight of the `j`-th witness coefficient. Reduce `A * X^j`
+modulo `X^(2^α) + 1`, map the coefficients by `φ`, and evaluate at `a`. -/
 noncomputable def kernel (A : Rq Φ) (j : Fin (2 ^ α)) : F :=
   evalAt φ a (A * Xpow Φ j).val.toPoly
 
@@ -65,21 +50,6 @@ private noncomputable def representative : Rq Φ →+ Polynomial R where
   toFun x := x.val.toPoly
   map_zero' := by rw [Rq.zero_val, CPolynomial.toPoly_zero]
   map_add' x y := by rw [Rq.add_val, CPolynomial.toPoly_add]
-
-private theorem expansion (W : Rq Φ) :
-    W = ∑ j : Fin (2 ^ α), Rq.constRq Φ (W.val.coeff j) * Xpow Φ j := by
-  apply (Rq.powTwoCoeffEquiv α).injective
-  funext k
-  change W.val.coeff k = Rq.coeffHom Φ k (∑ j : Fin (2 ^ α), _)
-  have hd : 0 < (Φ).φ.natDegree := by rw [powTwoCyclotomic_natDegree]; positivity
-  rw [map_sum]
-  rw [Finset.sum_eq_single k]
-  · rw [Rq.coeffHom_apply, Rq.constRq_mul_coeff _ hd, Xpow_coeff_of_lt α k.isLt]
-    simp
-  · intro j _ hj
-    rw [Rq.coeffHom_apply, Rq.constRq_mul_coeff _ hd, Xpow_coeff_of_lt α j.isLt]
-    simp [Fin.val_inj, Ne.symm hj]
-  · simp
 
 omit [DecidableEq R] in
 private theorem evalAt_const_mul (c : R) (x : Rq Φ) :
@@ -93,16 +63,16 @@ private theorem evalAt_const_mul (c : R) (x : Rq Φ) :
   simp [evalAt_apply]
 
 /-- Each coefficient of `W` contributes its value times the corresponding residue kernel. -/
-theorem evalAt_mul (A W : Rq Φ) :
+theorem evalAt_val_mul_eq_sum_kernel (A W : Rq Φ) :
     evalAt φ a (A * W).val.toPoly = ∑ j : Fin (2 ^ α), φ (W.val.coeff j) * kernel φ a A j := by
   change evalAt φ a (representative (A * W)) = _
-  conv_lhs => rw [expansion W, Finset.mul_sum, map_sum, map_sum]
+  conv_lhs => rw [Rq.eq_sum_constRq_coeff_mul_Xpow W, Finset.mul_sum, map_sum, map_sum]
   refine Finset.sum_congr rfl fun j _ => ?_
   rw [mul_left_comm]
   exact evalAt_const_mul φ a _ _
 
-/-- Summing the kernel checks over occurrences and subtracting the target evaluation gives
-the evaluation of the ring residual. -/
+/-- Sum the kernel weights times the witness coefficients over all occurrences, then subtract
+the target evaluation. The result is the evaluation of the ring residual. -/
 theorem evalAt_sum_mul_sub {ι : Type*} [Fintype ι] (A W : ι → Rq Φ) (Y : Rq Φ) :
     evalAt φ a ((∑ c, A c * W c) - Y).val.toPoly =
       (∑ c, ∑ j : Fin (2 ^ α), kernel φ a (A c) j * φ ((W c).val.coeff j)) -
@@ -111,7 +81,8 @@ theorem evalAt_sum_mul_sub {ι : Type*} [Fintype ι] (A W : ι → Rq Φ) (Y : R
   rw [map_sub, map_sub, map_sum, map_sum]
   congr 1
   refine Finset.sum_congr rfl fun c _ => ?_
-  exact (evalAt_mul φ a (A c) (W c)).trans (Finset.sum_congr rfl fun _ _ => mul_comm _ _)
+  exact (evalAt_val_mul_eq_sum_kernel φ a (A c) (W c)).trans
+    (Finset.sum_congr rfl fun _ _ => mul_comm _ _)
 
 /-- Evaluating a monomial below the modulus degree gives the ordinary power. -/
 theorem evalAt_Xpow {i : ℕ} (hi : i < 2 ^ α) :
@@ -144,7 +115,8 @@ theorem kernel_eq_sum_sub_sum (A : Rq Φ) (j : Fin (2 ^ α)) :
         φ (A.val.coeff s) * a ^ (s.val + j.val)) -
       ∑ s : Fin (2 ^ α) with 2 ^ α ≤ s.val + j.val,
         φ (A.val.coeff s) * a ^ (s.val + j.val - 2 ^ α) := by
-  rw [kernel, mul_comm, evalAt_mul, Finset.sum_filter, Finset.sum_filter, ← Finset.sum_sub_distrib]
+  rw [kernel, mul_comm, evalAt_val_mul_eq_sum_kernel, Finset.sum_filter, Finset.sum_filter,
+    ← Finset.sum_sub_distrib]
   refine Finset.sum_congr rfl fun s _ => ?_
   rw [show kernel φ a (Xpow Φ j) s = kernel φ a (Xpow Φ s) j by
     unfold kernel

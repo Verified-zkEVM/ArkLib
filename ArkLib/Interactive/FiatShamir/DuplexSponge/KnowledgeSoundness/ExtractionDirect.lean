@@ -90,28 +90,6 @@ section CachedRuns
 
 variable {κ : Type} [DecidableEq κ] {spec : OracleSpec κ}
 
-/-- A cached query caches its answer and adds at most its key. -/
-private theorem run_withCaching_support (sampler : QueryImpl spec ProbComp) {key : κ}
-    {cache : spec.QueryCache} {z : spec.Range key × spec.QueryCache}
-    (hz : z ∈ support ((sampler.withCaching key).run cache)) :
-    z.2 key = some z.1 ∧ ∀ k, (z.2 k).isSome ↔ (cache k).isSome ∨ k = key := by
-  cases hc : cache key with
-  | some v =>
-    rw [QueryImpl.withCaching_run_some _ hc, support_pure, Set.mem_singleton_iff] at hz
-    subst hz
-    refine ⟨hc, fun k => ⟨Or.inl, ?_⟩⟩
-    rintro (h | rfl)
-    · exact h
-    · simp [hc]
-  | none =>
-    rw [QueryImpl.withCaching_run_none _ hc, _root_.support_map] at hz
-    obtain ⟨u, -, rfl⟩ := hz
-    refine ⟨QueryCache.cacheQuery_self _ _ _, fun k => ?_⟩
-    by_cases hk : k = key
-    · subst hk
-      simp
-    · simp [hk]
-
 /-- A cached run adds to its cache only keys at which a smaller cache that replays the run is
 defined. -/
 private theorem isSome_of_run_withCaching (sampler : QueryImpl spec ProbComp) {α : Type}
@@ -131,7 +109,6 @@ private theorem isSome_of_run_withCaching (sampler : QueryImpl spec ProbComp) {�
     simp only [simulateQ_bind, simulateQ_query, OracleQuery.cont_query, LawfulFunctor.id_map,
       OracleQuery.input_query, StateT.run_bind] at hz
     obtain ⟨p, hp, hz⟩ := (mem_support_bind_iff _ _ _).mp hz
-    obtain ⟨hpt, hpdom⟩ := run_withCaching_support sampler hp
     have hgrow : p.2 ≤ z.2 := cacheGrows_simulateQ (get := id) sampler.withCaching
       (fun key => cacheGrows_withCaching key) _ p.2 z hz
     simp only [simulateQ_bind, simulateQ_query, OracleQuery.cont_query, LawfulFunctor.id_map,
@@ -141,13 +118,13 @@ private theorem isSome_of_run_withCaching (sampler : QueryImpl spec ProbComp) {�
     | some v =>
       rw [hdt] at hsome
       have hv : p.1 = v := by
-        have h₁ := hgrow hpt
+        have h₁ := hgrow (sampler.withCaching_run_caches t cache p hp)
         have h₂ := hd hdt
         rw [h₁] at h₂
         exact Option.some.inj h₂
       subst hv
       rcases ih p.1 p.2 z hz d hd (by simpa using hsome) k hk with hold | hnew
-      · rcases (hpdom k).mp hold with h | rfl
+      · rcases (sampler.withCaching_run_isSome_apply_iff hp k).mp hold with h | rfl
         · exact Or.inl h
         · exact Or.inr (by simp [hdt])
       · exact Or.inr hnew

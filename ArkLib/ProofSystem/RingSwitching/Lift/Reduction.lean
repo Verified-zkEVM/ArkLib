@@ -104,6 +104,13 @@ def relLin (getM : Stmt → PolyMatrix S n μ) (getY : Stmt → PolyVec S n)
     (zOk : Stmt → PolyVec S μ → Prop) : Set (Stmt × PolyVec S μ) :=
   { ⟨stmtIn, witIn⟩ | getM stmtIn *ᵥ witIn = getY stmtIn ∧ zOk stmtIn witIn }
 
+/-- The lifted equation for row `i` holds at `a` with quotient `ρ`. -/
+def Presentation.RowPassesAt {R S F : Type*} [CommRing R] [CommRing S] [CommSemiring F]
+    (P : Presentation R S) (φ : R →+* F) (a : F) (M : PolyMatrix S n μ)
+    (z : PolyVec S μ) (y : PolyVec S n) (i : Fin n) (ρ : Polynomial R) : Prop :=
+  evalAt φ a (P.rowSum M z i) =
+    evalAt φ a (P.rep (y i)).toPoly + evalAt φ a P.modulus.toPoly * evalAt φ a ρ
+
 section CheckAt
 
 variable [CommSemiring F]
@@ -119,6 +126,15 @@ def checkAt (P : Presentation R S) (φF : R →+* F)
       evalAt φF a ((P.rep (getY s i)).toPoly) +
         evalAt φF a (P.modulus.toPoly) * evalAt φF a ((w.ρ i).toPoly)) ∧
     sideCond s
+
+/-- The local check requires each row to pass and the statement to meet its side condition.
+`checkAt` keeps the row equation explicit so callers can rewrite its evaluations directly. -/
+theorem checkAt_iff {P : Presentation R S} {φF : R →+* F}
+    {getM : Stmt → PolyMatrix S n μ} {getY : Stmt → PolyVec S n}
+    {sideCond : Stmt → Prop} {s : Stmt} {a : F} {w : LiftedWitness R S d μ n} :
+    checkAt P φF getM getY sideCond s a w ↔
+      (∀ i, P.RowPassesAt φF a (getM s) w.z (getY s) i (w.ρ i).toPoly) ∧ sideCond s :=
+  Iff.rfl
 
 end CheckAt
 

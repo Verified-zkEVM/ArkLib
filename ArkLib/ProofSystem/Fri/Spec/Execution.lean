@@ -8,6 +8,7 @@ module
 
 public import ArkLib.ProofSystem.Fri.Agreement
 public import ArkLib.ProofSystem.Fri.Spec.SingleRound
+import CompPoly.Univariate.Size
 
 /-!
 # Execution semantics of FRI queries
@@ -24,6 +25,14 @@ open OracleComp OracleSpec ProtocolSpec Domain Finset
 
 variable {F : Type} [NonBinaryField F] [DecidableEq F]
 variable {n k : ℕ} {ω : SmoothCosetFftDomain n F} (s : Fin (k + 1) → ℕ+)
+
+omit [DecidableEq F] in
+/-- The natural-degree guard recognizes exactly the polynomial witnesses at stage `i`.
+Every folding bound is positive, so the test includes the zero polynomial. -/
+theorem mem_witness_iff_natDegree_lt (d : ℕ+) (i : Fin (k + 2)) (p : CompPoly.CPolynomial F) :
+    p ∈ Witness F s d i ↔ p.natDegree < foldingDegree s d i :=
+  CompPoly.CPolynomial.mem_degreeLT_iff_size_le.trans
+    (CompPoly.CPolynomial.size_le_iff_natDegree_lt p (foldingDegree_pos s d i))
 
 /-! ## Retained oracle history -/
 
