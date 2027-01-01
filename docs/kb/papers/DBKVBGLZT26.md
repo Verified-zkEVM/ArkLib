@@ -8,7 +8,7 @@ canonical_url: https://eprint.iacr.org/2026/1983
 source_metadata: ../sources/DBKVBGLZT26/metadata.yml
 status: seeded
 related_modules:
-  - ArkLib/Data/Probability/SharedPool.lean
+  - ArkLib/Data/Lattices/SignedShell.lean
   - ArkLib/Security/CoordinateWise/Layout.lean
   - ArkLib/Data/Lattices/CyclotomicRing/SetupView.lean
   - ArkLib/Data/Lattices/CyclotomicRing/SharedSetup.lean
@@ -48,6 +48,11 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 
 ## What ArkLib Uses From This Paper
 
+- **Section 3.2 and Appendix H.2 (fixed-weight signed challenges).** Section 3.2 allows any finite
+  set of positive magnitudes. Appendix H.2 specializes to integer coefficients with exactly `a`
+  entries of magnitude one, `b` of magnitude two, and zeros elsewhere. For `w = a + b`,
+  Equation (291) on p. 154 gives the size of this base family before filtering,
+  $\binom{d}{w}\binom{w}{b}2^w$.
 - **Lemma 3.1 (19) (Euclidean product bounds) and the multiplication norm.** Over `ZMod q`
   for a prime `q`, `Rq.negacyclicMatrix a` is the matrix `rot(a)` of Section 3.1, built from the
   centered coefficients of `a`, and `vecNegacyclicMatrix v` is the stacked `rot(v)`.
@@ -140,6 +145,9 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 
 ## Main ArkLib Touchpoints
 
+- `ArkLib.Lattices.SignedIndex.mem_vectors` characterizes the integer vectors in the enumeration
+  by their coefficient magnitudes and counts. `ArkLib.Lattices.SignedIndex.card_vectors` proves
+  Equation (291). [Lean module](../../../ArkLib/Data/Lattices/SignedShell.lean)
 - [`ArkLib/Data/Probability/SharedPool.lean`](../../../ArkLib/Data/Probability/SharedPool.lean)
   counts failing tapes, reads and ordered output tuples for a scan of independent uniform blocks.
 - [`ArkLib/Security/CoordinateWise/Layout.lean`](../../../ArkLib/Security/CoordinateWise/Layout.lean)
@@ -314,6 +322,9 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 
 ## Known Divergences From ArkLib
 
+- The paper describes challenges in the ring and assumes `1 ≤ a + b ≤ d`. The Lean statements
+  concern their integer coefficient vectors for all natural `d`, `a`, and `b`. When `a + b = 0`,
+  the shell contains just the zero vector. When `a + b > d`, it is empty.
 - Lemma 10.1 gives each coordinate its own draw limit. The implementation's
   [sparse challenge stream](https://github.com/LayerZero-Labs/akita/blob/b5cd0fb1736bcbfc7ce39d4f96d4a19095471f96/specs/sparse-challenge-stream.md#L181-L251)
   uses one pool per fold group when filtering by operator norm. `Probability.SharedPool`
@@ -346,6 +357,8 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 
 ## Open Formalization Gaps
 
+- Relating the integer shell to ring elements, sampling challenges, and certifying a lower bound
+  on the number of challenges accepted by the operator-norm filter.
 - The fused Sum-check leaves one evaluation claim to check against the
   committed witness. Deriving the public row and target from (123) or
   (124) and proving the batching bound for the Figure 5 layout, evaluating
