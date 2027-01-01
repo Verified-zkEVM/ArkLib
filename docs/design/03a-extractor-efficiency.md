@@ -262,6 +262,7 @@ merely because the security game mentions it.
 | Native measured stages and `programAlong` | see the note below the table | see there |
 | Former state-restoration resource theorem | historical; see the contract below | see there |
 | Native straight-line extraction | Stage bounds for the actual transcript | See below |
+| Native `nonAdaptiveKnowledgeSoundnessWithUniformResources` | The same game theorem plus one fixed program that realizes the extractor and meets one budget across all inputs | Implementing read operations, the output decoder and the verifier run |
 | Native state restoration | Stage bounds uniform over paths | See below |
 | Native Fiat–Shamir `knowledgeSoundnessWithResources` from round-by-round knowledge | The NARG probability theorem at every query budget for `E.toNARG`, the identity between it and the run of `FiatShamir.extractorProgram`, and `k • readCost` for the challenge reads plus the state-restoration budget | The native stage exclusions, the decoder `D`, the search for each log entry and the game's run |
 
@@ -296,6 +297,55 @@ claims still require evidence at those layers.
 FRI's theorem in `ArkLib/ProofSystem/Fri/Spec/MeasuredKnowledgeSoundness.lean` combines the named
 extractor's knowledge game with concrete operation counts under the boundary above. This result
 is independent of the proposed execution backend and family-level claims.
+
+### A fixed program at fixed protocol parameters
+
+The native [uniform contract](../../ArkLib/Interactive/Security/UniformKnowledgeSoundness.lean)
+fixes the access interface, program and budget before the statement, transcript and decoded
+witness are available. A plain extractor can also read both query logs. The contract requires
+agreement with the named game extractor on every such input, including rejected transcripts.
+
+The program is uniform across inputs. Challenge sampling is a separate choice.
+The headline form uses fresh uniform challenges. As in the measured contract,
+`Using` takes a challenge draw and `WithOracle` takes a stateful oracle. For plain
+verifiers, the headline and `Using` forms take an ambient oracle `world`.
+
+An [access interface](../../ArkLib/Interactive/Security/ExtractorAccess.lean) determines the
+operations, their answer types, the handler and the price list. Only the handler receives the
+input. A free operation must return the same answer on all inputs. The program is a PolyFun
+`FreeM` tree. Each branch can depend on previous answers. `Access.CostAtMost` uses VCVio's
+`WorstCaseCostBound` to bound the `Path.charge` of every completed path, including paths
+through inconsistent replies.
+The budget is a vector of natural numbers. It gives a separate bound for each kind.
+Summing the bounds over a finite set of kinds bounds the number of calls when every
+operation has a positive price in one of those kinds. If every operation costs one in the
+same kind, for example, the budget in that kind bounds the calls.
+
+`Access.runWithCost` runs the program with VCVio's `QueryImpl.withAddCost` and returns
+the result and the cost together. The recorded cost equals the charge of the path selected by
+the input (`runWithCost_eq`). If a second input agrees on every operation affordable at that
+cost, it selects the same path (`path_eq_of_agree_of_charge_le`). If a single run costs zero,
+the program returns the same result on every input (`run_eq_of_zero_cost`).
+
+`Access.postprocess` lets a fixed program pass its result to an existing `MeasuredProgram`.
+The local program sees only that result. Its budget adds to the read budget. For an oracle
+verifier, `.toMeasured` specializes the combined program to the statement and transcript,
+recovering the measured contract at the same error and budget. The plain version works
+exactly when the extractor ignores its logs (`measured_iff`). No change of price type
+can help when changing a log changes the answer (`RealizedBy.run_eq_empty_logs`).
+[An extractor that tests whether a log is empty](../../ArkLibTest/Interactive/Security/UniformKnowledgeSoundness.lean)
+shows why.
+
+The measured contract's `mapCost` can report selected costs of that fixed program.
+For example, charge for field reads and omit local arithmetic. The projection may
+give an input-dependent operation price zero. In that case the projected price list
+cannot replace the original one in the access interface.
+
+The interface determines the information content of a read. A single request returning the
+witness could cost one in a poorly chosen interface. Review the requests and their answers
+together. Uniformity here is across inputs at fixed parameters. E3 still needs a uniform
+implementation across parameters, representation sizes and a cost for the work between
+requests.
 
 ### State-restoration resource contract
 
