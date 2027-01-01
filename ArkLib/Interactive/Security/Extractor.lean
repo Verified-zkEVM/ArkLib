@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 module
 
+public import ArkLib.Interactive.Oracle.QueriesByMove
 public import ArkLib.Interactive.Security.Model
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 import Mathlib.MeasureTheory.MeasurableSpace.Prod
@@ -37,6 +38,10 @@ oracles.
 * **`Extractor.TranscriptOnly`** is the same without the two logs.
 * **`extractionGame`** runs the verifier with logging (`Verifier.runWithLog`). After acceptance
   it decodes the prover's witness and passes it to the extractor when decoding succeeds.
+* **`Verifier.runWithProverLogSegments`** splits the prover log at each send. The partial
+  transcript before the send identifies the message. The final segment includes any queries
+  made while computing the prover's output. Concatenating the segments recovers the joint
+  result of `Verifier.runWithLog`.
 * **`nonAdaptiveStraightLine`** and **`nonAdaptiveTranscriptOnly`** use `ofFamily` with cost `0`.
   `nonAdaptiveStraightLine_marginal_tagged` shows that the extraction experiment preserves the
   model's joint distribution because the extractor runs after the statement and outcome are fixed.
@@ -225,6 +230,310 @@ theorem Verifier.runWithLog_eq {ι : Type} {StmtIn : Type} {ambient : OracleSpec
         (V.verify stmt tr).run).run
       pure (⟨tr, out, verdict⟩, queries.publicQueries.fst, verifyLog)) := by
   simp only [runWithLog, OracleComp.withWorldQueryLog_eq, bind_map_left]
+
+section ProverLog
+
+variable {ι κ : Type} {ambient : OracleSpec ι} {chal : OracleSpec κ}
+
+local notation "Full" => unifSpec + (ambient + chal)
+
+/-- Forward each query and append just its world entries to the state. Projecting a singleton
+log drops private coins and challenge draws without losing repeated world queries. -/
+def worldLogImpl : QueryImpl Full (StateT (QueryLog ambient) (OracleComp Full)) :=
+  ⟨fun query log => do
+    let answer ← liftM (OracleSpec.query (spec := Full) query)
+    let entry : QueryLog Full := [⟨query, answer⟩]
+    pure (answer, log ++ entry.publicQueries.fst)⟩
+
+/-- A run starting with `initial` adds exactly the world segment of the current computation.
+This lets an extractor resume at a move boundary without replaying earlier queries. -/
+theorem run_worldLogImpl {α : Type} (program : OracleComp Full α) (initial : QueryLog ambient) :
+    (simulateQ worldLogImpl program).run initial =
+      (fun result => (result.1, initial ++ result.2)) <$> program.withWorldQueryLog := by
+  unfold OracleComp.withWorldQueryLog
+  induction program using OracleComp.inductionOn generalizing initial with
+  | pure value =>
+    simp [QueryLog.publicQueries, QueryLog.snd, QueryLog.fst]
+  | query_bind query next ih =>
+    rw [simulateQ_bind, StateT.run_bind, simulateQ_spec_query, withQueryLog_bind,
+      withQueryLog_query]
+    have stepEq : (worldLogImpl (ambient := ambient) (chal := chal) query).run initial =
+        (do
+          let answer ← liftM (OracleSpec.query (spec := Full) query)
+          let entry : QueryLog Full := [⟨query, answer⟩]
+          pure (answer, initial ++ entry.publicQueries.fst)) := rfl
+    simp only [stepEq, bind_assoc, _root_.map_bind, LawfulMonad.pure_bind]
+    refine bind_congr fun answer => ?_
+    rw [ih]
+    simp only [Functor.map_map, Prod.map, id_eq, QueryLog.publicQueries,
+      QueryLog.snd_append, QueryLog.fst_append, List.append_assoc]
+
+/-- A resumed run can only extend the previous log. In particular, the log at any earlier
+move is a prefix of the log after the rest of the interaction. -/
+theorem prefix_of_mem_support_worldLogImpl {α : Type} (program : OracleComp Full α)
+    (initial : QueryLog ambient) {result : α × QueryLog ambient}
+    (h : result ∈ support ((simulateQ worldLogImpl program).run initial)) :
+    initial <+: result.2 := by
+  rw [run_worldLogImpl, _root_.support_map] at h
+  obtain ⟨record, _, rfl⟩ := h
+  exact ⟨record.2, rfl⟩
+
+/-- The prover can draw private coins and query the world. Route those queries into the full
+interaction while recording only the world answers in its state. -/
+def proverLogImpl : QueryImpl (unifSpec + ambient)
+    (StateT (QueryLog ambient) (OracleComp Full)) :=
+  ⟨fun query => simulateQ worldLogImpl (QueryImpl.proverWithCoins query)⟩
+
+private theorem lift_samplerNode {m : Type → Type} [Monad m] [LawfulMonad m]
+    {X σ : Type} {A : X → Type} (role : Interaction.TwoParty.Role)
+    (draw : role = .receiver → m X) (next : ∀ x, A x) :
+    (liftM (samplerNode role draw next) : StateT σ m _) =
+      samplerNode role (fun h => liftM (draw h)) next := by
+  cases role <;> simp only [samplerNode, _root_.liftM_pure, _root_.liftM_map]
+
+private theorem liftCounterpart_sampler {m : Type → Type} [Monad m] [LawfulMonad m] (σ : Type) :
+    (protocol : ProtocolSpec) →
+    (draw : (c : ChallengeNode plainRoles protocol) → m (challengeSpec plainRoles protocol c)) →
+    Generic.ProverStrategy.liftCounterpart σ (sampler plainRoles protocol draw) =
+      sampler plainRoles protocol (fun c => liftM (draw c))
+  | .pure ⟨⟩, _ => by
+    change (liftM (pure () : m Unit) : StateT σ m Unit) = pure ()
+    rw [_root_.liftM_pure]
+  | .liftBind a rest, draw => by
+    rw [Generic.ProverStrategy.liftCounterpart, sampler_node, sampler_node,
+      _root_.liftM_map, lift_samplerNode]
+    simp only [samplerNode_map, liftCounterpart_sampler σ]
+    rfl
+
+variable {protocol : ProtocolSpec} {ProverOut : Transcript protocol → Type}
+  (prover : ProverStrategy (unifSpec + ambient) protocol ProverOut)
+
+/-- The state returned by the simulated prover is the initial log followed by all prover world
+queries, including the final output step. Neither the sampler nor private coins add entries. -/
+theorem run_simulateWithState_proverLog (initial : QueryLog ambient) :
+    Interaction.TwoParty.Lens.run protocol (prover.simulateWithState proverLogImpl initial)
+      (sampler plainRoles protocol QueryImpl.challengeWithCoins) =
+      (fun result => ⟨result.1.1, (result.1.2.1, initial ++ result.2), result.1.2.2⟩) <$>
+        (Interaction.TwoParty.Lens.run protocol (prover.simulate QueryImpl.proverWithCoins)
+          (sampler plainRoles protocol QueryImpl.challengeWithCoins)).withWorldQueryLog := by
+  have hchal (c : ChallengeNode plainRoles protocol) :
+      simulateQ (worldLogImpl (ambient := ambient) (chal := challengeSpec plainRoles protocol))
+        (QueryImpl.challengeWithCoins c) =
+        liftM (QueryImpl.challengeWithCoins (ambient := ambient)
+          (chal := challengeSpec plainRoles protocol) c) := by
+    erw [simulateQ_spec_query]
+    apply StateT.ext
+    intro log
+    let draw := QueryImpl.challengeWithCoins (ambient := ambient)
+      (chal := challengeSpec plainRoles protocol) c
+    change (draw >>= fun value => pure (value, log ++ [])) =
+      (draw >>= fun value => pure (value, log))
+    rw [List.append_nil]
+  rw [Generic.ProverStrategy.run_simulateWithState, liftCounterpart_sampler]
+  have hrun := run_worldLogImpl
+    (Interaction.TwoParty.Lens.run protocol (prover.simulate QueryImpl.proverWithCoins)
+      (sampler plainRoles protocol QueryImpl.challengeWithCoins)) initial
+  rw [simulateQ_run_simulate_sampler] at hrun
+  simp only [hchal] at hrun
+  unfold proverLogImpl
+  rw [hrun, Functor.map_map]
+
+/-- In `runWithLog` the prover log is exactly the final state of the simulation from `[]`.
+The equation preserves the full outcome and the separate verifier log, so extraction can
+use this state without changing its joint distribution with the transcript. -/
+theorem Verifier.runWithLog_proverLog_eq {StmtIn StmtOut : Type}
+    (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn) :
+    V.runWithLog stmt prover = (do
+      let ⟨tr, (out, proveLog), _⟩ ← Interaction.TwoParty.Lens.run protocol
+        (prover.simulateWithState proverLogImpl [])
+        (sampler plainRoles protocol QueryImpl.challengeWithCoins)
+      let ⟨verdict, verifyLog⟩ ←
+        (simulateQ QueryImpl.verifierWithCoins.withLogging (V.verify stmt tr).run).run
+      pure (⟨tr, out, verdict⟩, proveLog, verifyLog)) := by
+  rw [run_simulateWithState_proverLog, bind_map_left]
+  rfl
+
+end ProverLog
+
+section Segments
+
+variable {ι κ : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
+
+/-- The world queries between successive prover messages of a single interaction.
+Even a message that required no queries has an entry, so the message index determines the cut. -/
+structure ProverLogSegments (ambient : OracleSpec ι) (protocol : ProtocolSpec) where
+  /-- Each send records the preceding moves and the queries since the previous send, or
+  since the start of play for the first send. -/
+  messages : List (PartialTranscript plainRoles protocol × QueryLog ambient)
+  /-- Queries after the last send, including the leaf action. This is the entire log when
+  there are no sends. -/
+  finalQueries : QueryLog ambient
+
+namespace ProverLogSegments
+
+/-- Reassemble the prover's world log in execution order, including the final segment. -/
+def concat (segments : ProverLogSegments ambient protocol) : QueryLog ambient :=
+  segments.messages.flatMap Prod.snd ++ segments.finalQueries
+
+/-- The world log available to an online extractor when the prover sends message `index`. -/
+def cumulative (segments : ProverLogSegments ambient protocol)
+    (index : Fin segments.messages.length) : QueryLog ambient :=
+  (segments.messages.take (index.val + 1)).flatMap Prod.snd
+
+/-- At each send the extractor has a prefix of the reassembled log. Later messages and
+the final segment supply exactly the remaining queries. -/
+theorem cumulative_prefix (segments : ProverLogSegments ambient protocol)
+    (index : Fin segments.messages.length) :
+    segments.cumulative index <+: segments.concat := by
+  refine ⟨(segments.messages.drop (index.val + 1)).flatMap Prod.snd ++ segments.finalQueries, ?_⟩
+  unfold cumulative concat
+  rw [← List.append_assoc, ← List.flatMap_append, List.take_append_drop]
+
+/-- A participant action's full log. A partial transcript marks a prover send and identifies
+the moves before it. All other actions have marker `none`. -/
+abbrev Entry (spec : OracleSpec ι) (root : ProtocolSpec) :=
+  Option (PartialTranscript plainRoles root) × QueryLog spec
+
+/-- Log an action and mark the end of a segment exactly when the prover sends a message.
+The embedding puts the marker in the coordinates of the original protocol. -/
+def logAction {spec : OracleSpec ι} {root current : ProtocolSpec} {A : Type}
+    (embed : PartialTranscript plainRoles current → PartialTranscript plainRoles root)
+    (agent : Participant) (program : OracleComp spec A) :
+    WriterT (List (Entry spec root)) (OracleComp spec) A :=
+  let before := embed .empty
+  let marker := match agent, current with
+    | .focal, .liftBind (.message _) _ => some before
+    | _, _ => none
+  WriterT.mk ((fun result => (result.1, [(marker, result.2)])) <$> program.withQueryLog)
+
+/-- Extend the transcript embedding by the move just played so later send markers retain
+the entire history, including challenges. -/
+def descend {root : ProtocolSpec} (position : PlainPos)
+    (next : PlainPoly.B position → ProtocolSpec) (move : Move plainRoles position)
+    (embed : PartialTranscript plainRoles (.liftBind position next) →
+      PartialTranscript plainRoles root) :
+    PartialTranscript plainRoles (next (plainRoles.toFunB position move)) →
+      PartialTranscript plainRoles root :=
+  fun tail => embed (.cons move tail)
+
+/-- Instrument both participants in a plain protocol. Recording every action retains queries
+made while receiving a challenge or computing an output at the leaf. -/
+def runPlainMoves {ι : Type} {spec : OracleSpec ι} (protocol : ProtocolSpec)
+    {OutP OutC : Transcript protocol → Type}
+    (prover : Focal plainRoles (OracleComp spec) protocol OutP)
+    (counterpart : Counterpart plainRoles (OracleComp spec) protocol OutC) :
+    OracleComp spec (((tr : Transcript protocol) × OutP tr × OutC tr) ×
+      List (Entry spec protocol)) :=
+  (Interaction.TwoParty.Lens.run protocol
+    (MoveInstrumentation.mapMovesWith
+      (C := fun t => PartialTranscript plainRoles t → PartialTranscript plainRoles protocol)
+      (@logAction ι spec protocol) (@descend protocol) id .focal prover)
+    (MoveInstrumentation.mapMovesWith
+      (C := fun t => PartialTranscript plainRoles t → PartialTranscript plainRoles protocol)
+      (@logAction ι spec protocol) (@descend protocol) id .counterpart counterpart)).run
+
+/-- Erasing the send markers and joining all action logs recovers the ordinary logged run
+before projecting away private coins and challenge draws. -/
+theorem runPlainMoves_log {ι : Type} {spec : OracleSpec ι} (protocol : ProtocolSpec)
+    {OutP OutC : Transcript protocol → Type}
+    (prover : Focal plainRoles (OracleComp spec) protocol OutP)
+    (counterpart : Counterpart plainRoles (OracleComp spec) protocol OutC) :
+    (fun result => (result.1, result.2.flatMap Prod.snd)) <$>
+      runPlainMoves protocol prover counterpart =
+      (Interaction.TwoParty.Lens.run protocol prover counterpart).withQueryLog := by
+  have comm {t A} (env : PartialTranscript plainRoles t → PartialTranscript plainRoles protocol)
+      agent (program : OracleComp spec A) :
+      (MoveInstrumentation.writerMap (fun entry : Entry spec protocol => entry.2))
+        (logAction env agent program) = simulateQ spec.loggingOracle program := by
+    apply WriterT.ext
+    simp only [MoveInstrumentation.writerMap, logAction, WriterT.run_mk, Functor.map_map]
+    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]
+    change (fun a => (a.1, a.2)) <$> program.withQueryLog = program.withQueryLog
+    exact LawfulFunctor.id_map _
+  have natural := MoveInstrumentation.run_mapMovesWith
+    (MoveInstrumentation.writerMap (fun entry : Entry spec protocol => entry.2))
+    (simulateQ' spec.loggingOracle) (@logAction ι spec protocol)
+    (@descend protocol)
+    (fun env agent program => comm env agent program) protocol id prover counterpart
+  exact congrArg WriterT.run natural
+
+variable {chal : OracleSpec κ}
+
+/-- Project action logs to world queries and close a segment at each marked send. The second
+argument holds the queries already accumulated since the previous send. -/
+def splitAtSends :
+    List (Entry (unifSpec + (ambient + chal)) protocol) → QueryLog ambient →
+      ProverLogSegments ambient protocol
+  | [], pending => ⟨[], pending⟩
+  | (none, queries) :: rest, pending =>
+    splitAtSends rest (pending ++ queries.publicQueries.fst)
+  | (some before, queries) :: rest, pending =>
+    let tail := splitAtSends rest []
+    ⟨(before, pending ++ queries.publicQueries.fst) :: tail.messages, tail.finalQueries⟩
+
+/-- Splitting retains every world query once, after any pending queries from earlier actions. -/
+theorem concat_splitAtSends
+    (entries : List (Entry (unifSpec + (ambient + chal)) protocol)) (pending : QueryLog ambient) :
+    (splitAtSends entries pending).concat =
+      pending ++ (QueryLog.publicQueries (privateSpec := unifSpec) (publicSpec := ambient + chal)
+        (entries.flatMap Prod.snd)).fst := by
+  induction entries generalizing pending with
+  | nil => exact (List.append_nil pending).symm
+  | cons entry rest ih =>
+    obtain ⟨marker, queries⟩ := entry
+    cases marker
+    · simp only [splitAtSends, ih, List.flatMap_cons, QueryLog.publicQueries,
+        QueryLog.snd_append, QueryLog.fst_append, List.append_assoc]
+    · have tail := ih []
+      simp only [concat, List.nil_append, QueryLog.publicQueries] at tail
+      simp only [splitAtSends, concat, List.flatMap_cons, QueryLog.publicQueries,
+        QueryLog.snd_append, QueryLog.fst_append, List.append_assoc, tail]
+
+end ProverLogSegments
+
+open ProverLogSegments
+
+variable {StmtIn StmtOut : Type} {ProverOut : Transcript protocol → Type}
+
+/-- Run a plain verifier with a cut in the world log at each prover message. Actions while
+receiving challenges contribute to the next segment. The decision has its own log. -/
+def Verifier.runWithProverLogSegments
+    (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn)
+    (prover : ProverStrategy (unifSpec + ambient) protocol ProverOut) :
+    OracleComp (unifSpec + (ambient + challengeSpec plainRoles protocol))
+      (Outcome plainRoles protocol ProverOut StmtOut × ProverLogSegments ambient protocol ×
+        QueryLog ambient) := do
+  let ⟨⟨tr, out, _⟩, entries⟩ ← ProverLogSegments.runPlainMoves protocol
+    (prover.simulate QueryImpl.proverWithCoins)
+    (sampler plainRoles protocol QueryImpl.challengeWithCoins)
+  let ⟨verdict, verifyLog⟩ ←
+    (simulateQ QueryImpl.verifierWithCoins.withLogging (V.verify stmt tr).run).run
+  pure (⟨tr, out, verdict⟩, splitAtSends entries [], verifyLog)
+
+variable (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn)
+  (prover : ProverStrategy (unifSpec + ambient) protocol ProverOut)
+
+/-- Concatenating the message segments and the remainder gives the ordinary logged run,
+preserving the outcome and the verifier's queries jointly with the prover's log. -/
+theorem Verifier.runWithProverLogSegments_concat :
+    (fun result => (result.1, result.2.1.concat, result.2.2)) <$>
+      V.runWithProverLogSegments stmt prover = V.runWithLog stmt prover := by
+  rw [V.runWithLog_eq, ← ProverLogSegments.runPlainMoves_log]
+  simp only [runWithProverLogSegments, _root_.map_bind, bind_map_left,
+    LawfulApplicative.map_pure, concat_splitAtSends, List.nil_append]
+
+/-- All cuts in a supported run give prefixes of the prover log of one and the same
+`runWithLog` outcome. In particular the choice of message does not change the witness run. -/
+theorem Verifier.runWithProverLogSegments_prefix
+    {obs : Outcome plainRoles protocol ProverOut StmtOut}
+    {segments : ProverLogSegments ambient protocol} {verifyLog : QueryLog ambient}
+    (h : (obs, segments, verifyLog) ∈ support (V.runWithProverLogSegments stmt prover)) :
+    (obs, segments.concat, verifyLog) ∈ support (V.runWithLog stmt prover) ∧
+      ∀ index, segments.cumulative index <+: segments.concat := by
+  rw [← V.runWithProverLogSegments_concat, _root_.support_map]
+  exact ⟨⟨_, h, rfl⟩, segments.cumulative_prefix⟩
+
+end Segments
 
 private theorem bind_logged {ι α β : Type} {spec : OracleSpec ι}
     {m : Type → Type} [Monad m] [LawfulMonad m] (impl : QueryImpl spec m)
@@ -695,10 +1004,7 @@ def runWithLog (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOr
     (prover.simulate (QueryImpl.ofLift unifSpec (OracleComp Full)))
     (sampler oracleRoles protocol
       (QueryImpl.ofLift (challengeSpec oracleRoles protocol) (OracleComp Full)))
-    (fun view pathData => pure ((simulateQ
-      ((pathBundle inputOracles protocol view.path).answer pathData).withLogging
-      (V.verify stmt view).run).run :
-        Option StmtOut × QueryLog (pathBundle inputOracles protocol view.path).spec))
+    (fun view pathData => pure (V.verifyWithLog stmt view pathData))
 
 /-- `OracleVerifier.runWithLog` runs the interaction with private coins. It then runs the decision
 with its input and message queries answered from the data, and logs them. The result is the
@@ -714,9 +1020,7 @@ theorem runWithLog_eq (V : OracleVerifier protocol StmtIn StmtOut inputOracles
   let view := toView protocol tr
   let pathData : (pathBundle inputOracles protocol view.path).Data :=
     (data, viewMessages protocol tr)
-  let logged : Option StmtOut × QueryLog (pathBundle inputOracles protocol view.path).spec :=
-    (simulateQ ((pathBundle inputOracles protocol view.path).answer pathData).withLogging
-      (V.verify stmt view).run).run
+  let logged := V.verifyWithLog stmt view pathData
   pure ⟨⟨tr, out, logged.1.map fun t => (t, (V.outputMap stmt view).f pathData)⟩,
     logged.2⟩) := by
   simp only [runWithLog, executeWith, _root_.map_bind, bind_map_left, LawfulApplicative.map_pure]
@@ -728,20 +1032,12 @@ theorem map_fst_runWithLog (V : OracleVerifier protocol StmtIn StmtOut inputOrac
     (stmt : StmtIn) (data : inputOracles.Data)
     (prover : OracleProverStrategy unifSpec protocol ProverOut) :
     Sigma.fst <$> V.runWithLog stmt data prover = V.run stmt data prover := by
-  have hfst : ∀ (view : ViewTranscript protocol)
-      (pathData : (pathBundle inputOracles protocol view.path).Data),
-      ((simulateQ ((pathBundle inputOracles protocol view.path).answer pathData).withLogging
-        (V.verify stmt view).run).run :
-          Option StmtOut × QueryLog (pathBundle inputOracles protocol view.path).spec).1 =
-        V.verifyWith stmt view pathData :=
-    fun view pathData => QueryImpl.fst_map_run_withLogging
-      ((pathBundle inputOracles protocol view.path).answer pathData) (V.verify stmt view).run
   rw [runWithLog_eq, run_eq, _root_.map_bind]
   refine bind_congr fun r => ?_
   obtain ⟨tr, out, _⟩ := r
   rw [LawfulApplicative.map_pure]
   dsimp only
-  erw [hfst (toView protocol tr) (data, viewMessages protocol tr)]
+  erw [V.fst_verifyWithLog stmt (toView protocol tr) (data, viewMessages protocol tr)]
 
 end Logged
 
