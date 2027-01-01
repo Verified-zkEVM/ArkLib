@@ -1,5 +1,8 @@
 # Oracle-access type consolidation
 
+> On 2026-12-31 ArkLib deleted the legacy bridge (`ArkLib/Interactive/Legacy/`) and the legacy
+> modules that only the bridge used. This record still cites some of them.
+
 **Status:** Implemented. Design D was the recommended option, and the migration order in
 [section 5](#5-migration-plan) was settled on 2026-11-25. PRs #1591 to #1603 then implemented PRs 1
 to 5 of section 5 together with universe migration steps 5 and 6:

@@ -20,9 +20,10 @@ reported time use noncomputable measure evaluation.
 
 For arbitrary such splits, we prove the probability bounds of [DBKVBGLZT26],
 Lemma 10.20(i)–(ii), equations (168) and (169). The timeout filters completed runs by
-their reported time. It neither interrupts execution nor bounds the solver's running time.
+their reported time. Running-time bounds are not modelled.
 
-The `Prefix` namespace specializes the reduction to Akita's prefix layout in equation (35).
+For Akita's prefix layout in equation (35), apply the general theorems to
+`Prefix.view α rows cols fit`.
 
 ## References
 
@@ -73,21 +74,22 @@ noncomputable def advantage [SampleableType Setup] : ℝ≥0∞ :=
 variable [DecidableEq ι]
 
 /-- Return the candidate for `i`. Failure and other tags give the invalid zero vector. -/
-def extract (i : ι) : Output R α cols →
+def candidate (i : ι) : Output R α cols →
     ModuleSIS.Solution (powTwoCyclotomic (R := R) (α i)) (cols i)
   | none => 0
   | some ⟨j, x⟩ => if h : j = i then h ▸ x else 0
 
-/-- A solver wins precisely when the finder succeeds with the solver's own tag. -/
+/-- The finder's output passes the check for tag `i` exactly when the candidate for `i`
+solves the Module-SIS instance of view `i`. -/
 theorem successTag_eq_some_iff (s : Setup) (out : Output R α cols) (i : ι) :
     successTag view isShort s out = some i ↔
-      ModuleSIS.relation _ (isShort i) (view i s).1 (extract i out) = true := by
+      ModuleSIS.relation _ (isShort i) (view i s).1 (candidate i out) = true := by
   rcases out with _ | ⟨j, x⟩
-  · simp [successTag, extract, ModuleSIS.relation]
+  · simp [successTag, candidate, ModuleSIS.relation]
   by_cases h : j = i
   · subst j
-    simp [successTag, extract]
-  · simp [successTag, extract, h, ModuleSIS.relation]
+    simp [successTag, candidate]
+  · simp [successTag, candidate, h, ModuleSIS.relation]
 
 variable [∀ i, SampleableType (Tail i)]
 
@@ -96,19 +98,7 @@ def solver (i : ι) (A : PolyMatrix (Rq (powTwoCyclotomic (R := R) (α i))) (row
     ProbComp (ModuleSIS.Solution (powTwoCyclotomic (R := R) (α i)) (cols i)) := do
   let t ← $ᵗ (Tail i)
   let out ← finder ((view i).symm (A, t))
-  return extract i out
-
-private theorem evalDist_complete {S M T : Type} [SampleableType S] [SampleableType M]
-    [SampleableType T] (e : S ≃ M × T) (f : M → S → ProbComp Bool) :
-    𝒟[do let A ← $ᵗ M; let t ← $ᵗ T; f A (e.symm (A, t))] =
-      𝒟[do let s ← $ᵗ S; f (e s).1 s] := by
-  let _ : MeasurableSpace S := ⊤
-  let _ : MeasurableSpace (M × T) := ⊤
-  simpa only [SampleableType.uniformSample_prod_eq_bind, bind_assoc, pure_bind,
-    Equiv.apply_symm_apply] using
-    evalDist_bind_bijective_uniform_cross ($ᵗ (M × T)) ($ᵗ S)
-      SampleableType.evalDist_uniformSample SampleableType.evalDist_uniformSample
-      e.symm e.symm.bijective (fun s ↦ f (e s).1 s)
+  return candidate i out
 
 variable [SampleableType Setup]
 variable [∀ i, SampleableType (PolyMatrix (Rq (powTwoCyclotomic (R := R) (α i)))
@@ -119,14 +109,11 @@ Hence the solver's advantage is exactly the probability of a win tagged `i`. -/
 theorem prEvent_eq_moduleSIS_advantage (i : ι) :
     Pr{let tag ← experiment view isShort finder}[tag = some i] =
       ModuleSIS.advantage _ (rows i) (cols i) (isShort i) (solver view finder i) := by
-  unfold ModuleSIS.advantage SIS.advantage SIS.experiment ModuleSIS.problem solver
-  simp only [bind_assoc, pure_bind]
-  rw [evalDist_complete (view i) (fun A s ↦ do
-    let out ← finder s
-    return ModuleSIS.relation _ (isShort i) A (extract i out))]
-  change _ = 𝒟[_] {b : Bool | b = true}
-  rw [← prEvent_eq_evalDist_of_discrete]
-  simp only [experiment, prEvent_norm, successTag_eq_some_iff]
+  rw [ModuleSIS.advantage_eq_prEvent]
+  simpa only [experiment, solver, prEvent_norm, successTag_eq_some_iff] using
+    (ProbabilityTheory.evalDistEq_uniformSample_bind_equiv_prod (view i) (fun A s ↦ do
+      let out ← finder s
+      return ModuleSIS.relation _ (isShort i) A (candidate i out))).prEvent_eq (· = true)
 
 variable [Fintype ι]
 
@@ -136,14 +123,6 @@ theorem advantage_eq_sum :
       ∑ i, ModuleSIS.advantage _ (rows i) (cols i) (isShort i) (solver view finder i) := by
   exact (prEvent_isSome_eq_sum (experiment view isShort finder) id).trans
     (Finset.sum_congr rfl fun i _ ↦ prEvent_eq_moduleSIS_advantage view isShort finder i)
-
-/-- Any bounds on the individual solver advantages sum to a bound for the finder. -/
-theorem advantage_le_sum (bound : ι → ℝ≥0∞)
-    (h : ∀ i, ModuleSIS.advantage _ (rows i) (cols i) (isShort i) (solver view finder i) ≤
-      bound i) :
-    advantage view isShort finder ≤ ∑ i, bound i := by
-  rw [advantage_eq_sum]
-  exact Finset.sum_le_sum fun i _ ↦ h i
 
 variable (timed : Setup → ProbComp (ℕ × Output R α cols))
 
@@ -184,41 +163,5 @@ variable (α rows cols : ι → ℕ) (fit : ∀ i, rows i * cols i * 2 ^ α i �
 /-- Akita's prefix layout splits the same setup into a matrix and its unused suffix for each
 tag. The prefixes may overlap. -/
 abbrev view (i : ι) := SetupView.split (R := R) (α i) (rows i) (cols i) (fit i)
-
-variable [SampleableType R]
-
-/-- Sample a matrix entry by drawing its coefficients uniformly and independently. -/
-scoped instance instSampleableTypeRq (a : ℕ) :
-    SampleableType (Rq (powTwoCyclotomic (R := R) a)) :=
-  SampleableType.ofEquiv (Rq.powTwoCoeffEquiv a).symm
-
-variable [DecidableEq ι]
-variable (isShort : ∀ i, ModuleSIS.Solution (powTwoCyclotomic (R := R) (α i)) (cols i) → Bool)
-variable (finder : (Fin N → R) → ProbComp (Output R α cols))
-
-/-- In the prefix layout, the solver for tag `i` wins with exactly the probability that the
-finder wins with that tag. -/
-theorem prEvent_eq_moduleSIS_advantage (i : ι) :
-    Pr{let tag ← experiment (view α rows cols fit) isShort finder}[tag = some i] =
-      ModuleSIS.advantage _ (rows i) (cols i) (isShort i)
-        (solver (view α rows cols fit) finder i) :=
-  SharedSetup.prEvent_eq_moduleSIS_advantage (view α rows cols fit) isShort finder i
-
-variable [Fintype ι]
-
-/-- In the prefix layout, the finder's advantage is the sum of the solver advantages. -/
-theorem advantage_eq_sum :
-    advantage (view α rows cols fit) isShort finder =
-      ∑ i, ModuleSIS.advantage _ (rows i) (cols i) (isShort i)
-        (solver (view α rows cols fit) finder i) :=
-  SharedSetup.advantage_eq_sum (view α rows cols fit) isShort finder
-
-/-- In the prefix layout, the finder's advantage is at most the sum of the bounds on the
-individual solver advantages. -/
-theorem advantage_le_sum (bound : ι → ℝ≥0∞)
-    (h : ∀ i, ModuleSIS.advantage _ (rows i) (cols i) (isShort i)
-      (solver (view α rows cols fit) finder i) ≤ bound i) :
-    advantage (view α rows cols fit) isShort finder ≤ ∑ i, bound i :=
-  SharedSetup.advantage_le_sum (view α rows cols fit) isShort finder bound h
 
 end ArkLib.Lattices.SharedSetup.Prefix

@@ -239,17 +239,7 @@ private theorem interpolateSelection_eq_some (hs : (∑ j, (s j).val) ≤ n)
   have hcount : foldingDegree s d 0 ≤ state.count := by
     rw [hvalid.1, acceptedList_length]
     simpa [foldingDegree] using hcard
-  have hD : 0 < foldingDegree s d 0 := by unfold foldingDegree; positivity
-  have hpolydegree : p.toPoly.degree < foldingDegree s d 0 := by
-    have hp' : p ∈ CPolynomial.degreeLT (foldingDegree s d 0) := hp.1
-    rw [CPolynomial.degreeLT_toPoly, Polynomial.mem_degreeLT] at hp'
-    exact hp'
-  have hdegreep : p.natDegree < foldingDegree s d 0 := by
-    rw [CPolynomial.natDegree_toPoly]
-    by_cases hp0 : p.toPoly = 0
-    · rw [hp0, Polynomial.natDegree_zero]
-      exact hD
-    · exact (Polynomial.natDegree_lt_iff_degree_lt hp0).mpr hpolydegree
+  have hdegreep := (mem_witness_iff_natDegree_lt s d 0 p).mp hp.1
   dsimp only [p] at hdegreep
   refine ⟨⟨p, hp.1⟩, ?_, hp.2⟩
   simp only [interpolateSelection, dite_eq_left hcount, profile_bind,

@@ -1324,14 +1324,12 @@ where extractor failure counts as a bad event. Giving the extractor the output w
 reduction-of-knowledge view, and seeing the query logs is the usual straightline extraction in the
 random oracle model.
 
-The definition places no bound on the extractor's cost. The existential form
-`Verifier.knowledgeSoundness` is therefore equivalent to *relation soundness*: the theorem
-`Verifier.knowledgeSoundness_iff_relationSoundness` in
-[`Security/UnboundedExtraction.lean`](ArkLib/OracleReduction/Security/UnboundedExtraction.lean)
-shows that an unbounded extractor can simply choose a witness when one exists. A cost bound for the
-same named extractor makes `knowledgeSoundnessWith` an efficient straightline extraction statement;
-[`Security/Resources.lean`](ArkLib/OracleReduction/Security/Resources.lean) states such bounds
-through measured programs. [KP23] also permits adversary-dependent rewinding extraction, while the
+`Verifier.knowledgeSoundness` places no bound on the extractor's cost. An unbounded extractor
+can simply choose a witness when one exists. `knowledgeSoundnessWith` fixes the extractor.
+Efficient straightline extraction also requires a bound on its complete execution.
+[`Security/Resources.lean`](ArkLib/OracleReduction/Security/Resources.lean) bounds only the
+declared instruction charges of a measured program that returns the same result. Pure computation
+incurs no charge. [KP23] also permits adversary-dependent rewinding extraction, while the
 RBR notion of [CMS19] extracts from a qualifying prefix. Transferring either result requires
 matching its extractor access, quantifiers, success experiment, and efficiency assumptions.
 
@@ -1376,15 +1374,10 @@ Remark 5.6. It is closest to WARP's witness-indexed formulation (Section 3.2). W
 defined up to a proximity bound, carries explicit per-round extraction times, and keeps the same
 witness across prover moves. ArkLib allows a different witness type at each stage and backward maps
 across prover moves as well as challenges, and imposes no cost bound; efficiency is a separate
-obligation, as for straightline extraction. For nonempty input-witness types, the unbounded RBR
-notions coincide for the induced languages, by `rbrSoundness_iff_rbrKnowledgeSoundness` in
-[`Security/Implications.lean`](ArkLib/OracleReduction/Security/Implications.lean). Empty witness
-types require the separate degenerate-case conditions in that file.
+obligation, as for straightline extraction.
 
-**Special soundness and CWSS.** `Verifier.specialSound`
-([`Security/SpecialSoundness.lean`](ArkLib/OracleReduction/Security/SpecialSoundness.lean)) is
-the instance of a shape-generic tree special soundness (`Verifier.treeSpecialSound`), and
-`coordinateWiseSpecialSound`
+**Special soundness and CWSS.** ArkLib states `Verifier.treeSpecialSound` for a general tree
+shape. Its specialization `coordinateWiseSpecialSound`
 ([`Security/CoordinateWiseSpecialSoundness/Basic.lean`](ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean))
 follows [FMN24]. For reductions, the tree extractor consumes witness-labelled successful output
 leaves: it receives a valid output witness at every leaf, the output-witness input of a
@@ -1482,8 +1475,7 @@ execution and resource bounds for those same maps; the linked design documents
 describe that discipline.
 
 The legacy and interaction layers coexist. A theorem about one does not by itself prove a theorem
-about the other; correspondence results between them are tracked in the status documents linked at
-the top of this page.
+about the other.
 
 ## 7. Related formalization efforts
 

@@ -12,10 +12,16 @@ public import VCVio.OracleComp.Constructions.SampleableType.Measure
 # A shared evaluation point for quotient lifts of different degrees
 
 Each row has its own ring presentation and width. All rows use one coefficient ring and
-one map into the evaluation field. Fixing a quotient for each row before choosing the point
-gives the simultaneous check of [DBKVBGLZT26], §7.3, equation (116). One false row bounds
-the number of common passing points, regardless of how many other rows share the point.
-`card_checkAt_le_of_mulVec_ne` applies this bound to the local check of a fixed lifted witness.
+one embedding into the evaluation field. Fixing a quotient for each row before choosing the
+point, with degree below that row's modulus, gives the simultaneous check of [DBKVBGLZT26],
+§7.3, equation (116). One false row bounds the number of common passing points.
+If all modulus degrees are at most `D`, then
+`RingRow.holds_of_passes` recovers every row from `2 * D` distinct passing points.
+`card_checkAt_le_of_mulVec_ne` bounds the passing points of a fixed single-degree opening.
+
+The mixed-degree reduction and its coordinate-wise special soundness remain open.
+`MvPolynomial.eval_MLE'_pow` gives the power-ladder formula, but we have yet to express
+the evaluations in (116) in terms of those weights.
 
 `RingRow.honestQuotient` uses `Presentation.quotient`, whose Mathlib polynomial operations
 are noncomputable. See [the paper page](../../../../docs/kb/papers/DBKVBGLZT26.md)
@@ -36,7 +42,8 @@ open ArkLib.Lattices Polynomial
 
 namespace RingSwitching.Lift
 
-/-- One row of a matrix equation over a presented ring, with the witness and target fixed. -/
+/-- One row of a matrix equation over a presented ring, with the witness and target fixed.
+A row keeps the whole matrix so it can reuse `Presentation.rowSum` and `Presentation.quotient`. -/
 structure RingRow (R : Type*) [CommRing R] where
   S : Type*
   [ring : CommRing S]
@@ -49,9 +56,9 @@ structure RingRow (R : Type*) [CommRing R] where
   y : PolyVec S n
   i : Fin n
 
-namespace RingRow
+attribute [instance] RingRow.ring RingRow.laws
 
-attribute [local instance] ring laws
+namespace RingRow
 
 variable {R F ι : Type*} [CommRing R] [Field F]
 
@@ -68,25 +75,15 @@ noncomputable def honestQuotient (r : RingRow R) : Polynomial R :=
 /-- Every lifted equation holds at the same point with the given quotient family. -/
 def Passes (rows : ι → RingRow R) (ρ : ι → Polynomial R) (φ : R →+* F) (a : F) : Prop :=
   ∀ j, let r := rows j
-       evalAt φ a (r.P.rowSum r.M r.z r.i) =
-         evalAt φ a (r.P.rep (r.y r.i)).toPoly + evalAt φ a r.P.modulus.toPoly * evalAt φ a (ρ j)
+       r.P.RowPassesAt φ a r.M r.z r.y r.i (ρ j)
 
 variable {rows : ι → RingRow R} {ρ : ι → Polynomial R} {φ : R →+* F}
-
-/-- The honest quotient fits the degree bound even when the row is false. -/
-theorem natDegree_honestQuotient_lt (r : RingRow R) : r.honestQuotient.natDegree < r.degree := by
-  classical
-  unfold honestQuotient degree
-  rw [CompPoly.CPolynomial.natDegree_toPoly]
-  have := r.P.natDegree_quotient_le r.M r.z r.y r.i
-  have := r.P.natDegree_modulus_pos
-  omega
 
 /-- If every row holds, the honest quotients pass simultaneously at every point. -/
 theorem passes_honestQuotient (h : ∀ j, (rows j).Holds) (φ : R →+* F) (a : F) :
     Passes rows (fun j ↦ (rows j).honestQuotient) φ a := by
   intro j
-  dsimp [honestQuotient]
+  dsimp [Presentation.RowPassesAt, honestQuotient]
   rw [(rows j).P.rowSum_eq_of_mulVec_eq (h j), map_add, map_mul]
 
 variable {s : Finset F}
@@ -115,6 +112,25 @@ theorem card_le_of_exists_not_holds (hφ : Function.Injective φ)
   exact (card_le_of_not_holds hφ (hρ j) hs hj).trans (Nat.sub_le_sub_right
     (Nat.mul_le_mul_left 2 (hD j)) 1)
 
+/-- If all modulus degrees are at most `D`, passing at `2 * D` distinct points with fixed
+quotients of degree below their respective moduli forces every row to hold. -/
+theorem holds_of_passes (hφ : Function.Injective φ)
+    (hρ : ∀ j, (ρ j).natDegree < (rows j).degree)
+    {D : ℕ} (hD : ∀ j, (rows j).degree ≤ D) (fam : Fin (2 * D) → F)
+    (hinj : Function.Injective fam) (hpass : ∀ k, Passes rows ρ φ (fam k)) :
+    ∀ j, (rows j).Holds := by
+  classical
+  intro j
+  by_contra hj
+  have hs : ∀ a ∈ Finset.univ.image fam, Passes rows ρ φ a := by
+    rintro _ ha
+    obtain ⟨k, _, rfl⟩ := Finset.mem_image.mp ha
+    exact hpass k
+  have hcard := card_le_of_exists_not_holds hφ hρ hs ⟨j, hj⟩ hD
+  rw [Finset.card_image_of_injective _ hinj, Finset.card_univ, Fintype.card_fin] at hcard
+  have hpos := (hρ j).trans_le (hD j)
+  omega
+
 open scoped ProbabilityTheory
 
 /-- For a uniformly sampled point, a false row bounds the probability that every row passes
@@ -132,19 +148,6 @@ end RingRow
 
 variable {R S F Stmt : Type} [CommRing R] [CommRing S] [Field F] {d μ n : ℕ}
 
-/-- Row `i` of the linear claim tested by `checkAt` for the opening `w`. -/
-def LiftedWitness.row (w : LiftedWitness R S d μ n) (P : Presentation R S) [IsPresentation P]
-    (getM : Stmt → PolyMatrix S n μ) (getY : Stmt → PolyVec S n) (s : Stmt) (i : Fin n) :
-    RingRow R where
-  S := S
-  P := P
-  n := n
-  width := μ
-  M := getM s
-  z := w.z
-  y := getY s
-  i := i
-
 /-- If a fixed opening fails the linear equation, at most $2d-1$ distinct challenges
 pass `checkAt`. The opening itself supplies the quotient degree bounds. -/
 theorem card_checkAt_le_of_mulVec_ne {P : Presentation R S} [IsPresentation P]
@@ -154,15 +157,12 @@ theorem card_checkAt_le_of_mulVec_ne {P : Presentation R S} [IsPresentation P]
     (ht : ∀ a ∈ t, checkAt P φ getM getY sideCond s a w)
     (hne : getM s *ᵥ w.z ≠ getY s) : t.card ≤ 2 * d - 1 := by
   classical
-  obtain ⟨i, hi⟩ := Function.ne_iff.mp hne
-  let rows := w.row P getM getY s
-  have hdeg : (rows i).degree = d := (CompPoly.CPolynomial.natDegree_toPoly _).trans hd
-  rw [← hdeg]
-  refine RingRow.card_le_of_not_holds (rows := rows) (ρ := fun j ↦ (w.ρ j).toPoly)
-    (j := i) hφ ?_ (fun a ha ↦ (ht a ha).1) hi
-  rw [hdeg]
-  have := P.natDegree_modulus_pos
-  have := w.hρ i
-  omega
+  by_contra! h
+  obtain ⟨u, hu, hcard⟩ := Finset.exists_subset_card_eq (s := t) (n := 2 * d) (by omega)
+  let e := (Finset.equivFinOfCardEq hcard).symm
+  apply hne
+  funext i
+  exact P.mulVec_eq_of_evalAt_rowSum hφ hd (w.hρ i) (Subtype.val_injective.comp e.injective)
+    (fun k ↦ (checkAt_iff.mp (ht (e k) (hu (e k).property))).1 i)
 
 end RingSwitching.Lift

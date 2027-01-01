@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: ArkLib Contributors
 -/
 
-import ArkLib.OracleReduction.Security.Implications
+import ArkLib.OracleReduction.Security.RoundByRound
 
 /-! Public simplification and executable extraction for `Unit` witnesses. -/
 

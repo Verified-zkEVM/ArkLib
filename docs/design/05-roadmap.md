@@ -45,11 +45,10 @@ Spartan and Plonk exist only on the interaction layer.
 
 Follow the [removal order](../../ROADMAP.md#priority-replace-the-legacy-layer).
 
-1. Delete dead code, legacy Fiat–Shamir and the `Interactive/Legacy/` bridge.
-2. Fill the gaps in native FRI and batched FRI. Port the toy problem and the remaining parts
+1. Fill the gaps in native FRI and batched FRI. Port the toy problem and the remaining parts
    of Binius (generic Basefold components, ring switching and FRI-Binius). Implement native
    transcript trees and coordinate-wise special soundness (#1410) before porting Hachi.
-3. Delete `ArkLib/OracleReduction/`.
+2. Delete `ArkLib/OracleReduction/`.
 
 The [public roadmap](../../ROADMAP.md#priority-replace-the-legacy-layer) lists the native
 protocols. [Interaction-layer security](00-current-status.md#interaction-layer-security)

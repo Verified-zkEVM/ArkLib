@@ -63,8 +63,7 @@ public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.NoC
   which keeps the composed extractor a nameable function instead of a transport across an `n`-ary
   shape identity. The protocol-level `ProtocolSpec.seqCompose` is unaffected.
 
-  Plain `(k)`-special soundness is the `ℓᵢ = 1` instance (`CWSSStructure.ofSpecialSound`); see also
-  `Security.SpecialSoundness`.
+  Plain `(k)`-special soundness is the `ℓᵢ = 1` instance (`CWSSStructure.ofSpecialSound`).
 
   ## References
 

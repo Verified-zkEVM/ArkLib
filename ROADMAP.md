@@ -19,11 +19,10 @@ On 2026-12-31, ArkLib adopted the **native-only rule** from the 2026-12-11 updat
 Port each legacy protocol to the interaction layer and prove its security there, or delete it.
 Deleting legacy code requires no proof of correspondence with the native version.
 
-1. Delete dead code, legacy Fiat–Shamir and the `Interactive/Legacy/` bridge.
-2. Fill the gaps in native FRI and batched FRI. Port the toy problem and the remaining parts
+1. Fill the gaps in native FRI and batched FRI. Port the toy problem and the remaining parts
    of Binius (generic Basefold components, ring switching and FRI-Binius). Port Hachi after
    implementing native transcript trees and coordinate-wise special soundness (#1410).
-3. Delete `ArkLib/OracleReduction/`.
+2. Delete `ArkLib/OracleReduction/`.
 
 The interaction layer supports execution, composition,
 [context lifting](docs/design/interaction-layer/lift-context.md) and security proofs.
@@ -34,10 +33,8 @@ Spartan and Plonk exist only on the interaction layer, and so does the standalon
 specification. Ring switching and Hachi keep their own Sum-check rounds on the legacy layer. KZG
 also has no legacy dependencies.
 
-Under `ArkLib/Interactive/`, the bridge and `Security/LegacyZeroKnowledge.lean` import legacy
-definitions. The duplex-sponge compiler under `FiatShamir/DuplexSponge/` imports its query and
-capacity bounds from `ArkLib/Security/DuplexSponge/`, outside the legacy directory.
-No module under `ProofSystem/Sumcheck/` imports the legacy layer.
+ArkLib deleted the bridge between the two layers on 2026-12-31. No module under
+`ArkLib/Interactive/` or `ArkLib/ProofSystem/Sumcheck/` imports the legacy layer.
 
 Until the port is complete, ArkLib makes no backward-compatibility guarantees and does not
 promise deprecation periods; see the [compatibility policy](CONTRIBUTING.md#compatibility-policy).
@@ -161,9 +158,7 @@ batched FRI and Binary Basefold remain in the tree pending removal.
   knowledge soundness and round-by-round soundness notions; one round-by-round knowledge
   soundness notion under the default names `rbrKnowledgeSoundness` and
   `rbrKnowledgeSoundnessWith`, proved bridges from round-by-round to ordinary knowledge soundness
-  for guarded verifiers (`GuardedBridges.lean`), characterizations of unbounded extraction
-  (`UnboundedExtraction.lean`) and of when round-by-round soundness and round-by-round knowledge
-  soundness coincide (`Implications.lean`), and guarded sequential composition and context
+  for guarded verifiers (`GuardedBridges.lean`), guarded sequential composition and context
   lifting.
 - **Coordinate-wise special soundness** and transcript trees, with computable tree-based
   extractors ([`CoordinateWiseSpecialSoundness/`](ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/),

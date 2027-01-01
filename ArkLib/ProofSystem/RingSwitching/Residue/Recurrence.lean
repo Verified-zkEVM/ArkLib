@@ -14,7 +14,7 @@ For $d = 2^α$, `kernelTable` computes the weights of the reduced shifts of a mu
 modulo $X^d + 1$ in order of increasing shift [DBKVBGLZT26, Appendix C.1, Lemma C.1,
 (262) and (263)]. Horner evaluation gives the first weight. Each subsequent shift wraps
 one coefficient, starting with the coefficient of $X^{d-1}$. The recurrence uses no
-division, so it applies even when $a^d + 1 = 0$.
+division and applies even when $a^d + 1 = 0$.
 
 ## References
 
@@ -47,8 +47,9 @@ theorem kernel_succ (A : Rq Φ) {j : ℕ} (hj : j + 1 < 2 ^ α) :
     kernel φ a A ⟨j + 1, hj⟩ = a * kernel φ a A ⟨j, by omega⟩ -
       (a ^ (2 ^ α) + 1) * φ (A.val.coeff (2 ^ α - 1 - j)) := by
   symm
-  rw [sub_eq_iff_comm, kernel, kernel, mul_comm A, mul_comm A, evalAt_mul, evalAt_mul,
-    Finset.mul_sum, ← Finset.sum_sub_distrib]
+  rw [sub_eq_iff_comm, kernel, kernel, mul_comm A, mul_comm A,
+    evalAt_val_mul_eq_sum_kernel, evalAt_val_mul_eq_sum_kernel, Finset.mul_sum,
+    ← Finset.sum_sub_distrib]
   simp only [kernel_Xpow φ a (α := α) ⟨j, by omega⟩,
     kernel_Xpow φ a (α := α) ⟨j + 1, hj⟩, add_right_comm j 1]
   let wrapped : Fin (2 ^ α) := ⟨2 ^ α - 1 - j, by omega⟩
@@ -107,7 +108,7 @@ theorem evalAt_mul_eq_sum_zipWith_kernelTable (A W : Rq Φ) :
       (List.zipWith (· * ·) (List.ofFn fun j : Fin (2 ^ α) => φ (W.val.coeff j))
         (kernelTable φ a A)).sum := by
   classical
-  rw [evalAt_mul, ← List.sum_ofFn, kernelTable_eq_ofFn]
+  rw [evalAt_val_mul_eq_sum_kernel, ← List.sum_ofFn, kernelTable_eq_ofFn]
   congr 1
   apply List.ext_getElem (by simp)
   intro j _ _
