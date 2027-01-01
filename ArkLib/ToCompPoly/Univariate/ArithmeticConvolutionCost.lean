@@ -14,6 +14,8 @@ public import CompPoly.Univariate.Raw.Size
 Each pair of stored coefficients occurs in one convolution window. Metadata counts one tick per
 term, one per output coefficient, and one terminal tick. Canonical multiplication separately
 charges the final trim.
+
+Parts of this file were produced with Codex.
 -/
 
 @[expose] public section
@@ -21,30 +23,61 @@ charges the final trim.
 namespace CompPoly.Arithmetic
 open OracleComp OracleSpec
 
-/-- Summing the convolution window lengths counts each pair of input indices once. -/
-private theorem sum_convolutionWindows (m n : ℕ) :
-    ∑ k ∈ Finset.range (n + m - 1), (min (k + 1) m - (k + 1 - n)) = m * n := by
-  let windows := (Finset.range (n + m - 1)).sigma
-    (fun k ↦ Finset.Ico (k + 1 - n) (min (k + 1) m))
-  have hcard : windows.card = ((Finset.range m) ×ˢ (Finset.range n)).card := by
-    apply Finset.card_nbij' (fun x ↦ (x.2, x.1 - x.2)) (fun x ↦ ⟨x.1 + x.2, x.1⟩)
-    · intro ⟨k, i⟩ h
-      simp only [Finset.mem_coe, windows, Finset.mem_sigma, Finset.mem_range,
-        Finset.mem_Ico] at h
-      simp only [Finset.mem_coe, Finset.mem_product, Finset.mem_range]
-      omega
-    · intro ⟨i, j⟩ h
-      simp only [Finset.mem_coe, Finset.mem_product, Finset.mem_range] at h
-      simp only [Finset.mem_coe, windows, Finset.mem_sigma, Finset.mem_range, Finset.mem_Ico]
-      omega
-    · intro ⟨k, i⟩ h
-      simp only [Finset.mem_coe, windows, Finset.mem_sigma, Finset.mem_range,
-        Finset.mem_Ico] at h
-      have hk : i + (k - i) = k := by omega
-      simp [hk]
-    · intro ⟨i, j⟩ _
-      simp
-  simpa [windows, Finset.card_sigma, Nat.card_Ico] using hcard
+namespace Convolution
+
+/-- List `(i, k - i)` for `len` consecutive left indices starting at `lo`. Subtraction
+truncates at zero. In `window`, each index satisfies `i ≤ k`. -/
+def terms (k lo len : ℕ) : List (ℕ × ℕ) :=
+  (List.range' lo len).map fun i ↦ (i, k - i)
+
+/-- At coefficient `k`, keep exactly those products whose two indices are in bounds. -/
+def window (m n k : ℕ) : List (ℕ × ℕ) :=
+  terms k (k + 1 - n) (min (k + 1) m - (k + 1 - n))
+
+/-- Window `k` contains exactly the pairs of stored indices whose sum is `k`. -/
+theorem mem_window_iff {m n k i j : ℕ} :
+    (i, j) ∈ window m n k ↔ i < m ∧ j < n ∧ i + j = k := by
+  simp only [window, terms, List.mem_map, List.mem_range', one_mul, Prod.mk.injEq]
+  constructor
+  · rintro ⟨x, ⟨t, ht, rfl⟩, rfl, rfl⟩
+    omega
+  · intro h
+    exact ⟨i, ⟨i - (k + 1 - n), by omega, by omega⟩, rfl, by omega⟩
+
+/-- Keep the raw padding. An empty left array gives no entries. For nonempty left and
+empty right arrays there are `m - 1` empty windows. -/
+def windows (m n : ℕ) : List (List (ℕ × ℕ)) :=
+  if m = 0 then [] else List.ofFn fun k : Fin (n + m - 1) ↦ window m n k
+
+/-- A row visits each left index at most once and in increasing order. -/
+theorem pairwise_window (m n k : ℕ) :
+    (window m n k).Pairwise fun a b ↦ a.1 < b.1 := by
+  rw [window, terms, List.pairwise_map]
+  exact List.pairwise_lt_range' 1 Nat.zero_lt_one
+
+/-- Each stored pair occurs exactly once across all the output windows, padding included. -/
+theorem flatten_windows_perm (m n : ℕ) :
+    (windows m n).flatten.Perm (List.range m ×ˢ List.range n) := by
+  by_cases hm : m = 0
+  · simp [windows, hm]
+  rw [windows, ite_eq_right hm, List.ofFn_eq_map, ← List.flatMap_def]
+  refine (List.perm_ext_iff_of_nodup (List.nodup_flatMap.mpr ⟨?_, ?_⟩)
+    (List.nodup_range.product List.nodup_range)).mpr ?_
+  · intro k _
+    exact (pairwise_window m n k).imp fun h e ↦ h.ne (congrArg Prod.fst e)
+  · apply (List.nodup_finRange _).imp
+    rintro k k' h ⟨i, j⟩ h₁ h₂
+    exact h (Fin.ext ((mem_window_iff.mp h₁).2.2.symm.trans (mem_window_iff.mp h₂).2.2))
+  · rintro ⟨i, j⟩
+    simp only [List.mem_flatMap, List.mem_finRange, true_and, mem_window_iff,
+      List.mem_product, List.mem_range]
+    constructor
+    · rintro ⟨k, hi, hj, _⟩
+      exact ⟨hi, hj⟩
+    · rintro ⟨hi, hj⟩
+      exact ⟨⟨i + j, by omega⟩, hi, hj, rfl⟩
+
+end Convolution
 
 section Operations
 variable {F : Type} [Zero F] [Add F] [Sub F] [Mul F] [Inv F] [DecidableEq F]
@@ -82,12 +115,10 @@ theorem profileArithmetic_mulRaw (p q : CPolynomial.Raw F) :
   · cases kind <;> simp [mulRaw, hp, arithmeticCost, ArithmeticOp.costKind]
   have h : ((List.finRange (q.size + p.size - 1)).map
       (fun k ↦ min (k.val + 1) p.size - (k.val + 1 - q.size))).sum = p.size * q.size := by
-    rw [← Fin.sum_univ_def]
-    calc
-      _ = ∑ k ∈ Finset.range (q.size + p.size - 1),
-          (min (k + 1) p.size - (k + 1 - q.size)) :=
-        (Finset.sum_range (fun k ↦ min (k + 1) p.size - (k + 1 - q.size))).symm
-      _ = p.size * q.size := sum_convolutionWindows p.size q.size
+    simpa only [Convolution.windows, ite_eq_right hp, List.ofFn_eq_map, List.length_flatten,
+      List.map_map, Function.comp_def, Convolution.window, Convolution.terms, List.length_map,
+      List.length_range', List.length_product, List.length_range] using
+      (Convolution.flatten_windows_perm p.size q.size).length_eq
   cases kind <;>
     simp [mulRaw, hp, profileArithmetic_certifiedOfFn, profileArithmetic_convolutionEntry,
       List.sum_map_mul_left, h, Nat.add_assoc]

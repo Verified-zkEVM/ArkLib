@@ -148,7 +148,7 @@ end AddGroup
 
 /-- For a nonempty `p`, `mulRawFast p q` is the array of its window sums. The proof unfolds the
 loop of `mulRawFast`, so a change to that loop breaks it and flags `mulRaw` below for review. -/
-private theorem mulRawFast_eq_ofFn {R : Type} [Semiring R] {p : CPolynomial.Raw R}
+theorem mulRawFast_eq_ofFn {R : Type} [Semiring R] {p : CPolynomial.Raw R}
     (q : CPolynomial.Raw R) (hp : p.size ≠ 0) :
     CPolynomial.Raw.mulRawFast p q = Array.ofFn fun k : Fin (q.size + p.size - 1) ↦
       (min (k.val + 1) p.size - (k.val + 1 - q.size)).fold (fun t _ s ↦

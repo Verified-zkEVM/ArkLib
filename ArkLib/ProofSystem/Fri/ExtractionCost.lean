@@ -233,14 +233,6 @@ private theorem getD_ofFn {m : ℕ} (xs : Fin m → F) (t : Fin m) :
     (Array.ofFn xs)[t.val]?.getD 0 = xs t := by
   simp
 
-/-- The interpolant at `m` distinct points has at most `m` coefficients. -/
-private theorem size_interpolate_le {m : ℕ} {xs : Fin m → F} (hxs : Function.Injective xs)
-    (ys : Fin m → F) :
-    (CPolynomial.CLagrange.interpolate Finset.univ xs ys).val.size ≤ m := by
-  rw [← CPolynomial.mem_degreeLT_iff_size_le, CPolynomial.degreeLT_toPoly,
-    Polynomial.mem_degreeLT, CPolynomial.CLagrange.cinterpolate_eq_interpolate]
-  simpa using Lagrange.degree_interpolate_lt (s := Finset.univ) ys hxs.injOn
-
 /-- **The next value of the fold check** as a program: word `i + 1` at the fold point
 `foldPoint ω s z i`, read without charge, if `i < k`, and the final polynomial `q` at that point,
 evaluated by Horner's method, if `i = k`. -/
@@ -321,9 +313,8 @@ theorem profileArithmetic_foldCheckProgram_le (w : Fin (k + 1) → F → F) (α 
   have hsize : (CPolynomial.CLagrange.interpolate Finset.univ
       (fun t : Fin (2 ^ (s i : ℕ)) => (Array.ofFn (fiberPoint ω s hs z i))[t.val]?.getD 0)
       (fun t => (Array.ofFn fun t => w i (fiberPoint ω s hs z i t))[t.val]?.getD 0)).val.size ≤
-      2 ^ (s i : ℕ) := by
-    simpa only [getD_ofFn] using size_interpolate_le (fiberPoint_injective ω s hs z i)
-      (fun t => w i (fiberPoint ω s hs z i t))
+      2 ^ (s i : ℕ) :=
+    CPolynomial.CLagrange.size_interpolate_univ_le _ _
   have hhorner : Arithmetic.linearPassProfile _ kind ≤
       Arithmetic.linearPassProfile (2 ^ (s i : ℕ)) kind :=
     Arithmetic.linearPassProfile_mono hsize kind

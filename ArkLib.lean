@@ -1524,6 +1524,7 @@ public import ArkLib.ToCompPoly.Multilinear.Weight
 public import ArkLib.ToCompPoly.Multivariate.Eq
 public import ArkLib.ToCompPoly.Univariate.Arithmetic
 public import ArkLib.ToCompPoly.Univariate.ArithmeticConvolutionCost
+public import ArkLib.ToCompPoly.Univariate.ArithmeticConvolutionTrace
 public import ArkLib.ToCompPoly.Univariate.ArithmeticCost
 public import ArkLib.ToCompPoly.Univariate.ArithmeticEvaluation
 public import ArkLib.ToCompPoly.Univariate.ArithmeticEvaluationBound
@@ -1537,7 +1538,6 @@ public import ArkLib.ToCompPoly.Univariate.ArithmeticPolynomialCost
 public import ArkLib.ToCompPoly.Univariate.ArithmeticPower
 public import ArkLib.ToCompPoly.Univariate.DegreeLT
 public import ArkLib.ToCompPoly.Univariate.Primitive
-public import ArkLib.ToCompPoly.Univariate.Size
 public import ArkLib.ToMathlib.Algebra.CharP.NatCast
 public import ArkLib.ToMathlib.Algebra.Order.Floor.Ratio
 public import ArkLib.ToMathlib.Algebra.Order.Floor.RelativeError
