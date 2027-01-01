@@ -7,17 +7,16 @@ module
 
 public import ArkLib.OracleReduction.Basic
 public import ArkLib.OracleReduction.Security.RoundByRound
-public import ArkLib.ProofSystem.RingSwitching.Packing.Algebra
+public import ArkLib.ProofSystem.RingSwitching.Packing.EvalStatement
 public import Mathlib.Data.Fintype.Basic
 public import Mathlib.Data.Matrix.Basic
 
 /-!
-# Polynomial evaluation and opening interfaces
+# The multilinear opening interface
 
-`MLPEvalStatement` and `WitMLP` describe multilinear evaluation claims and witnesses.
-`AbstractOStmtIn` equips a commitment oracle family with a relation for knowledge soundness
-and an honest subrelation for completeness. `MLIOPCS` bundles an opening protocol, perfect
-completeness and round-by-round knowledge soundness.
+`MLIOPCS` bundles an opening protocol, perfect completeness and round-by-round knowledge
+soundness. The evaluation claims `MLPEvalStatement`, the witnesses `WitMLP` and the commitment
+oracle relations `AbstractOStmtIn` that it uses are in `Packing.EvalStatement`.
 
 ## References
 
@@ -42,59 +41,12 @@ variable (L : Type) [CommRing L] (ℓ ℓ' : ℕ)
 
 section ProtocolTypes
 /-!
-## Statement and witness types at the phase boundaries
+## The multilinear opening interface
 
-What each phase of the reduction consumes and produces, plus the downstream-opening
-interface.
+The evaluation statements and commitment oracle relations are in `Packing.EvalStatement`.
 -/
 
-/-- A claim that a multilinear polynomial evaluates to `s` at `r`. -/
-structure MLPEvalStatement where
-  /-- The evaluation point `r = (r₀, …, r_{ℓ-1})` — shared input. -/
-  t_eval_point : Fin ℓ → L
-  /-- The claimed evaluation `s = t(r)`. -/
-  original_claim : L
-
-/-- A multilinear polynomial witnessing an evaluation claim. -/
-structure WitMLP where
-  t : MultilinearPoly L ℓ
-
 section MLIOPCS
-
-/-- A commitment oracle interface with soundness and honest compatibility relations. -/
-structure AbstractOStmtIn where
-  ιₛᵢ : Type
-  OStmtIn : ιₛᵢ → Type
-  Oₛᵢ : ∀ i, OracleInterface (OStmtIn i)
-  /-- Compatibility between the polynomial and the commitment oracle statements. -/
-  initialCompatibility : (MultilinearPoly L ℓ') × (∀ j, OStmtIn j) → Prop
-  /-- Honest compatibility, used by completeness. Each consumer supplies compatible oracle
-  statements for its honest polynomials. -/
-  strictInitialCompatibility : (MultilinearPoly L ℓ') × (∀ j, OStmtIn j) → Prop :=
-    initialCompatibility
-  /-- Honest compatibility also satisfies the relation used for knowledge soundness. -/
-  strictInitialCompatibility_implies_initialCompatibility :
-    ∀ oStmt t, strictInitialCompatibility ⟨t, oStmt⟩ → initialCompatibility ⟨t, oStmt⟩ := by
-      intros
-      assumption
-
-/-- The same oracle interface, with honest compatibility as its input relation. -/
-def AbstractOStmtIn.strictView (aOStmtIn : AbstractOStmtIn L ℓ') : AbstractOStmtIn L ℓ' where
-  ιₛᵢ := aOStmtIn.ιₛᵢ
-  OStmtIn := aOStmtIn.OStmtIn
-  Oₛᵢ := aOStmtIn.Oₛᵢ
-  initialCompatibility := aOStmtIn.strictInitialCompatibility
-
-/-- Evaluation equality together with commitment compatibility. -/
-def AbstractOStmtIn.toRelInput (aOStmtIn : AbstractOStmtIn L ℓ') :
-    Set (((MLPEvalStatement L ℓ') × (∀ j, aOStmtIn.OStmtIn j)) × (WitMLP L ℓ')) :=
-  { ⟨⟨stmtIn, oStmtIn⟩, witIn⟩ |
-    stmtIn.original_claim = witIn.t.val.eval stmtIn.t_eval_point ∧
-      aOStmtIn.initialCompatibility ⟨witIn.t, oStmtIn⟩ }
-
-/-- Evaluation equality together with honest commitment compatibility. -/
-def AbstractOStmtIn.toStrictRelInput (aOStmtIn : AbstractOStmtIn L ℓ') :=
-  aOStmtIn.strictView.toRelInput
 
 /-- A multilinear opening protocol with completeness and round-by-round knowledge soundness. -/
 structure MLIOPCS extends (AbstractOStmtIn L ℓ') where
@@ -128,14 +80,6 @@ structure MLIOPCS extends (AbstractOStmtIn L ℓ') where
       (rbrKnowledgeError := rbrKnowledgeError)
 
 end MLIOPCS
-
-section OStmt
-variable (aOStmtIn : AbstractOStmtIn L ℓ')
-
-instance instOstmtMLIOPCS : ∀ (i : aOStmtIn.ιₛᵢ), OracleInterface (aOStmtIn.OStmtIn i) :=
-  fun i => aOStmtIn.Oₛᵢ i
-
-end OStmt
 
 end ProtocolTypes
 end Preliminaries

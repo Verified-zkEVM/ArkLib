@@ -5,6 +5,7 @@ Authors: Alexander Hicks
 -/
 
 import ArkLib.ProofSystem.Binius.FRIBinius.Conformance
+import ArkLib.ProofSystem.Binius.FRIBinius.RingSwitch
 import ArkLibTest.ProofSystem.RingSwitching.Packing.Orientation
 
 /-!

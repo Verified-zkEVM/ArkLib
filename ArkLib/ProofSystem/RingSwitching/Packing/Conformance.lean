@@ -6,7 +6,7 @@ Authors: Alexander Hicks
 
 module
 
-public import ArkLib.ProofSystem.RingSwitching.Packing.TensorPrefix
+public import ArkLib.ProofSystem.RingSwitching.Packing.TensorPrefix.Basic
 public import ArkLib.ProofSystem.RingSwitching.Packing.BatchingAlgebra
 public import ArkLib.ProofSystem.RingSwitching.Packing.FinalAlgebra
 
@@ -16,7 +16,8 @@ public import ArkLib.ProofSystem.RingSwitching.Packing.FinalAlgebra
 The embedded carrier evaluation represents exactly the component opening family of prefix
 packing. Its columns reconstruct the scalar query; its rows are the transposed slices of the
 same packed polynomial. The closing tensor equality value evaluates the same public multiplier.
-The protocol and its verifier equations are defined in `Packing.TensorPrefix`.
+The layout is defined in `Packing.TensorPrefix.Basic`, which also proves `check_iff`; the head's
+check `Head.check` is defined in `Packing.Head.Basic`.
 -/
 
 @[expose] public section

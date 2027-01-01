@@ -4,7 +4,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: ArkLib Contributors
 -/
 
-import ArkLib.ProofSystem.RingSwitching.Packing.Prelude
 import ArkLib.ProofSystem.RingSwitching.Packing.BatchingAlgebra
 import ArkLib.ProofSystem.RingSwitching.Packing.FinalAlgebra
 import CompPoly.Fields.Binary.Tower.Concrete.Basis

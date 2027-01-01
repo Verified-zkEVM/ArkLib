@@ -5,10 +5,7 @@ Authors: Alexander Hicks
 -/
 module
 
-public import ArkLib.ProofSystem.RingSwitching.Packing.ProductSumcheck.Basic
-public import ArkLib.ProofSystem.RingSwitching.Packing.Multiplier
-public import ArkLib.ProofSystem.RingSwitching.Packing.ClaimLayout
-public import ArkLib.ProofSystem.RingSwitching.Packing.DerivedBatching
+public import ArkLib.ProofSystem.RingSwitching.Packing.Head.Basic
 public import ArkLib.ProofSystem.RingSwitching.RoundVerifiers
 public import ArkLib.OracleReduction.Security.GuardedRoundByRound
 public import ArkLib.OracleReduction.LogicStep
@@ -33,8 +30,8 @@ Round-by-round knowledge soundness uses a separation certificate and injective
 coefficient transport. Equal component evaluations among compatible polynomials at each fixed query
 and oracle statement suffice for the standalone head theorem. Polynomial functionality supplies
 that premise as a corollary; full ring-switching security retains functionality through sumcheck.
-The fixed-candidate theorem bounds the union of the head collision events for a list chosen
-before the batching challenge.
+
+The check, the output claim, the relations and the collision bounds are in `Packing.Head.Basic`.
 -/
 
 @[expose] public section
@@ -56,12 +53,6 @@ variable {M : Type} (messageEquiv : M ≃ (data.ιP → data.E))
 section Program
 variable (rule : BatchingRule C data.ιE) (pc : PackedCommitment data.P m)
 
-/-- The original scalar evaluation query and claimed value. -/
-abbrev Input := layout.Query × data.E
-
-/-- The original query, batching challenge and batched target at the empty prefix. -/
-abbrev Output := ProductSumcheck.Statement (layout.Query × rule.Challenge) C (0 : Fin (m + 1))
-
 /-- One component-value message followed by one batching challenge. -/
 def pSpec : ProtocolSpec 2 := pSpecScalar M rule.Challenge
 
@@ -79,61 +70,6 @@ instance : ∀ i, OracleInterface ((pSpec (M := M) data rule).Message i) :=
 instance : ∀ i, SampleableType ((pSpec (M := M) data rule).Challenge i)
   | ⟨0, h⟩ => nomatch h
   | ⟨1, _⟩ => rule.sampleC
-
-/-- Component evaluations sent by the honest prover. -/
-def partials (q : layout.Query) (p : layout.Source) : data.ιP → data.E :=
-  fun i => aeval (layout.point q) (layout.components p i).val
-
-/-- The message must reconstruct the claimed scalar value under the chosen layout. -/
-def check (stmt : Input data m layout) (α : data.ιP → data.E) : Prop :=
-  stmt.2 = ∑ i, layout.weight stmt.1 i * α i
-
-/-- The output is computed from the public transpose, without another prover message. -/
-def nextStatement (stmt : Input data m layout) (α : data.ιP → data.E)
-    (c : rule.Challenge) : Output data m layout rule :=
-  ⟨(stmt.1, c), Fin.elim0, data.derivedTarget α (rule.weight c)⟩
-
-/-- The input anchors the scalar claim to this commitment's packed source. -/
-def relIn : Set (((Input data m layout) × (∀ j, pc.OStmt j)) × layout.Source) :=
-  { ⟨⟨⟨query, claimedValue⟩, oStmtIn⟩, witIn⟩ |
-    claimedValue = layout.eval query witIn ∧
-      pc.commitsTo oStmtIn (data.packedMLE (layout.components witIn)) }
-
-open scoped Classical in
-/-- The multiplier polynomial and its read-once matrix evaluator. -/
-def multiplier : Sumcheck.Structured.Multiplier (layout.Query × rule.Challenge) C m where
-  polynomial ctx := data.multiplier (layout.point ctx.1) (rule.weight ctx.2)
-  evaluate ctx r := data.evaluateMultiplier (layout.point ctx.1) (rule.weight ctx.2) r
-  evaluate_eq ctx r := data.evaluateMultiplier_eq (layout.point ctx.1) (rule.weight ctx.2) r
-
-/-- The output is the initial sumcheck relation on the same committed polynomial. -/
-abbrev relOut := ProductSumcheck.rel (multiplier data m layout rule) pc 0
-
-omit [IsScalarTower B data.P C] in
-/-- The initial residual-sum relation is the derived-slice sumcheck claim. -/
-theorem relOut_iff (stmt : Output data m layout rule) (ost : ∀ j, pc.OStmt j)
-    (p : data.P⦃≤ 1⦄[X Fin m]) :
-    ((stmt, ost), p) ∈ relOut data m layout rule pc ↔
-      (stmt.target, p) ∈ data.sumcheckClaimRel m (layout.point stmt.ctx.1)
-        (rule.weight stmt.ctx.2) ∧ pc.commitsTo ost p := by
-  have hempty : stmt.challenges = Fin.elim0 := by
-    funext i
-    exact Fin.elim0 i
-  change (stmt.target = hypercubeSum m (ProductSumcheck.productPoly
-      (multiplier data m layout rule stmt.ctx) p).val 0 stmt.challenges ∧
-    pc.commitsTo ost p) ↔ _
-  rw [hempty, hypercubeSum_zero]
-  have heval (y : Fin m → Fin 2) : aeval (y : Fin m → C) p.val =
-      algebraMap data.P C (p.val.eval (y : Fin m → data.P)) := by
-    simpa only [MvPolynomial.aeval_def, Function.comp_def, map_natCast] using
-      (MvPolynomial.eval₂_comp (algebraMap data.P C) (y : Fin m → data.P) p.val).symm
-  simp only [ProductSumcheck.productPoly_eval, heval]
-  rfl
-
-/-- Honest commitments and exact scalar claims always inhabit the input relation. -/
-theorem mem_relIn_commit (honest : pc.Honest) (q : layout.Query) (p : layout.Source) :
-    (((q, layout.eval q p), honest.commit (data.packedMLE (layout.components p))), p) ∈
-      relIn data m layout pc := ⟨rfl, honest.commitsTo_commit _⟩
 
 /-- The original source before the message, its packed polynomial afterwards, then the challenge. -/
 def OracleState {ι : Type} (OStmt : ι → Type) : Fin 3 → Type
@@ -204,38 +140,6 @@ theorem guardedForm_out (stmt : Input data m layout × (∀ j, pc.OStmt j))
     (guardedForm data m layout messageEquiv rule pc).out stmt tr =
       (nextStatement data m layout rule stmt.1 (messageEquiv (tr.messages ⟨0, rfl⟩))
         (tr.challenges ⟨1, rfl⟩), stmt.2) := rfl
-
-/-- The honest scalar check is exactly the layout's reconstruction identity. -/
-theorem check_partials_of_mem_relIn {stmt : Input data m layout} {ost : ∀ j, pc.OStmt j} {p :
-    layout.Source}
-    (h : ((stmt, ost), p) ∈ relIn data m layout pc) :
-    check data m layout stmt (partials data m layout stmt.1 p) :=
-  h.1.trans (layout.reconstruct stmt.1 p)
-
-/-- Every batching challenge gives a valid honest output on the original commitment. -/
-theorem nextStatement_mem_relOut {stmt : Input data m layout} {ost : ∀ j, pc.OStmt j} {p :
-    layout.Source}
-    (h : ((stmt, ost), p) ∈ relIn data m layout pc) (c : rule.Challenge) :
-    ((nextStatement data m layout rule stmt (partials data m layout stmt.1 p) c, ost),
-      data.packedMLE (layout.components p)) ∈ relOut data m layout rule pc := by
-  rw [relOut_iff]
-  refine ⟨data.sumcheckClaimRel_derivedTarget_of_openingClaimRel _ _ _ _ ?_, h.2⟩
-  rw [data.unpack_packedMLE]
-  exact fun _ => rfl
-
-/--
-Correct component values plus the scalar check read the source witness back deterministically.
--/
-theorem mem_relIn_of_check_of_openingClaimRel (stmt : Input data m layout) (ost : ∀ j, pc.OStmt j)
-    (α : data.ιP → data.E) (p : data.P⦃≤ 1⦄[X Fin m])
-    (hc : check data m layout stmt α)
-    (hα : ((α, layout.point stmt.1), data.unpack p) ∈ data.openingClaimRel m)
-    (hcommit : pc.commitsTo ost p) :
-    ((stmt, ost), layout.components.symm (data.unpack p)) ∈ relIn data m layout pc := by
-  constructor
-  · rw [layout.reconstruct, Equiv.apply_symm_apply]
-    exact hc.trans (Finset.sum_congr rfl fun i _ => congrArg (layout.weight stmt.1 i * ·) (hα i))
-  · simpa only [Equiv.apply_symm_apply, data.packedMLE_unpack] using hcommit
 
 /-- The prover output contains no oracle queries and can be composed statefully. -/
 instance : (prover data m layout messageEquiv rule pc).OutputIsPure where
@@ -324,18 +228,6 @@ def extractor : Extractor.RoundByRound []ₒ
     | ⟨1, _⟩ => p
   extractOut _ _ p := p
 
-/-- Before the fresh challenge, the sent family must equal the committed component evaluations. -/
-def beforeChallenge (stmt : Input data m layout) (ost : ∀ j, pc.OStmt j)
-    (α : data.ιP → data.E) (p : data.P⦃≤ 1⦄[X Fin m]) : Prop :=
-  check data m layout stmt α ∧ pc.commitsTo ost p ∧
-    ((α, layout.point stmt.1), data.unpack p) ∈ data.openingClaimRel m
-
-/-- After the challenge, retain acceptance and the derived product-sumcheck relation. -/
-def afterChallenge (stmt : Input data m layout) (ost : ∀ j, pc.OStmt j)
-    (α : data.ιP → data.E) (c : rule.Challenge) (p : data.P⦃≤ 1⦄[X Fin m]) : Prop :=
-  check data m layout stmt α ∧
-    ((nextStatement data m layout rule stmt α c, ost), p) ∈ relOut data m layout rule pc
-
 /-- Knowledge states retain the scalar guard, with the committed source at each round. -/
 def knowledgeStateFunction {σ : Type} (init : ProbComp σ)
     (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
@@ -363,90 +255,6 @@ end Program
 
 section Security
 variable (bat : BatchingStrategy C data.ιE) (pc : PackedCommitment data.P m)
-
-/-- Equal component evaluations among compatible polynomials fix the collision family before
-sampling and suffice to bound the existential collision event. -/
-theorem pr_exists_derivedTarget_le_of_partials_eq
-    (hinj : Function.Injective (algebraMap data.P C))
-    (q : layout.Query) (ost : ∀ j, pc.OStmt j) (α : data.ιP → data.E)
-    (hpartials : ∀ p p' : data.P⦃≤ 1⦄[X Fin m],
-      pc.commitsTo ost p → pc.commitsTo ost p' → ∀ i,
-        aeval (layout.point q) (data.unpack p i).val =
-          aeval (layout.point q) (data.unpack p' i).val) :
-    Pr{let c ← $ᵗ bat.Challenge}[∃ p,
-      pc.commitsTo ost p ∧ ((α, layout.point q), data.unpack p) ∉ data.openingClaimRel m ∧
-        (data.derivedTarget α (bat.weight c), p) ∈
-          data.sumcheckClaimRel m (layout.point q) (bat.weight c)] ≤
-      (bat.error : ℝ≥0∞) := by
-  classical
-  by_cases hex : ∃ p, pc.commitsTo ost p ∧
-      ((α, layout.point q), data.unpack p) ∉ data.openingClaimRel m
-  · obtain ⟨p₀, hp₀, hwrong⟩ := hex
-    refine (prEvent_mono _ _ (fun c => (data.derivedTarget α (bat.weight c), p₀) ∈
-      data.sumcheckClaimRel m (layout.point q) (bat.weight c)) fun c h => ?_).trans
-      (data.pr_derivedTarget_of_not_openingClaimRel_le bat hinj _ _ p₀ hwrong)
-    obtain ⟨p, hp, _, hsum⟩ := h
-    let values : data.ιP → data.E := fun i => aeval (layout.point q) (data.unpack p i).val
-    have hself : ((values, layout.point q), data.unpack p) ∈
-        data.openingClaimRel m := fun _ => rfl
-    have hother : ((values, layout.point q), data.unpack p₀) ∈
-        data.openingClaimRel m := hpartials p p₀ hp hp₀
-    have hslices : data.actualSlices (layout.point q) p = data.actualSlices (layout.point q) p₀ :=
-      ((data.openingClaimRel_iff_transpose_actualSlices _ values p).mp hself).symm.trans
-        ((data.openingClaimRel_iff_transpose_actualSlices _ values p₀).mp hother)
-    simpa only [data.sumcheckClaimRel_iff_actualSlices, hslices] using hsum
-  · rw [prEvent_eq_zero_of_forall_not _ _ fun c ⟨p, hp, hwrong, _⟩ =>
-      hex ⟨p, hp, hwrong⟩]
-    exact _root_.zero_le
-
-/-- Compatible packed polynomials need only have equal component evaluations at the fixed query
-for the guarded head's bad event to obey the batching bound. -/
-theorem bad_event_le_of_partials_eq
-    (hinj : Function.Injective (algebraMap data.P C))
-    (stmt : Input data m layout) (ost : ∀ j, pc.OStmt j) (α : data.ιP → data.E)
-    (hpartials : ∀ p p' : data.P⦃≤ 1⦄[X Fin m],
-      pc.commitsTo ost p → pc.commitsTo ost p' → ∀ i,
-        aeval (layout.point stmt.1) (data.unpack p i).val =
-          aeval (layout.point stmt.1) (data.unpack p' i).val) :
-    Pr{let c ← $ᵗ bat.Challenge}[∃ p,
-      ¬ beforeChallenge data m layout pc stmt ost α p ∧
-        afterChallenge data m layout bat.toBatchingRule pc stmt ost α c p] ≤
-      (bat.error : ℝ≥0∞) := by
-  refine (prEvent_mono _ _ _ fun c h => ?_).trans
-    (pr_exists_derivedTarget_le_of_partials_eq data m layout bat pc hinj stmt.1 ost α hpartials)
-  obtain ⟨p, hbefore, hc, hrel⟩ := h
-  obtain ⟨hsum, hcommit⟩ := (relOut_iff data m layout bat.toBatchingRule pc _ _ p).mp hrel
-  exact ⟨p, hcommit, fun hα => hbefore ⟨hc, hcommit, hα⟩, hsum⟩
-
-/-- A fixed commitment fixes the candidate before the challenge; only a batching collision
-survives. -/
-theorem bad_event_le (hfunctional : pc.Functional)
-    (hinj : Function.Injective (algebraMap data.P C))
-    (stmt : Input data m layout) (ost : ∀ j, pc.OStmt j) (α : data.ιP → data.E) :
-    Pr{let c ← $ᵗ bat.Challenge}[∃ p,
-      ¬ beforeChallenge data m layout pc stmt ost α p ∧
-        afterChallenge data m layout bat.toBatchingRule pc stmt ost α c p] ≤
-      (bat.error : ℝ≥0∞) :=
-  bad_event_le_of_partials_eq data m layout bat pc hinj stmt ost α
-    (fun p p' hp hp' _ => by rw [hfunctional hp hp'])
-
-/-- A finite list covering the compatible packed candidates is fixed before this challenge.
-Correct candidates are excluded from the collision event; no commitment functionality is needed. -/
-theorem bad_event_le_of_fixed_candidates
-    (hinj : Function.Injective (algebraMap data.P C))
-    (stmt : Input data m layout) (ost : ∀ j, pc.OStmt j) (α : data.ιP → data.E)
-    (S : Finset data.P⦃≤ 1⦄[X Fin m])
-    (hcover : ∀ p, pc.commitsTo ost p → p ∈ S) {L : ℕ} (hcard : S.card ≤ L) :
-    Pr{let c ← $ᵗ bat.Challenge}[∃ p,
-      ¬ beforeChallenge data m layout pc stmt ost α p ∧
-        afterChallenge data m layout bat.toBatchingRule pc stmt ost α c p] ≤
-      L * (bat.error : ℝ≥0∞) := by
-  refine (prEvent_mono _ _ _ fun c h => ?_).trans
-    (data.pr_exists_derivedTarget_not_openingClaimRel_le bat hinj
-      (layout.point stmt.1) α S hcard)
-  obtain ⟨p, hbefore, hc, hrel⟩ := h
-  obtain ⟨hsum, hcommit⟩ := (relOut_iff data m layout bat.toBatchingRule pc _ _ p).mp hrel
-  exact ⟨p, hcover p hcommit, fun hα => hbefore ⟨hc, hcommit, hα⟩, hsum⟩
 
 /-- The single fresh challenge incurs exactly the strategy's separation bound. -/
 def rbrError (_i : (pSpec (M := M) data bat.toBatchingRule).ChallengeIdx) : ℝ≥0 := bat.error

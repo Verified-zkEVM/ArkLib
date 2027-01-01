@@ -6,6 +6,7 @@ Authors: Chung Thai Nguyen, Quang Dao, Alexander Hicks
 module
 
 public import ArkLib.ProofSystem.RingSwitching.Packing.Compatibility
+public import ArkLib.ProofSystem.RingSwitching.Packing.Prelude
 public import ArkLib.OracleReduction.Composition.Sequential.OracleCompleteness
 public import ArkLib.OracleReduction.LogicStep
 public import ArkLib.OracleReduction.Composition.Sequential.NoAmbient

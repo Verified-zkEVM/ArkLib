@@ -1191,6 +1191,7 @@ public import ArkLib.ProofSystem.Binius.BinaryBasefold.CoreInteractionPhase
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.CoreInteractionPhase.Protocol
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.CoreInteractionPhase.Security
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Domain
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.ErrorBound
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Extraction
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.General
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Knowledge
@@ -1232,6 +1233,7 @@ public import ArkLib.ProofSystem.Binius.BinaryBasefold.Steps.Fold
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Steps.Fold.Protocol
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Steps.Relay
 public import ArkLib.ProofSystem.Binius.FRIBinius.Conformance
+public import ArkLib.ProofSystem.Binius.FRIBinius.ErrorBound
 public import ArkLib.ProofSystem.Binius.FRIBinius.Prelude
 public import ArkLib.ProofSystem.Binius.FRIBinius.RingSwitch
 public import ArkLib.ProofSystem.Binius.FRIBinius.Unrolled.General
@@ -1346,9 +1348,11 @@ public import ArkLib.ProofSystem.RingSwitching.Packing.Compatibility
 public import ArkLib.ProofSystem.RingSwitching.Packing.Conformance
 public import ArkLib.ProofSystem.RingSwitching.Packing.Coordinates
 public import ArkLib.ProofSystem.RingSwitching.Packing.DerivedBatching
+public import ArkLib.ProofSystem.RingSwitching.Packing.EvalStatement
 public import ArkLib.ProofSystem.RingSwitching.Packing.FinalAlgebra
 public import ArkLib.ProofSystem.RingSwitching.Packing.FiniteObservation
 public import ArkLib.ProofSystem.RingSwitching.Packing.Head
+public import ArkLib.ProofSystem.RingSwitching.Packing.Head.Basic
 public import ArkLib.ProofSystem.RingSwitching.Packing.Multiplier
 public import ArkLib.ProofSystem.RingSwitching.Packing.OpeningAdapter
 public import ArkLib.ProofSystem.RingSwitching.Packing.PackedCommitment
@@ -1368,6 +1372,7 @@ public import ArkLib.ProofSystem.RingSwitching.Packing.ProfileLayout
 public import ArkLib.ProofSystem.RingSwitching.Packing.Relations
 public import ArkLib.ProofSystem.RingSwitching.Packing.RingSwitch
 public import ArkLib.ProofSystem.RingSwitching.Packing.TensorPrefix
+public import ArkLib.ProofSystem.RingSwitching.Packing.TensorPrefix.Basic
 public import ArkLib.ProofSystem.RingSwitching.Residue.Kernel
 public import ArkLib.ProofSystem.RingSwitching.Residue.Recurrence
 public import ArkLib.ProofSystem.RingSwitching.Residue.Soundness

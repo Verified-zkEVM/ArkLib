@@ -1,11 +1,11 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Alexander Hicks
+Authors: Alexander Hicks, Chung Thai Nguyen, Quang Dao
 -/
 module
 
-public import ArkLib.ProofSystem.Binius.BinaryBasefold.Spec
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Relations
 public import ArkLib.ProofSystem.RingSwitching.Packing.Compatibility
 
 /-!
@@ -16,6 +16,25 @@ encoding of a multilinear polynomial. Polynomial root counting, novel-basis coor
 Boolean evaluation identify a source from its encoding. The Hamming triangle inequality then
 proves functionality, while exact encodings supply honest coverage. The shared first-oracle
 interface packages exact and unique-radius compatibility.
+
+## Main definitions
+
+* `Binius.BinaryBasefold.instOracleStatementBinaryBasefold`: the oracle interface of the oracle
+  statements, which answers a query at a point of the evaluation domain.
+* `Binius.BinaryBasefold.firstOracleEncoding`: the initial novel-basis encoding of a multilinear
+  polynomial.
+* `Binius.BinaryBasefold.honestInitialOracleStatement`: the oracle family that holds the honest
+  first codeword.
+* `Binius.BinaryBasefold.firstOracleInterface`: the first-oracle interface with exact and
+  unique-radius compatibility.
+
+## Main statements
+
+* `Binius.BinaryBasefold.firstOracleEncoding_injective`: distinct sources have distinct encodings.
+* `Binius.BinaryBasefold.firstOracleWitnessConsistent_functional`: one first oracle is compatible
+  with at most one polynomial.
+* `Binius.BinaryBasefold.firstOracleInterface_functional`: unique-radius compatibility determines
+  the committed polynomial.
 -/
 
 @[expose] public section
@@ -26,6 +45,34 @@ namespace Binius.BinaryBasefold
 open RingSwitching
 
 open AdditiveNTT Polynomial MvPolynomial Module Code
+
+section OracleInterface
+
+variable {r : ℕ} [NeZero r]
+variable {L : Type} [Field L] [Fintype L] [DecidableEq L]
+variable (𝔽q : Type) [Field 𝔽q] [Fintype 𝔽q] [DecidableEq 𝔽q]
+  [hF₂ : Fact (Fintype.card 𝔽q = 2)]
+local instance [Finite 𝔽q] : Fact (Nat.Prime (ringChar 𝔽q)) :=
+  ⟨CharP.prime_ringChar 𝔽q⟩
+variable [Algebra 𝔽q L]
+variable (β : Fin r → L) [hβ_lin_indep : Fact (LinearIndependent 𝔽q β)]
+  [h_β₀_eq_1 : Fact (β 0 = 1)]
+variable {ℓ 𝓡 ϑ : ℕ} [NeZero ℓ] [NeZero 𝓡] [NeZero ϑ]
+variable {h_ℓ_add_R_rate : ℓ + 𝓡 < r}
+
+/-- The oracle interface of the oracle statements: a query is a point of the statement's
+evaluation domain, and the answer is the word's value there. -/
+instance instOracleStatementBinaryBasefold {i : Fin (ℓ + 1)} :
+    ∀ j, OracleInterface (OracleStatement 𝔽q β (ϑ:=ϑ) (h_ℓ_add_R_rate := h_ℓ_add_R_rate) i j) :=
+  fun j => {
+    Query := (sDomain 𝔽q β h_ℓ_add_R_rate) ⟨j.val * ϑ, by
+      calc j.val * ϑ < ℓ := by exact oraclePosition_mul_blockSize_lt_rounds ℓ ϑ i j
+      _ < r := by omega⟩
+    spec := fun _ => L
+    answer := fun f queryPoint => f queryPoint
+  }
+
+end OracleInterface
 
 variable {r : ℕ} [NeZero r]
 variable {L : Type} [Field L] [Fintype L] [DecidableEq L]
