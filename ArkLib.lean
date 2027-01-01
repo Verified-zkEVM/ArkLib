@@ -709,6 +709,7 @@ public import ArkLib.Data.Lattices.CyclotomicRing.NormBounds.MultiplicationNorm
 public import ArkLib.Data.Lattices.CyclotomicRing.Norms
 public import ArkLib.Data.Lattices.CyclotomicRing.PowTwo
 public import ArkLib.Data.Lattices.CyclotomicRing.QuotientLift
+public import ArkLib.Data.Lattices.CyclotomicRing.ResponseNorm.Basic
 public import ArkLib.Data.Lattices.CyclotomicRing.ResponseNorm.Direct
 public import ArkLib.Data.Lattices.CyclotomicRing.ResponseNorm.Expanded
 public import ArkLib.Data.Lattices.CyclotomicRing.ResponseNorm.Verification
