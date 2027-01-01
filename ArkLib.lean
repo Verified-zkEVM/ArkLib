@@ -869,6 +869,11 @@ public import ArkLib.Interactive.BCS.BatchCorrectness
 public import ArkLib.Interactive.BCS.Compiler
 public import ArkLib.Interactive.BCS.Completeness
 public import ArkLib.Interactive.BCS.Execution
+public import ArkLib.Interactive.BCS.General.CommitPlan
+public import ArkLib.Interactive.BCS.General.Compiler
+public import ArkLib.Interactive.BCS.General.InteractiveCommitment
+public import ArkLib.Interactive.BCS.General.Legacy
+public import ArkLib.Interactive.BCS.General.OpeningPhase
 public import ArkLib.Interactive.BCS.Interleaving
 public import ArkLib.Interactive.BCS.OpeningCorrectness
 public import ArkLib.Interactive.BCS.Schemes
@@ -1020,6 +1025,7 @@ public import ArkLib.Interactive.NonInteractive.Security
 public import ArkLib.Interactive.NonInteractive.SoundnessProgram
 public import ArkLib.Interactive.NonInteractive.ZeroKnowledge
 public import ArkLib.Interactive.Oracle.Accepts
+public import ArkLib.Interactive.Oracle.AmbientVerifier
 public import ArkLib.Interactive.Oracle.Cost
 public import ArkLib.Interactive.Oracle.LiftContext
 public import ArkLib.Interactive.Oracle.LoggedExecution
