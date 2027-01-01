@@ -13,6 +13,7 @@ related_modules:
   - ArkLib/Interactive/BCS/Compiler.lean
   - ArkLib/Interactive/BCS/Completeness.lean
   - ArkLib/Interactive/BCS/Soundness.lean
+  - ArkLib/Interactive/BCS/KnowledgeSoundness.lean
   - ArkLib/Interactive/ProtocolSpec.lean
   - ArkLib/Interactive/Security/Composition/Soundness.lean
   - ArkLib/OracleReduction/Security/RoundByRound.lean
@@ -183,6 +184,14 @@ only, from the compiled verifier to the source verifier.
 The [Merkle tests](../../../ArkLibTest/Interactive/BCS/Merkle.lean) bound the cost of one
 check by the tree depth for ArkLib's unsalted commitment and by depth plus one for the
 salted adapter. The extra call hashes the salted leaf.
+
+[Straight-line knowledge soundness](../../../ArkLib/Interactive/BCS/KnowledgeSoundness.lean)
+extends the interactive argument beyond Chapter 24. The source bound covers every record
+the source prover can supply. The saved input selects the decoder, while the relation
+and extractor use the actual input. The reduction records the actual input, compiled
+transcript and prover output. The extractor reconstructs the source transcript from the
+final prover log. The same extraction games account for disagreement and drift. State restoration
+and noninteractive arguments are separate questions.
 
 [bcs-construction]: https://github.com/hash-based-snargs-book/hash-based-snargs-book/blob/305fa3d9d19ee6dba135de64b3156d1760df8426/snargs-book.tex#L16994-L17059
 [bcs-security]: https://github.com/hash-based-snargs-book/hash-based-snargs-book/blob/305fa3d9d19ee6dba135de64b3156d1760df8426/snargs-book.tex#L17341-L17425
