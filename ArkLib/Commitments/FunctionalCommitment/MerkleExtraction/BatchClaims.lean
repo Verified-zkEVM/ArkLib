@@ -15,7 +15,8 @@ public import ArkLib.Commitments.FunctionalCommitment.Batch
 ArkLib's batch verifier checks the authentication paths of a batch one after the other and stops
 at the first path that it rejects. VCVio's multi-opening game receives a list of claims and
 attaches a verdict to each. This file translates a batch into such a list. It shows that the two
-verifiers agree under every fixed hash table and that their query counts agree.
+verifiers agree under every fixed hash table, and that a query bound for ArkLib's verifier also
+bounds the total length of the paths, which is what VCVio charges.
 
 ## Main definitions
 
@@ -27,8 +28,9 @@ verifiers agree under every fixed hash table and that their query counts agree.
 
 * `FunctionalCommitment.Merkle.simulateQ_decision`: under a fixed hash table, the batch verifier
   accepts exactly when it accepts every path.
-* `FunctionalCommitment.Merkle.returnsAfter_decision`: some run of the batch verifier hashes every
-  path to the end, so a bound on its queries also bounds the total length of the paths.
+* `FunctionalCommitment.Merkle.returnsAfterAtLeast_decision`: for suitable hash answers, the batch
+  verifier makes at least as many queries as its paths have levels in total. A bound on its queries
+  therefore also bounds the total length of the paths.
 * `FunctionalCommitment.Merkle.exists_opening_of_answer_ne`: if the claimed answers differ from the
   answers of the data decoded from some leaves, then one path of the batch opens a different leaf.
 
@@ -123,10 +125,10 @@ theorem simulateQ_decision (table : QueryImpl (InductiveMerkleTree.spec α) Id) 
   rw [simulateQ_map, simulateQ_unifFwdAnswerImpl_liftComp, LawfulApplicative.map_pure]
   exact congrArg pure (simulateQ_batchRun enc table root _ _ _)
 
-private theorem returnsAfter_batchRun (root : α) (queries : List I.Query)
+private theorem returnsAfterAtLeast_batchRun (root : α) (queries : List I.Query)
     (answers : I.batch.spec queries)
     (tr : Transcript (Batch.protocol (encodedCommitment enc) queries)) :
-    ∃ verdict, ReturnsAfter (publicQuerySelector (fun _ => True))
+    ∃ verdict, ReturnsAfterAtLeast (publicQuerySelector (fun _ => True))
       (liftComp (batchRun enc root queries answers tr)
         (unifSpec + InductiveMerkleTree.spec α)) verdict
       ((batchOpenings enc queries answers tr).map fun o => o.proof.queryCount).sum := by
@@ -146,26 +148,27 @@ private theorem returnsAfter_batchRun (root : α) (queries : List I.Query)
       rintro (n | t)
       · exact ⟨(0 : Fin (n + 1))⟩
       · exact ⟨root⟩
-    exact exists_returnsAfter_zero _
+    exact exists_returnsAfterAtLeast_zero _
   | internal l r =>
     refine ⟨some ⟨⟩, ?_⟩
     induction queries with
-    | nil => exact returnsAfter_pure _
+    | nil => exact returnsAfterAtLeast_pure _
     | cons q rest ih =>
       rw [batchRun_cons, liftComp_bind]
-      refine ReturnsAfter.bind (x := true) (m := (singleLeafOpening (enc.position q)
+      refine ReturnsAfterAtLeast.bind (x := true) (m := (singleLeafOpening (enc.position q)
         (enc.encode q (answers 0)) tr.1).proof.queryCount) ?_ (ih (fun i => answers i.succ) tr.2)
       rw [queryCount_singleLeafOpening]
-      exact returnsAfter_verifyProof (enc.position q) _ root tr.1
+      exact returnsAfterAtLeast_verifyProof (enc.position q) _ root tr.1
 
-/-- The decision on a batch has a run that hashes each of its paths to the end. -/
-theorem returnsAfter_decision (root : α)
+/-- For suitable hash answers, the decision on a batch comes after at least as many queries as its
+authentication paths have levels in total. -/
+theorem returnsAfterAtLeast_decision (root : α)
     (opening : JointBinding.Opening (encodedCommitment enc).sequentialBatch) :
-    ∃ verdict, ReturnsAfter (publicQuerySelector (fun _ => True))
+    ∃ verdict, ReturnsAfterAtLeast (publicQuerySelector (fun _ => True))
       (JointBinding.decision (encodedCommitment enc).sequentialBatch ⟨⟩ root opening) verdict
       ((batchOpenings enc opening.1.1 opening.1.2 opening.2).map
         fun o => o.proof.queryCount).sum := by
-  obtain ⟨verdict, h⟩ := returnsAfter_batchRun enc root opening.1.1 opening.1.2 opening.2
+  obtain ⟨verdict, h⟩ := returnsAfterAtLeast_batchRun enc root opening.1.1 opening.1.2 opening.2
   exact ⟨verdict.isSome, h.map _⟩
 
 /-- If all paths of a batch verify and the data decoded from a tree of leaves gives some other

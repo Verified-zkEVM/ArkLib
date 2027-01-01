@@ -572,8 +572,9 @@ example : (verifier (merkleSchemes wordData) wordVerifier).boundedSoundness (mer
   simpa only [zero_add, wordError] using bcs_boundedSoundness_merkle wordVerifier 0 10 wordData
     wordReads (fill := 0) wordLanguage Set.univ wordSoundness (wordReadBound 0)
 
-/-- The compiled extractor recovers a word with the right first bit from the hash log, except with
-probability `143 / 256`. -/
+/-- Against a prover with ten hash queries, the verifier accepts, `D` decodes an output witness and
+the compiled extractor still misses a word with the right first bit with probability at most
+`143 / 256`. -/
 example {O : Transcript (BCS.protocol (merkleSchemes wordData)) → Type}
     (D : Option Bool × OracleBundle.empty.Data →
       Extractor.OutputDecoder (roles := plainRoles) (ProverOut := O) Bool Unit) :

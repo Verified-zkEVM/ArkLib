@@ -18,16 +18,19 @@ public import VCVio.CryptoFoundations.MerkleTree.Inductive.QueryBound
 The BCS compiler turns an interactive oracle proof into an interactive argument: the prover commits
 to each oracle message and opens the positions that the verifier reads. This file uses a Merkle tree
 for every oracle message and bounds the security loss in the random oracle model. All trees use one
-hash oracle. Each message has its own tree shape and its own encoding in the leaves.
+hash oracle. Each message has its own tree shape and its own encoding in the leaves. The
+oracle interface of the message must have such an encoding (`LeafEncoding`).
 
 Suppose that the source protocol has soundness error `ε`, that the verifier reads at most `rᵢ`
-distinct positions of oracle message `i`, and that the tree of message `i` has depth `dᵢ` and `ℓᵢ`
-leaves. Against a prover with `t` hash queries the compiled protocol has soundness error at most
+distinct positions of oracle message `i` for all oracle answers, and that the tree of message `i`
+has depth `dᵢ` and `ℓᵢ` leaves. Against a prover with `t` hash queries the compiled protocol has
+soundness error at most
 
 `ε + ∑ i, (t.choose 2 + min (2 * ℓᵢ - 1) (2 * t + 1) * (t + rᵢ * dᵢ)) / |α|`.
 
-The same bound holds for knowledge soundness, with an extractor that reads the oracle messages off
-the prover's hash log and runs the source extractor on them.
+The same bound holds for knowledge soundness. The extractor rebuilds the oracle messages from the
+prover's hash log, with a default value for each missing leaf, and runs the source extractor on
+them.
 
 ## Main definitions
 
@@ -178,7 +181,8 @@ theorem merkleScheme_checkBound {X : Type} {I : OracleInterface X} (m : MerklePa
   rw [isTotalQueryBound_map_iff]
   exact InductiveMerkleTree.verifyProof_isTotalQueryBound_skeleton_depth (α := α) _ _ root tr.1
 
-/-- Every single opening of the Merkle compiler is accepted under every fixed hash table. -/
+/-- The Merkle commitments are perfectly correct: under every fixed hash table, every honest single
+opening is accepted. -/
 theorem merkleSchemes_perfectlyCorrect (m : MerkleData α p) :
     PerfectlyCorrect (merkleSchemes m) := by
   induction p with
@@ -191,7 +195,7 @@ theorem merkleSchemes_perfectlyCorrect (m : MerkleData α p) :
       exact ⟨⟨rfl, merkleOpeningSampleable (p := .oracle X I (next ())) m (.inl ()),
         encodedCommitment_fixedOracleCorrectness m.1.encoding _⟩, ih () m.2⟩
 
-variable [SampleableType α] [Finite α]
+variable [SampleableType α]
 
 /-- The random-oracle world: one lazy random oracle that starts empty. -/
 abbrev merkleWorld (α : Type) [DecidableEq α] [SampleableType α] :
@@ -237,10 +241,12 @@ variable {S T W U : Type} {B : OracleBundle} (V : OracleVerifier p S T B .empty)
   [∀ c, SampleableType (challengeSpec plainRoles (protocol (merkleSchemes m)) c)]
 
 /-- **Soundness of the Merkle-compiled protocol.** Suppose that the source verifier has soundness
-error at most `ε` and reads at most `reads i` distinct positions of each oracle message `i`. Then
-any adaptive prover with at most `t` hash queries makes the compiled verifier accept a false
-statement with probability at most `ε + merkleExtractionError m reads t`. The value `fill` only
-occurs in the extractors, and the statement does not depend on it. -/
+error at most `ε` for the input language `L` and the output language `K`. Suppose also that every
+supported decision log, including one with inconsistent replies, reads at most `reads i` distinct
+positions of each oracle message `i`. Then any adaptive prover that makes at most `t` hash queries
+chooses an input outside `L` and obtains an accepted output in `K` with probability at most
+`ε + merkleExtractionError m reads t`. The value `fill` only occurs in the extractors, and the
+conclusion does not depend on it. -/
 theorem bcs_boundedSoundness_merkle {fill : α} (L : Set (S × B.Data)) (K : Set T)
     (source : V.nonAdaptiveSoundness L {y | y.1 ∈ K} ε)
     (readBound : ReadBound (merkleSchemes m) (merkleBudgets m fill reads) V) :
@@ -251,11 +257,14 @@ theorem bcs_boundedSoundness_merkle {fill : α} (L : Set (S × B.Data)) (K : Set
     (merkleBudgets m fill reads) (merkleExtractionGames m fill reads) source
     readBound (merkle_onlineExtractable m fill reads)
 
-/-- **Knowledge soundness of the Merkle-compiled protocol.** Suppose that the source extractor `E`
-has knowledge error at most `ε` and that the source verifier reads at most `reads i` distinct
-positions of each oracle message `i`. The compiled extractor rebuilds the oracle messages from the
-prover's hash log and runs `E` on them. Against any adaptive prover with at most `t` hash queries
-its knowledge error is at most `ε + merkleExtractionError m reads t`. -/
+/-- **Knowledge soundness of the Merkle-compiled protocol.** The decoder `D` reads the claimed
+output and the output witness off a run of the compiled protocol. Suppose that the source extractor
+`E` has knowledge error at most `ε` for the adapted decoder `sourceDecoder p D`. Suppose also that
+every supported decision log, including one with inconsistent replies, reads at most `reads i`
+distinct positions of each oracle message `i`. The compiled extractor rebuilds the oracle messages
+from the prover's hash log, with `fill` for each missing leaf, and runs `E` on them. For any
+adaptive prover that makes at most `t` hash queries, the probability of a valid decoded output in
+`K` without an extracted witness in `R` is at most `ε + merkleExtractionError m reads t`. -/
 theorem bcs_boundedKnowledgeSoundness_merkle (fill : α)
     (R : Set ((S × B.Data) × W)) (K : Set (T × U))
     (E : Extractor.OracleStraightLine p (S × B.Data) W U)

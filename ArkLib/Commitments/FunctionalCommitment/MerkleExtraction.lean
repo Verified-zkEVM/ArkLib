@@ -12,15 +12,20 @@ public import ArkLib.Commitments.FunctionalCommitment.MerkleExtraction.MoveGame
 /-!
 # Online extraction for Merkle commitments
 
-A prover that publishes a Merkle root must have computed the tree below it, except with small
-probability. An extractor can therefore read the committed leaves off the prover's hash queries at
-the time of publication. This file proves this for batches of openings in the lazy random oracle
-model. The adversary may publish several roots, choose them adaptively and open any number of
-positions of each.
+When an adversary publishes a Merkle root, an extractor reads the tree below the root off the hash
+queries made so far. This file proves a guarantee for batches of openings in the lazy random oracle
+model. Except with small probability, every accepted opening agrees with the data extracted at
+publication, and extraction from the adversary's final log still gives the same data. The adversary
+may publish several roots, choose them adaptively and open any number of positions of each.
+
+The adversary need not know a whole tree, or any tree at all, below a root that it publishes. The
+tree in the log may be incomplete, and the extractor gives each missing leaf the default value
+`fill`. The guarantee then says that the adversary cannot open a missing leaf to an answer that
+differs from the one decoded from this default, except with the same small probability.
 
 For `q` hash queries of the adversary, `V` hash queries of the verifier, `c` commitments, trees with
-`ℓ` leaves and digests in `α`, the probability that an accepted answer differs from the extracted
-data, or that the extracted data changes after publication, is at most
+`ℓ` leaves and digests in `α`, the probability that an accepted answer differs from the data
+extracted at publication, or that the extracted data changes after publication, is at most
 
 `(q.choose 2 + min (c * (2 * ℓ - 1)) (2 * q + c) * (q + V)) / |α|`.
 
@@ -30,7 +35,8 @@ most `c * (2 * ℓ - 1)` nodes in the trees and at most `2 * q + c` labels in th
 
 ## Main definitions
 
-* `FunctionalCommitment.Merkle.onlineExtractor` rebuilds the leaves from the hash log.
+* `FunctionalCommitment.Merkle.onlineExtractor` rebuilds the leaves that the hash log determines and
+  fills the others with a default.
 * `FunctionalCommitment.Merkle.onlineExtractionError` is the error above.
 * `FunctionalCommitment.Merkle.toMoveAdversary` turns an adversary against online extraction into an
   adversary of VCVio's multi-opening game.
@@ -140,13 +146,14 @@ private theorem claimsQueryCount_openingClaims_le
       simp only [Option.map_some]
       exact congrArg List.sum List.map_map
   rw [total]
-  obtain ⟨_, run⟩ := ReturnsAfter.mOfFn (counted := publicQuerySelector (fun _ => True)) claims.L
+  obtain ⟨_, run⟩ := ReturnsAfterAtLeast.mOfFn
+    (counted := publicQuerySelector (fun _ => True)) claims.L
     (OnlineAdversary.check (encodedCommitment enc).sequentialBatch ⟨⟩ points claims) count
     fun i => by
       simp only [OnlineAdversary.check, count]
       cases points[claims.target i]? with
-      | none => exact ⟨false, returnsAfter_pure false⟩
-      | some point => exact returnsAfter_decision enc point.cm (claims.opening i)
+      | none => exact ⟨false, returnsAfterAtLeast_pure false⟩
+      | some point => exact returnsAfterAtLeast_decision enc point.cm (claims.opening i)
   exact run.le bounded
 
 end Claims
@@ -357,7 +364,7 @@ the data extracted at publication, or that the extracted data changes by the end
 most `onlineExtractionError α s.leafCount q V c`. This holds for every value `fill` of the missing
 leaves and every challenge sampler `chal`. The sampler has no effect, since openings have no
 challenges. -/
-theorem onlineExtractability [SampleableType α] [Finite α] (fill : α)
+theorem onlineExtractability [SampleableType α] (fill : α)
     (chal : (encodedCommitment enc).sequentialBatch.ChallengeSampler) :
     (encodedCommitment enc).sequentialBatch.OnlineExtractability (pure ∅)
       (InductiveMerkleTree.spec α).randomOracle chal (onlineExtractor enc fill)
@@ -401,7 +408,7 @@ theorem onlineExtractability [SampleableType α] [Finite α] (fill : α)
 /-- **Online extraction for Merkle commitments to leaf data.** Batch openings of
 `functionalCommitment α s` are online extractable with error `onlineExtractionError α s.leafCount`.
 The extractor returns the leaves found in the hash log and puts `fill` in place of the others. -/
-theorem onlineExtractability_functionalCommitment [SampleableType α] [Finite α] (fill : α)
+theorem onlineExtractability_functionalCommitment [SampleableType α] (fill : α)
     (chal : (functionalCommitment α s).sequentialBatch.ChallengeSampler) :
     (functionalCommitment α s).sequentialBatch.OnlineExtractability (pure ∅)
       (InductiveMerkleTree.spec α).randomOracle chal (onlineExtractor (.raw α s) fill)

@@ -24,6 +24,20 @@ returns `()`, the commitment is the root of the hash tree that `buildMerkleTree`
 committer keeps that whole tree, and the opening proof at `idx` is the authentication path
 `generateProof tree idx`. The verifier runs `verifyProof`, which queries the hash.
 
+The data need not be a tree of leaves. A `LeafEncoding` stores data of another type in the leaves,
+so that one leaf answers one query, and `encodedCommitment` commits to the encoded data. This is
+possible only for oracle interfaces that have such an encoding: one leaf value represents each
+answer, and arbitrary leaves decode to data that gives the answers they represent.
+
+## Main definitions
+
+* `FunctionalCommitment.Merkle.functionalCommitment` is the commitment to a tree of leaf values.
+* `FunctionalCommitment.Merkle.LeafEncoding` stores data in the leaves of a tree and decodes leaves.
+* `FunctionalCommitment.Merkle.LeafEncoding.raw` takes the leaves themselves as the data, and
+  `FunctionalCommitment.Merkle.LeafEncoding.function` stores one function value per leaf.
+* `FunctionalCommitment.Merkle.encodedCommitment` is the commitment to encoded data. Its verifier
+  `FunctionalCommitment.Merkle.encodedCheck` recomputes the leaf from the query and the answer.
+
 ## Main statements
 
 * `FunctionalCommitment.Merkle.correctness` gives adaptive correctness with error `0` from
@@ -32,6 +46,10 @@ committer keeps that whole tree, and the opening proof at `idx` is the authentic
 * `FunctionalCommitment.Merkle.exists_leafData_of_agree` shows that the claims are
   `ConsistentData` when claims at the same leaf index never disagree. A binding proof uses it to
   turn a winning output into two claims that disagree at one leaf.
+* `FunctionalCommitment.Merkle.encodedCommitment_raw` shows that the raw encoding gives
+  `functionalCommitment`.
+* `FunctionalCommitment.Merkle.encodedCommitment_fixedOracleCorrectness` shows that, under every
+  fixed hash table, the verifier accepts every honest opening of encoded data.
 
 The module `ArkLib.Commitments.FunctionalCommitment.MerkleBinding` proves
 `FunctionalCommitment.Merkle.fixedClaimBindingAdvantage_le_birthday` by bounding the
@@ -43,6 +61,8 @@ probability that two distinct hash inputs queried during the game receive the sa
   *Constant-Size Commitments to Polynomials and Their Applications*][KZG10]
 * [Chiesa, A., Guan, Z., Knabenhans, C., and Yu, Z.,
   *On the Fiat–Shamir Security of Succinct Arguments from Functional Commitments*][CGKY25]
+
+Parts of this file were produced with Claude (Anthropic).
 -/
 
 @[expose] public section
@@ -143,7 +163,9 @@ theorem exists_leafData_of_agree {L : ℕ} (x₀ : α)
 
 /-- A way to store data of type `Data` in the leaves of a Merkle tree of shape `s`, so that
 opening one leaf answers one query of the interface `I`. The commitment hashes `leaves d`, and
-the verifier recomputes the leaf `encode q r` from the query `q` and the claimed answer `r`. -/
+the verifier recomputes the leaf `encode q r` from the query `q` and the claimed answer `r`. Not
+every interface has an encoding: for example, the data must be able to answer all queries with
+any combination of encoded answers at distinct positions. -/
 structure LeafEncoding {Data : Type} (I : OracleInterface Data) (α : Type) (s : Skeleton) where
   /-- The leaf that answers a query. -/
   position : I.Query → SkeletonLeafIndex s

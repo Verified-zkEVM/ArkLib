@@ -13,7 +13,8 @@ import ToMathlib.Data.IndexedBinaryTree.Perfect
 The first tests run the extractor on logs of a toy hash and compare its output with the committed
 data. The toy hash `l + 2 * r + 1` on `ℕ` is not collision resistant, but the inputs below do not
 collide. The other tests evaluate the extraction error and check that the theorem applies to raw
-leaves and to encoded data.
+leaves. `ArkLibTest/Interactive/BCS/Merkle.lean` applies it to encoded data, through the security
+theorems of the BCS compiler.
 
 ## Main definitions
 
@@ -24,6 +25,8 @@ leaves and to encoded data.
 
 The commitment hashes the two lower nodes first and the root last. If the last entry of the log is
 missing, no leaf is determined. If the first is missing, only the left half of the word is lost.
+
+Parts of this file were produced with Claude (Anthropic).
 -/
 
 open BinaryTree OracleComp OracleSpec FunctionalCommitment FunctionalCommitment.Merkle
@@ -92,5 +95,11 @@ example (chal : (functionalCommitment (Fin 256) shape).sequentialBatch.Challenge
       (InductiveMerkleTree.spec (Fin 256)).randomOracle chal (onlineExtractor (.raw _ shape) 0)
       (onlineExtractionError (Fin 256) shape.leafCount) :=
   onlineExtractability_functionalCommitment 0 chal
+
+/-- `ReturnsAfterAtLeast` is about outputs that the program can return: `pure false` never returns
+`true`, even if no query counts. -/
+example : ¬ ReturnsAfterAtLeast (spec := unifSpec) (fun _ => False) (pure false) true 0 := by
+  rintro ⟨_, returned, _⟩
+  exact Bool.false_ne_true returned
 
 end MerkleExtractionTest
