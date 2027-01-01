@@ -45,8 +45,10 @@ not before its first challenge.
 * `ChallengeNode.ext_firstMessage_dropMessage`: a challenge node is determined by its prepended
   message and its node of `p`. `ChallengeNode.child` is the inverse of
   `(ChallengeNode.firstMessage, ChallengeNode.dropMessage)`.
+* `ChallengeNode.child_mem_challengeNodesOn`: every challenge node on `path.2` embeds into a
+  challenge node on `path`.
 
-Parts of this file were produced with Claude (Anthropic) and Codex (OpenAI).
+Parts of this file were produced with Codex (OpenAI) and Gemini (Google).
 -/
 
 @[expose] public section
@@ -94,8 +96,8 @@ def StateFunction.prependMove (a₀ : P.A)
       exact F.fullTranscript tail rest stmt hn
 
 /-- **Round-by-round soundness survives a prepended prover message.** If the accepting condition
-ignores the message, each challenge node keeps the error of its node of `protocol`. The samplers of
-both protocols may be any instances. -/
+ignores the message, each challenge node keeps the error of its node of `protocol`. The samplers
+of both protocols may be any instances. -/
 theorem rbrSoundness_prependSender (hs : owner roles a₀ = .sender)
     [∀ c, SampleableType (challengeSpec roles protocol c)]
     [∀ c, SampleableType (challengeSpec roles (FreeM.liftBind a₀ fun _ => protocol) c)]
@@ -217,6 +219,38 @@ theorem sum_challengeNodesOn_dropMessage (ε : ChallengeNode plainRoles p → �
       ∑ c ∈ challengeNodesOn plainRoles p path.2, ε c :=
   sum_challengeNodesOn_sender (roles := plainRoles) (a := PlainPos.message X)
     (next := fun _ => p) rfl (fun c => ε c.dropMessage) path.1 path.2
+
+/-- Every challenge node of `p` on `path.2` embeds into a challenge node of
+`ProtocolSpec.message X fun _ => p` on `path`. -/
+theorem ChallengeNode.child_mem_challengeNodesOn {path : Path (ProtocolSpec.message X fun _ => p)}
+    {c : ChallengeNode plainRoles p} (hc : c ∈ challengeNodesOn plainRoles p path.2) :
+    ChallengeNode.child (roles := plainRoles) (a := .message X) (next := fun _ => p) path.1 c ∈
+      challengeNodesOn plainRoles (ProtocolSpec.message X fun _ => p) path := by
+  classical
+  let target := ChallengeNode.child (roles := plainRoles) (a := .message X) (next := fun _ => p)
+    path.1 c
+  have hsum := sum_challengeNodesOn_sender (roles := plainRoles) (a := PlainPos.message X)
+    (next := fun _ => p) rfl (fun y => if y = target then (1 : ℝ≥0∞) else 0) path.1 path.2
+  have hcongr : ∀ c',
+      (ChallengeNode.child (roles := plainRoles) (a := .message X) (next := fun _ => p)
+        path.1 c' = target) ↔ c' = c := fun c' =>
+    ⟨congrArg ChallengeNode.dropMessage, fun h => h ▸ rfl⟩
+  have hrhs : ∑ c' ∈ challengeNodesOn plainRoles p path.2,
+      (if ChallengeNode.child (roles := plainRoles) (a := .message X) (next := fun _ => p)
+          path.1 c' = target
+      then (1 : ℝ≥0∞) else 0) = 1 := by
+    simp only [hcongr, Finset.sum_ite_eq', hc, ↓reduceIte]
+  have hlhs := Finset.sum_ite_eq'
+    (challengeNodesOn plainRoles (ProtocolSpec.message X fun _ => p) path) target
+    (fun _ => (1 : ℝ≥0∞))
+  have heq : (if target ∈ challengeNodesOn plainRoles (ProtocolSpec.message X fun _ => p) path
+      then (1 : ℝ≥0∞) else 0) = 1 :=
+    hlhs.symm.trans (hsum.trans hrhs)
+  by_contra hnot
+  have hnot' : target ∉ challengeNodesOn plainRoles (ProtocolSpec.message X fun _ => p) path :=
+    hnot
+  rw [ite_eq_right hnot'] at heq
+  exact zero_ne_one heq
 
 /-- The state-restoration error of the errors `fun c => ε c.dropMessage` is at most that of `ε`
 on `p`. -/
