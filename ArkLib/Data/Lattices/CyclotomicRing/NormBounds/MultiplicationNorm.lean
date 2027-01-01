@@ -130,11 +130,6 @@ vector of `b` is an integer vector whose entries reduce modulo `q` to the coeffi
 theorem Rq.intCast_negacyclicMatrix_mulVec (a b : Rq Φ) (k : Fin (2 ^ α)) :
     (((Rq.negacyclicMatrix a).mulVec (Rq.centeredCoeffs b) k : ℤ) : ZMod q)
       = (a * b).val.coeff k := by
-  have hb : b = ∑ j ∈ Finset.range (2 ^ α), Rq.constRq Φ (b.val.coeff j) * Xpow Φ j := by
-    conv_lhs => rw [← galoisAut_one_eq α b, galoisAut_eq_sum, powTwoCyclotomic_natDegree]
-    refine Finset.sum_congr rfl fun j _ => ?_
-    rw [Nat.mul_one, mk_monomial_eq]
-    rfl
   have h1 : 1 ≤ (Φ).φ.natDegree := by
     rw [powTwoCyclotomic_natDegree]
     exact Nat.one_le_two_pow
@@ -145,10 +140,9 @@ theorem Rq.intCast_negacyclicMatrix_mulVec (a b : Rq Φ) (k : Fin (2 ^ α)) :
         refine Finset.sum_congr rfl fun j _ => ?_
         rw [Xpow_mul_coeff α j j.isLt a k.isLt, Rq.negacyclicMatrix, Matrix.of_apply]
         split_ifs <;> push_cast [ZMod.coe_valMinAbs] <;> ring
-    _ = ∑ j ∈ Finset.range (2 ^ α), b.val.coeff j * (a * Xpow Φ j).val.coeff k :=
-        Fin.sum_univ_eq_sum_range (fun j => b.val.coeff j * (a * Xpow Φ j).val.coeff k) _
     _ = (a * b).val.coeff k := by
-        conv_rhs => rw [hb, Finset.mul_sum, ← Rq.coeffHom_apply, map_sum]
+        conv_rhs =>
+          rw [Rq.eq_sum_constRq_coeff_mul_Xpow b, Finset.mul_sum, ← Rq.coeffHom_apply, map_sum]
         refine Finset.sum_congr rfl fun j _ => ?_
         rw [Rq.coeffHom_apply, mul_left_comm, Rq.constRq_mul_coeff Φ h1]
 

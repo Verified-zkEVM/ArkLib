@@ -67,9 +67,8 @@ public import VCVio.OracleComp.EvalDist.Measure
     consumes the tree *and* a leaf witnessing, and returns `Option WitIn`.
   - `Verifier.treeSpecialSoundWith` / `Verifier.treeSpecialSound` — the shape-generic
     tree-soundness predicate (named and existential): on every `S`-structured accepting tree, the
-    extractor succeeds on every valid witnessing. Plain special soundness
-    (`Security.SpecialSoundness`) and coordinate-wise special soundness
-    (`Security.CoordinateWiseSpecialSoundness`) are both instances, for different shapes.
+    extractor succeeds on every valid witnessing. Coordinate-wise special soundness uses the
+    shape `D.toShape`.
   - `ChallengeTree.EscapeEvent` / `Verifier.treeSpecialSoundWithEscape` — the escape-threaded
     variant, for reductions whose extraction may instead break a cryptographic assumption: the
     conclusion is `esc stmtIn tree ∨ extraction succeeds`. The plain notion is the never-firing
@@ -691,10 +690,8 @@ def treeSpecialSoundWithEscape (S : ChallengeTreeShape pSpec)
   an output relation `relOut` if *some* tree-based extractor witnesses it
   (`Verifier.treeSpecialSoundWith`).
 
-  This is the shape-generic core of tree-based knowledge extraction: every concrete
-  special-soundness-style notion is an instance obtained by supplying a shape — plain `k`-special
-  soundness (`Verifier.specialSound`) the pairwise-distinct shape, coordinate-wise special soundness
-  (`Verifier.coordinateWiseSpecialSound`) the CWSS shape `D.toShape`.
+  Each tree-based notion supplies a shape. Plain `k`-special soundness requires pairwise
+  distinct sibling challenges. `Verifier.coordinateWiseSpecialSound` uses `D.toShape`.
 
   The extractor is existential here, which loses the *algorithm*: advertised protocol statements
   should use the named form at an explicit extractor and keep this form for plumbing. -/

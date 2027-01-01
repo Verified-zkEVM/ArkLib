@@ -21,11 +21,7 @@ This file defines basic security notions for (oracle) reductions:
 - Simulator types for zero-knowledge
 
 Security notions are predicates on reductions and verifiers. The adaptive NARG notions are in
-`ArkLib.NonInteractiveArgument.NARG`, and the adapters from one-message reductions to NARGs are in
-`ArkLib.OracleReduction.NARG.Adapter`.
-
-Other files in the same directory define more refined soundness notions, such as
-state-restoration, round-by-round, and rewinding soundness.
+`ArkLib.NonInteractiveArgument.NARG`. `RoundByRound.lean` defines round-by-round security.
 -/
 
 @[expose] public section
@@ -243,8 +239,7 @@ section Soundness
   1. (Plain) soundness
   2. Knowledge soundness
 
-  These definitions fix the input statement before initializing the shared oracle. The adaptive
-  interactive definitions in `InteractiveProof/Soundness.lean` allow an oracle-aided chooser.
+  These definitions fix the input statement before initializing the shared oracle.
 
   Note: all soundness definitions are really defined for the **verifier** only. The (honest)
 prover does not feature into the definitions.
@@ -276,57 +271,6 @@ def Straightline :=
   QueryLog oSpec → -- prover's query log
   QueryLog oSpec → -- verifier's query log
   OptionT (OracleComp oSpec) WitIn -- input witness
-
-/-- A straight-line extractor with private coins. Like `Straightline`, it runs once, after the
-execution, and never receives the prover. It sees the input statement, the output witness, the
-transcript and both public query logs, and it queries the shared oracles `oSpec` through the
-game's handler, in the shared state that the execution leaves. It also samples private coins
-through the `unifSpec` slot of `unifSpec + oSpec`, which the game answers uniformly. A
-deterministic extractor is the case that never samples. -/
-abbrev StraightlineWithCoins :=
-  StmtIn → -- input statement
-  WitOut → -- output witness
-  FullTranscript pSpec → -- reduction transcript
-  QueryLog oSpec → -- prover's public query log
-  QueryLog oSpec → -- verifier's query log
-  OptionT (OracleComp (unifSpec + oSpec)) WitIn -- input witness
-
-variable {oSpec StmtIn WitIn WitOut pSpec}
-
-/-- A straight-line extractor that samples no coins is a straight-line extractor with coins. -/
-def Straightline.withCoins (E : Straightline oSpec StmtIn WitIn WitOut pSpec) :
-    StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec :=
-  fun x wOut tr logP logV => OptionT.mk (liftComp (E x wOut tr logP logV).run (unifSpec + oSpec))
-
-/-- A straight-line extractor that makes no shared-oracle queries, such as `IP.SRExtractor`, is a
-straight-line extractor with coins. -/
-def StraightlineWithCoins.ofProbComp
-    (E : StmtIn → WitOut → FullTranscript pSpec → QueryLog oSpec → QueryLog oSpec →
-      OptionT ProbComp WitIn) :
-    StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec :=
-  fun x wOut tr logP logV => OptionT.mk (liftComp (E x wOut tr logP logV).run (unifSpec + oSpec))
-
-/-- In the game, a lifted coin-free extractor runs exactly as the original extractor on `impl`. -/
-@[simp] theorem Straightline.simulateQ_withCoins {σ : Type}
-    (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (E : Straightline oSpec StmtIn WitIn WitOut pSpec) (x : StmtIn) (wOut : WitOut)
-    (tr : FullTranscript pSpec) (logP logV : QueryLog oSpec) :
-    simulateQ ((QueryImpl.id' unifSpec).addLift impl : QueryImpl _ (StateT σ ProbComp))
-      (E.withCoins x wOut tr logP logV).run = simulateQ impl (E x wOut tr logP logV).run := by
-  simp only [withCoins, OptionT.run_mk, QueryImpl.addLift_def,
-    QueryImpl.simulateQ_add_liftComp_right, QueryImpl.liftTarget_self]
-
-/-- In the game, a lifted extractor without shared-oracle queries runs on its own coins and
-leaves the shared state unchanged. -/
-@[simp] theorem StraightlineWithCoins.simulateQ_ofProbComp {σ : Type}
-    (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (E : StmtIn → WitOut → FullTranscript pSpec → QueryLog oSpec → QueryLog oSpec →
-      OptionT ProbComp WitIn) (x : StmtIn) (wOut : WitOut)
-    (tr : FullTranscript pSpec) (logP logV : QueryLog oSpec) :
-    simulateQ ((QueryImpl.id' unifSpec).addLift impl : QueryImpl _ (StateT σ ProbComp))
-      (ofProbComp E x wOut tr logP logV).run = liftM (E x wOut tr logP logV).run := by
-  simp only [ofProbComp, OptionT.run_mk, QueryImpl.addLift_def,
-    QueryImpl.simulateQ_add_liftComp_left, simulateQ_liftTarget, simulateQ_id']
 
 end Extractor
 
@@ -423,10 +367,8 @@ def knowledgeSoundnessWith
   still excluded from the event, matching the convention for (plain) soundness: a run in which
   the verifier does not accept imposes no obligation on the extractor.
 
-  The extractor is unconstrained, so this contract carries no efficiency content. The classical
-  witness selector `Extractor.Straightline.choose` makes it equivalent to
-  `Verifier.relationSoundness` (`Verifier.knowledgeSoundness_iff_relationSoundness`). Extraction in
-  the cryptographic sense needs a named extractor and a bound on its complete execution.
+  This contract places no cost bound on the extractor. Efficient extraction needs a named
+  extractor and a bound on its complete execution.
   `knowledgeSoundnessWith` fixes the extractor. `knowledgeSoundnessWithResources` in
   `Security/Resources.lean` additionally bounds the declared instruction counts of a measured
   program returning the same value, which does not bound the extractor's complete execution.
@@ -501,15 +443,6 @@ class Extractor.Straightline.IsMonotone
 
 end Verifier
 
-/-- Extraction-failure event for ArkLib's relation-valued reduction and state-restoration
-interfaces. Unlike the paper's NARG event, these interfaces genuinely carry an output witness. -/
-def relationKSFailEvent {StmtIn WitIn StmtOut WitOut : Type}
-    (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut)) :
-    StmtIn × Option WitIn × Option StmtOut × WitOut → Prop
-  | (x, some witIn, some stmtOut, witOut) => (stmtOut, witOut) ∈ relOut ∧ (x, witIn) ∉ relIn
-  | (_, none, some stmtOut, witOut) => (stmtOut, witOut) ∈ relOut
-  | _ => False
-
 end Soundness
 
 namespace Reduction
@@ -523,10 +456,6 @@ structure Simulator (oSpec : OracleSpec ι) (StmtIn : Type) {n : ℕ} (pSpec : P
   SimState : Type
   oracleSim : QueryImpl oSpec (StateT SimState (OracleComp oSpec))
   proverSim : StmtIn → StateT SimState (OracleComp oSpec) pSpec.FullTranscript
-
-/- Public-coin honest-verifier and adaptive NARG zero-knowledge are defined in
-`ArkLib.OracleReduction.InteractiveProof.ZeroKnowledge` and
-`ArkLib.NonInteractiveArgument.ZeroKnowledge`, respectively. -/
 
 end ZeroKnowledge
 

@@ -98,7 +98,7 @@ The relation term enters only through the fixed row `m` and target `V`. These pa
 
 * deriving `m` and `V` from the Figure 5 rows at `α` and `τ₁` by (123) on the quotient-lift
   route or (124) on the quotient-free route, and proving the batching bound for that layout. On
-  the quotient-free route, `RingSwitching.Residue.pr_batch_eq_zero_le_of_mixed` already gives
+  the quotient-free route, `RingSwitching.Residue.prEvent_batch_eq_zero_le_of_mixed` already gives
   (122) for a supplied table of residuals with fixed slots;
 * evaluating `m̃(u)` and `eq_I(r, u)` succinctly (§7.5 and Remark 6.2). The verifier here
   constructs the multilinear extensions from the full Boolean tables and evaluates the

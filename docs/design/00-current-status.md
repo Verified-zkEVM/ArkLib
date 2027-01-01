@@ -183,12 +183,13 @@ core counterpart or records why it was retired.
 | State restoration on protocol trees | `Security/StateRestoration/*` | #1647, #1648 |
 | Measured state restoration and Fiat–Shamir | `Security/StateRestoration/Measured`, `Security/StateRestoration/MeasuredOfRoundByRound`, `NonInteractive/MeasuredSecurity`, `FiatShamir/MeasuredKnowledgeSoundness` | this branch |
 | Agreeing oracle verifiers | `Security/Agreement` | #1484, #1717 |
-| Embedding of legacy reductions and security transfers | `Legacy/*`; see [legacy-embedding.md](interaction-layer/legacy-embedding.md) | #1480, #1481 |
-| Context lifting along lenses, run laws and security transfers | `LiftContext`, `Oracle/LiftContext`, `Legacy/LiftContext`; see [lift-context.md](interaction-layer/lift-context.md) | this branch |
+| Context lifting and security transfers | `LiftContext`, `Oracle/LiftContext` | this branch |
 | Step-by-step inductive RBR soundness certificates | `Security/RoundByRound/Tree` (`RBRSoundnessTree`) | #1715 |
 | Mode-indexed choreographies, projections, erasure, and sequential composition | `Choreo/Context`, `Choreo/Basic`, `Choreo/Projection`, `Choreo/Erase`, `Choreo/Composition` | #1716, #1717 |
 | Stage-chain RBR soundness and knowledge composition | `Security/Composition/RoundByRoundSoundness` (`StageChain.RbrSoundnessStages`, `StageChain.RbrKnowledgeStages`) | #1718 |
 | Bad events at challenge lines ([D16](interaction-rebuild/D16-security-alongside-scripts.md)) | `Security/RoundByRound/BadEvents`, `Security/Implications/BadEvents` | #1735 |
+
+For run laws, see [context lifting along lenses](interaction-layer/lift-context.md).
 
 Oracle bundles, their constructors and the oracle maps between them are in
 [`ArkLib/Relation/OracleBundle.lean`](../../ArkLib/Relation/OracleBundle.lean), beside
@@ -573,16 +574,10 @@ each protocol. The following legacy results matter for interaction-layer design.
 - **One round-by-round notion.** `Verifier.rbrSoundness` and `Verifier.rbrKnowledgeSoundness`
   in `Security/RoundByRound.lean` bound the bad event at every fixed transcript prefix. The
   prover-averaged and one-shot variants were removed (#1413, #1421).
-  `Verifier.forall_rbrSoundness_iff_rbrKnowledgeSoundness_iff` in `Security/Implications.lean`
-  shows that round-by-round soundness of the induced languages coincides with round-by-round
-  knowledge soundness, for all relations and errors, exactly when
-  `Nonempty WitIn ∨ IsEmpty (StmtIn × FullTranscript pSpec × WitOut)` (#1396).
-- **Unbounded and measured extraction.** `Security/UnboundedExtraction.lean` proves
-  `Verifier.knowledgeSoundness_iff_relationSoundness` through the classical selector
-  `Extractor.Straightline.choose` (#1364). In the interaction layer,
-  `Interactive/Security/UnboundedExtraction.lean` proves the same for the non-adaptive
-  straight-line interface, for plain and oracle verifiers. It does not cover the
-  adaptive notion. `Security/Resources.lean` adds
+- **Unbounded and measured extraction.** The interaction layer proves that unbounded
+  non-adaptive straight-line knowledge soundness coincides with relation soundness for plain
+  and oracle verifiers (`Interactive/Security/UnboundedExtraction.lean`). The proof does not
+  cover the adaptive notion. In the legacy layer, `Security/Resources.lean` adds
   `Verifier.knowledgeSoundnessWithResources`, and FRI's
   `knowledgeSoundnessWithResources_extract` certifies operation counts for its named extractor
   (#1370).
@@ -596,14 +591,10 @@ each protocol. The following legacy results matter for interaction-layer design.
 - **End-to-end protocols.** The legacy proofs for Binary Basefold and FRI-Binius use these
   guarded interfaces to derive ordinary knowledge soundness.
   The public [roadmap](../../ROADMAP.md) lists their security theorems.
-- **Retired.** The legacy state-restoration definitions (#1409) and the duplex-sponge
-  Fiat–Shamir skeleton (#1368) were removed. The legacy single-salt game of
-  `OracleReduction/InteractiveProof/StateRestorationSoundness.lean` remains, and
-  `Interactive/Legacy/SRTransfer.lean` and `SRReverse.lean` relate it to the interaction-layer
-  game under their table hypotheses.
+- **Retired.** On 2026-12-31 ArkLib deleted the bridge between the two layers and the legacy
+  single-salt game. The interaction layer proves state-restoration security directly from
+  round-by-round security.
 
-Apart from the conditional single-salt transfers of `SRTransfer.lean` and `SRReverse.lean`
-above, these legacy results do not relate the legacy-layer and interaction-layer security games.
 ArkLib has deleted the legacy Sumcheck specification. The removed `Sumcheck.LegacyEquivalence`
 related the removed compatibility verifier to the legacy Sumcheck verifier.
 

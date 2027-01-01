@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
 import ArkLib.Interactive.Choreo.Extraction
+import ArkLib.Interactive.Security.UniformKnowledgeSoundness
 import ArkLib.ProofSystem.Sumcheck.Loop
 import ArkLibTest.Interactive.Choreo.FiatShamir
 
@@ -26,12 +27,20 @@ straight-line extractor of that function on concrete outcomes.
    failed decoding skips extraction. The measured Choreo theorem
    (`Choreo.nonAdaptiveKnowledgeSoundnessWithResources_of_locallyBounded`) gives knowledge
    soundness with error `0` and bounds the cost of the extractor.
-5. Non-adaptive knowledge soundness of the toy protocol from its round-by-round statement, for the
+5. One extraction program for every input. A fixed program reads the message once, at price one,
+   and computes the extractor on every statement, transcript and decoded witness. The first step
+   therefore meets the uniform contract
+   (`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithUniformResources`) with error `0` and budget
+   `1`. When `F` has two distinct elements, no program within budget `0` computes the extractor, so
+   no access interface and program meet the uniform contract with budget `0`.
+6. Non-adaptive knowledge soundness of the toy protocol from its round-by-round statement, for the
    oracle verifier (`Choreo.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness`) and for the
    plain verifier (`Verifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform`).
-6. Non-adaptive knowledge soundness of two rounds of Sum-check over `ZMod 17`, with the positive
+7. Non-adaptive knowledge soundness of two rounds of Sum-check over `ZMod 17`, with the positive
    error `2 / 17`.
-7. The new theorems use only the standard axioms.
+8. The new theorems use only the standard axioms.
+
+Section 5 was produced with Claude Code (Anthropic).
 -/
 
 open Interactive Interactive.Choreo Interaction OracleComp OracleSpec PFunctor
@@ -299,7 +308,102 @@ theorem commitStep_nonAdaptiveKnowledgeSoundnessWithResources
   rw [zero_nsmul] at h
   exact h
 
-/-! ### 5. Knowledge soundness of the toy protocol -/
+/-! ### 5. One extraction program for every input
+
+The uniform contract fixes the access interface, the program and the budget before any input
+arrives. The program below asks for the message once and returns it. -/
+
+/-- The operation of the uniform extractor of the first step. -/
+inductive ReadMessage
+  /-- Read the message that the prover sent. -/
+  | read
+
+/-- The message of the first step. -/
+def message : OracleTranscript (commitProtocolSpec F) → F
+  | ⟨w, _⟩ => w
+
+/-- Access to the input of the extractor through one operation, which returns the sent message
+and costs one. -/
+def readAccess :
+    Extractor.Access
+      (Extractor.OracleInput (commitProtocolSpec F) (F × OracleBundle.empty.Data) Unit) Unit where
+  ops := ⟨ReadMessage, fun _ => F⟩
+  answer x _ := message x.tr
+  cost _ _ := 1
+  zero_eq _ h := by
+    have := congrFun h ()
+    contradiction
+
+/-- Read the message and return it as the witness. -/
+def readProgram : FreeM (readAccess (F := F)).ops (Option F) :=
+  some <$> FreeM.lift (P := (readAccess (F := F)).ops) .read
+
+/-- `readProgram` gives the result of `commitExtractor` on every statement, transcript and
+decoded witness. -/
+theorem readProgram_realizes :
+    (commitExtractor (F := F)).UniformlyRealizedBy readAccess readProgram :=
+  fun _ _ _ => rfl
+
+omit [CommRing F] in
+/-- Every path through `readProgram` costs at most one. -/
+theorem readProgram_costAtMost : (readAccess (F := F)).CostAtMost readProgram fun _ => 1 :=
+  ((readAccess (F := F)).costAtMost_lift .read).map some
+
+-- On the claim `9` the prover sends `3`. The program returns `3` and records one read.
+/-- info: (some 3, 1) -/
+#guard_msgs in
+#eval
+  let (result, cost) := (readAccess (F := ZMod 17)).runWithCost readProgram ⟨(9, ()), sent 3, ()⟩
+  (result, cost ())
+
+/-- **Knowledge soundness of the first step with one extraction program.** For every output
+decoder `D` with decoded witness `Unit`, the verifier of the first step is non-adaptively
+knowledge sound with the extractor `commitExtractor` and error `0`, from `squareRel` to the claims
+in `committedLang`. The fixed program `readProgram` computes `commitExtractor` on every input, and
+each of its paths makes one read at price one. -/
+theorem commitStep_nonAdaptiveKnowledgeSoundnessWithUniformResources
+    {ProverOut : OracleTranscript (commitProtocolSpec F) → Type}
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+      (OracleVerifier.Output F (Committed F)) Unit) :
+    (oracleVerifier (commitStep (F := F))).nonAdaptiveKnowledgeSoundnessWithUniformResources
+      {z | squareRel z.1 z.2} committedLang.unitRelation D commitExtractor 0
+      readAccess readProgram fun _ => 1 :=
+  ⟨commitStep_nonAdaptiveKnowledgeSoundnessWithExtractor D, readProgram_realizes,
+    readProgram_costAtMost⟩
+
+/-- **The budget cannot be zero.** When `F` has two distinct elements, no program over any access
+interface computes `commitExtractor` with every path costing `0`. A program within budget `0`
+returns the same result on every input, but `commitExtractor` returns `0` on the transcript that
+sends `0` and `1` on the transcript that sends `1`. -/
+theorem commitExtractor_not_uniformlyRealizedBy_of_costAtMost_zero [Nontrivial F] {Kind : Type}
+    (A : Extractor.Access
+      (Extractor.OracleInput (commitProtocolSpec F) (F × OracleBundle.empty.Data) Unit) Kind)
+    (code : FreeM A.ops (Option F)) (hcost : A.CostAtMost code 0) :
+    ¬ (commitExtractor (F := F)).UniformlyRealizedBy A code := by
+  intro h
+  have h0 : (pure (some 0) : ProbComp (Option F)) = pure (A.run code ⟨(0, ()), sent 0, ()⟩) :=
+    h (0, ()) (sent 0) ()
+  have h1 : (pure (some 1) : ProbComp (Option F)) = pure (A.run code ⟨(0, ()), sent 1, ()⟩) :=
+    h (0, ()) (sent 1) ()
+  rw [A.run_eq_of_zero hcost ⟨(0, ()), sent 1, ()⟩ ⟨(0, ()), sent 0, ()⟩, ← h0,
+    OracleComp.pure_inj] at h1
+  exact zero_ne_one (Option.some.inj h1).symm
+
+/-- **The uniform contract fails at budget zero.** When `F` has two distinct elements, no access
+interface and program meet the uniform contract for `commitExtractor` with budget `0`, at any
+error and for any output decoder. -/
+theorem commitStep_not_nonAdaptiveKnowledgeSoundnessWithUniformResources_zero [Nontrivial F]
+    {Kind : Type} {ProverOut : OracleTranscript (commitProtocolSpec F) → Type}
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+      (OracleVerifier.Output F (Committed F)) Unit)
+    (A : Extractor.Access
+      (Extractor.OracleInput (commitProtocolSpec F) (F × OracleBundle.empty.Data) Unit) Kind)
+    (code : FreeM A.ops (Option F)) (ε : ℝ≥0∞) :
+    ¬ (oracleVerifier (commitStep (F := F))).nonAdaptiveKnowledgeSoundnessWithUniformResources
+      {z | squareRel z.1 z.2} committedLang.unitRelation D commitExtractor ε A code 0 :=
+  fun h => commitExtractor_not_uniformlyRealizedBy_of_costAtMost_zero A code h.2.2 h.2.1
+
+/-! ### 6. Knowledge soundness of the toy protocol -/
 
 variable [SampleableType F]
 
@@ -339,7 +443,7 @@ theorem toy_toPlain_nonAdaptiveKnowledgeSoundness
         (toy_card_challengeNodesOn _)))
     (by simp)
 
-/-! ### 6. Sum-check
+/-! ### 7. Sum-check
 
 Two rounds of plain Sum-check over `ZMod 17`, with degree bound `1` and domain `{0, 1}`. The
 loop is round-by-round knowledge sound with error `1 / 17` at each challenge
@@ -383,7 +487,7 @@ theorem sumcheck_nonAdaptiveKnowledgeSoundness
 
 end Sumcheck
 
-/-! ### 7. Axioms -/
+/-! ### 8. Axioms -/
 
 /--
 info: 'Choreo.ExtractionTests.commitStep_nonAdaptiveKnowledgeSoundnessWithExtractor'
@@ -452,6 +556,9 @@ run_cmd do
     ``OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing,
     ``Interactive.Choreo.nonAdaptiveKnowledgeSoundnessWithResources_of_locallyBounded,
     ``Choreo.ExtractionTests.commitStages_budgetAtMost,
+    ``Choreo.ExtractionTests.commitStep_nonAdaptiveKnowledgeSoundnessWithUniformResources,
+    ``Choreo.ExtractionTests.commitExtractor_not_uniformlyRealizedBy_of_costAtMost_zero,
+    ``Choreo.ExtractionTests.commitStep_not_nonAdaptiveKnowledgeSoundnessWithUniformResources_zero,
     ``Choreo.ExtractionTests.commitKnowledge_bounded] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

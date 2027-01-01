@@ -1,5 +1,8 @@
 # Sumcheck in the interaction layer
 
+> On 2026-12-31 ArkLib deleted the legacy bridge (`ArkLib/Interactive/Legacy/`) and the legacy
+> modules that only the bridge used. This record still cites some of them.
+
 ## Current status
 
 A PR of 2026-12-10 removed the interaction-layer Sum-check that the rest of this page describes:
