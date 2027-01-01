@@ -50,25 +50,23 @@ example : check 0 second = some true := by decide +kernel
 example : check 0 (some ⟨true, ![1, 0]⟩) = none := by decide +kernel
 example : check ((Matrix.of fun _ _ ↦ 1), 0) first = none := by decide +kernel
 example : check 0 none = none := by decide
-example : ModuleSIS.relation _ (fun _ ↦ true) (0 : Challenge true) (extract true first) =
+example : ModuleSIS.relation _ (fun _ ↦ true) (0 : Challenge true) (candidate true first) =
     false := by decide +kernel
 
-example : extract true first = 0 := by decide
-example : extract false (none : Candidate) = 0 := by decide
+example : candidate true first = 0 := by decide
+example : candidate false (none : Candidate) = 0 := by decide
 
 end ArkLib.Lattices.SharedSetup.Test
 
 namespace ArkLibTest.PrefixGame
 
 open ArkLib.Lattices ArkLib.Lattices.CyclotomicModulus ArkLib.Lattices.SharedSetup
-open scoped ENNReal
+open scoped ENNReal Rq
 
 private instance : Fact (Nat.Prime 5) := ⟨by decide⟩
 private abbrev F := ZMod 5
 private abbrev Setup := Fin 4 → F
 private abbrev Cell := Rq (powTwoCyclotomic (R := F) 1)
-
-local instance : SampleableType Cell := Prefix.instSampleableTypeRq 1
 
 private def cols (i : Bool) : ℕ := if i then 2 else 1
 private abbrev one (_ : Bool) : ℕ := 1
@@ -105,8 +103,7 @@ example :
     ∑ i, ModuleSIS.advantage _ (one i) (cols i) (short i)
       (solver (α := one) view finder i) =
     ((Finset.univ.filter fun s => (chosen s).isSome).card : ℝ≥0∞) / 625 := by
-  refine (Prefix.advantage_eq_sum one one cols fit short finder).symm.trans ?_
-  change advantage (α := one) view short finder = _
+  refine (advantage_eq_sum (α := one) view short finder).symm.trans ?_
   simp only [advantage, experiment, finder, prEvent_norm]
   rw [SampleableType.prEvent_uniformSample]
   simp only [Setup, F, Fintype.card_pi, ZMod.card, Finset.prod_const, Finset.card_univ,
@@ -140,5 +137,19 @@ example : advantage (α := one) view short (fun s ↦ Prod.snd <$> timed s) ≤ 
     intro i
     by_cases h : i = 0 <;> simp [h, successTag]
   simp [hzero]
+
+/--
+info: 'ArkLib.Lattices.SharedSetup.advantage_eq_sum' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms advantage_eq_sum
+
+/--
+info: 'ArkLib.Lattices.SharedSetup.advantage_le_div_add_sum' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms advantage_le_div_add_sum
 
 end ArkLibTest.PrefixGame

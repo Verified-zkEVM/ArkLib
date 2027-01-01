@@ -14,7 +14,8 @@ public import VCVio.OracleComp.Constructions.SampleableType.Measure
 
 Equation (35) of [DBKVBGLZT26] reads a matrix from a prefix of one vector.
 Each entry uses consecutive coefficients, with columns varying faster than rows.
-The unused suffix lets us replace a matrix and recover the whole vector.
+`read_uniform` shows that reading a uniform setup gives the same joint distribution of
+matrix and setup as sampling a uniform matrix and completing it with an independent tail.
 
 ## References
 
@@ -55,81 +56,35 @@ def read (s : Fin N → R) :
     PolyMatrix (Rq (powTwoCyclotomic (R := R) α)) rows cols :=
   (split α rows cols fit s).1
 
-/-- Write the given matrix into the prefix and retain all remaining coefficients. -/
-def replace (s : Fin N → R)
-    (M : PolyMatrix (Rq (powTwoCyclotomic (R := R) α)) rows cols) : Fin N → R :=
-  (split α rows cols fit).symm (M, (split α rows cols fit s).2)
-
-/-- The coefficient at column `j` and degree `k` has offset `j * 2 ^ α + k` within its row. -/
+/-- In (35), entry `(i, j)` takes its coefficient of degree `k` from setup index
+`(i * cols + j) * 2 ^ α + k`. -/
 theorem read_coeff (s : Fin N → R) (i : Fin rows) (j : Fin cols) (k : Fin (2 ^ α)) :
     (read α rows cols fit s i j).val.coeff k.val =
       s ⟨(i.val * cols + j.val) * 2 ^ α + k.val, by
         have h := (finProdFinEquiv (finProdFinEquiv (i, j), k)).isLt.trans_le fit
-        simpa [finProdFinEquiv, Nat.mul_comm, Nat.add_comm] using h⟩ := by
-  change Rq.powTwoCoeffEquiv α ((Rq.powTwoCoeffEquiv α).symm _) k = _
-  rw [Equiv.apply_symm_apply]
-  apply congrArg s
-  apply Fin.ext
-  change k.val + 2 ^ α * (j.val + cols * i.val) = _
-  ac_rfl
+        simpa [Nat.mul_comm, Nat.add_comm] using h⟩ := by
+  have coeff (x : Rq (powTwoCyclotomic (R := R) α)) :
+      x.val.coeff k.val = Rq.powTwoCoeffEquiv α x k := rfl
+  let pos := finProdFinEquiv (finProdFinEquiv (i, j), k)
+  calc
+    _ = s (finCongr (Nat.add_sub_of_le fit) (finSumFinEquiv (Sum.inl pos))) := by
+      rw [coeff]
+      simp [read, split, Function.curry, pos]
+    _ = _ := by
+      apply congrArg s
+      apply Fin.ext
+      simp [pos, Nat.mul_comm, Nat.add_comm]
 
-/-- Reading a replacement returns exactly the inserted matrix. -/
-@[simp] theorem read_replace (s : Fin N → R)
-    (M : PolyMatrix (Rq (powTwoCyclotomic (R := R) α)) rows cols) :
-    read α rows cols fit (replace α rows cols fit s M) = M := by
-  simp [read, replace]
-
-/-- Writing the current matrix leaves the setup unchanged. -/
-@[simp] theorem replace_read (s : Fin N → R) :
-    replace α rows cols fit s (read α rows cols fit s) = s := by
-  simp [read, replace]
-
-/-- Of two writes to the same view, only the last affects the setup. -/
-@[simp] theorem replace_replace (s : Fin N → R)
-    (M M' : PolyMatrix (Rq (powTwoCyclotomic (R := R) α)) rows cols) :
-    replace α rows cols fit (replace α rows cols fit s M) M' = replace α rows cols fit s M' := by
-  simp [replace]
-
-variable [SampleableType R]
-  [SampleableType (PolyMatrix (Rq (powTwoCyclotomic (R := R) α)) rows cols)]
-
-/-- Reading a setup sampled by VCVio from `SampleableType R` gives the same distribution
-as sampling the matrix directly from its `SampleableType` instance. -/
-theorem read_uniform (fit : rows * cols * 2 ^ α ≤ N) :
-    (do let s ← $ᵗ (Fin N → R); pure (read α rows cols fit s)) =ᵈ
-      ($ᵗ (PolyMatrix (Rq (powTwoCyclotomic (R := R) α)) rows cols) : ProbComp _) := by
-  apply evalDistEq_iff_evalDist_eq.mpr
-  let : MeasurableSpace (PolyMatrix (Rq (powTwoCyclotomic (R := R) α)) rows cols) := ⊤
-  refine (SampleableType.evalDist_uniformSample_bind_equiv_symm
-    (split (R := R) α rows cols fit) (fun M _ ↦ pure M)).symm.trans ?_
-  exact (evalDist_bind_congr _ _ pure fun _ ↦ evalDist_bind_const _ _).trans (by simp)
-
-/-- Replacing the prefix of a fresh setup with an independent uniform matrix preserves
-the law of the entire vector. -/
-theorem replace_uniform (fit : rows * cols * 2 ^ α ≤ N) :
-    (do
-      let M ← $ᵗ (PolyMatrix (Rq (powTwoCyclotomic (R := R) α)) rows cols)
-      let s ← $ᵗ (Fin N → R)
-      pure (replace α rows cols fit s M)) =ᵈ ($ᵗ (Fin N → R) : ProbComp _) := by
-  apply evalDistEq_iff_evalDist_eq.mpr
-  let : MeasurableSpace (Fin N → R) := ⊤
-  exact (SampleableType.evalDist_uniformSample_bind_equiv_symm
-    (split (R := R) α rows cols fit) (fun _ s ↦ pure s)).trans (by simp)
-
-/-- Any two views of the updated setup have their original joint law, even if they overlap. -/
-theorem read_pair_replace_uniform (fit : rows * cols * 2 ^ α ≤ N)
-    (β r c : ℕ) (left : r * c * 2 ^ β ≤ N)
-    (γ m n : ℕ) (right : m * n * 2 ^ γ ≤ N) :
-    (do
-      let M ← $ᵗ (PolyMatrix (Rq (powTwoCyclotomic (R := R) α)) rows cols)
-      let s ← $ᵗ (Fin N → R)
-      let t := replace α rows cols fit s M
-      pure (read β r c left t, read γ m n right t)) =ᵈ
-    (do
-      let s ← $ᵗ (Fin N → R)
-      pure (read β r c left s, read γ m n right s)) := by
-  simpa only [map_eq_bind_pure_comp, Function.comp_def, bind_assoc, pure_bind] using
-    (replace_uniform (R := R) α rows cols fit).map
-      fun s ↦ (read β r c left s, read γ m n right s)
+/-- The matrix view of a uniform setup is a uniform matrix. Any computation using both
+the matrix and the setup has the same law if we draw the matrix and tail independently
+and reconstruct the setup. -/
+theorem read_uniform {S M T X : Type} [SampleableType S] [SampleableType M] [SampleableType T]
+    (view : S ≃ M × T) (f : M → S → ProbComp X) :
+    (do let s ← $ᵗ S; f (view s).1 s) =ᵈ
+      (do let A ← $ᵗ M; let t ← $ᵗ T; f A (view.symm (A, t))) := by
+  have h := SampleableType.evalDistEq_uniformSample_pair_of_bijective
+    (f := fun A t ↦ view.symm (A, t)) view.symm.bijective
+  simpa only [bind_assoc, pure_bind, Equiv.apply_symm_apply] using
+    h.symm.bind_left (fun s ↦ f (view s).1 s)
 
 end ArkLib.Lattices.SetupView

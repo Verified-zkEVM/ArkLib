@@ -79,17 +79,18 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   condition as `CoordinateWise.IsBlockSpecialSoundFamily`, one star with an alphabet and a
   threshold per coordinate as `CoordinateWise.Block`, and the two quantities of the corollary as
   `Block.arity` (`1 + ∑ u, (k u - 1)`) and `Block.error` (`∑ u, (k u - 1) / |X u|`).
-- **Lemma 10.34 (decoded Euclidean claims).** The two
-  [comparisons](../../../ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Verification.lean)
-  accept exactly the claims satisfying (184) under the digit, address, field identity
-  and schedule hypotheses. Both checks take the decoded claim and cap. `checkDirect`
-  compares the claim with a field sum. Lemma 6.3 places the cap and the bound (84)
-  below the modulus. The direct equivalence only needs (84) below the modulus because
-  `checkDirect` tests the claim itself against the modulus. `checkExpanded` takes
-  the base and the segment inner products. It reconstructs a signed integer, so it
-  can accept totals above the modulus and reject smaller congruent claims. Both checks
-  enforce the cap on the decoded claim. The caller supplies canonical decoding
-  and the proofs of the field identities. The error analysis in (185) is separate.
+- **Lemma 10.34, deterministic step (184).** ArkLib formalizes only the final deterministic
+  step of Lemma 10.34. If the field identities hold, each
+  [comparison](../../../ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Verification.lean)
+  accepts exactly the claims satisfying (184). The sum-check and batching soundness and
+  the error bound (185) are not formalized. The caller supplies canonical decoding and
+  proves the digit bounds, address correspondence, field identities and schedule bounds.
+  Both checks enforce the cap on the decoded claim. `checkDirect` compares the claim
+  with a field sum. Lemma 6.3 places the cap and the bound (84) below the modulus.
+  The direct equivalence only needs (84) below the modulus because `checkDirect` tests
+  the claim itself against the modulus. `checkExpanded` takes the base and the segment
+  inner products. It reconstructs a signed integer, so it can accept totals above the
+  modulus and reject smaller congruent claims.
 - **Definition 10.12 and Lemma 10.14 (nested and mixed stages).** A round has a
   `CoordinateWise.Layout`, a sequence of blocks: a flat round is one block, a nested round is one
   coordinate per block (`Layout.nested`), and plain `k`-special soundness is one block with one
@@ -144,15 +145,18 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   counts failing tapes, reads and ordered output tuples for a scan of independent uniform blocks.
 - [`ArkLib/Security/CoordinateWise/Layout.lean`](../../../ArkLib/Security/CoordinateWise/Layout.lean)
   defines blocks and layouts, with the special layouts and their arities.
-- [`SetupView.split`](../../../ArkLib/Data/Lattices/CyclotomicRing/SetupView.lean) implements (35). Matrix
-  entries occupy a prefix in row-major order, with consecutive coefficients per entry.
-  Replacing a prefix with a fresh uniform matrix preserves the joint law of overlapping views.
-  [`SharedSetup.advantage_eq_sum`](../../../ArkLib/Data/Lattices/CyclotomicRing/SharedSetup.lean)
+- [`SetupView.split`](../../../ArkLib/Data/Lattices/CyclotomicRing/SetupView.lean) implements
+  (35). Matrix entries occupy a prefix in row-major order, with consecutive coefficients
+  per entry. `SetupView.read_uniform` shows that sampling a uniform matrix and an independent
+  tail gives the same joint law of matrix and setup as reading the matrix from a uniform setup.
+- [`SharedSetup.advantage_eq_sum`](../../../ArkLib/Data/Lattices/CyclotomicRing/SharedSetup.lean)
   proves the probability claim of Lemma 10.20(i), equation (168), for any family of splits
-  into a matrix and a tail. One successful tag per run gives equality for the constructed
-  solvers. With expected reported cost at most `T`, discarding outputs above a positive
-  threshold `t` adds at most `T / t` once across all tags, as in (169). This bounds the
-  probability loss. A strict time limit, embedding cost and seed expansion remain open.
+  into a matrix and a tail. At most one tag succeeds per run, so the constructed solvers'
+  advantages sum to the finder's advantage. For Lemma 10.20(ii), equation (169),
+  `advantage_le_div_add_sum` assumes expected reported cost at most `T`. Discarding outputs
+  above a positive threshold `t` costs at most `T / t` in success probability across all tags.
+  Apply both theorems to `SharedSetup.Prefix.view` for (35). The expected and strict
+  running-time bounds, embedding cost and seed expansion remain open.
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean)
   defines the structure with a layout per round, and maps the homogeneous structure of
   [`FMN24`](FMN24.md) into it with the same tree shape (`CWSSStructure.toBlock_toShape`). The
