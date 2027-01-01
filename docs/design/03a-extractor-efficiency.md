@@ -317,8 +317,9 @@ input. A free operation must return the same answer on all inputs. The program i
 `WorstCaseCostBound` to bound the `Path.charge` of every completed path, including paths
 through inconsistent replies.
 The budget is a vector of natural numbers. It gives a separate bound for each kind.
-Summing these bounds to count calls requires finitely many kinds and a positive price
-for every operation.
+Summing the bounds over a finite set of kinds bounds the number of calls when every
+operation has a positive price in one of those kinds. If every operation costs one in the
+same kind, for example, the budget in that kind bounds the calls.
 
 `Access.runWithCost` runs the program with VCVio's `QueryImpl.withAddCost` and returns
 the result and the cost together. The recorded cost equals the charge of the path selected by
