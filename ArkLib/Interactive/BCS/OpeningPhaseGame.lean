@@ -8,14 +8,14 @@ module
 public import ArkLib.Interactive.BCS.OpeningGame
 
 /-!
-# Replay and opening selection in a backend game
+# Replay and opening selection in an extraction game
 
 After receiving the claims, the reduction decides whether to submit the selected batch to
-the backend game. Either way, it runs the remaining prover actions.
+the extraction game. Either way, it runs the remaining prover actions.
 
 ## Main statements
 
-* `terminalPlan_run` identifies the law of the submitted claims and final memory with a
+* `gameOpenings_run` identifies the law of the submitted claims and final memory with a
   projection of the complete compiled interaction.
 
 ## Implementation notes
@@ -43,25 +43,25 @@ variable {ι : Type} {ambient : OracleSpec.{0, 0} ι} {p : OracleProtocolSpec}
   {S T Z : Type} {B : OracleBundle}
 
 /-- Once the claims are fixed, the selected game preserves the logged opening run. -/
-private theorem openingPlan_run (b : Backend ambient) (s : Schemes ambient p)
-    (m : SlotSelection s b)
+private theorem openingPlan_run (b : OracleScheme ambient) (s : Schemes ambient p)
+    (m : NodeSelection s b)
     (v : ViewTranscript p) (c : Claims s v.path) (draws : Draw (openings s v.path c))
     (more : OpeningStrategy ambient (openings s v.path c)) (verdict : Option T)
     (w : StatefulOracle unifSpec ambient) (st : Memory w)
-    (chal : b.slot.fc.sequentialBatch.ChallengeSampler)
-    (hd : UniformDraw draws) (hc : ∀ qs, UniformDraw (chal qs))
-    (g : OnlineAdversary.Claims b.slot.fc.sequentialBatch → Memory w → ProbComp Z) :
+    (chal : b.scheme.fc.sequentialBatch.ChallengeSampler)
+    (hd : IsUniformDraw draws) (hc : ∀ qs, IsUniformDraw (chal qs))
+    (g : OnlineAdversary.Claims b.scheme.fc.sequentialBatch → Memory w → ProbComp Z) :
     (do
       let (cs, last) ← (simulateQ (logging w)
         ((match verdict with
           | some _ => selectBatch b s m v.path c draws more
-          | none => pure ⟨0, Fin.elim0, runRemainder draws more⟩) >>= collectPlan b chal)).run st
+          | none => pure ⟨0, Fin.elim0, runRemainder draws more⟩) >>= collectClaims b chal)).run st
       g cs last) =ᵈ
     simulatePlay w (openings s v.path c) draws st more (fun tr _ _ last =>
       g (if verdict.isSome then selectedClaims b s m v.path c tr else emptyClaims b) last) := by
   cases verdict with
   | none =>
-    erw [LawfulMonad.pure_bind, collectPlan_empty, simulatePlay_ignore_cuts w _ draws st more
+    erw [LawfulMonad.pure_bind, collectClaims_empty, simulatePlay_ignore_cuts w _ draws st more
       (fun _ _ => g (emptyClaims b))]
     simp only [runRemainder, bind_assoc, LawfulMonad.pure_bind, simulateQ_bind,
       StateT.run_bind, simulateQ_pure, StateT.run_pure]
@@ -76,25 +76,25 @@ private theorem openingPlan_run (b : Backend ambient) (s : Schemes ambient p)
 
 /-- The game sees the selected opening on successful replay and no claims on rejection.
 In both cases it sees the same final world state and prover log as the complete run. -/
-theorem terminalPlan_run (b : Backend ambient) (s : Schemes ambient p) (m : SlotSelection s b)
+theorem gameOpenings_run (b : OracleScheme ambient) (s : Schemes ambient p) (m : NodeSelection s b)
     (V : OracleVerifier p S T B .empty) (input : S × B.Data) (v : ViewTranscript p)
-    (draw : Draw (terminal s v.path)) (P : OpeningStrategy ambient (terminal s v.path))
+    (draw : Draw (openingPhase s v.path)) (P : OpeningStrategy ambient (openingPhase s v.path))
     (w : StatefulOracle unifSpec ambient) (mem : Memory w)
-    (chal : b.slot.fc.sequentialBatch.ChallengeSampler)
-    (hu : UniformDraw draw) (hc : ∀ qs, UniformDraw (chal qs))
-    (g : OnlineAdversary.Claims b.slot.fc.sequentialBatch → Memory w → ProbComp Z) :
+    (chal : b.scheme.fc.sequentialBatch.ChallengeSampler)
+    (hu : IsUniformDraw draw) (hc : ∀ qs, IsUniformDraw (chal qs))
+    (g : OnlineAdversary.Claims b.scheme.fc.sequentialBatch → Memory w → ProbComp Z) :
     (do
       let (cs, last) ← (simulateQ (logging w)
-        (terminalPlan b s m V input v draw P >>= collectPlan b chal)).run mem
+        (gameOpenings b s m V input v draw P >>= collectClaims b chal)).run mem
       g cs last) =ᵈ
-    simulatePlay w (terminal s v.path) draw mem P (fun tr _ _ last =>
+    simulatePlay w (openingPhase s v.path) draw mem P (fun tr _ _ last =>
       g (if (replay s V input v tr.1).isSome then selectedClaims b s m v.path tr.1 tr.2
         else emptyClaims b) last) := by
-  erw [terminalPlan, bind_assoc, simulateQ_bind, StateT.run_bind, bind_assoc,
+  erw [gameOpenings, bind_assoc, simulateQ_bind, StateT.run_bind, bind_assoc,
     simulatePlay]
   refine EvalDistEq.bind (.refl _) fun ⟨⟨c, more⟩, st⟩ => ?_
   let draws : Draw (openings s v.path c) := ⟨fun i => draw ⟨.inr ⟨c, i.val⟩, i.property⟩⟩
-  have hd : UniformDraw draws := fun i => hu ⟨.inr ⟨c, i.val⟩, i.property⟩
+  have hd : IsUniformDraw draws := fun i => hu ⟨.inr ⟨c, i.val⟩, i.property⟩
   exact openingPlan_run b s m v c draws more (replay s V input v c) w st chal hd hc g
 
 end Interactive.BCS

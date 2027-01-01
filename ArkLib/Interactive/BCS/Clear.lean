@@ -10,8 +10,8 @@ public import ArkLib.Interactive.BCS.Reduction
 /-!
 # Clear commitments in interactive BCS
 
-Each slot publishes its entire message. An accepted batch therefore determines the answer
-to every claimed query, and the extractor returns the same data at every log prefix.
+The prover publishes each oracle message in full. An accepted batch therefore determines
+the answer to every claimed query, and the extractor returns the same data at every log prefix.
 
 ## Main definitions
 
@@ -22,8 +22,9 @@ to every claimed query, and the extractor returns the same data at every log pre
 ## Main statements
 
 * `clear_batch_extractable` gives zero extraction error for sequential clear openings.
-* `trace_verdict_mem_support` recovers a supported verifier decision for arbitrary backends.
-* `clear_noFault` rules out an accepted extraction fault in the compiled run.
+* `trace_verdict_mem_support` recovers a supported verifier decision for arbitrary
+  oracle schemes.
+* `clear_noExtractionFailure` rules out an accepted extraction failure in the compiled run.
 
 ## Implementation notes
 
@@ -57,7 +58,7 @@ def Comparisons : OracleProtocolSpec → Type
   | .liftBind (.oracle _ I) next =>
     DecidableEq I.Query × (∀ q, DecidableEq (I.spec q)) × Comparisons (next ())
 
-/-- Publish the message itself in every slot and check its answers by equality. -/
+/-- At each oracle node, publish the message itself and check its answers by equality. -/
 def clearSchemes (ambient : OracleSpec.{0, 0} ι) :
     {p : OracleProtocolSpec} → Comparisons p → Schemes ambient p
   | .pure _, _ => ⟨⟩
@@ -165,15 +166,16 @@ theorem trace_verdict_mem_support (s : Schemes ambient p)
   obtain ⟨⟨tr, out, _⟩, _, verdict, hv, rfl⟩ := hobs
   exact support_simulateQ_subset _ _ hv
 
-/-- In the clear scheme, each accepted slot agrees with both extractions. -/
-private theorem clear_openings_noFault (ambient : OracleSpec.{0, 0} ι)
+/-- In the clear scheme, each accepted batch agrees with both extractions. -/
+private theorem clear_openings_noExtractionFailure (ambient : OracleSpec.{0, 0} ι)
     (eqs : Comparisons p) (v : ViewTranscript p)
-    (cm : Roots (clearSchemes ambient eqs) v.path) (c : Claims (clearSchemes ambient eqs) v.path)
+    (cm : Commitments (clearSchemes ambient eqs) v.path)
+    (c : Claims (clearSchemes ambient eqs) v.path)
     (logs : ℕ → QueryLog ambient) (last : QueryLog ambient)
     (tr : Transcript (openings (clearSchemes ambient eqs) v.path c))
     (h : some ⟨⟩ ∈ support
       ((openVerifier (clearSchemes ambient eqs) v.path c cm).verify ⟨⟩ tr).run) :
-    ¬ ExtractionFault (clearSchemes ambient eqs) (clearBudgets ambient eqs)
+    ¬ ExtractionFailure (clearSchemes ambient eqs) (clearBudgets ambient eqs)
       (fun _ => True) v cm c logs last := by
   induction p generalizing logs with
   | pure => exact id
@@ -190,29 +192,31 @@ private theorem clear_openings_noFault (ambient : OracleSpec.{0, 0} ι)
       let eqA := eqs.2.1
       simp only [Generic.Transcript.path] at h
       obtain ⟨⟨u, first⟩, ⟨w, rest⟩⟩ := accepted_append _ _ tr h
-      rintro (⟨_, disagree | drift⟩ | fault)
+      rintro (⟨_, disagree | drift⟩ | failure)
       · exact disagree (clear_batch_answers (ambient := ambient) I cm.1 c.1.1 c.1.2 u first)
       · exact drift rfl
-      · exact ih () eqs.2.2 v cm.2 c.2 (fun n => logs (n + 1)) w rest fault
+      · exact ih () eqs.2.2 v cm.2 c.2 (fun n => logs (n + 1)) w rest failure
 
-/-- On every supported trace, accepting the clear openings rules out disagreement in any slot
-and drift at any checkpoint. -/
-theorem clear_noFault (world : StatefulOracle unifSpec ambient) (V : OracleVerifier p S T B .empty)
+/-- On every supported trace, accepting the clear openings rules out disagreement at any
+oracle node and drift at any checkpoint. -/
+theorem clear_noExtractionFailure (world : StatefulOracle unifSpec ambient)
+    (V : OracleVerifier p S T B .empty)
     (eqs : Comparisons p)
     [∀ c, SampleableType (challengeSpec plainRoles (protocol (clearSchemes ambient eqs)) c)]
     {O : Transcript (protocol (clearSchemes ambient eqs)) → Type}
     (adv : AdaptiveProver ambient (S × B.Data) (protocol (clearSchemes ambient eqs)) O)
     {z : Trace ambient (protocol (clearSchemes ambient eqs)) O (S × B.Data) T}
     (hz : z ∈ support (traceRun (clearSchemes ambient eqs) world V adv)) :
-    ¬ AcceptedFault (clearSchemes ambient eqs) (clearBudgets ambient eqs) (fun _ => True) z := by
+    ¬ AcceptedExtractionFailure (clearSchemes ambient eqs) (clearBudgets ambient eqs)
+      (fun _ => True) z := by
   have hv := trace_verdict_mem_support (clearSchemes ambient eqs) world V adv hz
-  intro fault
-  unfold AcceptedFault at fault
+  intro failure
+  unfold AcceptedExtractionFailure at failure
   simp only [verifier, OptionT.run_mk] at hv
-  generalize parse (clearSchemes ambient eqs) (terminal (clearSchemes ambient eqs)) z.obs.1 =
-    parsed at fault hv
+  generalize parse (clearSchemes ambient eqs) (openingPhase (clearSchemes ambient eqs)) z.obs.1 =
+    parsed at failure hv
   obtain ⟨v, cm, c, tr⟩ := parsed
-  obtain ⟨accepted, fault⟩ := fault
+  obtain ⟨accepted, failure⟩ := failure
   cases h : replay (clearSchemes ambient eqs) V z.input v c with
   | none =>
     simp only [h, mem_support_pure_iff] at hv
@@ -221,7 +225,7 @@ theorem clear_noFault (world : StatefulOracle unifSpec ambient) (V : OracleVerif
     simp only [h, mem_support_bind_iff, mem_support_pure_iff] at hv
     obtain ⟨_ | ⟨⟩, hopen, verdict⟩ := hv
     · simp [verdict] at accepted
-    · exact clear_openings_noFault ambient eqs v cm c z.cut
-        (z.initial ++ z.segments.concat) tr hopen fault
+    · exact clear_openings_noExtractionFailure ambient eqs v cm c z.cut
+        (z.initial ++ z.segments.concat) tr hopen failure
 
 end Interactive.BCS

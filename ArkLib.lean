@@ -863,7 +863,6 @@ public import ArkLib.Data.Probability.MaxEventProbability
 public import ArkLib.Data.Probability.SharedPool
 public import ArkLib.Data.Probability.SubsetAgreement
 public import ArkLib.Data.Probability.Uniform
-public import ArkLib.Interactive.BCS.BackendGame
 public import ArkLib.Interactive.BCS.BatchCorrectness
 public import ArkLib.Interactive.BCS.Bounds
 public import ArkLib.Interactive.BCS.Checkpoints
@@ -877,12 +876,13 @@ public import ArkLib.Interactive.BCS.Interleaving
 public import ArkLib.Interactive.BCS.KnowledgeSoundness
 public import ArkLib.Interactive.BCS.OpeningCorrectness
 public import ArkLib.Interactive.BCS.OpeningGame
+public import ArkLib.Interactive.BCS.OpeningPhaseGame
 public import ArkLib.Interactive.BCS.Reduction
+public import ArkLib.Interactive.BCS.SchemeGame
 public import ArkLib.Interactive.BCS.Schemes
 public import ArkLib.Interactive.BCS.SelectedCheck
 public import ArkLib.Interactive.BCS.Soundness
 public import ArkLib.Interactive.BCS.Stability
-public import ArkLib.Interactive.BCS.TerminalGame
 public import ArkLib.Interactive.Choreo.AttachWitness
 public import ArkLib.Interactive.Choreo.Basic
 public import ArkLib.Interactive.Choreo.BindLaws

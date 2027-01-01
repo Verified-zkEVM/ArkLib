@@ -13,22 +13,22 @@ public import ArkLib.Interactive.Security.Implications.RandomInput
 # Online extraction and the interactive BCS reduction
 
 The prover in Lemma 24.3.2 of [ChiesaYogev2024] simulates the same world from input choice
-through the final opening. A separate adversary for each backend game publishes at the
-original send and delegates only that game's batch to the challenger.
+through the final opening. Each extraction game has its own adversary. It publishes the
+commitment at the original send and delegates only that game's batch to the challenger.
 
 ## Main definitions
 
 * `reductionProver` runs the adaptive prover and extracts the messages online.
-* `Cover.ofSlots` assigns one game to each address.
-* `Cover.error` is a possibly infinite sum in `ℝ≥0∞` over all game labels in the cover.
-* `terminalPlan` replays the claims and selects a batch if replay succeeds.
-* `adversary` submits the batch of one selected slot.
+* `ExtractionGames.ofNodes` assigns one game to each oracle node.
+* `ExtractionGames.error` is a possibly infinite sum in `ℝ≥0∞` over all game labels.
+* `gameOpenings` replays the claims and selects a batch if replay succeeds.
+* `adversary` submits the batch of one selected oracle node.
 * `traceRun` records the input, prover log segments and verdict.
 
 ## Implementation notes
 
-A cover can reuse a game on mutually exclusive branches. It must select at most one
-publication on any one path. The selector uses backend equalities to transport opening
+Mutually exclusive branches can share an extraction game. Each game selects at most one
+publication per path. The selector uses equality of oracle schemes to transport opening
 strategies and commitments to the chosen game.
 
 ## References
@@ -69,8 +69,8 @@ def logging (world : StatefulOracle unifSpec ambient) :
 the reduction plays the entire remaining argument locally, including the leaf action. -/
 def project (world : StatefulOracle unifSpec ambient) {A : Type} :
     {p : OracleProtocolSpec} → (s : Schemes ambient p) → Extractors s →
-    (k : Path p → ProtocolSpec) → Draw (front s k) → Memory world →
-    ProverStrategy (unifSpec + ambient) (front s k) (fun _ => A) →
+    (k : Path p → ProtocolSpec) → Draw (commitPhase s k) → Memory world →
+    ProverStrategy (unifSpec + ambient) (commitPhase s k) (fun _ => A) →
     OracleProverStrategy unifSpec p (fun _ => A)
   | .pure _, _, _, k, draw, mem, P => do
     let ⟨_, result, _⟩ ← Interaction.TwoParty.Lens.run (k ⟨⟩)
@@ -101,7 +101,8 @@ def choose (adv : AdaptiveProver ambient X (protocol s) O) :
   let ((input, state), mem) ← (simulateQ (logging world) adv.choose).run (initial, [])
   return (input, state, mem)
 
-/-- A terminal record preserves even a transcript-dependent argument output for decoding. -/
+/-- The record at a leaf preserves the argument output for decoding even when it depends
+on the transcript. -/
 abbrev Record (X : Type) (q : ProtocolSpec) (O : Transcript q → Type) :=
   X × (tr : Transcript q) × O tr
 
@@ -111,13 +112,13 @@ def reductionProver (e : Extractors s)
     [∀ c, SampleableType (challengeSpec plainRoles (protocol s) c)]
     (adv : AdaptiveProver ambient X (protocol s) O) (input : X) (state : adv.State × Memory world) :
     OracleProverStrategy unifSpec p (fun _ => Record X (protocol s) O) :=
-  project world s e (terminal s) (challengeQueryImpl plainRoles (protocol s)) state.2
+  project world s e (openingPhase s) (challengeQueryImpl plainRoles (protocol s)) state.2
     (Strategy.mapOutput (fun tr out => (input, ⟨tr, out⟩)) (adv.prover input state.1))
 
 /-- Rebuild a full source transcript. The log selector counts public sends and commitments,
 but skips challenges. A constant selector implements extraction from the final log. -/
 def rebuild : {p : OracleProtocolSpec} → (s : Schemes ambient p) → Extractors s →
-    (v : ViewTranscript p) → Roots s v.path → (ℕ → QueryLog ambient) → OracleTranscript p
+    (v : ViewTranscript p) → Commitments s v.path → (ℕ → QueryLog ambient) → OracleTranscript p
   | .pure _, _, _, _, _, _ => ⟨⟩
   | .liftBind (.message _) next, s, d, ⟨x, v⟩, cm, logs =>
     ⟨x, rebuild (p := next x) (s x) (fun i => d ⟨x, i⟩) v cm (fun n => logs (n+1))⟩
@@ -127,14 +128,14 @@ def rebuild : {p : OracleProtocolSpec} → (s : Schemes ambient p) → Extractor
     ⟨(d (.inl ())).extract s.1.pp cm.1 (logs 0),
       rebuild (p := next ()) s.2 (fun i => d (.inr i)) v cm.2 (fun n => logs (n+1))⟩
 
-/-- The addresses encountered on a completed path, in publication order. -/
-def addresses : {p : OracleProtocolSpec} → Path p → List (Address p)
+/-- The oracle nodes on a completed path, in publication order. -/
+def oracleNodes : {p : OracleProtocolSpec} → Path p → List (OracleNode p)
   | .pure _, _ => []
-  | .liftBind (.message _) next, ⟨x, r⟩ => (addresses (p := next x) r).map (Sigma.mk x)
-  | .liftBind (.challenge _) next, ⟨_, r⟩ => addresses (p := next ()) r
-  | .liftBind (.oracle _ _) next, ⟨_, r⟩ => .inl () :: (addresses (p := next ()) r).map Sum.inr
+  | .liftBind (.message _) next, ⟨x, r⟩ => (oracleNodes (p := next x) r).map (Sigma.mk x)
+  | .liftBind (.challenge _) next, ⟨_, r⟩ => oracleNodes (p := next ()) r
+  | .liftBind (.oracle _ _) next, ⟨_, r⟩ => .inl () :: (oracleNodes (p := next ()) r).map Sum.inr
 
-/-- Bound distinct queries separately at every slot on the given path. -/
+/-- Bound distinct queries separately at every oracle node on the given path. -/
 def ReadsWithin : {p : OracleProtocolSpec} → (s : Schemes ambient p) → Budgets s →
     (r : Path p) → List (oracleMessageBundle p r).Query → Prop
   | .pure _, _, _, _, _ => True
@@ -151,100 +152,103 @@ def ReadBound (V : OracleVerifier p S T B .empty) : Prop :=
     ReadsWithin s d v.path (OracleVerifier.messageReads (protocol := p) (inputOracles := B)
       (path := v.path) log)
 
-/-- A target marks the slots that use one backend game. Equality transports the dependent
-commitment and opening types to that game. -/
-abbrev SlotSelection (s : Schemes ambient p) (b : Backend ambient) :=
-  (i : Address p) → Option (PLift (backend s i = b))
+/-- Mark the oracle nodes that use a given extraction game. Equality of oracle schemes
+transports the dependent commitment and opening types to that game. -/
+abbrev NodeSelection (s : Schemes ambient p) (b : OracleScheme ambient) :=
+  (i : OracleNode p) → Option (PLift (oracleScheme s i = b))
 
 /-- A family of games can share one label across mutually exclusive public branches.
-The label determines the backend and its extraction budget. -/
-structure Cover (s : Schemes ambient p) (d : Budgets s) where
+The label determines the oracle scheme and its extraction budget. -/
+structure ExtractionGames (s : Schemes ambient p) (d : Budgets s) where
   /-- Game identifiers. -/
   J : Type
-  /-- Test whether this game handles the current slot. -/
+  /-- Compare labels to test whether this game handles the current oracle node. -/
   eqJ : DecidableEq J
   /-- Index the games independently of the actual prover. -/
-  label : Address p → J
+  label : OracleNode p → J
   /-- A game handles at most one publication per path. -/
-  unique : ∀ r : Path p, ((addresses (p := p) r).map label).Nodup
-  /-- The common backend of each label. -/
-  game : J → Backend ambient
+  unique : ∀ r : Path p, ((oracleNodes (p := p) r).map label).Nodup
+  /-- The oracle scheme shared by all nodes with a given label. -/
+  game : J → OracleScheme ambient
   /-- The corresponding online extractor and bounds. -/
   budget : ∀ j, Budget (game j)
-  /-- Slots with a common label use identical algorithms, parameters and charges. -/
-  same : ∀ i, (⟨backend s i, d i⟩ : (b : Backend ambient) × Budget b) =
+  /-- Oracle nodes with a common label use identical algorithms, parameters and charges. -/
+  same : ∀ i, (⟨oracleScheme s i, d i⟩ : (b : OracleScheme ambient) × Budget b) =
     ⟨game (label i), budget (label i)⟩
   /-- Actual extraction bound before accounting for public choices. -/
   rate : J → ℕ → ℕ → ℕ → ℝ≥0∞
 
 /-- Sum the extraction losses of all games, including mutually exclusive alternatives. -/
-noncomputable def Cover.error {s : Schemes ambient p} {d : Budgets s}
-    (C : Cover s d) (t : ℕ) : ℝ≥0∞ :=
+noncomputable def ExtractionGames.error {s : Schemes ambient p} {d : Budgets s}
+    (C : ExtractionGames s d) (t : ℕ) : ℝ≥0∞ :=
   ∑' j, C.rate j t ((C.budget j).reads * (C.budget j).cost) 1
 
-/-- Each oracle message on a path has a distinct address in the protocol tree. -/
-theorem addresses_nodup : {p : OracleProtocolSpec} → (r : Path p) →
-    (addresses (p := p) r).Nodup
+/-- Each oracle message on a path corresponds to a distinct node in the protocol tree. -/
+theorem oracleNodes_nodup : {p : OracleProtocolSpec} → (r : Path p) →
+    (oracleNodes (p := p) r).Nodup
   | .pure _, _ => List.nodup_nil
   | .liftBind (.message _) next, ⟨x, r⟩ => by
-    rw [addresses]
-    exact (addresses_nodup (p := next x) r).map sigma_mk_injective
-  | .liftBind (.challenge _) next, ⟨_, r⟩ => addresses_nodup (p := next ()) r
+    rw [oracleNodes]
+    exact (oracleNodes_nodup (p := next x) r).map sigma_mk_injective
+  | .liftBind (.challenge _) next, ⟨_, r⟩ => oracleNodes_nodup (p := next ()) r
   | .liftBind (.oracle _ _) next, ⟨_, r⟩ => by
-    rw [addresses, List.nodup_cons]
-    refine ⟨?_, (addresses_nodup (p := next ()) r).map Sum.inr_injective⟩
+    rw [oracleNodes, List.nodup_cons]
+    refine ⟨?_, (oracleNodes_nodup (p := next ()) r).map Sum.inr_injective⟩
     intro h
     obtain ⟨_, _, he⟩ := List.mem_map.mp h
     contradiction
 
 /-- Assign a separate game to every oracle message, including those on alternative branches. -/
-def Cover.ofSlots [DecidableEq (Address p)] (rate : Address p → ℕ → ℕ → ℕ → ℝ≥0∞) :
-    Cover s d where
-  J := Address p
+def ExtractionGames.ofNodes [DecidableEq (OracleNode p)] (rate : OracleNode p → ℕ → ℕ → ℕ → ℝ≥0∞) :
+    ExtractionGames s d where
+  J := OracleNode p
   eqJ := inferInstance
   label := id
-  unique r := by simpa using addresses_nodup (p := p) r
-  game := backend s
+  unique r := by simpa using oracleNodes_nodup (p := p) r
+  game := oracleScheme s
   budget := d
   same _ := rfl
   rate := rate
 
-/-- The per-slot cover charges each address once at its own verification budget. -/
-theorem Cover.error_ofSlots [DecidableEq (Address p)] (rate : Address p → ℕ → ℕ → ℕ → ℝ≥0∞)
+/-- With one extraction game per oracle node, the sum counts each node once at its
+own verification budget. -/
+theorem ExtractionGames.error_ofNodes [DecidableEq (OracleNode p)]
+    (rate : OracleNode p → ℕ → ℕ → ℕ → ℝ≥0∞)
     (t : ℕ) :
-    (Cover.ofSlots s d rate).error t = ∑' i, rate i t ((d i).reads * (d i).cost) 1 := rfl
+    (ExtractionGames.ofNodes s d rate).error t = ∑' i, rate i t ((d i).reads * (d i).cost) 1 := rfl
 
-/-- Select one game, carrying the proof that each marked slot has the right type. -/
-def Cover.mark {s : Schemes ambient p} {d : Budgets s} (C : Cover s d) (j : C.J) :
-    SlotSelection s (C.game j) := fun i =>
+/-- Select one game and prove that each marked oracle node uses its oracle scheme. -/
+def ExtractionGames.mark {s : Schemes ambient p} {d : Budgets s}
+    (C : ExtractionGames s d) (j : C.J) :
+    NodeSelection s (C.game j) := fun i =>
   letI := C.eqJ
   if h : C.label i = j then some ⟨(congrArg Sigma.fst (C.same i)).trans (congrArg C.game h)⟩
   else none
 
 /-- A check has the same acceptance probability after any preceding ambient computation.
 In a lazy random oracle, earlier reads only expose entries of the same random table. -/
-def Stable (b : Backend ambient) : Prop :=
-  ∀ (st : world.State) (before : OracleComp ambient Unit) (cm : b.slot.fc.Cm)
-    (c : Claim b.iface) (tr : Transcript (b.slot.fc.sequentialBatch.openProtocolSpec c.1)),
-    let check := ((b.slot.fc.sequentialBatch.verifier c.1).verify (b.slot.pp, cm, c.2) tr).run
+def Stable (b : OracleScheme ambient) : Prop :=
+  ∀ (st : world.State) (before : OracleComp ambient Unit) (cm : b.scheme.fc.Cm)
+    (c : Claim b.iface) (tr : Transcript (b.scheme.fc.sequentialBatch.openProtocolSpec c.1)),
+    let check := ((b.scheme.fc.sequentialBatch.verifier c.1).verify (b.scheme.pp, cm, c.2) tr).run
     Pr{let z ← (simulateQ world.impl (before >>= fun _ => check)).run' st}[z.isSome] =
       Pr{let z ← (simulateQ world.impl check).run' st}[z.isSome]
 
 /-- Bound every single check for every parameter, including rejected transcripts. -/
-def CheckBound (b : Backend ambient) (cost : ℕ) : Prop :=
-  ∀ q pp cm ans tr, IsQueryBoundP ((b.slot.fc.verifier q).verify (pp, cm, ans) tr).run
+def CheckBound (b : OracleScheme ambient) (cost : ℕ) : Prop :=
+  ∀ q pp cm ans tr, IsQueryBoundP ((b.scheme.fc.verifier q).verify (pp, cm, ans) tr).run
     (fun _ => True) cost
 
 /-- Each game has deterministic setup, stable checks with bounded query cost, and batch
 `OnlineExtractability` at its stated rate under fresh uniform challenges. -/
-def Secure (C : Cover s d) : Prop :=
+def OnlineExtractable (C : ExtractionGames s d) : Prop :=
   ∀ j, let b := C.game j
        let a := C.budget j
-       b.slot.fc.setup = pure b.slot.pp ∧ Stable world b ∧ CheckBound b a.cost ∧
+       b.scheme.fc.setup = pure b.scheme.pp ∧ Stable world b ∧ CheckBound b a.cost ∧
        ∃ inst : ∀ q c, SampleableType
-          (challengeSpec plainRoles (b.slot.fc.sequentialBatch.openProtocolSpec q) c),
+          (challengeSpec plainRoles (b.scheme.fc.sequentialBatch.openProtocolSpec q) c),
          letI := inst
-         b.slot.fc.sequentialBatch.OnlineExtractability world.init world.impl
+         b.scheme.fc.sequentialBatch.OnlineExtractability world.init world.impl
            (ChallengeSampler.uniform _) a.ext (C.rate j)
 
 /-- Run the remaining interaction with private draws, including the last prover action. -/
@@ -256,12 +260,12 @@ def runRemainder {q : ProtocolSpec} (draw : Draw q) (P : OpeningStrategy ambient
 
 /-- Submit a single batch and run all later opening moves inside the chain's leaf action.
 The challenger's draws replace only those of this particular batch. -/
-def submitBatch (b : Backend ambient) (c : Claim b.iface) (tail : ProtocolSpec)
-    (draw : Draw ((b.slot.fc.sequentialBatch.openProtocolSpec c.1).append fun _ => tail))
+def submitBatch (b : OracleScheme ambient) (c : Claim b.iface) (tail : ProtocolSpec)
+    (draw : Draw ((b.scheme.fc.sequentialBatch.openProtocolSpec c.1).append fun _ => tail))
     (P : OpeningStrategy ambient
-      ((b.slot.fc.sequentialBatch.openProtocolSpec c.1).append fun _ => tail)) :
-    b.slot.fc.sequentialBatch.OnlineOpenings :=
-  let q := b.slot.fc.sequentialBatch.openProtocolSpec c.1
+      ((b.scheme.fc.sequentialBatch.openProtocolSpec c.1).append fun _ => tail)) :
+    b.scheme.fc.sequentialBatch.OnlineOpenings :=
+  let q := b.scheme.fc.sequentialBatch.openProtocolSpec c.1
   let first := Focal.splitPrefix (s₁ := q) (s₂ := fun _ => tail) (Out := fun _ => PUnit) P
   ⟨1, fun _ => 0, pure ⟨c, Generic.ProverStrategy.append (s₁ := q)
     (s₂ := fun _ => ProtocolSpec.done) (Out := fun _ => PUnit) first fun tr more =>
@@ -269,10 +273,10 @@ def submitBatch (b : Backend ambient) (c : Claim b.iface) (tail : ProtocolSpec)
         (Generic.Transcript.path (roles := plainRoles) (s := q) tr)⟩ more)⟩⟩
 
 /-- Skip unmarked batches by playing them locally, then submit the selected batch. -/
-def selectBatch (b : Backend ambient) : {p : OracleProtocolSpec} →
-    (s : Schemes ambient p) → SlotSelection s b → (r : Path p) → (c : Claims s r) →
+def selectBatch (b : OracleScheme ambient) : {p : OracleProtocolSpec} →
+    (s : Schemes ambient p) → NodeSelection s b → (r : Path p) → (c : Claims s r) →
     Draw (openings s r c) → OpeningStrategy ambient (openings s r c) →
-    OracleComp (unifSpec + ambient) b.slot.fc.sequentialBatch.OnlineOpenings
+    OracleComp (unifSpec + ambient) b.scheme.fc.sequentialBatch.OnlineOpenings
   | .pure _, _, _, _, _, _, P => pure ⟨0, Fin.elim0, P⟩
   | .liftBind (.message _) next, s, m, ⟨x, r⟩, c, draw, P =>
     selectBatch b (p := next x) (s x) (fun i => m ⟨x, i⟩) r c draw P
@@ -284,8 +288,8 @@ def selectBatch (b : Backend ambient) : {p : OracleProtocolSpec} →
     match m (.inl ()) with
     | some h =>
       let plan := submitBatch (ambient := ambient) ⟨X, I, s.1⟩ c.1 tail draw P
-      return cast (congrArg (fun z : Backend ambient => z.slot.fc.sequentialBatch.OnlineOpenings)
-        h.down) plan
+      return cast (congrArg
+        (fun z : OracleScheme ambient => z.scheme.fc.sequentialBatch.OnlineOpenings) h.down) plan
     | none =>
       let first := Focal.splitPrefix (s₁ := q) (s₂ := fun _ => tail) (Out := fun _ => PUnit) P
       let ⟨tr, more, _⟩ ← Interaction.TwoParty.Lens.run q first
@@ -295,15 +299,16 @@ def selectBatch (b : Backend ambient) : {p : OracleProtocolSpec} →
         ⟨suffixDraw plainRoles q (fun _ => tail) draw
           (Generic.Transcript.path (roles := plainRoles) (s := q) tr)⟩ more
 
-/-- Simulate the compiled prefix and call the publication oracle at each marked send.
-The terminal continuation has no access to that oracle. -/
-def publishSelected (b : Backend ambient) : {p : OracleProtocolSpec} → (s : Schemes ambient p) →
-    SlotSelection s b → (k : Path p → ProtocolSpec) →
-    Draw (front s k) → OpeningStrategy ambient (front s k) →
+/-- Simulate the commit phase and call the publication oracle at each marked send.
+The continuation at a source leaf has no access to that oracle. -/
+def publishSelected (b : OracleScheme ambient) :
+    {p : OracleProtocolSpec} → (s : Schemes ambient p) →
+    NodeSelection s b → (k : Path p → ProtocolSpec) →
+    Draw (commitPhase s k) → OpeningStrategy ambient (commitPhase s k) →
     ((v : ViewTranscript p) → Draw (k v.path) → OpeningStrategy ambient (k v.path) →
-      OracleComp (unifSpec + ambient) b.slot.fc.sequentialBatch.OnlineOpenings) →
-    OracleComp (unifSpec + ambient + (b.slot.fc.Cm →ₒ Unit))
-      b.slot.fc.sequentialBatch.OnlineOpenings
+      OracleComp (unifSpec + ambient) b.scheme.fc.sequentialBatch.OnlineOpenings) →
+    OracleComp (unifSpec + ambient + (b.scheme.fc.Cm →ₒ Unit))
+      b.scheme.fc.sequentialBatch.OnlineOpenings
   | .pure _, _, _, _, draw, P, f => liftCompLeft (f ⟨⟩ draw P)
   | .liftBind (.message _) next, s, m, k, draw, P, f => do
     let ⟨x, tail⟩ ← liftCompLeft (show OracleComp (unifSpec + ambient) _ from P)
@@ -318,17 +323,17 @@ def publishSelected (b : Backend ambient) : {p : OracleProtocolSpec} → (s : Sc
   | .liftBind (.oracle _ _) next, s, m, k, draw, P, f => do
     let ⟨cm, tail⟩ ← liftCompLeft (show OracleComp (unifSpec + ambient) _ from P)
     if let some h := m (.inl ()) then
-      let root := cast (congrArg (fun z : Backend ambient => z.slot.fc.Cm) h.down) cm
-      let _ ← QueryImpl.id' (unifSpec + ambient + (b.slot.fc.Cm →ₒ Unit)) (.inr root)
+      let cm := cast (congrArg (fun z : OracleScheme ambient => z.scheme.fc.Cm) h.down) cm
+      let _ ← QueryImpl.id' (unifSpec + ambient + (b.scheme.fc.Cm →ₒ Unit)) (.inr cm)
     publishSelected b (p := next ()) s.2 (fun i => m (.inr i)) (fun r => k ⟨(), r⟩)
       ⟨fun c => draw ⟨.inr ⟨cm, c.val⟩, c.property⟩⟩ tail (fun v => f ⟨(), v⟩)
 
 /-- Submit a selected batch only if the verifier can reproduce the decision on the
 claimed answers and the claimed domains match the logged reads. -/
-def terminalPlan (b : Backend ambient) (s : Schemes ambient p) (m : SlotSelection s b)
+def gameOpenings (b : OracleScheme ambient) (s : Schemes ambient p) (m : NodeSelection s b)
     (V : OracleVerifier p S T B .empty) (input : S × B.Data) (v : ViewTranscript p)
-    (draw : Draw (terminal s v.path)) (P : OpeningStrategy ambient (terminal s v.path)) :
-    OracleComp (unifSpec + ambient) b.slot.fc.sequentialBatch.OnlineOpenings := do
+    (draw : Draw (openingPhase s v.path)) (P : OpeningStrategy ambient (openingPhase s v.path)) :
+    OracleComp (unifSpec + ambient) b.scheme.fc.sequentialBatch.OnlineOpenings := do
   let ⟨c, more⟩ ← P
   let draws : Draw (openings s v.path c) :=
     ⟨fun i => draw ⟨.inr ⟨c, i.val⟩, i.property⟩⟩
@@ -342,15 +347,15 @@ variable (V : OracleVerifier p S T B .empty)
 
 /-- Simulate the chooser and publish every marked commitment. After successful replay,
 delegate the first marked batch. Failed replay still runs the suffix but submits no claims.
-For a cover selector `C.mark j`, `C.unique` guarantees at most one publication per path.
+For `C.mark j`, `C.unique` guarantees at most one publication per path for game `j`.
 An arbitrary selector need not satisfy this restriction. -/
-def adversary (b : Backend ambient) (m : SlotSelection s b) :
-    b.slot.fc.sequentialBatch.OnlineAdversary :=
+def adversary (b : OracleScheme ambient) (m : NodeSelection s b) :
+    b.scheme.fc.sequentialBatch.OnlineAdversary :=
   fun _ => do
     let (input, state) ← liftCompLeft adv.choose
-    publishSelected b s m (terminal s) (challengeQueryImpl plainRoles (protocol s))
+    publishSelected b s m (openingPhase s) (challengeQueryImpl plainRoles (protocol s))
       (Strategy.mapOutput (fun _ _ => PUnit.unit) (adv.prover input state))
-      (terminalPlan b s m V input)
+      (gameOpenings b s m V input)
 
 /-- A completed compiled run retains the chooser cut separately from the interaction. -/
 structure Trace (ambient : OracleSpec.{0, 0} ι) (q : ProtocolSpec)
@@ -359,7 +364,7 @@ structure Trace (ambient : OracleSpec.{0, 0} ι) (q : ProtocolSpec)
   input : X
   /-- Queries before interaction. -/
   initial : QueryLog ambient
-  /-- Compiled transcript, terminal output and verifier verdict. -/
+  /-- Compiled transcript, final prover output and verifier verdict. -/
   obs : Outcome plainRoles q O T
   /-- All prover segments including the last action. -/
   segments : ProverLogSegments ambient q
@@ -382,30 +387,31 @@ def Trace.cut {q : ProtocolSpec} {F : Transcript q → Type} (z : Trace ambient 
 def extractTranscript (e : Extractors s) (tr : Transcript (protocol s))
     (logs : ℕ → QueryLog ambient) :
     OracleTranscript p :=
-  let ⟨v, cm, _⟩ := parse s (terminal s) tr
+  let ⟨v, cm, _⟩ := parse s (openingPhase s) tr
   rebuild s e v cm logs
 
-/-- At some selected slot, the claimed answer disagrees with publication-time extraction
+/-- At some selected oracle node, the claimed answer disagrees with extraction at publication
 or the final log changes the extracted message. -/
-def ExtractionFault : {p : OracleProtocolSpec} → (s : Schemes ambient p) → Budgets s →
-    (Address p → Prop) → (v : ViewTranscript p) → Roots s v.path → Claims s v.path →
+def ExtractionFailure : {p : OracleProtocolSpec} → (s : Schemes ambient p) → Budgets s →
+    (OracleNode p → Prop) → (v : ViewTranscript p) → Commitments s v.path → Claims s v.path →
     (ℕ → QueryLog ambient) → QueryLog ambient → Prop
   | .pure _, _, _, _, _, _, _, _, _ => False
   | .liftBind (.message _) next, s, d, hit, ⟨x, v⟩, cm, c, logs, last =>
-    ExtractionFault (p := next x) (s x) (fun i => d ⟨x, i⟩) (fun i => hit ⟨x, i⟩) v cm c
+    ExtractionFailure (p := next x) (s x) (fun i => d ⟨x, i⟩) (fun i => hit ⟨x, i⟩) v cm c
       (fun n => logs (n+1)) last
   | .liftBind (.challenge _) next, s, d, hit, ⟨_, v⟩, cm, c, logs, last =>
-    ExtractionFault (p := next ()) s d hit v cm c logs last
+    ExtractionFailure (p := next ()) s d hit v cm c logs last
   | .liftBind (.oracle _ I) next, s, d, hit, ⟨_, v⟩, cm, c, logs, last =>
     let extract := (d (.inl ())).ext.extract s.1.pp cm.1
     (hit (.inl ()) ∧ (c.1.2 ≠ I.batch.answer (extract (logs 0)) c.1.1 ∨
       extract (logs 0) ≠ extract last)) ∨
-    ExtractionFault (p := next ()) s.2 (fun i => d (.inr i)) (fun i => hit (.inr i))
+    ExtractionFailure (p := next ()) s.2 (fun i => d (.inr i)) (fun i => hit (.inr i))
       v cm.2 c.2 (fun n => logs (n+1)) last
 
 /-- Only an accepting run can cause a loss in the reduction. -/
-def AcceptedFault (hit : Address p → Prop) (z : Trace ambient (protocol s) O X T) : Prop :=
-  let ⟨v, cm, c, _⟩ := parse s (terminal s) z.obs.1
-  z.obs.2.2.isSome ∧ ExtractionFault s d hit v cm c z.cut (z.initial ++ z.segments.concat)
+def AcceptedExtractionFailure (hit : OracleNode p → Prop)
+    (z : Trace ambient (protocol s) O X T) : Prop :=
+  let ⟨v, cm, c, _⟩ := parse s (openingPhase s) z.obs.1
+  z.obs.2.2.isSome ∧ ExtractionFailure s d hit v cm c z.cut (z.initial ++ z.segments.concat)
 
 end Interactive.BCS

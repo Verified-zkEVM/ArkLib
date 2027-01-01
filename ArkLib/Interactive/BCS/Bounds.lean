@@ -12,14 +12,14 @@ public import ArkLib.Interactive.Security.ChallengeBudget
 /-!
 # Query and publication budgets for the BCS adversary
 
-The backend game counts world queries by the adversary, world queries by the verifier and
-publications separately.
+The extraction game counts publications, world queries by the adversary and world queries
+by the verifier separately.
 
 ## Main statements
 
 * `batch_bound` sums the per-claim verification costs of a sequential batch.
 * `adversary_bounded` bounds the prover calls, verification calls and publications in
-  each backend game.
+  each extraction game.
 
 ## Implementation notes
 
@@ -57,13 +57,13 @@ variable (V : OracleVerifier p S T B .empty)
 
 omit [∀ c, SampleableType (challengeSpec plainRoles (protocol s) c)] in
 /-- One component bound yields a batch bound even if some check rejects early. -/
-theorem batch_bound (b : Backend ambient) (cost : ℕ) (h : CheckBound b cost)
-    (pp : b.slot.fc.PP) (cm : b.slot.fc.Cm) (c : Claim b.iface)
-    (tr : Transcript (b.slot.fc.sequentialBatch.openProtocolSpec c.1)) :
-    IsQueryBoundP ((b.slot.fc.sequentialBatch.verifier c.1).verify (pp, cm, c.2) tr).run
+theorem batch_bound (b : OracleScheme ambient) (cost : ℕ) (h : CheckBound b cost)
+    (pp : b.scheme.fc.PP) (cm : b.scheme.fc.Cm) (c : Claim b.iface)
+    (tr : Transcript (b.scheme.fc.sequentialBatch.openProtocolSpec c.1)) :
+    IsQueryBoundP ((b.scheme.fc.sequentialBatch.verifier c.1).verify (pp, cm, c.2) tr).run
       (fun _ => True) (c.1.length * cost) := by
   obtain ⟨qs, ans⟩ := c
-  change IsQueryBoundP ((Batch.verifier b.slot.fc pp cm qs ans).verify ⟨⟩ tr).run _ _
+  change IsQueryBoundP ((Batch.verifier b.scheme.fc pp cm qs ans).verify ⟨⟩ tr).run _ _
   induction qs with
   | nil => exact isQueryBoundP_pure _ _ _
   | cons q qs ih =>
@@ -76,37 +76,37 @@ theorem batch_bound (b : Backend ambient) (cost : ℕ) (h : CheckBound b cost)
 
 section Plans
 
-variable {s : Schemes ambient p} {d : Budgets s} {b : Backend ambient} {n : ℕ}
+variable {s : Schemes ambient p} {d : Budgets s} {b : OracleScheme ambient} {n : ℕ}
 
 /-- The submitted chain contains either no opening or one bounded batch. -/
-private inductive PlanWithin (b : Backend ambient) (n : ℕ) :
-    b.slot.fc.sequentialBatch.OnlineOpenings → Prop
+private inductive PlanWithin (b : OracleScheme ambient) (n : ℕ) :
+    b.scheme.fc.sequentialBatch.OnlineOpenings → Prop
   | empty (P : OpeningStrategy ambient .done) : PlanWithin b n ⟨0, Fin.elim0, P⟩
   | batch (c : Claim b.iface) (h : c.1.length ≤ n)
       (P : OpeningStrategy ambient
-        ((b.slot.fc.sequentialBatch.openProtocolSpec c.1).append fun _ => ProtocolSpec.done)) :
+        ((b.scheme.fc.sequentialBatch.openProtocolSpec c.1).append fun _ => ProtocolSpec.done)) :
       PlanWithin b n ⟨1, fun _ => 0, pure ⟨c, P⟩⟩
 
-/-- The dependent transport to a game with the same backend preserves the batch length. -/
-private theorem submitBatch_within {a : Backend ambient} (h : a = b)
+/-- Transport to a game with the same oracle scheme preserves the batch length. -/
+private theorem submitBatch_within {a : OracleScheme ambient} (h : a = b)
     (c : Claim a.iface) (tail : ProtocolSpec)
-    (draw : Draw ((a.slot.fc.sequentialBatch.openProtocolSpec c.1).append fun _ => tail))
+    (draw : Draw ((a.scheme.fc.sequentialBatch.openProtocolSpec c.1).append fun _ => tail))
     (P : OpeningStrategy ambient
-      ((a.slot.fc.sequentialBatch.openProtocolSpec c.1).append fun _ => tail))
+      ((a.scheme.fc.sequentialBatch.openProtocolSpec c.1).append fun _ => tail))
     (hc : c.1.length ≤ n) :
     PlanWithin b n (cast (congrArg
-      (fun z : Backend ambient => z.slot.fc.sequentialBatch.OnlineOpenings) h)
+      (fun z : OracleScheme ambient => z.scheme.fc.sequentialBatch.OnlineOpenings) h)
       (submitBatch a c tail draw P)) := by
   subst b
   exact .batch _ hc _
 
 /-- Exact replay bounds the length of whichever batch the game selects. -/
 private theorem selectBatch_within (s : Schemes ambient p) (d : Budgets s)
-    (m : SlotSelection s b) (limit : ∀ i, (m i).isSome → (d i).reads = n)
+    (m : NodeSelection s b) (limit : ∀ i, (m i).isSome → (d i).reads = n)
     (r : Path p) (c : Claims s r) (qs : List (oracleMessageBundle p r).Query)
     (bound : ReadsWithin s d r qs) (matches' : exactDomains s r c qs = true)
     (draw : Draw (openings s r c)) (P : OpeningStrategy ambient (openings s r c))
-    (plan : b.slot.fc.sequentialBatch.OnlineOpenings)
+    (plan : b.scheme.fc.sequentialBatch.OnlineOpenings)
     (hp : plan ∈ support (selectBatch b s m r c draw P)) :
     PlanWithin b n plan := by
   induction p with
@@ -141,11 +141,12 @@ private theorem selectBatch_within (s : Schemes ambient p) (d : Budgets s)
           matches'.2 _ more hmore
 
 /-- A selected publication has no effect on which opening plans the suffix can produce. -/
-private theorem publishSelected_within (s : Schemes ambient p) (m : SlotSelection s b)
-    (k : Path p → ProtocolSpec) (draw : Draw (front s k)) (P : OpeningStrategy ambient (front s k))
+private theorem publishSelected_within (s : Schemes ambient p) (m : NodeSelection s b)
+    (k : Path p → ProtocolSpec) (draw : Draw (commitPhase s k))
+    (P : OpeningStrategy ambient (commitPhase s k))
     (f : (v : ViewTranscript p) → Draw (k v.path) → OpeningStrategy ambient (k v.path) →
-      OracleComp (unifSpec + ambient) b.slot.fc.sequentialBatch.OnlineOpenings)
-    (plan : b.slot.fc.sequentialBatch.OnlineOpenings)
+      OracleComp (unifSpec + ambient) b.scheme.fc.sequentialBatch.OnlineOpenings)
+    (plan : b.scheme.fc.sequentialBatch.OnlineOpenings)
     (ok : ∀ v draw P, plan ∈ support (f v draw P) → PlanWithin b n plan)
     (hp : plan ∈ support (publishSelected b s m k draw P f)) : PlanWithin b n plan := by
   induction p with
@@ -178,11 +179,11 @@ private theorem publishSelected_within (s : Schemes ambient p) (m : SlotSelectio
 
 end Plans
 
-variable (C : Cover s d) (t : ℕ)
+variable (C : ExtractionGames s d) (t : ℕ)
 
 /-- Even on an inconsistent transcript the selected game receives at most its read budget. -/
 private theorem adversary_within (j : C.J) (reads : ReadBound s d V)
-    (pp : (C.game j).slot.fc.PP) (plan : (C.game j).slot.fc.sequentialBatch.OnlineOpenings)
+    (pp : (C.game j).scheme.fc.PP) (plan : (C.game j).scheme.fc.sequentialBatch.OnlineOpenings)
     (hp : plan ∈ support (adversary s V adv (C.game j) (C.mark j) pp)) :
     PlanWithin (C.game j) (C.budget j).reads plan := by
   unfold adversary at hp
@@ -198,10 +199,10 @@ private theorem adversary_within (j : C.J) (reads : ReadBound s d V)
     refine selectBatch_within s d (C.mark j) ?_ v.path c _
       (reads _ _ _ _ (mem_support_of_simulateQ_eq_some _ _ hl)) he _ more plan hc
     intro i hi
-    rw [Cover.mark] at hi
+    rw [ExtractionGames.mark] at hi
     split at hi
     · rename_i hlabel
-      exact congrArg (fun z : (b : Backend ambient) × Budget b => z.2.reads)
+      exact congrArg (fun z : (b : OracleScheme ambient) × Budget b => z.2.reads)
         ((C.same i).trans (congrArg (fun j => Sigma.mk (C.game j) (C.budget j)) hlabel))
     · contradiction
   · rw [mem_support_pure_iff] at hc
@@ -210,13 +211,13 @@ private theorem adversary_within (j : C.J) (reads : ReadBound s d V)
 
 section Verification
 
-variable {b : Backend ambient} {n cost : ℕ}
+variable {b : OracleScheme ambient} {n cost : ℕ}
 
 /-- The single decision counts the lifted verifier calls, even on rejecting transcripts. -/
-private theorem decision_bound (h : CheckBound b cost) (pp : b.slot.fc.PP)
-    (cm : b.slot.fc.Cm) (o : JointBinding.Opening b.slot.fc.sequentialBatch)
+private theorem decision_bound (h : CheckBound b cost) (pp : b.scheme.fc.PP)
+    (cm : b.scheme.fc.Cm) (o : JointBinding.Opening b.scheme.fc.sequentialBatch)
     (ho : o.1.1.length ≤ n) :
-    IsQueryBoundP (JointBinding.decision b.slot.fc.sequentialBatch pp cm o)
+    IsQueryBoundP (JointBinding.decision b.scheme.fc.sequentialBatch pp cm o)
       (publicQuerySelector (fun _ => True)) (n * cost) := by
   erw [JointBinding.decision, isQueryBoundP_map_iff, Verifier.run_verify_liftAmbient,
     liftComp_def]
@@ -228,13 +229,14 @@ private theorem decision_bound (h : CheckBound b cost) (pp : b.slot.fc.PP)
 
 /-- A bounded plan entails the verification budget for every supported chain transcript. -/
 private theorem PlanWithin.checks
-    (h : CheckBound b cost) (pp : b.slot.fc.PP)
-    (chal : b.slot.fc.sequentialBatch.ChallengeSampler)
-    (points : List b.slot.fc.sequentialBatch.OnlineCheckpoint)
-    {plan : b.slot.fc.sequentialBatch.OnlineOpenings} (ok : PlanWithin b n plan)
-    (os : Fin plan.L → JointBinding.Opening b.slot.fc.sequentialBatch)
-    (hos : os ∈ support (JointBinding.collect b.slot.fc.sequentialBatch chal plan.L plan.prover)) :
-    IsQueryBoundP (Fin.mOfFn plan.L (OnlineAdversary.check b.slot.fc.sequentialBatch pp points
+    (h : CheckBound b cost) (pp : b.scheme.fc.PP)
+    (chal : b.scheme.fc.sequentialBatch.ChallengeSampler)
+    (points : List b.scheme.fc.sequentialBatch.OnlineCheckpoint)
+    {plan : b.scheme.fc.sequentialBatch.OnlineOpenings} (ok : PlanWithin b n plan)
+    (os : Fin plan.L → JointBinding.Opening b.scheme.fc.sequentialBatch)
+    (hos : os ∈ support
+      (JointBinding.collect b.scheme.fc.sequentialBatch chal plan.L plan.prover)) :
+    IsQueryBoundP (Fin.mOfFn plan.L (OnlineAdversary.check b.scheme.fc.sequentialBatch pp points
       ⟨plan.L, plan.target, os⟩)) (publicQuerySelector (fun _ => True)) (n * cost) := by
   cases ok with
   | empty => rw [Fin.mOfFn_zero]; exact isQueryBoundP_pure _ _ _
@@ -242,8 +244,8 @@ private theorem PlanWithin.checks
     have len : (os 0).1.1.length ≤ n := by
       erw [JointBinding.collect, ← LawfulMonad.bind_pure_comp] at hos
       erw [run_sampler_sender (roles := plainRoles) (a := .message (Claim b.iface))
-        (next := fun qr => (b.slot.fc.sequentialBatch.openProtocolSpec qr.1).append
-          fun _ => b.slot.fc.sequentialBatch.chainProtocolSpec 0) rfl,
+        (next := fun qr => (b.scheme.fc.sequentialBatch.openProtocolSpec qr.1).append
+          fun _ => b.scheme.fc.sequentialBatch.chainProtocolSpec 0) rfl,
         cast_eq, LawfulMonad.pure_bind, mem_support_bind_iff] at hos
       obtain ⟨r, _, hr⟩ := hos
       rw [mem_support_pure_iff] at hr
@@ -263,10 +265,10 @@ end Verification
 /-- The verifier budget concerns the actual claims of this play, including failed checks. -/
 private theorem adversary_checks (j : C.J)
     (reads : ReadBound s d V) (cost : CheckBound (C.game j) (C.budget j).cost)
-    (chal : (C.game j).slot.fc.sequentialBatch.ChallengeSampler)
-    (pp : (C.game j).slot.fc.sequentialBatch.PP) (claims log)
+    (chal : (C.game j).scheme.fc.sequentialBatch.ChallengeSampler)
+    (pp : (C.game j).scheme.fc.sequentialBatch.PP) (claims log)
     (hrun : (claims, log) ∈ support (simulateQ
-      (OnlineAdversary.publishImpl (C.game j).slot.fc.sequentialBatch)
+      (OnlineAdversary.publishImpl (C.game j).scheme.fc.sequentialBatch)
       (OnlineAdversary.play _ chal (adversary s V adv (C.game j) (C.mark j)) pp).withQueryLog)) :
     IsQueryBoundP (Fin.mOfFn claims.L (OnlineAdversary.check _ pp
       (OnlineAdversary.checkpoints _ [] log) claims))
@@ -287,38 +289,41 @@ private theorem adversary_checks (j : C.J)
 
 section Publications
 
-variable {b : Backend ambient} {n : ℕ}
+variable {b : OracleScheme ambient} {n : ℕ}
 
 /-- Private coins and ambient calls cannot publish a commitment. -/
 private theorem lift_no_publication {A : Type} (act : OracleComp (unifSpec + ambient) A) :
-    IsQueryBoundP (liftCompLeft (extraSpec := b.slot.fc.Cm →ₒ Unit) act)
+    IsQueryBoundP (liftCompLeft (extraSpec := b.scheme.fc.Cm →ₒ Unit) act)
       (publicQuerySelector (fun _ => True)) 0 := by
   unfold liftCompLeft
   rw [liftComp_def]
   apply isQueryBoundP_simulateQ_zero
   intro q
-  exact (isQueryBoundP_query_iff (spec := unifSpec + ambient + (b.slot.fc.Cm →ₒ Unit))
+  exact (isQueryBoundP_query_iff (spec := unifSpec + ambient + (b.scheme.fc.Cm →ₒ Unit))
     _ (.inl q) _).mpr fun h => h.elim
 
 /-- Every reachable prefix has some complete path. This matters when a path bound of
 zero rules out a publication at the current node. -/
 private theorem path_exists (s : Schemes ambient p) (k : Path p → ProtocolSpec)
-    (draw : Draw (front s k)) (P : OpeningStrategy ambient (front s k))
+    (draw : Draw (commitPhase s k))
+    (P : OpeningStrategy ambient (commitPhase s k))
     (responses : ∀ q, Nonempty (ambient q)) : Nonempty (Path p) := by
   let : ∀ q, Nonempty ((unifSpec + ambient).Range q)
     | .inl _ => inferInstanceAs (Nonempty (Fin (_ + 1)))
     | .inr q => responses q
-  obtain ⟨r, _⟩ := OracleComp.support_nonempty (Interaction.TwoParty.Lens.run (front s k) P
+  obtain ⟨r, _⟩ := OracleComp.support_nonempty (Interaction.TwoParty.Lens.run (commitPhase s k) P
     (sampler plainRoles _ fun c => liftCompLeft (draw c)))
   exact ⟨(parse s k r.1).1.path⟩
 
-/-- Publications occur exactly at marked slots and there are none in the continuation. -/
-private theorem publications_le (s : Schemes ambient p) (m : SlotSelection s b)
-    (k : Path p → ProtocolSpec) (draw : Draw (front s k)) (P : OpeningStrategy ambient (front s k))
+/-- The adversary publishes exactly at the marked oracle nodes and makes no publications
+in the continuation. -/
+private theorem publications_le (s : Schemes ambient p) (m : NodeSelection s b)
+    (k : Path p → ProtocolSpec) (draw : Draw (commitPhase s k))
+    (P : OpeningStrategy ambient (commitPhase s k))
     (f : (v : ViewTranscript p) → Draw (k v.path) → OpeningStrategy ambient (k v.path) →
-      OracleComp (unifSpec + ambient) b.slot.fc.sequentialBatch.OnlineOpenings)
+      OracleComp (unifSpec + ambient) b.scheme.fc.sequentialBatch.OnlineOpenings)
     (responses : ∀ q, Nonempty (ambient q))
-    (bound : ∀ r : Path p, (addresses (p := p) r).countP (fun i => (m i).isSome) ≤ n) :
+    (bound : ∀ r : Path p, (oracleNodes (p := p) r).countP (fun i => (m i).isSome) ≤ n) :
     IsQueryBoundP (publishSelected b s m k draw P f)
       (publicQuerySelector (fun _ => True)) n := by
   induction p generalizing n with
@@ -334,7 +339,7 @@ private theorem publications_le (s : Schemes ambient p) (m : SlotSelection s b)
       refine ih x (s x) (fun i => m ⟨x, i⟩) (fun r => k ⟨x, r⟩) _ tail
         (fun v => f ⟨x, v⟩) ?_
       intro r
-      simpa only [addresses, List.countP_map, Function.comp_def] using! bound ⟨x, r⟩
+      simpa only [oracleNodes, List.countP_map, Function.comp_def] using! bound ⟨x, r⟩
     | challenge C =>
       rw [publishSelected]
       refine isQueryBoundP_bind_le (lift_no_publication (b := b) _) ?_ (Nat.zero_add n).le
@@ -352,31 +357,31 @@ private theorem publications_le (s : Schemes ambient p) (m : SlotSelection s b)
       split
       · rename_i h hm
         have hbudget := bound ⟨(), r⟩
-        simp only [addresses, List.countP_cons, hm, Option.isSome_some, ↓reduceIte] at hbudget
+        simp only [oracleNodes, List.countP_cons, hm, Option.isSome_some, ↓reduceIte] at hbudget
         refine isQueryBoundP_bind_le (n := 1) (m := n - 1) ?_ ?_ (by omega)
         · exact (isQueryBoundP_query_iff
-            (spec := unifSpec + ambient + (b.slot.fc.Cm →ₒ Unit)) _ (.inr _) _).mpr
+            (spec := unifSpec + ambient + (b.scheme.fc.Cm →ₒ Unit)) _ (.inr _) _).mpr
             fun _ => Nat.zero_lt_one
         · intro _ _
           refine ih () s.2 (fun i => m (.inr i)) (fun r => k ⟨(), r⟩) _ tail
             (fun v => f ⟨(), v⟩) ?_
           intro r'
           have hr := bound ⟨(), r'⟩
-          simp only [addresses, List.countP_cons, List.countP_map, Function.comp_def, hm,
+          simp only [oracleNodes, List.countP_cons, List.countP_map, Function.comp_def, hm,
             Option.isSome_some, ↓reduceIte] at hr
           exact Nat.le_sub_one_of_lt (Nat.lt_of_succ_le hr)
       · refine ih () s.2 (fun i => m (.inr i)) (fun r => k ⟨(), r⟩) _ tail
           (fun v => f ⟨(), v⟩) ?_
         intro r'
         have hr := bound ⟨(), r'⟩
-        simp only [addresses, List.countP_cons, List.countP_map, Function.comp_def] at hr
+        simp only [oracleNodes, List.countP_cons, List.countP_map, Function.comp_def] at hr
         exact le_trans (Nat.le_add_right _ _) hr
 
 end Publications
 
-/-- The cover assigns distinct labels to all publications on a completed path. -/
+/-- All publications on a completed path have distinct extraction game labels. -/
 private theorem adversary_publications (j : C.J) (responses : ∀ q, Nonempty (ambient q))
-    (pp : (C.game j).slot.fc.sequentialBatch.PP) :
+    (pp : (C.game j).scheme.fc.sequentialBatch.PP) :
     IsQueryBoundP (adversary s V adv (C.game j) (C.mark j) pp)
       (publicQuerySelector (fun _ => True)) 1 := by
   unfold adversary
@@ -389,19 +394,20 @@ private theorem adversary_publications (j : C.J) (responses : ∀ q, Nonempty (a
   rw [List.count_eq_countP, List.countP_map] at count
   have eq : (fun i => (C.mark j i).isSome) = ((fun x => x == j) ∘ C.label) := by
     funext i
-    simp only [Cover.mark, Function.comp_apply]
+    simp only [ExtractionGames.mark, Function.comp_apply]
     split <;> rename_i h <;> simp [h]
   rw [eq]
   exact count
 
 section Prover
 
-variable {b : Backend ambient} {n : ℕ}
+variable {b : OracleScheme ambient} {n : ℕ}
 
 /-- The publication handler forwards all prover actions, including private draws. -/
-private theorem publish_lift (b : Backend ambient) {A : Type}
+private theorem publish_lift (b : OracleScheme ambient) {A : Type}
     (act : OracleComp (unifSpec + ambient) A) :
-    simulateQ (OnlineAdversary.publishImpl b.slot.fc.sequentialBatch) (liftCompLeft act) = act := by
+    simulateQ (OnlineAdversary.publishImpl b.scheme.fc.sequentialBatch) (liftCompLeft act) =
+      act := by
   conv_rhs => rw [← simulateQ_id' act]
   rw [liftCompLeft, liftComp_def]
   apply QueryImpl.simulateQ_simulateQ_eq_of_apply
@@ -410,17 +416,18 @@ private theorem publish_lift (b : Backend ambient) {A : Type}
 
 /-- Publishing a commitment adds no world queries. For an arbitrary continuation, its
 budget relative to the original tail therefore suffices for the entire prefix. -/
-private theorem publish_world_bound (s : Schemes ambient p) (m : SlotSelection s b)
-    (k : Path p → ProtocolSpec) (draw : Draw (front s k)) (P : OpeningStrategy ambient (front s k))
+private theorem publish_world_bound (s : Schemes ambient p) (m : NodeSelection s b)
+    (k : Path p → ProtocolSpec) (draw : Draw (commitPhase s k))
+    (P : OpeningStrategy ambient (commitPhase s k))
     (f : (v : ViewTranscript p) → Draw (k v.path) → OpeningStrategy ambient (k v.path) →
-      OracleComp (unifSpec + ambient) b.slot.fc.sequentialBatch.OnlineOpenings)
-    (g : b.slot.fc.sequentialBatch.OnlineOpenings → OracleComp (unifSpec + ambient) PUnit)
+      OracleComp (unifSpec + ambient) b.scheme.fc.sequentialBatch.OnlineOpenings)
+    (g : b.scheme.fc.sequentialBatch.OnlineOpenings → OracleComp (unifSpec + ambient) PUnit)
     (hf : ∀ v d Q i, (∀ c, support (d c) = Set.univ) →
       IsQueryBoundP (runRemainder (q := k v.path) d Q) (publicQuerySelector (fun _ => True)) i →
       IsQueryBoundP (f v d Q >>= g) (publicQuerySelector (fun _ => True)) i)
     (full : ∀ c, support (draw c) = Set.univ)
     (h : IsQueryBoundP (runRemainder draw P) (publicQuerySelector (fun _ => True)) n) :
-    IsQueryBoundP (simulateQ (OnlineAdversary.publishImpl b.slot.fc.sequentialBatch)
+    IsQueryBoundP (simulateQ (OnlineAdversary.publishImpl b.scheme.fc.sequentialBatch)
       (publishSelected b s m k draw P f) >>= g) (publicQuerySelector (fun _ => True)) n := by
   induction p generalizing n with
   | pure =>
@@ -430,7 +437,7 @@ private theorem publish_world_bound (s : Schemes ambient p) (m : SlotSelection s
     cases a with
     | message X =>
       erw [runRemainder, run_sampler_sender (roles := plainRoles) (a := .message X)
-        (next := fun x => front (p := next x) (s x) fun r => k ⟨x, r⟩) rfl, cast_eq] at h
+        (next := fun x => commitPhase (p := next x) (s x) fun r => k ⟨x, r⟩) rfl, cast_eq] at h
       erw [publishSelected, simulateQ_bind, publish_lift b, bind_assoc]
       refine h.bind_mono_right fun ⟨x, tail⟩ _ i hi => ?_
       exact ih x (s x) (fun i => m ⟨x, i⟩) (fun r => k ⟨x, r⟩)
@@ -439,7 +446,7 @@ private theorem publish_world_bound (s : Schemes ambient p) (m : SlotSelection s
         (fun c => full ⟨.inr ⟨x, c.val⟩, c.property⟩) hi
     | challenge C =>
       erw [runRemainder, run_sampler_receiver (roles := plainRoles) (a := .challenge C)
-        (next := fun _ => front (p := next ()) s fun r => k ⟨(), r⟩) rfl, cast_eq] at h
+        (next := fun _ => commitPhase (p := next ()) s fun r => k ⟨(), r⟩) rfl, cast_eq] at h
       erw [publishSelected, simulateQ_bind, publish_lift b, bind_assoc]
       refine h.bind_mono_right fun more _ i hi => ?_
       erw [simulateQ_bind, publish_lift b, bind_assoc]
@@ -450,7 +457,7 @@ private theorem publish_world_bound (s : Schemes ambient p) (m : SlotSelection s
         (fun c => full ⟨.inr ⟨(), c.val⟩, c.property⟩) hj
     | oracle X I =>
       erw [runRemainder, run_sampler_sender (roles := plainRoles) (a := .message s.1.fc.Cm)
-        (next := fun _ => front (p := next ()) s.2 fun r => k ⟨(), r⟩) rfl, cast_eq] at h
+        (next := fun _ => commitPhase (p := next ()) s.2 fun r => k ⟨(), r⟩) rfl, cast_eq] at h
       erw [publishSelected, simulateQ_bind, publish_lift b, bind_assoc]
       refine h.bind_mono_right fun ⟨cm, tail⟩ _ i hi => ?_
       have htail := ih () s.2 (fun i => m (.inr i)) (fun r => k ⟨(), r⟩)
@@ -469,29 +476,29 @@ end Prover
 omit [∀ c, SampleableType (challengeSpec plainRoles (protocol s) c)] in
 /-- The challenger supplies private draws for the selected batch. All its possible
 challenge values were possible under the original full-support sampler. -/
-private theorem batch_world_bound (b : Backend ambient)
-    (chal : b.slot.fc.sequentialBatch.ChallengeSampler)
-    (m : SlotSelection s b) (r : Path p) (c : Claims s r)
+private theorem batch_world_bound (b : OracleScheme ambient)
+    (chal : b.scheme.fc.sequentialBatch.ChallengeSampler)
+    (m : NodeSelection s b) (r : Path p) (c : Claims s r)
     (draw : Draw (openings s r c)) (P : OpeningStrategy ambient (openings s r c))
     (full : ∀ i, support (draw i) = Set.univ) (n : ℕ)
     (h : IsQueryBoundP (runRemainder draw P) (publicQuerySelector (fun _ => True)) n) :
     IsQueryBoundP (selectBatch b s m r c draw P >>= fun plan =>
-      (fun _ => PUnit.unit) <$> collectPlan b chal plan)
+      (fun _ => PUnit.unit) <$> collectClaims b chal plan)
       (publicQuerySelector (fun _ => True)) n := by
   rw [← _root_.map_bind, isQueryBoundP_map_iff]
-  unfold collectPlan
+  unfold collectClaims
   rw [collect_selectBatch]
   refine run_private_bound_of_support P draw _ (fun i => by rw [full]; exact Set.subset_univ _) _ ?_
   rw [← map_eq_pure_bind, isQueryBoundP_map_iff]
   unfold runRemainder at h
   rwa [← map_eq_pure_bind, isQueryBoundP_map_iff] at h
 
-/-- The adversary uses the same prover actions as the adaptive execution. It spends
-no additional world queries to publish a root, test replay or choose its opening. -/
-private theorem adversary_world_bound (b : Backend ambient) (m : SlotSelection s b)
+/-- The adversary uses the same prover actions as the adaptive execution. It makes no
+additional world queries to publish a commitment, test replay or choose its opening. -/
+private theorem adversary_world_bound (b : OracleScheme ambient) (m : NodeSelection s b)
     (bounded : IsQueryBoundP adv.program (AdaptiveProver.worldSelector (fun _ => True)) t)
-    (chal : b.slot.fc.sequentialBatch.ChallengeSampler) (pp : b.slot.fc.sequentialBatch.PP) :
-    IsQueryBoundP (simulateQ (OnlineAdversary.publishImpl b.slot.fc.sequentialBatch)
+    (chal : b.scheme.fc.sequentialBatch.ChallengeSampler) (pp : b.scheme.fc.sequentialBatch.PP) :
+    IsQueryBoundP (simulateQ (OnlineAdversary.publishImpl b.scheme.fc.sequentialBatch)
       (OnlineAdversary.play _ chal (adversary s V adv b m) pp))
       (publicQuerySelector (fun _ => True)) t := by
   let draw := challengeQueryImpl plainRoles (protocol s)
@@ -504,8 +511,8 @@ private theorem adversary_world_bound (b : Backend ambient) (m : SlotSelection s
   erw [simulateQ_bind, publish_lift b, bind_assoc, _root_.map_bind]
   refine h.bind_mono_right fun ⟨input, state⟩ _ n hn => ?_
   rw [_root_.map_bind]
-  refine publish_world_bound s m (terminal s) draw _ _
-    (fun plan => (fun _ => PUnit.unit) <$> collectPlan b chal plan) ?_
+  refine publish_world_bound s m (openingPhase s) draw _ _
+    (fun plan => (fun _ => PUnit.unit) <$> collectClaims b chal plan) ?_
     hdraw hn
   intro v d Q i full hQ
   erw [runRemainder, run_sampler_sender (roles := plainRoles) (a := .message (Claims s v.path))
@@ -516,7 +523,7 @@ private theorem adversary_world_bound (b : Backend ambient) (m : SlotSelection s
   split
   · exact batch_world_bound s b chal m v.path c _ more
       (fun k => full ⟨.inr ⟨c, k.val⟩, k.property⟩) j hj
-  · erw [LawfulMonad.pure_bind, collectPlan_empty, isQueryBoundP_map_iff,
+  · erw [LawfulMonad.pure_bind, collectClaims_empty, isQueryBoundP_map_iff,
       ← map_eq_pure_bind, isQueryBoundP_map_iff]
     exact hj
 
@@ -525,7 +532,7 @@ run before the game checks it, for every public parameter. -/
 theorem adversary_bounded (j : C.J)
     (bounded : IsQueryBoundP adv.program (AdaptiveProver.worldSelector (fun _ => True)) t)
     (reads : ReadBound s d V) (cost : CheckBound (C.game j) (C.budget j).cost)
-    (chal : (C.game j).slot.fc.sequentialBatch.ChallengeSampler)
+    (chal : (C.game j).scheme.fc.sequentialBatch.ChallengeSampler)
     (responses : ∀ q, Nonempty (ambient q)) :
     OnlineAdversary.Bounded chal (adversary s V adv (C.game j) (C.mark j))
       t ((C.budget j).reads * (C.budget j).cost) 1 := by

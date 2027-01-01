@@ -17,11 +17,11 @@ For each related input, the honest prover and verifier must agree on the output 
 and the prover must return a related witness. The bounds below allow the source reduction
 and the batch openings to fail. The errors add along a path.
 
-Public branches can share one opening budget even when a root reveals the branch. The honest
-source never reads the roots or the commitment coins, so `run_commitProver` lets us sample
-the entire source run first. Conditional on each run, the path, data and read list are fixed,
-and the same opening bound holds over fresh commitment and opening coins. This argument does
-not justify taking a maximum over adversarially selected games.
+Public branches can share one opening budget even when a commitment reveals the branch.
+The honest source never reads the commitments or the commitment coins. By `run_commitProver`,
+we can therefore sample the entire source run first. Conditional on each run, the path,
+data and read list are fixed, and the same opening bound holds over fresh commitment and
+opening coins. This argument does not justify taking a maximum over adversarially selected games.
 
 ## Main statements
 
@@ -31,7 +31,7 @@ not justify taking a maximum over adversarially selected games.
 
 ## Implementation notes
 
-First fix the ambient answers. The relation `Slot.HonestCommitment` uses this same table
+First fix the ambient answers. The relation `Scheme.HonestCommitment` uses this same table
 for commitment and opening. Under perfect single-opening correctness, sequential batches
 cost zero error. The separate cache theorem transfers a common lower bound for all fixed
 tables extending the initial cache to a lazy random oracle.
@@ -59,9 +59,9 @@ variable {p : OracleProtocolSpec} (s : Schemes ambient p)
 open Interaction.TwoParty.Lens
 
 /-- Every draw in the suffix is a restriction of an original uniform draw. -/
-theorem remaining_uniform (k : Path p → ProtocolSpec) (draw : Draw (front s k))
-    (h : UniformDraw draw) (v : ViewTranscript p) (cm : Roots s v.path) :
-    UniformDraw (remaining s k draw v cm) := by
+theorem remaining_uniform (k : Path p → ProtocolSpec) (draw : Draw (commitPhase s k))
+    (h : IsUniformDraw draw) (v : ViewTranscript p) (cm : Commitments s v.path) :
+    IsUniformDraw (remaining s k draw v cm) := by
   induction p with
   | pure => exact h
   | liftBind a next ih =>
@@ -84,8 +84,8 @@ theorem remaining_uniform (k : Path p → ProtocolSpec) (draw : Draw (front s k)
 
 /-- Fresh draws for the opening protocols after the claims message. -/
 private def openingDraw (v : ViewTranscript p) (c : Claims s v.path)
-    (draw : Draw (protocol s)) (cm : Roots s v.path) : Draw (openings s v.path c) :=
-  ⟨fun i => remaining s (terminal s) draw v cm ⟨.inr ⟨c, i.val⟩, i.property⟩⟩
+    (draw : Draw (protocol s)) (cm : Commitments s v.path) : Draw (openings s v.path c) :=
+  ⟨fun i => remaining s (openingPhase s) draw v cm ⟨.inr ⟨c, i.val⟩, i.property⟩⟩
 
 /-- The last step of the reordered run keeps the output and its witness. Only the
 authentication checks can change the verdict, and then only to rejection. -/
@@ -97,8 +97,8 @@ private theorem finish_eq (V : OracleVerifier p S T B .empty) (x : S × B.Data)
     let c := claimsFor s v.path d qs
     (do
       let (cm, aux) ← commitAll s v.path d
-      let draw := remaining s (terminal s) draw v cm
-      let ⟨⟨c, proof⟩, result, _⟩ ← Interaction.TwoParty.Lens.run (terminal s v.path)
+      let draw := remaining s (openingPhase s) draw v cm
+      let ⟨⟨c, proof⟩, result, _⟩ ← Interaction.TwoParty.Lens.run (openingPhase s v.path)
         (finish s V x v d cm aux out)
         (sampler plainRoles _ fun node => liftComp (draw node) (unifSpec + ambient))
       let ok ← liftComp ((openVerifier s v.path c cm).verify ⟨⟩ proof).run (unifSpec + ambient)
@@ -112,7 +112,7 @@ private theorem finish_eq (V : OracleVerifier p S T B .empty) (x : S × B.Data)
         liftCompRight ((openVerifier s v.path c a.1).verify ⟨⟩ z.1).run) := by
   simp only [_root_.map_bind]
   refine bind_congr fun ⟨cm, aux⟩ => ?_
-  dsimp only [terminal, ProtocolSpec.message]
+  dsimp only [openingPhase, ProtocolSpec.message]
   erw [run_sampler_sender (roles := plainRoles) (a := .message _)
     (next := openings s v.path) (ProverOut := fun _ => T × U) rfl, cast_eq]
   dsimp only [finish]
@@ -126,7 +126,7 @@ private theorem finish_eq (V : OracleVerifier p S T B .empty) (x : S × B.Data)
 variable
   (R : OracleReduction p S B W T .empty U)
   [∀ c, SampleableType (challengeSpec oracleRoles p c)]
-  [samples : ∀ c, SampleableType (challengeSpec plainRoles (protocol s) c)]
+  [sampleable : ∀ c, SampleableType (challengeSpec plainRoles (protocol s) c)]
   (input : Set ((S × B.Data) × W)) (output : Set (T × U)) (ε δ : ℝ≥0∞)
 
 /-- Under fixed ambient answers, each related input gives acceptance, agreement and an
@@ -171,8 +171,8 @@ theorem compile_completeness_fixed (table : QueryImpl ambient Id)
     (R.verifier.verifyWithLog x.1 v (x.2, d)).2
   let c := claimsFor s v.path d qs
   let draw := challengeQueryImpl plainRoles (protocol s)
-  have hu : ∀ cm, UniformDraw (openingDraw s v c draw cm) := fun cm i =>
-    remaining_uniform s (terminal s) draw (fun j => ⟨samples j, rfl⟩) v cm
+  have hu : ∀ cm, IsUniformDraw (openingDraw s v c draw cm) := fun cm i =>
+    remaining_uniform s (openingPhase s) draw (fun j => ⟨sampleable j, rfl⟩) v cm
       ⟨.inr ⟨c, i.val⟩, i.property⟩
   have ok := openings_correct table s v.path d qs (openingDraw s v c draw) hu δ batches
   dsimp only
@@ -225,12 +225,13 @@ theorem compile_completeness
   exact compile_completeness_of_fixed s R input output (ε + δ) cache fun table h =>
     compile_completeness_fixed s R input output ε δ table source (batches table h)
 
-/-- Perfect single openings preserve the source completeness error from any starting cache.
-The prover must still return a witness related to the exact output that the verifier accepts. -/
+/-- From any starting cache, perfectly correct single openings preserve the source completeness
+error. The prover must still return a witness related to the exact output that the verifier
+accepts. -/
 theorem compile_completeness_of_perfect
-    (source : R.completeness input {z | (z.1.1, z.2) ∈ output} ε) (ok : Perfect s) :
+    (source : R.completeness input {z | (z.1.1, z.2) ∈ output} ε) (ok : PerfectlyCorrect s) :
     (compile s R).completeness (.ofHandler ambient.randomOracle cache) input output ε := by
   simpa only [add_zero] using compile_completeness s R input output ε 0 cache source
-    (fun table _ => batchCorrect_of_perfect s ok table)
+    (fun table _ => batchCorrect_of_perfectlyCorrect s ok table)
 
 end Interactive.BCS

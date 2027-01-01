@@ -9,7 +9,7 @@ public import ArkLib.Interactive.BCS.Coupling
 public import ArkLib.Interactive.BCS.OpeningGame
 
 /-!
-# Publication checkpoints for the backend game
+# Publication checkpoints for the extraction game
 
 ## Main statements
 
@@ -35,12 +35,13 @@ open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 open FunctionalCommitment
 
 variable {ι : Type} {ambient : OracleSpec.{0, 0} ι} {p : OracleProtocolSpec}
-  {A D Z : Type} (b : Backend ambient) (w : StatefulOracle unifSpec ambient)
+  {A D Z : Type} (b : OracleScheme ambient) (w : StatefulOracle unifSpec ambient)
 
-/-- The checkpoints for the marked slots, in the order the prover published them. -/
-def selectedPoints : {p : OracleProtocolSpec} → (s : Schemes ambient p) → SlotSelection s b →
-    (v : ViewTranscript p) → Roots s v.path → (ℕ → QueryLog ambient) →
-    List b.slot.fc.sequentialBatch.OnlineCheckpoint
+/-- Checkpoints at marked oracle nodes, in the order in which the prover published the
+commitments. -/
+def selectedPoints : {p : OracleProtocolSpec} → (s : Schemes ambient p) → NodeSelection s b →
+    (v : ViewTranscript p) → Commitments s v.path → (ℕ → QueryLog ambient) →
+    List b.scheme.fc.sequentialBatch.OnlineCheckpoint
   | .pure _, _, _, _, _, _ => []
   | .liftBind (.message _) next, s, m, ⟨x, v⟩, cm, cuts =>
     selectedPoints (p := next x) (s x) (fun i => m ⟨x, i⟩) v cm (fun n => cuts (n+1))
@@ -52,23 +53,24 @@ def selectedPoints : {p : OracleProtocolSpec} → (s : Schemes ambient p) → Sl
     match m (.inl ()) with
     | none => tail
     | some h =>
-      ⟨cast (congrArg (fun z : Backend ambient => z.slot.fc.Cm) h.down) cm.1, cuts 0⟩ :: tail
+      ⟨cast (congrArg (fun z : OracleScheme ambient => z.scheme.fc.Cm) h.down) cm.1, cuts 0⟩ :: tail
 
 /-- Interpret an adversary program from the current memory and project its publications. -/
-def markedRun (act : OracleComp (unifSpec + ambient + (b.slot.fc.sequentialBatch.Cm →ₒ Unit)) D)
+def markedRun (act : OracleComp (unifSpec + ambient + (b.scheme.fc.sequentialBatch.Cm →ₒ Unit)) D)
     (mem : Memory w)
-    (f : D → Memory w → List b.slot.fc.sequentialBatch.OnlineCheckpoint → ProbComp Z) :
+    (f : D → Memory w → List b.scheme.fc.sequentialBatch.OnlineCheckpoint → ProbComp Z) :
     ProbComp Z := do
   let ((x, log), st) ← (simulateQ (ambientImpl w.impl)
-    (simulateQ (OnlineAdversary.publishImpl b.slot.fc.sequentialBatch) act.withQueryLog)).run mem.1
+    (simulateQ (OnlineAdversary.publishImpl b.scheme.fc.sequentialBatch) act.withQueryLog)).run
+      mem.1
   f x (st, mem.2 ++ log.fst.snd)
-    (OnlineAdversary.checkpoints b.slot.fc.sequentialBatch mem.2.reverse log)
+    (OnlineAdversary.checkpoints b.scheme.fc.sequentialBatch mem.2.reverse log)
 
 /-- An action without publications updates just the simulated world and its query log. -/
 theorem markedRun_lift (a : OracleComp (unifSpec + ambient) A)
-    (k : A → OracleComp (unifSpec + ambient + (b.slot.fc.sequentialBatch.Cm →ₒ Unit)) D)
+    (k : A → OracleComp (unifSpec + ambient + (b.scheme.fc.sequentialBatch.Cm →ₒ Unit)) D)
     (mem : Memory w)
-    (f : D → Memory w → List b.slot.fc.sequentialBatch.OnlineCheckpoint → ProbComp Z) :
+    (f : D → Memory w → List b.scheme.fc.sequentialBatch.OnlineCheckpoint → ProbComp Z) :
     markedRun b w (liftCompLeft a >>= k) mem f = (do
       let (x, st) ← (simulateQ (logging w) a).run mem
       markedRun b w (k x) st f) := by
@@ -78,14 +80,15 @@ theorem markedRun_lift (a : OracleComp (unifSpec + ambient) A)
     rw [liftCompLeft, liftComp_bind, liftComp_query, bind_assoc, simulateQ_bind,
       simulateQ_spec_query, StateT.run_bind, bind_assoc]
     rw [bind_map_left]
-    change markedRun b w (liftM ((unifSpec + ambient + (b.slot.fc.sequentialBatch.Cm →ₒ Unit)).query
-      (.inl q)) >>= fun x => liftCompLeft (k' x) >>= k) mem f = _
+    change markedRun b w (liftM
+      ((unifSpec + ambient + (b.scheme.fc.sequentialBatch.Cm →ₒ Unit)).query (.inl q)) >>=
+        fun x => liftCompLeft (k' x) >>= k) mem f = _
     unfold markedRun
     rw [withQueryLog_bind, withQueryLog_query]
     rw [bind_assoc]
     simp only [LawfulMonad.pure_bind]
     rw [simulateQ_bind, simulateQ_spec_query, simulateQ_bind, StateT.run_bind, bind_assoc]
-    have hf : OnlineAdversary.publishImpl b.slot.fc.sequentialBatch (.inl q) =
+    have hf : OnlineAdversary.publishImpl b.scheme.fc.sequentialBatch (.inl q) =
         liftM ((unifSpec + ambient).query q) := rfl
     rw [hf, simulateQ_spec_query]
     simp only [simulateQ_map, StateT.run_map, bind_map_left]
@@ -107,10 +110,10 @@ theorem markedRun_lift (a : OracleComp (unifSpec + ambient) A)
       rfl
 
 /-- Publishing freezes the current log and leaves the rest of the play unchanged. -/
-private theorem markedRun_publish (cm : b.slot.fc.sequentialBatch.Cm)
-    (a : OracleComp (unifSpec + ambient + (b.slot.fc.sequentialBatch.Cm →ₒ Unit)) D)
+private theorem markedRun_publish (cm : b.scheme.fc.sequentialBatch.Cm)
+    (a : OracleComp (unifSpec + ambient + (b.scheme.fc.sequentialBatch.Cm →ₒ Unit)) D)
     (mem : Memory w)
-    (f : D → Memory w → List b.slot.fc.sequentialBatch.OnlineCheckpoint → ProbComp Z) :
+    (f : D → Memory w → List b.scheme.fc.sequentialBatch.OnlineCheckpoint → ProbComp Z) :
     markedRun b w (QueryImpl.id' _ (.inr cm) >>= fun _ => a) mem f =
       markedRun b w a mem (fun d st pts => f d st (⟨cm, mem.2⟩ :: pts)) := by
   unfold markedRun
@@ -125,7 +128,7 @@ private theorem markedRun_publish (cm : b.slot.fc.sequentialBatch.Cm)
 private theorem markedRun_final (a : OracleComp (unifSpec + ambient) A)
     (k : A → OracleComp (unifSpec + ambient) D)
     (mem : Memory w)
-    (f : D → Memory w → List b.slot.fc.sequentialBatch.OnlineCheckpoint → ProbComp Z) :
+    (f : D → Memory w → List b.scheme.fc.sequentialBatch.OnlineCheckpoint → ProbComp Z) :
     markedRun b w (liftCompLeft a >>= fun x => liftCompLeft (k x)) mem f = (do
       let (d, st) ← (simulateQ (logging w) (a >>= k)).run mem
       f d st []) := by
@@ -140,21 +143,21 @@ private theorem markedRun_final (a : OracleComp (unifSpec + ambient) A)
 
 /-- Run the prefix with publications, then evaluate the continuation on the compiled run.
 Every checkpoint contains the cumulative log through the send of its commitment. -/
-theorem runPublished (s : Schemes ambient p) (m : SlotSelection s b)
-    (k : Path p → ProtocolSpec) (draw : Draw (front s k)) (hu : UniformDraw draw)
-    (P : OpeningStrategy ambient (front s k)) (mem : Memory w)
+theorem runPublished (s : Schemes ambient p) (m : NodeSelection s b)
+    (k : Path p → ProtocolSpec) (draw : Draw (commitPhase s k)) (hu : IsUniformDraw draw)
+    (P : OpeningStrategy ambient (commitPhase s k)) (mem : Memory w)
     (plan : (v : ViewTranscript p) → Draw (k v.path) → OpeningStrategy ambient (k v.path) →
-      OracleComp (unifSpec + ambient) b.slot.fc.sequentialBatch.OnlineOpenings)
-    (collect : b.slot.fc.sequentialBatch.OnlineOpenings → OracleComp (unifSpec + ambient) D)
+      OracleComp (unifSpec + ambient) b.scheme.fc.sequentialBatch.OnlineOpenings)
+    (collect : b.scheme.fc.sequentialBatch.OnlineOpenings → OracleComp (unifSpec + ambient) D)
     (projected : (v : ViewTranscript p) → Transcript (k v.path) → D)
-    (h : ∀ v d P mem, UniformDraw d → ∀ f : D → Memory w → ProbComp Z,
+    (h : ∀ v d P mem, IsUniformDraw d → ∀ f : D → Memory w → ProbComp Z,
       (do let (cs, last) ← (simulateQ (logging w) (plan v d P >>= collect)).run mem
           f cs last) =ᵈ simulatePlay w (k v.path) d mem P
             (fun tr _ _ last => f (projected v tr) last))
-    (f : D → Memory w → List b.slot.fc.sequentialBatch.OnlineCheckpoint → ProbComp Z) :
+    (f : D → Memory w → List b.scheme.fc.sequentialBatch.OnlineCheckpoint → ProbComp Z) :
     markedRun b w (publishSelected b s m k draw P plan >>= fun a => liftCompLeft (collect a))
       mem f =ᵈ
-    simulatePlay w (front s k) draw mem P (fun tr _ cuts last =>
+    simulatePlay w (commitPhase s k) draw mem P (fun tr _ cuts last =>
       let z := parse s k tr
       f (projected z.1 z.2.2) last (selectedPoints b s m z.1 z.2.1 cuts)) := by
   induction p generalizing mem f with
@@ -195,7 +198,8 @@ theorem runPublished (s : Schemes ambient p) (m : SlotSelection s b)
         erw [bind_assoc, markedRun_publish]
         simp only [parse, selectedPoints, hm]
         exact ht (fun d last pts => f d last
-          (⟨cast (congrArg (fun z : Backend ambient => z.slot.fc.Cm) eq.down) cm, st.2⟩ :: pts))
+          (⟨cast (congrArg (fun z : OracleScheme ambient => z.scheme.fc.Cm) eq.down) cm,
+            st.2⟩ :: pts))
       · rename_i hm
         have hn : m (.inl ()) = none := by
           cases he : m (.inl ()) with

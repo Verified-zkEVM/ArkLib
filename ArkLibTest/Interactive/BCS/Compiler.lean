@@ -9,14 +9,15 @@ import ArkLib.Interactive.BCS.Completeness
 /-!
 # Public choices and exact replay in the interactive BCS compiler
 
-The prover chooses a branch with no slots or a branch with two. On the second branch,
-the verifier reads a bit at the challenge, consults the clear input and reads the second
-slot at the selected bit. It repeats the first read. The response and the proof at the
-second slot have type `Bool` or `ℕ` according to the selected bit.
+The prover chooses between a branch with no oracle messages and a branch with two. On the
+second branch, the verifier reads a bit from the first oracle message at the challenge,
+consults the clear input and queries the second oracle message at that bit. It then repeats
+the first read. The selected bit determines whether the response and the proof for the
+second oracle message have type `Bool` or `ℕ`.
 
-A separate clear slot checks completeness for both bits and tests the witness returned
-by the compiled prover at the leaf. A two-entry batch checks that `protocolSamples`
-selects the right Boolean sampler for each opening.
+A separate test uses the clear commitment scheme to check completeness for both bits and
+the witness that the compiled prover returns at the leaf. A two-entry batch checks that
+`protocolSampleable` selects the right Boolean sampler for each opening.
 
 ## Main definitions
 
@@ -42,7 +43,7 @@ namespace Interactive.BCS.CompilerTests
 
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
-/-- A verification query records the slot and the position in that slot. -/
+/-- A verification query records the oracle node and the position within its message. -/
 abbrev audit : OracleSpec (Bool × Bool) := (Bool × Bool) →ₒ Unit
 
 /-- Commit to the full data, open by sending the selected value, and record each check. -/
@@ -60,7 +61,7 @@ def echo {X : Type} (tag : Bool) (R : Bool → Type) [∀ i, DecidableEq (R i)]
     let _ ← QueryImpl.id' audit (tag, i)
     return if read stmt.2.1 i = tr.1 ∧ tr.1 = stmt.2.2 then some PUnit.unit else none⟩
 
-/-- The second slot has a Boolean on the left and a number on the right. -/
+/-- The second oracle message has a Boolean on the left and a number on the right. -/
 abbrev Response : Bool → Type
   | false => Bool
   | true => ℕ
@@ -68,7 +69,7 @@ abbrev Response : Bool → Type
 local instance (i : Bool) : DecidableEq (Response i) := by
   cases i <;> simp only [Response] <;> infer_instance
 
-/-- Read either projection of the second slot. -/
+/-- Read either projection of the second oracle message. -/
 def readPair (x : Bool × ℕ) : (i : Bool) → Response i
   | false => x.1
   | true => x.2
@@ -78,10 +79,10 @@ def code : (i : Bool) → Response i → ℕ
   | false, b => if b then 1 else 0
   | true, n => n
 
-/-- The first slot is an ordinary bit-valued function. -/
+/-- The first oracle message is an ordinary bit-valued function. -/
 abbrev first : OracleInterface (Bool → Bool) := OracleInterface.instFunction
 
-/-- The second slot exposes its two fields by dependent queries. -/
+/-- Dependent queries select the two components of the second oracle message. -/
 abbrev second : OracleInterface (Bool × ℕ) := ⟨Bool, Response, readPair⟩
 
 /-- The input is a single bit that enables acceptance. -/
@@ -160,7 +161,7 @@ def check (extra enabled : Bool) (wire : Transcript (protocol schemes)) :
   (simulateQ handler ((verifier schemes decision).verify (extra, enabled) wire).run).run []
 
 /-- On the empty branch the claims message is a unit and the protocol ends immediately. -/
-example : terminal schemes ⟨false, ⟨⟩⟩ = .message Unit (fun _ => .done) := rfl
+example : openingPhase schemes ⟨false, ⟨⟩⟩ = .message Unit (fun _ => .done) := rfl
 
 /-- Inspect both commitments and the ordered query lists actually sent by the prover. -/
 def inspect (wire : Transcript (protocol schemes)) :
@@ -169,7 +170,7 @@ def inspect (wire : Transcript (protocol schemes)) :
   | ⟨false, (), ⟨⟩⟩ => none
   | ⟨true, a, _, b, claims, _⟩ => some ((a false, a true), b, claims.1.1, claims.2.1.1)
 
-/-- Exercise the empty branch, both challenges and an extra read on the second slot. -/
+/-- Exercise the empty branch, both challenges and an extra read of the second oracle message. -/
 def casesToRun := [(false, false, false), (true, false, false), (true, true, false),
   (true, false, true)]
 
@@ -181,7 +182,7 @@ info: [some none, some (some ((true, false), (true, 7), [false], [true])),
 #guard_msgs in
 #eval casesToRun.map fun (branch, c, extra) => (honest branch c extra).map inspect
 
--- Two reads at the same position in the first slot trigger just one opening.
+-- Two reads at the same position in the first oracle message trigger just one opening.
 /--
 info: [some (some 0, []), some (some 7, [(false, false), (true, true)]),
   some (some 1, [(false, true), (true, false)]),
@@ -195,7 +196,7 @@ example : (decision.verifyWithLog false (view false) (true, Bool.not, (true, 7),
     [⟨.inr (.inl false), true⟩, ⟨.inl (), true⟩, ⟨.inr (.inr (.inl true)), (7 : ℕ)⟩,
       ⟨.inr (.inl false), true⟩] := rfl
 
-/-- Make a submission with arbitrary lists, optionally flipping the first slot's answers. -/
+/-- Submit arbitrary query lists, optionally flipping the answers for the first oracle message. -/
 def submission (as bs : List Bool) (flip : Bool := false) :
     Claims schemes (view false).path :=
   let a : Bool → Bool := if flip then id else Bool.not
@@ -212,8 +213,8 @@ example : openings schemes (view true).path (submission [true] [false]) =
 /-- Run the honest opening strategy with both original commitments on the submitted queries. -/
 def rebuild (c : Bool) (claims : Claims schemes (view false).path) :
     Option (Transcript (protocol schemes)) := do
-  let roots : Roots schemes (view c).path := (Bool.not, (true, 7), ())
-  let P := openProver schemes (view c).path claims roots ((), (), ())
+  let cms : Commitments schemes (view c).path := (Bool.not, (true, 7), ())
+  let P := openProver schemes (view c).path claims cms ((), (), ())
     (Bool.not, (true, 7), ())
   return ⟨true, Bool.not, c, (true, 7), claims,
     ← collect (openings schemes (view c).path claims) P⟩
@@ -256,8 +257,8 @@ info: [some (none, [(false, false)]), some (some 7, [(false, false), (true, true
 
 /-- Bypassing replay confirms that each proof would verify on its own. -/
 def authentic (wire : Transcript (protocol schemes)) : Bool :=
-  let ⟨v, roots, claims, proofs⟩ := parse schemes (terminal schemes) wire
-  let verify := (openVerifier schemes v.path claims roots).verify ⟨⟩ proofs
+  let ⟨v, cms, claims, proofs⟩ := parse schemes (openingPhase schemes) wire
+  let verify := (openVerifier schemes v.path claims cms).verify ⟨⟩ proofs
   (simulateQ (r := Id) (⟨fun _ => ()⟩ : QueryImpl audit Id) verify.run : Option PUnit).isSome
 
 -- These proofs authenticate the duplicate, the permuted list and the two surplus positions.
@@ -301,7 +302,7 @@ local instance src (c : ChallengeNode oracleRoles p) :
 
 local instance (c : ChallengeNode plainRoles (protocol s)) :
     SampleableType (challengeSpec plainRoles (protocol s) c) :=
-  protocolSamples s src (fun
+  protocolSampleable s src (fun
     | .inl _ => fun _ i => i.val.elim
     | .inr i => nomatch i) c
 
@@ -322,13 +323,13 @@ private theorem source_complete :
     subst z
     exact OutputJudgement.ofPair_honest_iff.mpr ⟨(b, ()), rfl, rfl, rfl⟩
 
-private theorem perfect : Perfect s :=
+private theorem perfectlyCorrect : PerfectlyCorrect s :=
   ⟨⟨rfl, fun _ i => i.val.elim, clear_fixedOracleCorrectness bit _⟩, trivial⟩
 
 /-- Both input witnesses give completeness error zero starting with an empty cache. -/
 example : (compile s source).completeness (.ofHandler ambient.randomOracle ∅)
     Set.univ output 0 :=
-  compile_completeness_of_perfect s source Set.univ output 0 ∅ source_complete perfect
+  compile_completeness_of_perfect s source Set.univ output 0 ∅ source_complete perfectlyCorrect
 
 /-- Observe the actual leaf action and verdict. Any unexpected draw or world call fails. -/
 private def result (b : Bool) : Option ((Bool × Bool) × Option Bool) :=
@@ -376,7 +377,7 @@ private abbrev src (c : ChallengeNode oracleRoles p) :
 
 /-- Negating the draw at position `true` preserves uniformity and distinguishes the two
 samplers when the test supplies identical coins. -/
-private abbrev slots : SlotSamples s
+private abbrev openingSampleable : OpeningSampleable s
   | .inl _ => fun q => fun
     | ⟨.inl _, _⟩ => show SampleableType Bool from
         if (show Bool from q) then SampleableType.ofEquiv (α := Bool)
@@ -390,11 +391,11 @@ private def draw (sampler : SampleableType Bool) : Bool :=
 /-- Follow the first echo to the second challenge in the compiled protocol. -/
 private def echoes (q : Bool) : Bool × Bool :=
   let claims : Claims s ⟨(), ⟨⟩⟩ := (⟨[q, !q], fun _ => true⟩, ())
-  let samples := protocolSamples s src slots
-  let first := draw (samples ⟨.inr ⟨true, .inr ⟨claims, .inl ⟨⟩⟩⟩, rfl⟩)
+  let sampleable := protocolSampleable s src openingSampleable
+  let first := draw (sampleable ⟨.inr ⟨true, .inr ⟨claims, .inl ⟨⟩⟩⟩, rfl⟩)
   let play := echoBit.sequentialBatch.prover claims.1.1 () true claims.1.2 true ()
   let ⟨a, rest⟩ := step ((step play) first)
-  let second := draw (samples
+  let second := draw (sampleable
     ⟨.inr ⟨true, .inr ⟨claims, .inr ⟨(), .inr ⟨a, .inl ⟨⟩⟩⟩⟩⟩, rfl⟩)
   (a, (step ((step rest) second)).1)
 
