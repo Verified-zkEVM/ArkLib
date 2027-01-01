@@ -5,7 +5,7 @@ Authors: Tobias Rothmann
 -/
 module
 
-public import ArkLib.Commitments.Functional.Hachi.RingSwitch.Completeness
+public import ArkLib.Commitments.Functional.Hachi.Legacy.RingSwitch.Completeness
 
 /-!
 # Hachi's `Lift` instance (Figure 4 / Lemma 9)

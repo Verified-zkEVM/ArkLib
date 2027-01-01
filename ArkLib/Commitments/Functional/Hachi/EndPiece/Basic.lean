@@ -5,7 +5,7 @@ Authors: Tobias Rothmann, Pablo Martin
 -/
 module
 
-public import ArkLib.Commitments.Functional.Hachi.EndPiece.Reduction
+public import ArkLib.Commitments.Functional.Hachi.Legacy.EndPiece.Reduction
 
 /-!
 # Hachi End-Piece (the closing step of the evaluation)

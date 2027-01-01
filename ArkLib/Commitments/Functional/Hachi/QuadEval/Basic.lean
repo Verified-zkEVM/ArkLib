@@ -5,9 +5,9 @@ Authors: Tobias Rothmann
 -/
 module
 
-public import ArkLib.Commitments.Functional.Hachi.QuadEval.Soundness
-public import ArkLib.Commitments.Functional.Hachi.QuadEval.Completeness
-public import ArkLib.Commitments.Functional.Hachi.QuadEval.Bridge
+public import ArkLib.Commitments.Functional.Hachi.Legacy.QuadEval.Soundness
+public import ArkLib.Commitments.Functional.Hachi.Legacy.QuadEval.Completeness
+public import ArkLib.Commitments.Functional.Hachi.Legacy.QuadEval.Bridge
 public import ArkLib.Commitments.Functional.Hachi.QuadEval.HonestResponse
 public import ArkLib.Commitments.Functional.Hachi.QuadEval.PolyEval
 

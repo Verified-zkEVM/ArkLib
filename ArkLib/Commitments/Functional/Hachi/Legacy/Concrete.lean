@@ -5,7 +5,7 @@ Authors: Pablo Martín Vinuelas
 -/
 module
 
-public import ArkLib.Commitments.Functional.Hachi.Correctness
+public import ArkLib.Commitments.Functional.Hachi.Legacy.Correctness
 
 /-!
 # Nonrecursive Hachi at a concrete commitment

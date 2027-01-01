@@ -6,7 +6,7 @@ Authors: Tobias Rothmann
 module
 
 public import ArkLib.Commitments.Functional.Hachi.RingSwitch.RlinRelations
-public import ArkLib.Commitments.Functional.Hachi.QuadEval.Reduction
+public import ArkLib.Commitments.Functional.Hachi.Legacy.QuadEval.Reduction
 public import ArkLib.ProofSystem.Component.ReduceClaim
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Escape
 public import ArkLib.Data.Lattices.CyclotomicRing.NormBounds.Basic

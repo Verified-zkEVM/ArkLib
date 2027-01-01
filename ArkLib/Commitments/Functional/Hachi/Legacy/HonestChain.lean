@@ -7,9 +7,9 @@ module
 
 public import ArkLib.Commitments.Functional.Hachi.Commitment
 public import ArkLib.Commitments.Functional.Hachi.QuadEval.Basic
-public import ArkLib.Commitments.Functional.Hachi.RingSwitch.Completeness
-public import ArkLib.Commitments.Functional.Hachi.ZeroCheck.Completeness
-public import ArkLib.Commitments.Functional.Hachi.Sumcheck.Completeness
+public import ArkLib.Commitments.Functional.Hachi.Legacy.RingSwitch.Completeness
+public import ArkLib.Commitments.Functional.Hachi.Legacy.ZeroCheck.Completeness
+public import ArkLib.Commitments.Functional.Hachi.Legacy.Sumcheck.Completeness
 public import ArkLib.OracleReduction.Composition.Sequential.Append
 public import ArkLib.OracleReduction.Composition.Sequential.GuardedCompleteness
 

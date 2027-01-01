@@ -6,11 +6,7 @@ Authors: Tobias Rothmann
 module
 
 public import ArkLib.Commitments.Functional.Hachi.Commitment
-public import ArkLib.Commitments.Functional.Hachi.Composition
-public import ArkLib.Commitments.Functional.Hachi.HonestChain
-public import ArkLib.Commitments.Functional.Hachi.Correctness
-public import ArkLib.Commitments.Functional.Hachi.Concrete
-public import ArkLib.Commitments.Functional.Hachi.Params
+public import ArkLib.Commitments.Functional.Hachi.Legacy.Basic
 public import ArkLib.Commitments.Functional.Hachi.TraceHead.Basic
 public import ArkLib.Commitments.Functional.Hachi.Gadget.Basic
 public import ArkLib.Commitments.Functional.Hachi.InnerOuter.Basic

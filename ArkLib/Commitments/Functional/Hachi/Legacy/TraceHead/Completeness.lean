@@ -5,7 +5,7 @@ Authors: Alexander Hicks
 -/
 module
 
-public import ArkLib.Commitments.Functional.Hachi.TraceHead.Protocol
+public import ArkLib.Commitments.Functional.Hachi.Legacy.TraceHead.Protocol
 public import ArkLib.OracleReduction.Security.Basic
 
 /-! # Honest execution of Hachi's trace head

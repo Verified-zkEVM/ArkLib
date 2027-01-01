@@ -5,7 +5,7 @@ Authors: Pablo Martín Vinuelas, Tobias Rothmann
 -/
 module
 
-public import ArkLib.Commitments.Functional.Hachi.Sumcheck.Bridge
+public import ArkLib.Commitments.Functional.Hachi.Legacy.Sumcheck.Bridge
 public import ArkLib.Commitments.Functional.Hachi.Sumcheck.RoundPoly
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Guarded
 public import CompPoly.Univariate.Linear

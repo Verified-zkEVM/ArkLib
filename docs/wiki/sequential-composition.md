@@ -124,7 +124,7 @@ checks an inhabited full initial premise, sampled acceptance and the actual appe
 ## Clients and validation
 
 Hachi's nonrecursive chain uses pure verifier forms for its prefix and guarded forms for
-sumcheck. `Hachi/HonestChain.lean` contains the prefix certificates; `Hachi/Correctness.lean`
+sumcheck. `Hachi/Legacy/HonestChain.lean` contains the prefix certificates; `Hachi/Legacy/Correctness.lean`
 composes the commitment-input adapter, chain, and terminal check. Its folded-witness width `τ`
 and bounded decomposition are parameters of these certificates.
 

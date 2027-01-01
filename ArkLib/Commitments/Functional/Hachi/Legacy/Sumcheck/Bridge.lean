@@ -5,7 +5,7 @@ Authors: Pablo Martín Vinuelas, Tobias Rothmann
 -/
 module
 
-public import ArkLib.Commitments.Functional.Hachi.ZeroCheck.Reduction
+public import ArkLib.Commitments.Functional.Hachi.Legacy.ZeroCheck.Reduction
 
 /-!
   # Sumcheck bridge — point claims to hypercube sums (zero-round)

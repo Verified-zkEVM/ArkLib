@@ -5,7 +5,7 @@ Authors: Pablo Martín Vinuelas
 -/
 module
 
-public import ArkLib.Commitments.Functional.Hachi.Sumcheck.FinalEval
+public import ArkLib.Commitments.Functional.Hachi.Legacy.Sumcheck.FinalEval
 public import ArkLib.OracleReduction.Composition.Sequential.GuardedCompleteness
 import Std.WP.Tactic
 import VCVio.ProgramLogic.Unary.WP.NecessarySpecs

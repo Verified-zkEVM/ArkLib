@@ -5,7 +5,7 @@ Authors: Pablo Martín Vinuelas
 -/
 module
 
-public import ArkLib.Commitments.Functional.Hachi.QuadEval.Reduction
+public import ArkLib.Commitments.Functional.Hachi.Legacy.QuadEval.Reduction
 public import ArkLib.Commitments.Functional.Hachi.QuadEval.HonestResponse
 public import VCVio.OracleComp.QueryTracking.ProgrammingOracle
 

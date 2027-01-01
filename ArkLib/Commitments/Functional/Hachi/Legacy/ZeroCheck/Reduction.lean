@@ -5,7 +5,7 @@ Authors: Tobias Rothmann, Pablo Martín Vinuelas
 -/
 module
 
-public import ArkLib.Commitments.Functional.Hachi.ZeroCheck.Batch
+public import ArkLib.Commitments.Functional.Hachi.Legacy.ZeroCheck.Batch
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Package
 
 /-!

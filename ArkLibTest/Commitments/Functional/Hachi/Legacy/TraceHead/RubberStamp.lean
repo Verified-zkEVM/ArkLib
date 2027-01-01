@@ -3,7 +3,7 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Alexander Hicks
 -/
-import ArkLibTest.Commitments.Functional.Hachi.TraceHead.Protocol
+import ArkLibTest.Commitments.Functional.Hachi.Legacy.TraceHead.Protocol
 
 /-!
 # The trace head's soundness depends on its check
