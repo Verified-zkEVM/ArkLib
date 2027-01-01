@@ -22,6 +22,23 @@ commitment has the error of its honest batch openings.
 * `InteractiveCommitment.ofFunctionalCommitment_correct`: a functional commitment whose honest batch
   openings fail with probability at most `δ` is correct with error `δ`.
 
+## Implementation notes
+
+Every statement is at a fixed table of ambient answers, as in
+`ArkLib.Interactive.BCS.General.Correctness`. The hypothesis `BCS.Scheme.BatchCorrect` on a
+functional commitment makes two demands beside the error bound.
+
+* The setup returns the public parameters of the scheme without a query or a coin
+  (`fc.setup = pure pp`). This is why the interactive commitment can fix them in advance. The
+  hypothesis does not cover a functional commitment with sampled public parameters.
+* Every challenge type of every single opening protocol has a `SampleableType` instance. The error
+  bound is for a batch whose challenges these instances draw. By
+  `runWithDraws_toOracle_evalDistEq`, the same bound holds for every other uniform draw, as
+  `InteractiveCommitment.Correct` requires.
+
+The identity commitment and the commitment in the clear have no challenges, and their correctness
+needs only that answers can be compared.
+
 ## References
 
 * [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024]
@@ -90,10 +107,6 @@ private theorem runWithDraws_oracle {Out β : Type} (P : OracleComp (unifSpec + 
   refine bind_congr fun z => ?_
   erw [LawfulMonad.pure_bind, run_done (l := oracleRoles) (OutP := fun _ => Out)
     (OutC := fun _ => Unit) (pure z.2) (pure ()), LawfulMonad.pure_bind]
-
-/-- Equal computations have equal distributions. -/
-private theorem evalDistEq_of_eq {α : Type} {program program' : ProbComp α}
-    (h : program = program') : program =ᵈ program' := h ▸ .refl _
 
 /-- A verdict that is always acceptance has error zero. -/
 private theorem one_sub_zero_le_prEvent {program : ProbComp (Option PUnit)}

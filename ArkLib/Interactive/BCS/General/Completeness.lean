@@ -15,8 +15,8 @@ public import ArkLib.ToVCVio.RandomOracleLowerBound
 
 If the source reduction is complete with error `ε` and the opening phase is correct with error at
 most `δ` on every source path, then the compiled reduction is complete with error `ε + δ`. With the
-sequential opening phase, `δ` is the largest sum of commitment errors along a source path
-([ChiesaYogev2024, Chapter 24] for Merkle commitments).
+sequential opening phase, `δ` is the supremum over all source paths of the sum of the commitment
+errors along the path ([ChiesaYogev2024, Chapter 24] for Merkle commitments).
 
 ## Main definitions
 
@@ -372,8 +372,11 @@ omit sampleable in
 complete with error `ε`. Let every commitment of the plan be correct for every table of ambient
 answers that extends `cache`, with the error that `errors` assigns to its oracle message. Then the
 compiled reduction with the sequential opening phase is complete beside the lazy random oracle that
-starts from `cache`. Its error is `ε` plus the largest sum of the commitment errors along a source
-path. -/
+starts from `cache`. Its error is `ε` plus the supremum of the path sums of `errors`
+(`OracleErrors.sumAlong`).
+
+The path sums include the errors that `errors` assigns to kept messages. Assign zero to them, which
+`correct` always allows. -/
 theorem compile_completeness_sequential
     [∀ c, SampleableType
       (challengeSpec oracleRoles (protocolWith s (sequentialOpeningPhase s)) c)]

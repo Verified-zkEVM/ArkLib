@@ -219,10 +219,6 @@ theorem restDraws_isUniform : {p : OracleProtocolSpec} → (s : CommitPlan ambie
     restDraws_isUniform (p := next ()) s.2 _ (s.1.restDraw_isUniform _ h commitments.1) r
       commitments.2
 
-/-- Equal computations have equal distributions. -/
-private theorem evalDistEq_of_eq {α : Type} {program program' : ProbComp α}
-    (h : program = program') : program =ᵈ program' := h ▸ .refl _
-
 /-- At a fixed table and under uniform challenges, a run of the compiled prover has the distribution
 of the following run. First the source prover `P` runs alone, then all commit phases run for the
 messages that `P` sent, and then the prover `next` runs. This holds for every continuation `g` that

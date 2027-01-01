@@ -5,7 +5,9 @@ Authors: Quang Dao
 -/
 
 import ArkLib.Interactive.BCS.General.CommitmentCorrectness
-import ArkLib.Interactive.Choreo.Projection
+import ArkLib.Interactive.BCS.General.Completeness
+import ArkLib.Interactive.Choreo.Completeness
+import ArkLib.Interactive.Choreo.Draw
 import ArkLibTest.Interactive.BCS.General.Compiler
 
 /-!
@@ -24,12 +26,20 @@ The other evaluations give dishonest transcripts to the compiled verifier. If th
 exactly the reads of the source verifier, or the source verifier rejects, then the compiled verifier
 rejects without an ambient query. If the claims contain a wrong answer, then the opening fails.
 
+The last section applies the completeness theorem to the same source reduction, with uniform
+challenges and a plan that sends the table in the clear and keeps the number.
+
 ## Main definitions
 
 * `readScript`: the source protocol.
 * `markedPlan`: commit to the table with `marked` and keep the number.
 * `honestRun`: a run of the compiled prover against the compiled verifier, with its ambient queries.
 * `verdict`: the decision of a compiled verifier on any transcript, with its ambient queries.
+
+## Main statements
+
+* `compile_readReduction_completeness`: the compiled reduction is complete with error zero beside a
+  random oracle.
 
 Parts of this file were produced with Claude (Anthropic).
 -/
@@ -41,7 +51,7 @@ open Interactive.Choreo (OracleScript)
 open Interactive.BCS.CompilerTests (audit echo schemes spec decision inputs honest check)
 open Interactive.BCS.General.Tests (specOf runWithLog)
 open Interactive.BCS.General.CompilerTests (tableInterface numberInterface planWith functionalPlan
-  functionalTranscript)
+  functionalTranscript clearPlan compiledScript oraclePlan)
 
 section Script
 
@@ -141,23 +151,19 @@ def verdict {p : OracleProtocolSpec} {StmtIn StmtOut : Type} {B : OracleBundle}
     Option StmtOut × List (Bool × Bool) :=
   runWithLog ((verifier s phase V).verifyWith stmt (toView _ tr) (data, viewMessages _ tr)).run
 
-/-- Claims about the table `table` at the positions `queries`. -/
-def tableClaims (queries : List Bool) (table : Bool → Bool) :
-    BCS.Claim tableInterface × PUnit × PUnit :=
-  (⟨queries, tableInterface.batch.answer table queries⟩, ⟨⟩, ⟨⟩)
-
 /-- A transcript that commits to `Bool.not`, has the challenge `true`, sends `number`, claims two
 answers of `claimed` and opens them with the values of `claimed`. -/
 def twoClaims (number : ℕ) (i j : Bool) (claimed : Bool → Bool) : OracleTranscript markedSpec :=
-  ⟨Bool.not, true, number, tableClaims [i, j] claimed, claimed i, claimed j, ⟨⟩⟩
+  ⟨Bool.not, true, number, CompilerTests.claimsFor [i, j] claimed, claimed i, claimed j, ⟨⟩⟩
 
 /-- The same transcript with one claim. -/
 def oneClaim (number : ℕ) (i : Bool) (claimed : Bool → Bool) : OracleTranscript markedSpec :=
-  ⟨Bool.not, true, number, tableClaims [i] claimed, claimed i, ⟨⟩⟩
+  ⟨Bool.not, true, number, CompilerTests.claimsFor [i] claimed, claimed i, ⟨⟩⟩
 
 /-- The same transcript with three claims. -/
 def threeClaims (number : ℕ) (i j k : Bool) (claimed : Bool → Bool) : OracleTranscript markedSpec :=
-  ⟨Bool.not, true, number, tableClaims [i, j, k] claimed, claimed i, claimed j, claimed k, ⟨⟩⟩
+  ⟨Bool.not, true, number, CompilerTests.claimsFor [i, j, k] claimed, claimed i, claimed j,
+    claimed k, ⟨⟩⟩
 
 -- The honest transcript, and one with false answers that the first opening detects.
 /-- info: [(some (true, false, 7), [(true, false), (true, true)]), (none, [(true, false)])] -/
@@ -198,13 +204,54 @@ example (input : Bool × inputs.Data)
 /-! ### Correctness -/
 
 /-- The plan that sends the table in the clear and keeps the number is correct without error. -/
-example (table : QueryImpl audit Id) :
-    CommitPlan.Correct table CompilerTests.clearPlan (0, 0, ⟨⟩) :=
+theorem clearPlan_correct (table : QueryImpl audit Id) :
+    CommitPlan.Correct table clearPlan (0, 0, ⟨⟩) :=
   ⟨InteractiveCommitment.clear_correct _, trivial, trivial⟩
 
 /-- The plan that sends the table as an oracle message is correct without error. -/
 example (table : QueryImpl audit Id) :
-    CommitPlan.Correct table CompilerTests.oraclePlan (0, 0, ⟨⟩) :=
+    CommitPlan.Correct table oraclePlan (0, 0, ⟨⟩) :=
   ⟨InteractiveCommitment.id_correct _, trivial, trivial⟩
+
+/-! ### Completeness with uniform challenges -/
+
+/-- The input statement is the number that the honest prover sends. -/
+def readInput : Set ((ℕ × OracleBundle.empty.Data) × Unit) := {z | z.1.1 = 7}
+
+/-- The output contains two different bits, as the honest table is `Bool.not`, and the number. -/
+def readOutput : Set (OracleVerifier.Output (Bool × Bool × ℕ) .empty × Unit) :=
+  {z | z.1.1.2.1 = !z.1.1.1 ∧ z.1.1.2.2 = 7}
+
+/-- Every honest run of the source script on the input `7` accepts with an output in `readOutput`,
+whatever the challenge is. -/
+theorem readScript_perfectlyComplete :
+    Choreo.PerfectlyComplete readScript readInput readOutput := by
+  rintro ⟨n, d⟩ w hrel obs hobs
+  obtain rfl : n = 7 := hrel
+  simp only [Choreo.jointRun, readScript, Choreo.jointRunAux_sendOracle,
+    Choreo.jointRunAux_challenge, Choreo.jointRunAux_finish, Choreo.liftUnif_pure, simulateQ_pure,
+    simulateQ_bind, mem_support_bind_iff, mem_support_pure_iff] at hobs
+  obtain ⟨_, rfl, _, ⟨c, -, _, ⟨_, rfl, _, rfl, rfl⟩, rfl⟩, rfl⟩ := hobs
+  cases c <;> exact ⟨rfl, rfl, rfl⟩
+
+/-- The protocol compiled with `clearPlan` has one challenge, a uniform bit. -/
+instance : Choreo.HasUniformChallenges
+    (protocolWith clearPlan (sequentialOpeningPhase clearPlan)) :=
+  inferInstanceAs (Choreo.HasUniformChallenges (specOf compiledScript))
+
+/-- **Completeness of the compiled reduction.** With the table in the clear, the number kept as an
+oracle message and a uniform challenge bit, the compiled reduction is complete with error zero
+beside the lazy random oracle that starts from any cache. -/
+theorem compile_readReduction_completeness (cache : audit.QueryCache) :
+    (compile clearPlan (sequentialOpeningPhase clearPlan) readReduction).completeness
+      (.ofHandler audit.randomOracle cache) readInput readOutput 0 := by
+  have complete := compile_completeness_sequential clearPlan readReduction readInput readOutput 0
+    cache (readScript_perfectlyComplete.completeness _) (0, 0, ⟨⟩)
+    fun table _ => clearPlan_correct table
+  have noError : ⨆ r, OracleErrors.sumAlong (p := specOf readScript) (0, 0, ⟨⟩) r = 0 :=
+    ENNReal.iSup_eq_zero.mpr fun ⟨(), _, (), ⟨⟩⟩ => by
+      change (0 : ENNReal) + (0 + 0) = 0
+      simp
+  rwa [noError, add_zero] at complete
 
 end Interactive.BCS.General.RunTests

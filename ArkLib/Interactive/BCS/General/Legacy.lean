@@ -282,20 +282,13 @@ private def schemeClaims : {p : OracleProtocolSpec} → (s : BCS.Schemes ambient
   | .liftBind (.challenge _) next, s, ⟨_, r⟩, c => schemeClaims (p := next ()) s r c
   | .liftBind (.oracle _ _) next, s, ⟨_, r⟩, c => (c.1, schemeClaims (p := next ()) s.2 r c.2)
 
-private theorem prod_heq {A B B' : Type} (types : B = B') (a : A) {b : B} {b' : B'}
-    (h : HEq b b') : HEq (a, b) (a, b') := by
-  subst types
-  cases h
-  rfl
-
 private theorem heq_schemeClaims : {p : OracleProtocolSpec} → (s : BCS.Schemes ambient p) →
     (r : Path p) → (c : Claims (CommitPlan.ofSchemes s) r) → HEq c (schemeClaims s r c)
   | .pure _, _, _, _ => HEq.rfl
   | .liftBind (.message _) next, s, ⟨x, r⟩, c => heq_schemeClaims (p := next x) (s x) r c
   | .liftBind (.challenge _) next, s, ⟨_, r⟩, c => heq_schemeClaims (p := next ()) s r c
   | .liftBind (.oracle _ _) next, s, ⟨_, r⟩, c =>
-    prod_heq (claims_ofSchemes_eq (p := next ()) s.2 r) c.1
-      (heq_schemeClaims (p := next ()) s.2 r c.2)
+    Prod.mk_heq (heq_schemeClaims (p := next ()) s.2 r c.2)
 
 /-- The commitments in the views of the commit phases for `CommitPlan.ofSchemes s`. -/
 private def schemeCommitments : {p : OracleProtocolSpec} → (s : BCS.Schemes ambient p) →

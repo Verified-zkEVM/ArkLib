@@ -36,7 +36,7 @@ oracle.
   source path.
 * `OracleErrors p`, `OracleErrors.sumAlong`: an error for each oracle message of `p`, and the sum of
   these errors along a source path.
-* `CommitPlan.Correct s table errors`: every commitment in the plan `s` is correct.
+* `CommitPlan.Correct table s errors`: every commitment in the plan `s` is correct.
 
 ## Main statements
 
@@ -57,7 +57,9 @@ not matter. If some challenge type has no uniform draw, no such family exists an
 statement says nothing. The completeness theorems assume that every challenge of the compiled
 protocol can be sampled.
 
-A kept oracle message needs no commitment, and its error is never used.
+A kept oracle message needs no commitment, and `CommitPlan.Correct` puts no condition on its error.
+`OracleErrors.sumAlong` does not know the plan and adds the errors of all oracle messages on the
+path. Assign error zero to every kept message, since any other error only weakens the bound.
 
 ## References
 
@@ -77,6 +79,10 @@ open scoped ENNReal
 
 variable {ι : Type} {ambient : OracleSpec.{0, 0} ι} {X : Type} {I : OracleInterface X}
   {p : OracleProtocolSpec} {D : Type}
+
+/-- Equal computations have equal distributions. -/
+theorem evalDistEq_of_eq {α : Type} {program program' : ProbComp α} (h : program = program') :
+    program =ᵈ program' := h ▸ .refl _
 
 /-! ### Uniform challenges -/
 
@@ -102,7 +108,7 @@ def second {q : OracleProtocolSpec} {k : Path q → OracleProtocolSpec}
 /-- The draws for the protocol after the first move. -/
 def child {a : OraclePos} {next : OraclePoly.B a → OracleProtocolSpec}
     (draw : ChallengeDraw (.liftBind a next)) (b : OraclePoly.B a) : ChallengeDraw (next b) :=
-  ⟨fun c => draw ⟨.inr ⟨b, c.val⟩, c.property⟩⟩
+  ⟨childDraw oracleRoles a next draw b⟩
 
 /-- Uniform draws stay uniform in the protocol after the first move. -/
 theorem IsUniform.child {a : OraclePos} {next : OraclePoly.B a → OracleProtocolSpec}
@@ -154,8 +160,7 @@ def runWithDraws (q : OracleProtocolSpec) {Out : OracleTranscript q → Type}
 theorem simulateQ_unifFwdAnswerImpl_liftCompLeft {α : Type} (table : QueryImpl ambient Id)
     (program : ProbComp α) :
     simulateQ (unifFwdAnswerImpl table) (liftCompLeft program) = program :=
-  (QueryImpl.simulateQ_add_liftComp_left (unifSpec.passthrough : QueryImpl unifSpec ProbComp)
-    (table.liftTarget ProbComp) program).trans (simulateQ_id' program)
+  simulateQ_unifFwdAnswerImpl_liftM table program
 
 /-- At a fixed table, a computation that only queries the ambient oracle is a value. -/
 theorem simulateQ_unifFwdAnswerImpl_liftCompRight {α : Type} (table : QueryImpl ambient Id)
@@ -471,7 +476,8 @@ def OpeningPhase.Correct {s : CommitPlan ambient p} (phase : OpeningPhase s)
           phase.commitThenOpen r messages c commitDraws openDraw}[verdict.isSome]
 
 /-- An error for every oracle message of a protocol. It may depend on the public messages sent
-before the oracle message. -/
+before the oracle message. For a commit plan that keeps some messages, assign error zero to the kept
+ones, because `OracleErrors.sumAlong` also adds their errors. -/
 @[implicit_reducible]
 def OracleErrors : OracleProtocolSpec → Type
   | .pure _ => PUnit
@@ -479,7 +485,7 @@ def OracleErrors : OracleProtocolSpec → Type
   | .liftBind (.challenge _) next => OracleErrors (next ())
   | .liftBind (.oracle _ _) next => ℝ≥0∞ × OracleErrors (next ())
 
-/-- The sum of the errors of the oracle messages on a source path. -/
+/-- The sum of the errors of all oracle messages on a source path, kept or committed. -/
 noncomputable def OracleErrors.sumAlong : {p : OracleProtocolSpec} → OracleErrors p → Path p → ℝ≥0∞
   | .pure _, _, _ => 0
   | .liftBind (.message _) next, errors, ⟨x, r⟩ => sumAlong (p := next x) (errors x) r
@@ -488,7 +494,7 @@ noncomputable def OracleErrors.sumAlong : {p : OracleProtocolSpec} → OracleErr
     errors.1 + sumAlong (p := next ()) errors.2 r
 
 /-- The commitment for one oracle message is correct with error `δ`. There is no condition on a kept
-message. -/
+message, which is correct with every error, in particular with error zero. -/
 def CommitChoice.Correct : CommitChoice ambient I → QueryImpl ambient Id → ℝ≥0∞ → Prop
   | .keep, _, _ => True
   | .commit F _, table, δ => F.Correct table δ
