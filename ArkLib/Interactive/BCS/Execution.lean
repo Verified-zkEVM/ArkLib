@@ -52,7 +52,7 @@ theorem commitProver_message {next : X → OracleProtocolSpec}
     (s : Schemes ambient (.message X next)) (k : Path (OracleProtocolSpec.message X next) →
       ProtocolSpec)
     (f : (v : ViewTranscript (.message X next)) →
-      (oracleMessageBundle _ v.path).Data → Roots s v.path → Aux s v.path → A →
+      (oracleMessageBundle _ v.path).Data → Commitments s v.path → Aux s v.path → A →
       ProverStrategy (unifSpec + ambient) (k v.path) (fun _ => D))
     (P : OracleProverStrategy unifSpec (.message X next) (fun _ => A)) :
     commitProver s k f P = (do
@@ -62,24 +62,24 @@ theorem commitProver_message {next : X → OracleProtocolSpec}
   rfl
 
 /-- At an oracle send the commitment precedes every subsequent action. -/
-theorem commitProver_oracle (a : Slot ambient I) (s : Schemes ambient p)
+theorem commitProver_oracle (a : Scheme ambient I) (s : Schemes ambient p)
     (k : Path (OracleProtocolSpec.oracle X I p) → ProtocolSpec)
     (f : (v : ViewTranscript (.oracle X I p)) → (oracleMessageBundle _ v.path).Data →
-      Roots (p := .oracle X I p) (a, s) v.path → Aux (p := .oracle X I p) (a, s) v.path →
+      Commitments (p := .oracle X I p) (a, s) v.path → Aux (p := .oracle X I p) (a, s) v.path →
       A → ProverStrategy (unifSpec + ambient) (k v.path) (fun _ => D))
     (P : OracleProverStrategy unifSpec (.oracle X I p) (fun _ => A)) :
     commitProver (p := .oracle X I p) (a, s) k f P = (do
       let ⟨x, tail⟩ ← liftComp (show ProbComp _ from P) (unifSpec + ambient)
-      let (root, state) ← a.fc.commit a.pp x
-      pure ⟨root, commitProver s (fun r => k ⟨(), r⟩)
-        (fun v d cm aux => f ⟨(), v⟩ (x, d) (root, cm) (state, aux)) tail⟩) := by
+      let (cm, state) ← a.fc.commit a.pp x
+      pure ⟨cm, commitProver s (fun r => k ⟨(), r⟩)
+        (fun v d cms aux => f ⟨(), v⟩ (x, d) (cm, cms) (state, aux)) tail⟩) := by
   rfl
 
 /-- The prover acts before the draw and passes the actual challenge to the source. -/
 theorem commitProver_challenge (C : Type) (s : Schemes ambient p)
     (k : Path (OracleProtocolSpec.challenge C p) → ProtocolSpec)
     (f : (v : ViewTranscript (.challenge C p)) → (oracleMessageBundle _ v.path).Data →
-      Roots s v.path.2 → Aux s v.path.2 → A →
+      Commitments s v.path.2 → Aux s v.path.2 → A →
       ProverStrategy (unifSpec + ambient) (k v.path) (fun _ => D))
     (P : OracleProverStrategy unifSpec (.challenge C p) (fun _ => A)) :
     commitProver (p := .challenge C p) s k f P = (do
@@ -101,7 +101,7 @@ variable (s : Schemes ambient p) (V : OracleVerifier p S T B .empty)
 replayed output precisely when every batch verifies. -/
 theorem verify_eq (input : S × B.Data) (tr : Transcript (protocol s)) :
     ((verifier s V).verify input tr).run = (do
-      let ⟨v, cm, c, proof⟩ := parse s (terminal s) tr
+      let ⟨v, cm, c, proof⟩ := parse s (openingPhase s) tr
       match replay s V input v c with
       | none => pure none
       | some out =>
@@ -183,8 +183,8 @@ def sourceThenOpen (world : StatefulOracle unifSpec ambient)
   let d := viewMessages p tr
   world.experiment do
     let (cm, aux) ← commitAll s v.path d
-    let draw := remaining s (terminal s) (challengeQueryImpl plainRoles (protocol s)) v cm
-    let ⟨⟨c, proof⟩, result, _⟩ ← Interaction.TwoParty.Lens.run (terminal s v.path)
+    let draw := remaining s (openingPhase s) (challengeQueryImpl plainRoles (protocol s)) v cm
+    let ⟨⟨c, proof⟩, result, _⟩ ← Interaction.TwoParty.Lens.run (openingPhase s v.path)
       (finish s R.verifier input v d cm aux out)
       (sampler plainRoles _ fun node => liftComp (draw node) (unifSpec + ambient))
     let ok ← liftComp ((openVerifier s v.path c cm).verify ⟨⟩ proof).run (unifSpec + ambient)
@@ -196,8 +196,8 @@ theorem run_compile (world : StatefulOracle unifSpec ambient)
     (input : S × B.Data) (w : W) (event : (T × U) × Option T → Prop) :
     Pr{let z ← (world.prod (.fresh _)).experiment ((compile s R).runOutcome input w)}[event z.2] =
       Pr{let z ← sourceThenOpen s world R input w}[event z] := by
-  let test := fun (v : ViewTranscript p) (cm : Roots s v.path)
-      (z : Transcript (terminal s v.path)) (out : T × U) => do
+  let test := fun (v : ViewTranscript p) (cm : Commitments s v.path)
+      (z : Transcript (openingPhase s v.path)) (out : T × U) => do
     let result ← liftCompRight (extraSpec := unifSpec) (publicSpec := ambient)
       (match replay s R.verifier input v z.1 with
         | none => pure none
@@ -207,7 +207,7 @@ theorem run_compile (world : StatefulOracle unifSpec ambient)
     pure (out, result)
   have h := run_commitProver (draw := inferInstanceAs
     (∀ c, SampleableType (challengeSpec plainRoles (protocol s) c)))
-    world s (terminal s) (finish s R.verifier input)
+    world s (openingPhase s) (finish s R.verifier input)
     (R.prover input.1 input.2 w) test
   rw [← prEvent_map ((world.prod (.fresh _)).experiment ((compile s R).runOutcome input w))
     (fun z => z.2) event, Reduction.runOutcome]
@@ -225,7 +225,7 @@ theorem run_compile (world : StatefulOracle unifSpec ambient)
   rw [simulateQ_bind, StateT.run'_bind', simulateQ_bind, StateT.run'_bind']
   refine EvalDistEq.bind (.refl _) fun ⟨⟨cm, aux⟩, state⟩ => ?_
   clear h
-  dsimp only [terminal, ProtocolSpec.message]
+  dsimp only [openingPhase, ProtocolSpec.message]
   erw [run_sampler_sender (roles := plainRoles) (a := .message _)
     (next := openings s (toView p tr).path) (ProverOut := fun _ => T × U) rfl,
     run_sampler_sender (roles := plainRoles) (a := .message _)
