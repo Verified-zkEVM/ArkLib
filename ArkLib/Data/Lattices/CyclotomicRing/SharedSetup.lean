@@ -111,7 +111,7 @@ theorem prEvent_eq_moduleSIS_advantage (i : ι) :
       ModuleSIS.advantage _ (rows i) (cols i) (isShort i) (solver view finder i) := by
   rw [ModuleSIS.advantage_eq_prEvent]
   simpa only [experiment, solver, prEvent_norm, successTag_eq_some_iff] using
-    (SetupView.read_uniform (view i) (fun A s ↦ do
+    (ProbabilityTheory.evalDistEq_uniformSample_bind_equiv_prod (view i) (fun A s ↦ do
       let out ← finder s
       return ModuleSIS.relation _ (isShort i) A (candidate i out))).prEvent_eq (· = true)
 

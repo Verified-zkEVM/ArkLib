@@ -6,7 +6,6 @@ Authors: Tobias Rothmann
 module
 
 public import ArkLib.Data.Lattices.CyclotomicRing.Galois.FixedSubring
-public import VCVio.OracleComp.Constructions.SampleableType.Basic
 
 /-!
 # Monomials and the `Z_q`-Basis of the Fixed Subring `R_q^H` (Hachi §3, Eq. 7)
@@ -292,16 +291,6 @@ def Rq.powTwoCoeffEquiv (α : ℕ) :
       (fun j => if h : j < 2 ^ α then c ⟨j, h⟩ else 0)).val.coeff i.val = c i
     rw [Rq.ofFinCoeff_coeff _ _ (le_of_eq (powTwoCyclotomic_toPoly_degree α).symm),
       ite_eq_left i.isLt, dite_eq_left i.isLt]
-
-namespace Rq
-
-/-- Sample a ring element by drawing its coefficients uniformly and independently. -/
-scoped instance instSampleableTypeRq {R : Type} [Field R] [BEq R] [LawfulBEq R]
-    [DecidableEq R] [SampleableType R] (a : ℕ) :
-    SampleableType (Rq (powTwoCyclotomic (R := R) a)) :=
-  SampleableType.ofEquiv (Rq.powTwoCoeffEquiv a).symm
-
-end Rq
 
 noncomputable instance Rq.fintypePowTwo (α : ℕ) [Fintype R] :
     Fintype (Rq (powTwoCyclotomic (R := R) α)) :=

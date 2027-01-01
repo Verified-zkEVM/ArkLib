@@ -33,8 +33,7 @@ example (s : Fin 4 → ZMod 5) :
 example :
     (do let s ← $ᵗ (Fin 4 → ZMod 5); pure (read 1 1 2 (by decide) s)) =ᵈ
       ($ᵗ (PolyMatrix Entry 1 2) : ProbComp _) := by
-  refine (read_uniform (split (R := ZMod 5) 1 1 2 (N := 4) (by decide))
-    (fun A _ ↦ pure A)).trans ?_
+  refine (read_uniform (R := ZMod 5) (N := 4) 1 1 2 (by decide) (fun A _ ↦ pure A)).trans ?_
   apply evalDistEq_iff_evalDist_eq.mpr
   let : MeasurableSpace (PolyMatrix Entry 1 2) := ⊤
   exact (evalDist_bind_congr _ _ pure fun _ ↦ evalDist_bind_const _ _).trans (by simp)
