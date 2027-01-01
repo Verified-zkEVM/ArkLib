@@ -170,14 +170,15 @@ the source completeness error for a lazy random oracle starting from any cache.
 [Theorem 24.3.1 and Lemma 24.3.2][bcs-security] motivate
 [adaptive soundness](../../../ArkLib/Interactive/BCS/Soundness.lean). The prover chooses the
 input before interaction. The theorem allows arbitrary languages and charges a sum over
-backend games, including distinct alternatives under public choices. A game can cover
-mutually exclusive slots. The proof requires earlier verifier calls to preserve the selected
+extraction games, including distinct alternatives under public choices. One game can handle
+mutually exclusive oracle messages. The proof requires earlier verifier calls to preserve the selected
 check's acceptance probability. It uses separate prover and verifier budgets. The batch
 extraction game counts both disagreement with publication-time extraction and a change in
 extraction at the final prover log. A single-opening bound need not transfer to batches in
 a stateful world because rejection can skip checks and change the state seen by later claims.
 
-The proof transfers local views only from compiled acceptance to source acceptance.
+The replay lemma `source_accepts_of_compiled_accepts` transfers acceptance in one direction
+only, from the compiled verifier to the source verifier.
 
 The [Merkle tests](../../../ArkLibTest/Interactive/BCS/Merkle.lean) bound the cost of one
 check by the tree depth for ArkLib's unsalted commitment and by depth plus one for the
