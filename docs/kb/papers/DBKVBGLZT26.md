@@ -33,7 +33,7 @@ related_modules:
   - ArkLib/Data/Lattices/CyclotomicRing/SubringEmbedding.lean
   - ArkLib/Data/MvPolynomial/VecTreeInterpolation.lean
   - ArkLib/ProofSystem/RingSwitching/Lift/MixedDegree.lean
-  - ArkLib/ProofSystem/RingSwitching/Lift/PowerLadder.lean
+  - ArkLib/Data/MvPolynomial/PowerLadder.lean
 ---
 
 # DBKVBGLZT26
@@ -139,17 +139,37 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   arity per level, and `Rewinding.VecTree.toNested` and `Rewinding.VecTree.eq_zero_of_vanishes`
   read the challenge tree of a VCVio rewinding finder as such a tree and give its zero test.
   `Layout.isTree_iff_vecTree` reads a tree of a layout as a structured `Rewinding.VecTree`.
-- **Lemma 7.1 (mixed-dimension ring switch).** The
+- **Lemma 7.1 (mixed-degree row checks and power weights).** The
   [mixed-degree lift](../../../ArkLib/ProofSystem/RingSwitching/Lift/MixedDegree.lean)
   uses a common coefficient ring and one embedding into the evaluation field. Each row has
   its own presentation, degree and quotient. Honest quotients work at every point for true
-  rows. If a row of degree `d` is false, all rows can pass together at most `2d − 1` points,
-  provided each quotient is fixed before the challenge and has degree below its modulus.
-  The VCVio event bound is `(2D − 1)/|F|` for a common degree bound `D`. For a fixed
-  `LiftedWitness`, the same argument bounds the points passing `checkAt` for a false equation.
-  The [power ladder](../../../ArkLib/ProofSystem/RingSwitching/Lift/PowerLadder.lean) gives
-  the prefix formula in part (3) for widths that are powers of two. The caller still supplies
-  the commitment, shared witness addresses and batching protocol.
+  rows. Fix each quotient before the challenge with degree below its modulus. If a row of
+  degree `d` is false, at most `2d − 1` points satisfy all the identities in (116).
+  For a common degree bound `D`, the probability that all rows pass at a uniform point
+  is then at most `(2D − 1)/|F|`. Conversely, `RingRow.holds_of_passes` recovers every
+  row equation from `2D` distinct passing points. For a fixed single-degree `LiftedWitness`,
+  `card_checkAt_le_of_mulVec_ne` bounds the points passing `checkAt` for a false equation.
+  [`MvPolynomial.eval_MLE'_pow`](../../../ArkLib/Data/MvPolynomial/PowerLadder.lean)
+  proves the product formula in part (3). A width of `2^n` uses the first `n` powers
+  in the ladder `α, α², α⁴, …`. Connecting those weights to (116) remains open.
+  ArkLib does not yet formalize the mixed-degree reduction or its coordinate-wise special
+  soundness. The caller still supplies the commitment, shared witness addresses and
+  batching protocol.
+- **Equations (79)–(80) and Lemma 10.37(i).**
+  [Digit range](../../../ArkLib/ProofSystem/VanishingCheck/DigitRange.lean) pairs the
+  roots of the balanced alphabet in (79) and multiplies the factors at each Boolean
+  position before interpolation. For a fixed table with an invalid digit,
+  `prEvent_rangeSum_eq_zero_le` bounds the probability that (80) vanishes at a uniform
+  point by `µ′/|E|`. At the protocol level,
+  [`mem_root_zeroCheckLanguage`](../../../ArkLib/ProofSystem/VanishingCheck/DigitRangeStage.lean)
+  identifies the root zero-check with pointwise alphabet membership. Together with
+  [`Sumcheck.Summand.drawEqFactoredPoint_rbrSoundnessUsing`](../../../ArkLib/ProofSystem/Sumcheck/ZeroCheckGruen.lean),
+  this gives the round-by-round charge `µ′/|E|` for drawing the range point.
+  If (80) holds at every leaf of a binary challenge tree with distinct sibling labels,
+  `balanced_of_vanishes` forces every table entry into the alphabet. For prime-field
+  digits and extension-field challenges, `Balanced.map_iff` reflects membership back
+  to the prime field. The resulting bound on every centered digit of the table is
+  half the alphabet size in absolute value.
 
 ## Main ArkLib Touchpoints
 
@@ -178,17 +198,6 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   (`Verifier.coordinateWiseSpecialSoundWith_toBlock_iff`).
 - [`ArkLib/Security/CoordinateWise/LayoutVecTree.lean`](../../../ArkLib/Security/CoordinateWise/LayoutVecTree.lean)
   reads a tree of a layout as a structured `Rewinding.VecTree`.
-- [Digit range](../../../ArkLib/ProofSystem/VanishingCheck/DigitRange.lean) pairs the
-  roots of the balanced alphabet as in (79). Products are evaluated at Boolean
-  positions before interpolation. For (80), one invalid digit bounds the passing
-  probability by the number of variables divided by the field size. When (80) holds on
-  every path and the two branches at each node have distinct labels, interpolation
-  gives the pointwise range statement in Lemma 10.37(i). For a sum-check input whose
-  Boolean evaluations are the weighted residuals, membership in `Sumcheck.sumcheckLang`
-  is equivalent to the claimed value of the range sum.
-  When the digit table lies in a prime field and the challenges lie in an extension,
-  `Balanced.map_iff` reflects alphabet membership back to the prime field.
-  Each selected centered digit has absolute value at most half the alphabet size.
 - [Digit range stage](../../../ArkLib/ProofSystem/VanishingCheck/DigitRangeStage.lean)
   uses the equality-factored rounds of §3.5 for one product level of §6.1 without
   norm fusion. The input interpolates the pointwise products at a common point.
@@ -314,7 +323,10 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   `ArkLibTest/Data/Lattices/CyclotomicRing/SubringEmbedding.lean`,
   `ArkLibTest/Security/CoordinateWise/LayoutTreeFinder.lean`,
   `ArkLibTest/Data/Probability/SharedPool.lean`,
-  `ArkLibTest/Data/MvPolynomial/VecTreeInterpolation.lean`.
+  `ArkLibTest/Data/MvPolynomial/VecTreeInterpolation.lean`,
+  `ArkLibTest/ProofSystem/RingSwitching/Lift/MixedDegree.lean`,
+  `ArkLibTest/ProofSystem/RingSwitching/Lift/PowerLadder.lean`,
+  `ArkLibTest/ProofSystem/VanishingCheck/DigitRange.lean`.
 
 ## Version Notes
 
