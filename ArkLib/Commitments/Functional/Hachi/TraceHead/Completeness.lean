@@ -90,18 +90,6 @@ theorem traceHeadReduction_perfectCompleteness (hk : 2 * 2 ^ κ ∣ 2 ^ α) (h2 
   exact ⟨_, rfl,
     output_mem_relPolyEval_of_mem_relScalarEval α κ hk h2 pp base βSq γ bound s w h, rfl⟩
 
-/-- The honest-chain source variant carries exactly the existing message-decomposition bound.
-The security relation remains the ordinary norm-conditioned weak-opening relation. -/
-def relScalarEvalMsgShort (hk : 2 * 2 ^ κ ∣ 2 ^ α) (h2 : (2 : ZMod q) ≠ 0)
-    (pp : PublicParamsD (powTwoCyclotomic (R := ZMod q) α)
-      innerRows (2 ^ m) messageDigits outerRows (2 ^ r) innerDigits dRows)
-    (base : ZMod q) (βSq γ bound msgBound : ℕ) :
-    Set (Statement q α κ innerRows messageDigits outerRows innerDigits dRows m r ×
-      QuadEvalWitness (powTwoCyclotomic (R := ZMod q) α)
-        innerRows (2 ^ m) messageDigits (2 ^ r) innerDigits) :=
-  {p | p ∈ relScalarEval α κ hk h2 pp base βSq γ bound ∧
-    ∀ i, vecLInftyNorm (powTwoCyclotomic (R := ZMod q) α) (p.2.message i) ≤ msgBound}
-
 /-- Perfect completeness with the stronger message norm bound on the opening witness. -/
 theorem traceHeadReduction_perfectCompleteness_msgShort
     (hk : 2 * 2 ^ κ ∣ 2 ^ α) (h2 : (2 : ZMod q) ≠ 0)

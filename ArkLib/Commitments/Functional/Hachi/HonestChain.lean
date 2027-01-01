@@ -6,6 +6,7 @@ Authors: Pablo Martín Vinuelas
 module
 
 public import ArkLib.Commitments.Functional.Hachi.Commitment
+public import ArkLib.Commitments.Functional.Hachi.QuadEval.Basic
 public import ArkLib.Commitments.Functional.Hachi.RingSwitch.Completeness
 public import ArkLib.Commitments.Functional.Hachi.ZeroCheck.Completeness
 public import ArkLib.Commitments.Functional.Hachi.Sumcheck.Completeness

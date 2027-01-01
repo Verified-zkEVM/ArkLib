@@ -6,6 +6,7 @@ Authors: Tobias Rothmann, Pablo Martín Vinuelas
 module
 
 public import ArkLib.Commitments.Functional.Hachi.ZeroCheck.Constraints
+public import ArkLib.Commitments.Functional.Hachi.RingSwitch.Reduction
 
 /-!
   # Batching bridge — Hachi Eqs. (22)–(23)

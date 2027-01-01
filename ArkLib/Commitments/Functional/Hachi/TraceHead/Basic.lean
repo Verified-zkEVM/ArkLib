@@ -6,6 +6,7 @@ Authors: Alexander Hicks
 module
 
 public import ArkLib.Commitments.Functional.Hachi.TraceHead.Commitment
+public import ArkLib.Commitments.Functional.Hachi.TraceHead.Completeness
 public import ArkLib.Commitments.Functional.Hachi.TraceHead.Conformance
 
 /-!
