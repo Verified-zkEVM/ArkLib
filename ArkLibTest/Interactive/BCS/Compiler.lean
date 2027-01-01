@@ -15,7 +15,8 @@ slot at the selected bit. It repeats the first read. The response and the proof 
 second slot have type `Bool` or `ℕ` according to the selected bit.
 
 A separate clear slot checks completeness for both bits and tests the witness returned
-by the compiled prover at the leaf.
+by the compiled prover at the leaf. A two-entry batch checks that `protocolSamples`
+selects the right Boolean sampler for each opening.
 
 ## Main definitions
 
@@ -344,3 +345,61 @@ example (b : Bool) : ∃ w, result b = some ((b, w), some b) ∧
   cases b <;> exact ⟨_, rfl, rfl, by simp [output]⟩
 
 end Interactive.BCS.CompletenessTests
+
+namespace Interactive.BCS.SamplerTests
+
+open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec CompilerTests
+
+private abbrev bit : OracleInterface Bool := ⟨Bool, Bool →ₒ Bool, fun b _ => b⟩
+
+/-- Both positions open the same bit by echoing a Boolean challenge. -/
+private abbrev echoBit : FunctionalCommitment audit Bool bit where
+  PP := Unit
+  Cm := Bool
+  Aux := Unit
+  setup := pure ()
+  commit _ b := pure (b, ())
+  openProtocolSpec _ := .challenge Bool (.message Bool fun _ => .done)
+  prover _ _ _ _ _ _ := pure fun b => pure ⟨b, pure ⟨⟩⟩
+  verifier _ := ⟨fun stmt tr => OptionT.mk (pure
+    (if BEq.beq (α := Bool) tr.1 tr.2.1 && BEq.beq (α := Bool) stmt.2.1 stmt.2.2
+      then some ⟨⟩ else none))⟩
+
+private abbrev p : OracleProtocolSpec := .oracle Bool bit .done
+private abbrev s : Schemes audit p := (⟨echoBit, (), inferInstanceAs (DecidableEq Bool)⟩, ⟨⟩)
+
+private abbrev src (c : ChallengeNode oracleRoles p) :
+    SampleableType (challengeSpec oracleRoles p c) := by
+  rcases c with ⟨_ | ⟨_, i⟩, h⟩
+  · contradiction
+  · exact i.elim
+
+/-- Negating the draw at position `true` preserves uniformity and distinguishes the two
+samplers when the test supplies identical coins. -/
+private abbrev slots : SlotSamples s
+  | .inl _ => fun q => fun
+    | ⟨.inl _, _⟩ => show SampleableType Bool from
+        if (show Bool from q) then SampleableType.ofEquiv (α := Bool)
+          ⟨Bool.not, Bool.not, Bool.not_not, Bool.not_not⟩
+        else inferInstance
+  | .inr i => nomatch i
+
+private def draw (sampler : SampleableType Bool) : Bool :=
+  simulateQ (r := Id) (⟨fun n => (0 : Fin (n + 1))⟩ : QueryImpl unifSpec Id) sampler.selectElem
+
+/-- Follow the first echo to the second challenge in the compiled protocol. -/
+private def echoes (q : Bool) : Bool × Bool :=
+  let claims : Claims s ⟨(), ⟨⟩⟩ := (⟨[q, !q], fun _ => true⟩, ())
+  let samples := protocolSamples s src slots
+  let first := draw (samples ⟨.inr ⟨true, .inr ⟨claims, .inl ⟨⟩⟩⟩, rfl⟩)
+  let play := echoBit.sequentialBatch.prover claims.1.1 () true claims.1.2 true ()
+  let ⟨a, rest⟩ := step ((step play) first)
+  let second := draw (samples
+    ⟨.inr ⟨true, .inr ⟨claims, .inr ⟨(), .inr ⟨a, .inl ⟨⟩⟩⟩⟩⟩, rfl⟩)
+  (a, (step ((step rest) second)).1)
+
+/-- info: [(true, false), (false, true)] -/
+#guard_msgs in
+#eval [echoes false, echoes true]
+
+end Interactive.BCS.SamplerTests
