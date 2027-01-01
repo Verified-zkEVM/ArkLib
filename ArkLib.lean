@@ -1320,6 +1320,7 @@ public import ArkLib.ProofSystem.Plonk.Completeness
 public import ArkLib.ProofSystem.Plonk.Encoding.Basic
 public import ArkLib.ProofSystem.Plonk.Encoding.Computable
 public import ArkLib.ProofSystem.Plonk.Encoding.Domain
+public import ArkLib.ProofSystem.Plonk.FiatShamir
 public import ArkLib.ProofSystem.Plonk.Fingerprint
 public import ArkLib.ProofSystem.Plonk.GrandProduct.Data
 public import ArkLib.ProofSystem.Plonk.Index

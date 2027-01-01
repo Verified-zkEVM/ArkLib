@@ -221,7 +221,7 @@ home_page/            site assets and assembled website root
   wiring permutation whose cycles are exactly the variable fibers. Its generic cycle construction
   lives in `Data/Equiv/FiberCycle.lean`. The subfolders of `ProofSystem/Plonk/` (`Relation`,
   `Encoding`, `Accumulator`, `GrandProduct`, `Batch`, `Assembly`) hold this mathematics, and the
-  seven files at the top of `ProofSystem/Plonk/` hold the protocol block described below.
+  eight files at the top of `ProofSystem/Plonk/` hold the protocol block described below.
   `Plonk/Relation/Basic.lean` connects variable and
   occurrence assignments, with public-occurrence coverage for reconstruction.
   `Plonk/Relation/Prepared.lean` prepends public equality rows, decodes private witnesses, and
@@ -280,7 +280,7 @@ home_page/            site assets and assembled website root
   `Sumcheck.Summand.zeroCheck` in `ProofSystem/Sumcheck/Checked.lean`, which
   runs the reduction of `ProofSystem/Sumcheck/ZeroCheck.lean` and a final check.
 
-- PLONK as a protocol block on the interaction layer consists of seven files in
+- PLONK as a protocol block on the interaction layer consists of eight files in
   `ProofSystem/Plonk/`, in the namespace `Plonk`, and imports nothing from the legacy layer.
   `Index.lean` defines `Plonk.Index`: the constraint system, the number `ℓ` of public inputs, a
   primitive `N`-th root of unity for `N = ℓ + n` rows, and the coset labels. It also defines the
@@ -307,12 +307,20 @@ home_page/            site assets and assembled website root
   from the private assignment. It proves completeness, soundness and knowledge soundness of
   `Plonk.plonkCircuit` for the circuit relation `Plonk.circuitRelation`. Its extractor
   `Plonk.plonkCircuitExtractor` decodes the private assignment from the wire table.
+  `FiatShamir.lean` applies `Choreo.toPlain_srKnowledgeSoundnessWith` and
+  `Choreo.toPlain_fiatShamir_knowledgeSoundnessWith` to the knowledge state functions of
+  `Plonk.plonk_extractAlong` and `Plonk.plonk_circuit_extractAlong`. It proves state-restoration
+  and Fiat–Shamir knowledge soundness of `Plonk.plonk` and `Plonk.plonkCircuit`, with the
+  extractors `Plonk.plonkSRExtractor` and `Plonk.plonkCircuitSRExtractor` and the error
+  `Plonk.plonkSRError`.
   `ArkLibTest/ProofSystem/Plonk/Protocol.lean` runs the honest prover and the verifier over
   `ZMod 17`, reads back the transcript and logs the queries of the compiled decision program. It
   runs both extractors on an accepted transcript, checks that a wrapper that branches on the
   verdict returns no witness for a rejected transcript, and runs `Plonk.plonkCircuit` from a
   private assignment. It also runs the sign fixture of design record D20, section 3.5, over
   `ZMod 13`, and checks the node errors of `Plonk.plonk_rbrSoundness` at each challenge.
+  `ArkLibTest/ProofSystem/Plonk/FiatShamir.lean` runs the state-restoration extractors on the
+  honest view and instantiates the state-restoration and Fiat–Shamir theorems over `ZMod 17`.
   `scripts/PlonkRuntime.lean` (`lake exe plonk-runtime`) compiles the honest runs of `Plonk.plonk`
   and the sign fixture with the uniform sampler. It does not run `Plonk.plonkCircuit` or the
   extractors.
