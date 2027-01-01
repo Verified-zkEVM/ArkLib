@@ -147,38 +147,39 @@ ArkLib's [interactive BCS compiler](../../../ArkLib/Interactive/BCS/Compiler.lea
 a variant of [Construction 24.1.1][bcs-construction]. Public messages can select different
 continuations. The statement contains the clear input oracle data. The source reduction has
 no output oracles. Each oracle message uses a functional commitment with a fixed public
-parameter. All slots share one ambient oracle. Typed tags can separate queries, but establishing
-equivalence to the book's independent round oracles requires a separate proof.
+parameter. All commitment schemes share one ambient oracle. Typed tags can separate queries, but
+establishing equivalence to the book's independent round oracles requires a separate proof.
 
 The prover sends a single claims message followed by sequential, possibly interactive,
 openings. The book requires coverage of the reads. ArkLib requires exactly the distinct reads
-in first-read order within each slot. The verifier can therefore reject an authentic extra
+in first-read order for each oracle message. The verifier can therefore reject an authentic extra
 answer, duplicate or permutation before making a world query. The opening protocol depends
 on the query list. The compiler imposes no power-of-two restriction. A Merkle adapter may
 impose one. The book's communication and hash counts need separate analysis for each adapter.
 
 The book alternates roots and challenges. ArkLib keeps the source schedule, including
 consecutive commitments and a final send with no following challenge. Even a path with no
-slots sends a unit claims message. An unread slot contributes an empty batch. Queries in
-a single slot can select different answer types.
+committed oracle messages sends a unit claims message. An unread oracle message contributes an
+empty batch. Queries to a single oracle message can select different answer types.
 
 The book checks a decision bit. On success the compiled verifier returns the source
 statement, and the prover retains its own statement and witness.
 [Completeness](../../../ArkLib/Interactive/BCS/Completeness.lean) requires the statements
-to agree and the witness to satisfy the output relation. Perfect single openings preserve
+to agree and the witness to satisfy the output relation. Perfectly correct single openings preserve
 the source completeness error for a lazy random oracle starting from any cache.
 
 [Theorem 24.3.1 and Lemma 24.3.2][bcs-security] motivate
 [adaptive soundness](../../../ArkLib/Interactive/BCS/Soundness.lean). The prover chooses the
 input before interaction. The theorem allows arbitrary languages and charges a sum over
-backend games, including distinct alternatives under public choices. A game can cover
-mutually exclusive slots. The proof requires earlier verifier calls to preserve the selected
+extraction games, including distinct alternatives under public choices. One game can handle
+mutually exclusive oracle messages. The proof requires earlier verifier calls to preserve the selected
 check's acceptance probability. It uses separate prover and verifier budgets. The batch
 extraction game counts both disagreement with publication-time extraction and a change in
 extraction at the final prover log. A single-opening bound need not transfer to batches in
 a stateful world because rejection can skip checks and change the state seen by later claims.
 
-The proof transfers local views only from compiled acceptance to source acceptance.
+The replay lemma `source_accepts_of_compiled_accepts` transfers acceptance in one direction
+only, from the compiled verifier to the source verifier.
 
 The [Merkle tests](../../../ArkLibTest/Interactive/BCS/Merkle.lean) bound the cost of one
 check by the tree depth for ArkLib's unsalted commitment and by depth plus one for the
