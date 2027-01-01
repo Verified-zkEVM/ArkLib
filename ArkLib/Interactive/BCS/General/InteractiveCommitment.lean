@@ -38,6 +38,11 @@ to the oracle messages of the commit phase.
 * `ProverStrategy.toOracle`: a prover of a plain protocol as a prover of the same protocol without
   oracle messages. It translates the opening prover of a functional commitment.
 
+## Main statements
+
+* `checkClaims_eq_batch_answer`: if the batch check accepts and every computed or queried answer is
+  the answer of `x`, then the claimed answers are those of `x`.
+
 ## Implementation notes
 
 The commit phase has no verifier decision of its own. A check on its transcript, such as the check
@@ -123,6 +128,39 @@ def checkClaims {κ : Type} {spec : OracleSpec κ} [∀ q, DecidableEq (I.spec q
     let actual ← (liftM (answer q) : OptionT (OracleComp spec) (I.spec q))
     guard (actual = claimed ⟨0, Nat.succ_pos _⟩)
     checkClaims answer rest fun i => claimed i.succ
+
+/-- **The batch check is sound.** Let every computed or queried answer be the answer of `x` when
+the queries of `answer` are answered by `impl`. If `checkClaims` accepts the claimed answers
+`claimed`, then they are the answers of `x`. -/
+theorem checkClaims_eq_batch_answer {κ : Type} {spec : OracleSpec κ} [∀ q, DecidableEq (I.spec q)]
+    (impl : QueryImpl spec Id) (answer : (q : I.Query) → OracleComp spec (I.spec q)) (x : X)
+    (h : ∀ q, (simulateQ impl (answer q) : Id (I.spec q)) = I.answer x q) :
+    (queries : List I.Query) → (claimed : I.batch.spec queries) → (u : PUnit) →
+      (simulateQ impl (checkClaims answer queries claimed).run : Id (Option PUnit)) = some u →
+      claimed = I.batch.answer x queries
+  | [], _, _, _ => funext fun i => i.elim0
+  | q :: rest, claimed, u, hrun => by
+    rw [checkClaims, OptionT.run_bind, Option.elimM, simulateQ_bind] at hrun
+    erw [OptionT.run_monadLift, simulateQ_map, h q] at hrun
+    by_cases heq : I.answer x q = claimed ⟨0, Nat.succ_pos _⟩
+    · have accept : guard (I.answer x q = claimed ⟨0, Nat.succ_pos _⟩) =
+          (pure () : OptionT (OracleComp spec) Unit) := ite_eq_left heq
+      change (simulateQ impl ((guard (I.answer x q = claimed ⟨0, Nat.succ_pos _⟩) >>= fun _ =>
+        checkClaims answer rest fun i => claimed i.succ : OptionT (OracleComp spec) PUnit).run) :
+          Id (Option PUnit)) = some u at hrun
+      rw [accept, LawfulMonad.pure_bind] at hrun
+      have tail := checkClaims_eq_batch_answer impl answer x h rest (fun i => claimed i.succ) u hrun
+      funext i
+      refine Fin.cases heq.symm (fun j => ?_) i
+      exact congrFun tail j
+    · have reject : guard (I.answer x q = claimed ⟨0, Nat.succ_pos _⟩) =
+          (failure : OptionT (OracleComp spec) Unit) := ite_eq_right heq
+      change (simulateQ impl ((guard (I.answer x q = claimed ⟨0, Nat.succ_pos _⟩) >>= fun _ =>
+        checkClaims answer rest fun i => claimed i.succ : OptionT (OracleComp spec) PUnit).run) :
+          Id (Option PUnit)) = some u at hrun
+      rw [reject, OptionT.run_bind, OptionT.run_failure, Option.elimM, simulateQ_bind,
+        simulateQ_pure] at hrun
+      exact absurd hrun (by simp)
 
 namespace InteractiveCommitment
 

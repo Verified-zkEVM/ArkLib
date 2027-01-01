@@ -42,6 +42,10 @@ oracle.
 
 * `runWithDraws_evalDistEq`: the distribution of a run does not depend on how the uniform challenges
   are drawn.
+* `ChallengeDraw.rootDraw_evalDistEq`: two uniform draws give the first challenge the same
+  distribution.
+* `ChallengeDraw.combine_first_second`: a draw for an appended protocol combines its restrictions
+  to the two parts.
 * `sequentialOpeningPhase_correct`: if every commitment of the plan is correct, the sequential
   opening phase is correct, and the errors add up along the source path.
 
@@ -146,6 +150,25 @@ theorem IsUniform.evalDistEq {q : OracleProtocolSpec} {draw draw' : ChallengeDra
   obtain ⟨b, hb⟩ := h' c
   rw [ha, hb]
   exact SampleableType.uniformSample_eq_dist a b
+
+/-- Two uniform draws give the challenge at the root the same distribution, also when the protocols
+differ after the root. -/
+theorem rootDraw_evalDistEq {a : OraclePos} {next next' : OraclePoly.B a → OracleProtocolSpec}
+    {draw : ChallengeDraw (.liftBind a next)} {draw' : ChallengeDraw (.liftBind a next')}
+    (hdraw : draw.IsUniform) (hdraw' : draw'.IsUniform) (h : owner oracleRoles a = .receiver) :
+    rootDraw oracleRoles a next draw h =ᵈ rootDraw oracleRoles a next' draw' h := by
+  obtain ⟨i, hi⟩ := hdraw ⟨.inl ⟨⟩, h⟩
+  obtain ⟨j, hj⟩ := hdraw' ⟨.inl ⟨⟩, h⟩
+  unfold rootDraw
+  rw [hi, hj]
+  exact SampleableType.uniformSample_eq_dist i j
+
+/-- A draw for an appended protocol combines its restrictions to the two parts. -/
+theorem combine_first_second {q : OracleProtocolSpec}
+    {k : Path q → OracleProtocolSpec} (draw : ChallengeDraw (q.append k)) :
+    (⟨combineDraw oracleRoles q k draw.first fun r => draw.second r⟩ :
+      ChallengeDraw (q.append k)) = draw :=
+  congrArg QueryImpl.mk (combineDraw_prefixDraw_suffixDraw oracleRoles q k draw)
 
 end ChallengeDraw
 
