@@ -325,7 +325,7 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   `ArkLibTest/Data/Probability/SharedPool.lean`,
   `ArkLibTest/Data/MvPolynomial/VecTreeInterpolation.lean`,
   `ArkLibTest/ProofSystem/RingSwitching/Lift/MixedDegree.lean`,
-  `ArkLibTest/ProofSystem/RingSwitching/Lift/PowerLadder.lean`,
+  `ArkLibTest/Data/MvPolynomial/PowerLadder.lean`,
   `ArkLibTest/ProofSystem/VanishingCheck/DigitRange.lean`.
 
 ## Version Notes
