@@ -7,6 +7,7 @@ module
 
 public import ArkLib.ProofSystem.RingSwitching.Lift.Presentation
 public import ArkLib.ProofSystem.RingSwitching.Lift.Reduction
+public import ArkLib.ProofSystem.RingSwitching.Lift.MixedDegree
 
 /-!
 # `Lift`: lifting quotient-ring claims to field evaluations
@@ -58,6 +59,9 @@ collision of the committed value"), and relations and extractor stay ordinary.
   `LiftedWitness`, the input relation `relLin`, the challenge-local predicate `checkAt`, the
   generic recovery theorem `recover`, and the escape-threaded CWSS theorem +
   `EscapeCWSSPackage` assembly.
+* `MixedDegree.lean` proves the counting, probability and recovery statements for rows
+  with different modulus degrees at a shared point. The protocol in `Reduction.lean`
+  uses a single presentation.
 
 ## Instances
 
