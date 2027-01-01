@@ -27,7 +27,7 @@ opening coins. This argument does not justify taking a maximum over adversariall
 
 * `compile_completeness_fixed` adds the source and opening errors under a fixed table.
 * `compile_completeness_of_fixed` transfers a common bound to a lazy random oracle.
-* `compile_completeness_of_perfect` preserves the source error with perfect openings.
+* `compile_completeness_of_perfectlyCorrect` preserves the source error with perfect openings.
 
 ## Implementation notes
 
@@ -228,7 +228,7 @@ theorem compile_completeness
 /-- From any starting cache, perfectly correct single openings preserve the source completeness
 error. The prover must still return a witness related to the exact output that the verifier
 accepts. -/
-theorem compile_completeness_of_perfect
+theorem compile_completeness_of_perfectlyCorrect
     (source : R.completeness input {z | (z.1.1, z.2) ∈ output} ε) (ok : PerfectlyCorrect s) :
     (compile s R).completeness (.ofHandler ambient.randomOracle cache) input output ε := by
   simpa only [add_zero] using compile_completeness s R input output ε 0 cache source

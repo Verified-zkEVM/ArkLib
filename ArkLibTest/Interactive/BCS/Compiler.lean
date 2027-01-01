@@ -329,7 +329,8 @@ private theorem perfectlyCorrect : PerfectlyCorrect s :=
 /-- Both input witnesses give completeness error zero starting with an empty cache. -/
 example : (compile s source).completeness (.ofHandler ambient.randomOracle ∅)
     Set.univ output 0 :=
-  compile_completeness_of_perfect s source Set.univ output 0 ∅ source_complete perfectlyCorrect
+  compile_completeness_of_perfectlyCorrect s source Set.univ output 0 ∅ source_complete
+    perfectlyCorrect
 
 /-- Observe the actual leaf action and verdict. Any unexpected draw or world call fails. -/
 private def result (b : Bool) : Option ((Bool × Bool) × Option Bool) :=
