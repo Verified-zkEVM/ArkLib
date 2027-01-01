@@ -97,24 +97,36 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   below every prefix form a star of that block. `BlockCWSSStructure` gives every challenge round a
   layout, with the tree shape `BlockCWSSStructure.toShape`, the leaf count `treeSize` and the
   error sum `knowledgeError`.
-- **Lemma 7.3 and Theorem 7.4 (quotient-free checking).** The
+- **Lemma 7.3, Theorem 7.4(2) and (3), and (122) (quotient-free checking).** The
   [residue kernel](../../../ArkLib/ProofSystem/RingSwitching/Residue/Kernel.lean)
   reduces each shifted multiplier before evaluation. Equation (118) accounts for
   the wrap sign. The Lean proofs use dimensions `d = 2^α`. The kernel identity and
   recurrence hold in any commutative ring with a ring homomorphism from the coefficient
-  field. With the quotient of the actual matrix product, the lifted defect
-  equals the reduced residual at every point, even for a false target. The
-  [soundness theorem](../../../ArkLib/ProofSystem/RingSwitching/Residue/Soundness.lean)
-  bounds the probability that all residuals vanish at a shared point. With a nonzero
-  residual and dimensions at most `D`, at most `D - 1` points pass. For nonempty `S`,
-  `uniform_error_le` bounds the passing fraction by `(D - 1) / |S|`. For empty `S`,
-  both sides are zero in Lean. The sampling theorem `pr_vanishes_le` requires a
-  sampleable set. For a uniform field point and `s` independent batching coordinates,
-  `pr_batch_eq_zero_le_of_mixed` gives `(D - 1 + s) / |F|` as in (122). Here `F` is
-  the challenge field. The caller supplies the reduced rows, a common coefficient
-  embedding and the slot map. Other slots may hold scalar residuals or padding.
-  The executable `batchValue` agrees with the equality weights in `BatchingRule.eqFold`.
-  Constructing the witness layout in (121) and deriving the row for (125) remain open.
+  field. The [polynomial identity](../../../ArkLib/ProofSystem/RingSwitching/Lift/Presentation.lean)
+  equates the lifted defect with the reduced residual when the quotient comes from
+  the actual matrix product, even for a false target.
+
+  The [probability bounds](../../../ArkLib/ProofSystem/RingSwitching/Residue/Soundness.lean)
+  apply to fixed residuals with a common coefficient field and embedding. If some ring
+  residual is nonzero and all dimensions are at most `D`, at most `D - 1` points pass
+  every ring row. For a uniform draw from a nonempty finite set `S`, `prEvent_vanishes_le`
+  bounds the passing probability by `(D - 1) / |S|`.
+
+  The caller supplies a table in which each ring row has a fixed slot containing
+  its evaluated residual. Other slots may hold scalar residuals or padding.
+  Batching a nonzero table with `s` independent uniform coordinates over a finite
+  field `F` gives zero with probability at most `s / |F|`. If some ring residual is
+  nonzero, `prEvent_batch_eq_zero_le_of_mixed` bounds the probability of a zero batch
+  by `(D - 1 + s) / |F|` as in (122), for a uniform point in `F` and an independent
+  batching challenge. The executable `batchValue` agrees with the equality weights in
+  `BatchingRule.eqFold`.
+
+  For Theorem 7.4(1), `prEvent_batch_eq_zero` proves only that an already zero table
+  batches to zero. This result and `batch` require only a commutative ring with a
+  uniform sampler. No theorem builds the table from the rows in (110). ArkLib has no
+  quotient-free reduction and no proof of `dmax`-special soundness in `α`.
+  `card_le_of_vanishes` proves the counting step. Constructing the witness layout
+  in (121) and deriving the row for (125) remain open.
 - **Lemma C.1 (residue kernel recurrence).**
   [`kernelTable`](../../../ArkLib/ProofSystem/RingSwitching/Residue/Recurrence.lean)
   evaluates the multiplier by Horner's method, then computes each successive weight
