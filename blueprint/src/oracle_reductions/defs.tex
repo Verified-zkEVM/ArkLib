@@ -201,10 +201,14 @@ We define some supporting definitions for a protocol specification.
         \item The type of all \emph{messages} from prover to verifier is
         \begin{equation*} \pSpec.\Messages := \prod_{i : \pSpec.\MessageIdx} \pSpec.\Message\ i \end{equation*}
 
+        \item The type \(\pSpec.\MessagesUpTo\;k\) contains the prover messages at positions
+        strictly before \(k\).
+
         \item The type of all \emph{challenges} from verifier to prover is
         \begin{equation*} \pSpec.\Challenges := \prod_{i : \pSpec.\ChallengeIdx} \pSpec.\Challenge\ i \end{equation*}
     \end{itemize}
-    \lean{ProtocolSpec.Transcript, ProtocolSpec.FullTranscript, ProtocolSpec.Messages, ProtocolSpec.Challenges}
+    \lean{ProtocolSpec.Transcript, ProtocolSpec.FullTranscript, ProtocolSpec.Messages,
+      ProtocolSpec.MessagesUpTo, ProtocolSpec.Challenges}
     \leanok
     \uses{def:protocol_spec, def:protocol_spec_components}
 \end{definition}
@@ -398,11 +402,6 @@ The predicate \(\IPVerifier\) is the final decision procedure, not the source
 of these messages. The public-coin view below records the message exchange
 without evaluating that predicate.
 The prover uses private randomness, and the IP has no additional oracle access.
-The Lean specialization uses a Boolean verifier with an empty external-oracle
-interface; an implementation that returns no verifier result is treated as rejecting.
-The general reduction interfaces remain available internally.
-\lean{IP.Verifier}
-\leanok
 \end{definition}
 
 \paragraph{Transcript notation.}
@@ -718,8 +717,6 @@ not yet formalized.
     \label{thm:knowledge_soundness_iff_relation_soundness}
     Knowledge soundness with error \(\epsilon\) holds if and only if relation soundness with error
     \(\epsilon\) holds, for the same relations.
-    \lean{Verifier.knowledgeSoundness_iff_relationSoundness}
-    \leanok
     \uses{def:knowledge_soundness}
 \end{theorem}
 
@@ -850,21 +847,21 @@ share every message before the round where their challenges diverge.
     \(\InputRelation, \OutputRelation\) if there is a tree-based extractor such that, for every input
     statement and every challenge tree that satisfies \(S\) and on which the verifier accepts every
     leaf, the extractor returns a valid input witness from every valid witnessing of the leaves.
-    \emph{\((k_i)\)-special soundness} is the instance in which the \(k_i\) sibling challenges at
-    each round are pairwise distinct. \emph{Coordinate-wise special soundness}~\cite{FMN24} is the
-    instance with arity \(\ell_i(k_i - 1) + 1\) and the coordinate-wise sibling condition.
-    \lean{Verifier.treeSpecialSound, Verifier.specialSound, Verifier.coordinateWiseSpecialSound,
+    \emph{Coordinate-wise special soundness}~\cite{FMN24} uses the shape with arity
+    \(\ell_i(k_i - 1) + 1\) and the coordinate-wise sibling condition.
+    \lean{Verifier.treeSpecialSound, Verifier.coordinateWiseSpecialSound,
       Verifier.coordinateWiseSpecialSoundWith}
     \leanok
     \uses{def:challenge_tree}
 \end{definition}
 
+\emph{\((k_i)\)-special soundness} uses the shape in which each challenge round \(i\)
+has \(k_i\) children at each node and the sibling challenges are pairwise distinct.
+
 \begin{theorem}[Coordinate-Wise Special Soundness Generalizes Special Soundness]
     \label{thm:cwss_of_special_sound_iff}
     For \(k_i \geq 2\), coordinate-wise special soundness with one coordinate per round (\(\ell_i = 1\))
     is equivalent to \((k_i)\)-special soundness, for the same relations.
-    \lean{Verifier.coordinateWiseSpecialSound_ofSpecialSound_iff}
-    \leanok
     \uses{def:tree_special_soundness}
 \end{theorem}
 
@@ -905,7 +902,7 @@ verifier runs, so the usual argument does not apply.
     Round-by-round knowledge soundness for relations \(\InputRelation, \OutputRelation\) with error
     function \(\epsilon\) implies round-by-round soundness for the induced languages (the statements
     that have some valid witness) with the same error function \(\epsilon\).
-    \lean{Verifier.rbrKnowledgeSoundness_implies_rbrSoundness}
+    \lean{Verifier.rbrSoundness_of_rbrKnowledgeSoundness}
     \leanok
     \uses{def:round_by_round_knowledge_soundness, def:round_by_round_soundness}
 \end{theorem}
@@ -918,9 +915,6 @@ verifier runs, so the usual argument does not apply.
     if and only if the input witness type is nonempty, or no input statement, full transcript and
     output witness exist together. The condition depends neither on the verifier nor on the error.
     The equivalence uses an unconstrained round-by-round extractor.
-    \lean{Verifier.rbrSoundness_iff_rbrKnowledgeSoundness,
-      Verifier.forall_rbrSoundness_iff_rbrKnowledgeSoundness_iff}
-    \leanok
     \uses{def:round_by_round_knowledge_soundness, def:round_by_round_soundness}
 \end{theorem}
 
@@ -954,7 +948,8 @@ verifier runs, so the usual argument does not apply.
     \emph{Honest-verifier} zero-knowledge asks for a simulator whose transcripts, on every valid
     input, are (statistically) indistinguishable from those of the interaction between the honest
     prover and the honest verifier. Full zero-knowledge asks the same against every (malicious)
-    verifier. Public-coin honest-verifier zero-knowledge is formalized below (\Cref{def:hvzk}); full interactive zero-knowledge is not.
+    verifier. \Cref{def:hvzk} defines public-coin honest-verifier zero-knowledge. ArkLib does not
+    formalize full interactive zero-knowledge.
 \end{remark}
 
 \input{oracle_reductions/security/zero-knowledge}
@@ -1232,7 +1227,7 @@ transform is separate from the legacy transform with one salt string of
 \begin{definition}[Counted prover queries]
   \label{def:counted_queries}
 An argument prover is \emph{\(\CountedQueryBound\)-query} if it makes at most   \(\CountedQueryBound\) calls to the oracles designated by the experiment in every   execution, for every sequence of oracle replies and private choices; repeated   queries count again. Private coins do not contribute to the count.
-  \lean{OracleComp.publicQuerySelector, Verifier.StateRestoration.isSrChallengeMove}
+  \lean{OracleComp.publicQuerySelector}
   \leanok
 \end{definition}
 

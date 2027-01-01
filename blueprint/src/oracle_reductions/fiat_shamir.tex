@@ -49,11 +49,7 @@ The key insight of the Fiat--Shamir transformation is to replace interactive ver
     A sampled function table supplies deterministic, repeatable answers; choosing that
     table uniformly gives the random-oracle model. In the salted construction, oracle queries
     use \((\Instance,\SaltString)\), while the original statement remains \(\Instance\).
-    \lean{ProtocolSpec.fsVerifierMessageOracle, ProtocolSpec.srVerifierMessageOracle, ProtocolSpec.MessagesUpTo,
-      ProtocolSpec.Messages.deriveTranscriptFS, ProtocolSpec.Messages.deriveTranscriptSR,
-      ProtocolSpec.MessagesUpTo.deriveTranscriptSRAux}
     \uses{def:protocol_spec_components, def:transcript}
-    \leanok
 \end{definition}
 
 \subsection{Fiat--Shamir Transformation for Provers}\label{sec:fiat_shamir_prover}

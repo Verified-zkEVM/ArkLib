@@ -95,11 +95,7 @@ Around the core:
   [`ArkLib/Interactive/`](ArkLib/Interactive/)
   hold the [two layers](#two-layers).
 - [`ArkLib/ProofSystem/`](ArkLib/ProofSystem/) holds protocols and reusable protocol components.
-- [`ArkLib/OracleReduction/InteractiveProof/`](ArkLib/OracleReduction/InteractiveProof/) holds public-coin interactive-proof
-  security, currently using the legacy protocol representation.
 - [`ArkLib/NonInteractiveArgument/`](ArkLib/NonInteractiveArgument/) holds protocol-independent NARG interfaces and security games.
-  [`ArkLib/OracleReduction/NARG/`](ArkLib/OracleReduction/NARG/) connects them to legacy non-interactive reductions
-  (`Adapter.lean`).
 - [`ArkLib/Interactive/FiatShamir/`](ArkLib/Interactive/FiatShamir/) holds the canonical and
   duplex-sponge Fiat–Shamir transforms.
 - [`ArkLib/Security/`](ArkLib/Security/) holds shared game execution and private-coin operations that depend on neither interaction layer.

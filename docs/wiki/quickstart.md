@@ -380,9 +380,9 @@ Two things to get right when adding one:
 ### Interpreted checks in `ArkLibTest`
 
 A few small runtime checks live beside the compile-time examples they belong to. The security
-tests for private coins, NARG, NARG zero knowledge, the legacy NARG bridge, IP soundness, and
-state-restoration soundness each define a `main` that runs their oracle-routing and query-log
-checks. `validate.sh` finds every `ArkLibTest` file that defines `main` and runs it with
+tests for private coins, NARG and NARG zero knowledge each define a `main` that runs their
+oracle-routing and query-log checks. `validate.sh` finds every `ArkLibTest` file that defines
+`main` and runs it with
 `lake env lean --run`, after `lake test` has built the modules. These runs use the interpreter and
 link nothing, so they are not part of the `native_build` timing command. Keep them to fast
 checks of observable behaviour; anything slow belongs in a compiled target above.

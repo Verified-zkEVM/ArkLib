@@ -258,8 +258,7 @@ private theorem draw_bound [Fintype F] [SampleableType F] (b : Base) :
       .done fun h ha ↦ h ?_
     · change Pr{let τ ← $ᵗ (Fin k → F)}[rangeSum b w τ = 0] ≤ _
       change ¬ ∀ i, Balanced b (w i) at hx
-      refine (pr_rangeSum_eq_zero_le b w (not_forall.mp hx)).trans_eq ?_
-      rw [ENNReal.coe_div (by simp), ENNReal.coe_natCast, ENNReal.coe_natCast]
+      exact prEvent_rangeSum_eq_zero_le b w (not_forall.mp hx)
     · exact (root_iff F k b w τ).mp
         ((Choreo.oracleVerifier_validAcceptance_iff _ x w _ _).mp ha).2
   · rintro ⟨_, ⟨⟩⟩

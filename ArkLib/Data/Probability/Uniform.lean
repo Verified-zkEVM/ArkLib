@@ -25,6 +25,10 @@ so a sample of ordered distinct points, as in [AGL24], may replace a uniform `n`
 sampler for embeddings. `ofReal_one_sub_le_card_filter_div` turns a bound on the fraction of a
 finite type that fails an event into a lower bound on the fraction that satisfies it.
 
+`evalDistEq_uniformSample_bind_equiv_prod` splits a uniform draw along an equivalence
+`S ≃ M × T`: drawing `s` and reading its first component has the same law as drawing the two
+components independently and rebuilding `s`.
+
 ## References
 
 * [Alrabiah, O., Guruswami, V., and Li, R., *Randomly punctured Reed-Solomon codes achieve
@@ -98,5 +102,18 @@ theorem ofReal_one_sub_le_card_filter_div {α : Type*} [Fintype α] [Nonempty α
   refine ENNReal.ofReal_le_ofReal ?_
   rw [le_div_iff₀ hc]
   linarith
+
+open OracleComp in
+/-- Split a uniform draw along an equivalence `view : S ≃ M × T`. A computation that uses the
+draw `s` and its first component `(view s).1` has the same law as one that draws the two
+components independently and rebuilds `s`. -/
+theorem evalDistEq_uniformSample_bind_equiv_prod {S M T X : Type} [SampleableType S]
+    [SampleableType M] [SampleableType T] (view : S ≃ M × T) (f : M → S → ProbComp X) :
+    (do let s ← $ᵗ S; f (view s).1 s) =ᵈ
+      (do let A ← $ᵗ M; let t ← $ᵗ T; f A (view.symm (A, t))) := by
+  have h := SampleableType.evalDistEq_uniformSample_pair_of_bijective
+    (f := fun A t ↦ view.symm (A, t)) view.symm.bijective
+  simpa only [bind_assoc, pure_bind, Equiv.apply_symm_apply] using
+    h.symm.bind_left (fun s ↦ f (view s).1 s)
 
 end ProbabilityTheory

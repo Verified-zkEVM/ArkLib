@@ -4,7 +4,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
 import ArkLib.Interactive.Security.Agreement
-import ArkLib.Interactive.Legacy.OracleKnowledge
 
 /-! # Agreement clients
 
@@ -57,14 +56,6 @@ variable {WitIn WitOut : Type}
   (inputOracles := .ofIndexed A O) (outputOracles := outputOracles)
   (WitIn := WitIn) (WitOut := WitOut)
 end KnowledgeCast
-section LegacyOutputs
-variable {J T : Type} {B : J → Type} {Oₒ : ∀ j, OracleInterface (B j)}
-
--- These legacy relation adapters transport completeness and knowledge soundness along a tree
--- equality.
-#check Legacy.completeness_cast (StmtIn' := StmtIn) (Oᵢ := O) (Oₒ := Oₒ)
-#check Legacy.nonAdaptiveKnowledgeSoundness_cast (StmtIn' := StmtIn) (Oᵢ := O) (Oₒ := Oₒ)
-end LegacyOutputs
 
 section Bundles
 

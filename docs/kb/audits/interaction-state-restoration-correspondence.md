@@ -148,6 +148,9 @@ The tree game now covers them. These items were left open in October and remain 
   `relIn`, `relOut` and the knowledge state function by `δ` gives a separate
   theorem for each `δ`, whose extractor may depend on `δ`.
 
+On 2026-12-31 ArkLib deleted the conditional transfers and the legacy single-salt game.
+ArkLib no longer requires a legacy adapter. The textbook correspondence remains open.
+
 ## WARP's probability statement and the native statement
 
 The inspected [WARP paper](https://eprint.iacr.org/2025/753), Definitions B.1–B.2 and Theorem B.4,
@@ -219,11 +222,13 @@ unqueried ancestors or adding their reconstruction to its query budget.
 
 The old layer contains useful ingredients, not merely obsolete notation:
 
-- [ProtocolSpec/Basic](../../../ArkLib/OracleReduction/ProtocolSpec/Basic.lean) defines
+- [ProtocolSpec/Basic][protocol-spec-basic-legacy] defines
   `challengeOracleInterfaceSR` using the input and `MessagesUpTo` at the challenge index.
   The latter stores prover messages, not prior verifier responses. Thus the actual old key
   already has the important challenge-free shape despite prose referring to a transcript.
   `deriveTranscriptSR` also performs completion after the adversary selects its input/messages.
+  On 2026-12-31 ArkLib deleted `challengeOracleInterfaceSR` and `deriveTranscriptSR`; the link
+  points to the file before that deletion.
 - [Salt](../../../ArkLib/OracleReduction/Salt.lean) pairs each prover message with its salt and
   proves verifier-query/output simulation facts for the transformed interface. This is a useful
   model for a future representation adapter. The new presentation keeps salts in restoration
@@ -333,3 +338,5 @@ a separate probability bound for completion conditioned on the adversary's selec
 weighted probability theorem is applied. `stateRestoration_oracle_knowledge_soundness_nonuniform`
 then uses the same closed-game equation and `outputLaw` as the uniform theorem. Thus the
 sharpening changes neither the extractor's information nor the output relation's observation.
+
+[protocol-spec-basic-legacy]: https://github.com/Verified-zkEVM/ArkLib/blob/eb55e2540636e1741669f2ddd569c39522d15f03/ArkLib/OracleReduction/ProtocolSpec/Basic.lean

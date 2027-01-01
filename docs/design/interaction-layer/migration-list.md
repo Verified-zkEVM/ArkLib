@@ -1,5 +1,8 @@
 # Migration list: the old interaction layer
 
+> On 2026-12-31 ArkLib deleted the legacy bridge (`ArkLib/Interactive/Legacy/`) and the legacy
+> modules that only the bridge used. This record still cites some of them.
+
 This list gives every module and every test file of the old interaction layer one row. Each row
 names the file's status, where its content went in the interaction core and which record
 justifies that. A reviewer can use it to check that the deletion loses nothing that no record

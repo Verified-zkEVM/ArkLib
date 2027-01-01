@@ -3,7 +3,7 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Alexander Hicks
 -/
-import ArkLib.OracleReduction.Security.Implications
+import ArkLib.OracleReduction.Security.RoundByRound
 
 /-!
 # Round-by-round soundness and knowledge soundness without input witnesses
@@ -41,30 +41,38 @@ theorem rejectAll_prEvent_eq_zero (langOut : Set Unit) (stmt : Unit) (tr : !p[].
     (simulateQ impl (pure none : OracleComp emptySpec0 (Option Unit))).run' s) at hx
   simp at hx
 
+private theorem rejectAll_sound (langIn langOut : Set Unit) (ε : !p[].ChallengeIdx → ℝ≥0) :
+    rejectAll.rbrSoundness init impl langIn langOut ε :=
+  ⟨{ toFun := fun _ _ _ => False
+     toFun_empty := fun _ h => h.elim
+     toFun_next := fun _ _ _ _ _ _ h => h
+     toFun_full := fun stmt tr _ => rejectAll_prEvent_eq_zero init impl langOut stmt tr },
+   fun _ _ i => i.val.elim0⟩
+
 /-- For every output relation, round-by-round soundness holds and round-by-round knowledge
 soundness fails. -/
 example (relOut : Set (Unit × Unit)) :
     rejectAll.rbrSoundness init impl (∅ : Set (Unit × Empty)).language
         relOut.language 0 ∧
       ¬ rejectAll.rbrKnowledgeSoundness init impl (∅ : Set (Unit × Empty)) relOut 0 :=
-  ⟨Verifier.rbrSoundness_of_forall_prEvent_eq_zero init impl
-      (rejectAll_prEvent_eq_zero init impl _) 0,
-    Verifier.not_rbrKnowledgeSoundness_of_isEmpty init impl () default ()⟩
+  ⟨rejectAll_sound init impl _ _ _, fun ⟨_, E, _⟩ =>
+    (Extractor.RoundByRound.isEmpty_of_isEmpty_witIn () default ()).false E⟩
 
 /-- The equivalence fails for some relations and error. -/
 example : ¬ ∀ (relIn : Set (Unit × Empty)) (relOut : Set (Unit × Unit))
       (ε : !p[].ChallengeIdx → ℝ≥0),
     rejectAll.rbrSoundness init impl relIn.language relOut.language ε ↔
       rejectAll.rbrKnowledgeSoundness init impl relIn relOut ε := fun h =>
-  ((Verifier.forall_rbrSoundness_iff_rbrKnowledgeSoundness_iff
-      init impl).1 h).elim (fun ⟨w⟩ => w.elim) fun hempty => hempty.false ((), default, ())
+  let hks := (h ∅ ∅ 0).mp (rejectAll_sound init impl _ _ _)
+  hks.elim fun _ hE => hE.elim fun E _ =>
+    (Extractor.RoundByRound.isEmpty_of_isEmpty_witIn () default ()).false E
 
 /-- With an empty output-witness type the two notions coincide again, without input witnesses. -/
 example (relIn : Set (Unit × Empty)) (relOut : Set (Unit × Empty))
     (ε : !p[].ChallengeIdx → ℝ≥0) :
     rejectAll.rbrSoundness init impl relIn.language relOut.language ε ↔
       rejectAll.rbrKnowledgeSoundness init impl relIn relOut ε :=
-  Verifier.rbrSoundness_iff_rbrKnowledgeSoundness_of_nonempty_or_isEmpty init impl
-    (Or.inr inferInstance)
+  ⟨fun _ => ⟨_, _, Verifier.KnowledgeStateFunction.ofIsEmpty init impl, fun _ i => i.val.elim0⟩,
+    fun _ => rejectAll_sound init impl _ _ _⟩
 
 end RoundByRoundCharacterization

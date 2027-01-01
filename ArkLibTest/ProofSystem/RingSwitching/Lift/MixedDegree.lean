@@ -49,7 +49,7 @@ private abbrev small : RingRow F :=
     (reduced 1 1 (by simp [CPolynomial.toPoly_one]))
     (reduced 1 0 (by simp [CPolynomial.toPoly_zero]))
 
-private abbrev large : RingRow F :=
+private def large : RingRow F :=
   single 2 (reduced 2 (CPolynomial.X ^ 3) (by
     rw [CPolynomial.toPoly_pow, CPolynomial.X_toPoly, natDegree_X_pow]
     decide))
@@ -73,7 +73,10 @@ private theorem passes_iff (a : F) (ρ : Bool → Polynomial F) :
     Passes rows ρ (RingHom.id F) a ↔
       -(a + a) = (a ^ 2 + 1) * (ρ false).eval a ∧
       a ^ 3 * a = -1 + (a ^ 4 + 1) * (ρ true).eval a := by
-  simp only [Passes, Bool.forall_bool, rows, small, large, single]
+  simp only [Passes, Presentation.RowPassesAt, Bool.forall_bool]
+  delta rows
+  delta large
+  simp only [small, single]
   simp only [row_sum]
   simp [cyclotomicPresentation, reduced, Φ, powTwoCyclotomic_toPoly, evalAt_apply,
     CPolynomial.toPoly_pow, CPolynomial.X_toPoly, CPolynomial.toPoly_neg,
@@ -90,23 +93,35 @@ private theorem degree_bound (b : Bool) : (rows b).degree ≤ 4 := by
   cases b <;> simp [rows, small_degree, large_degree]
 
 private theorem large_true : large.Holds := by
-  let := large.ring
-  let := large.laws
   unfold Holds
   apply large.P.mulVec_eq_of_rowSum_eq (ρ := 1)
-  simp only [large, single]
+  delta large
+  simp only [single]
   simp only [row_sum]
   simp [cyclotomicPresentation, reduced, Φ,
     powTwoCyclotomic_toPoly, CPolynomial.toPoly_neg, CPolynomial.toPoly_one,
     CPolynomial.toPoly_pow, CPolynomial.X_toPoly]
   ring
 
-example : large.honestQuotient.natDegree < 4 :=
-  (natDegree_honestQuotient_lt large).trans_eq large_degree
+private theorem large_quotient : large.honestQuotient.natDegree ≤ 2 := by
+  have h := large.P.natDegree_quotient_le large.M large.z large.y large.i
+  rw [← CPolynomial.natDegree_toPoly] at h
+  change large.honestQuotient.natDegree ≤ large.degree - 2 at h
+  rw [large_degree] at h
+  exact h
 
 example (a : F) : Passes (fun _ : Unit ↦ large) (fun _ ↦ large.honestQuotient)
     (RingHom.id F) a :=
   passes_honestQuotient (fun _ ↦ large_true) _ _
+
+example : large.Holds := by
+  let fam : Fin (2 * 4) → F := Fin.castLE (show 2 * 4 ≤ 17 by decide)
+  refine holds_of_passes (rows := fun _ : Unit ↦ large) (ρ := fun _ ↦ large.honestQuotient)
+    (RingHom.id F).injective (fun _ ↦ ?_) (fun _ ↦ large_degree.le) fam
+    (Fin.castLE_injective _) ?_ ()
+  · rw [large_degree]
+    exact large_quotient.trans_lt (by decide)
+  · exact fun _ ↦ passes_honestQuotient (fun _ ↦ large_true) _ _
 
 private theorem small_false : ¬ (rows false).Holds := by
   intro h
