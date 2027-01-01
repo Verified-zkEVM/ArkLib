@@ -6,6 +6,7 @@ Authors: Tobias Rothmann
 module
 
 public import ArkLib.Data.Lattices.CyclotomicRing.Galois.FixedSubring
+public import Mathlib.Algebra.BigOperators.Fin
 
 /-!
 # Monomials and the `Z_q`-Basis of the Fixed Subring `R_q^H` (Hachi §3, Eq. 7)
@@ -174,6 +175,18 @@ theorem galoisAut_eq_sum (Φ : CyclotomicModulus R) [IsCyclotomic Φ] (m : ℕ) 
           Rq.mk Φ (CompPoly.CPolynomial.monomial (k * m) (x.val.coeff k)) := by
   unfold galoisAut
   rw [Rq.mk_sum]
+
+/-- Every reduced element is the sum of its coefficients times the corresponding powers of
+`X` in the quotient ring. -/
+theorem Rq.eq_sum_constRq_coeff_mul_Xpow {α : ℕ} (x : Rq (powTwoCyclotomic (R := R) α)) :
+    x = ∑ j : Fin (2 ^ α),
+      Rq.constRq (powTwoCyclotomic α) (x.val.coeff j) * Xpow (powTwoCyclotomic α) j := by
+  conv_lhs =>
+    rw [← galoisAut_one_eq α x, galoisAut_eq_sum, powTwoCyclotomic_natDegree,
+      ← Fin.sum_univ_eq_sum_range]
+  refine Finset.sum_congr rfl fun j _ ↦ ?_
+  rw [Nat.mul_one, mk_monomial_eq]
+  rfl
 
 /-- **`σ_m (X^j) = X^{j·m}` for any exponent `j`** (`m` odd, so `σ_m` is a genuine automorphism).
 Unlike `galoisAut_Xpow`, no `j < d` bound: routes through the semantic side, where `σ_m` is

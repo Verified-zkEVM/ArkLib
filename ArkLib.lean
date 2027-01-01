@@ -709,6 +709,7 @@ public import ArkLib.Data.Lattices.CyclotomicRing.NormBounds.MultiplicationNorm
 public import ArkLib.Data.Lattices.CyclotomicRing.Norms
 public import ArkLib.Data.Lattices.CyclotomicRing.PowTwo
 public import ArkLib.Data.Lattices.CyclotomicRing.QuotientLift
+public import ArkLib.Data.Lattices.CyclotomicRing.ResponseNorm.Basic
 public import ArkLib.Data.Lattices.CyclotomicRing.ResponseNorm.Direct
 public import ArkLib.Data.Lattices.CyclotomicRing.ResponseNorm.Expanded
 public import ArkLib.Data.Lattices.CyclotomicRing.ResponseNorm.Verification
@@ -749,6 +750,7 @@ public import ArkLib.Data.MvPolynomial.MapExponents
 public import ArkLib.Data.MvPolynomial.Multilinear
 public import ArkLib.Data.MvPolynomial.MultilinearCollision
 public import ArkLib.Data.MvPolynomial.NestedEvaluationTree
+public import ArkLib.Data.MvPolynomial.PowerLadder
 public import ArkLib.Data.MvPolynomial.PrimeFingerprint
 public import ArkLib.Data.MvPolynomial.PrimeFingerprintProbability
 public import ArkLib.Data.MvPolynomial.RadicalSplit.Separable
@@ -1325,7 +1327,6 @@ public import ArkLib.ProofSystem.Plonk.Security
 public import ArkLib.ProofSystem.RingSwitching.Basic
 public import ArkLib.ProofSystem.RingSwitching.Lift
 public import ArkLib.ProofSystem.RingSwitching.Lift.MixedDegree
-public import ArkLib.ProofSystem.RingSwitching.Lift.PowerLadder
 public import ArkLib.ProofSystem.RingSwitching.Lift.Presentation
 public import ArkLib.ProofSystem.RingSwitching.Lift.Reduction
 public import ArkLib.ProofSystem.RingSwitching.Packing

@@ -328,6 +328,15 @@ theorem rowSum_eq_of_mulVec_eq {M : PolyMatrix S n μ} {z : PolyVec S μ}
   rw [quotient]
   linear_combination -hdiv
 
+/-- Subtracting the modulus times the quotient for the actual product `M *ᵥ z` from the
+lifted row defect gives the reduced residual, even when the claimed target `y` is wrong. -/
+theorem rep_mulVec_sub_eq_rowSum_sub (M : PolyMatrix S n μ) (z : PolyVec S μ)
+    (y : PolyVec S n) (i : Fin n) :
+    (P.rep ((M *ᵥ z) i - y i)).toPoly =
+      P.rowSum M z i - (P.rep (y i)).toPoly - P.modulus.toPoly * P.quotient M z (M *ᵥ z) i := by
+  rw [P.rowSum_eq_of_mulVec_eq (y := M *ᵥ z) rfl, sub_right_comm, add_sub_cancel_right,
+    sub_eq_add_neg, P.rep_add, P.rep_neg, sub_eq_add_neg]
+
 /-- **Quotient witness** (the `⇒`/honest direction): a row equation over `S` lifts to an
 `R[X]` identity with an explicit quotient polynomial `ρ := (rowSum − rep yᵢ) /ₘ φ` of degree
 `≤ d − 2`. The witness is `P.quotient`; this existential form is what the descent argument
