@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
 
-import ArkLib.ProofSystem.ToyProblem.Spec.Completeness
+import ArkLib.ProofSystem.ToyProblem.Completeness
 import ArkLib.ProofSystem.ToyProblem.Impl.IRS
 import Mathlib.Algebra.Field.ZMod
 
@@ -15,8 +15,12 @@ The one-coordinate Reed–Solomon fixture over `ZMod 5` has no coding-theory fai
 its MCA error is zero and its two-row point lists have size one. At radius `1/4`
 with one spot check, the executable extractor's error is exactly `4/5`. The fixed
 linear constraints remain part of the knowledge relation.
+
+The games are the interaction-layer knowledge-soundness games of Construction 6.2, with uniform
+challenges and an arbitrary output decoder.
 -/
 
+open Interactive
 open OracleSpec OracleComp
 open Code InterleavedCode CoreDefinitions
 open scoped NNReal ENNReal ProbabilityTheory
@@ -41,6 +45,34 @@ info: 'ToyProblem.Impl.IRS.oracleVerifier_knowledgeSoundness' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms ToyProblem.Impl.IRS.oracleVerifier_knowledgeSoundness
+
+/--
+info: 'ToyProblem.Impl.IRS.oracleVerifier_knowledgeSoundnessWith_straightlineExtractor' depends on
+axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms ToyProblem.Impl.IRS.oracleVerifier_knowledgeSoundnessWith_straightlineExtractor
+
+/--
+info: 'ToyProblem.Impl.IRS.oracleVerifier_rbrKnowledgeSoundness' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms ToyProblem.Impl.IRS.oracleVerifier_rbrKnowledgeSoundness
+
+/--
+info: 'ToyProblem.SimplifiedIOR.oracleReduction_perfectCompleteness' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms ToyProblem.SimplifiedIOR.oracleReduction_perfectCompleteness
+
+/--
+info: 'ToyProblem.Impl.IRS.simplifiedOracleVerifier_knowledgeSoundness' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms ToyProblem.Impl.IRS.simplifiedOracleVerifier_knowledgeSoundness
 
 namespace ToyProblem.EndToEndTest
 
@@ -196,29 +228,35 @@ example : Impl.IRS.certifiedExtractorError 1 1 1 domain (1 / 4) < 1 := by
 
 section Games
 
-variable {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp))
+variable {ProverOut : OracleTranscript (Spec.toyProtocolSpec (Fin 1) (ZMod 5) 1 1) → Type}
+  (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+    (OracleVerifier.Output Spec.OutputStatement OracleBundle.empty) Spec.OutputWitness)
 
-example : (Spec.oracleVerifier (k := 1) (t := 1)
-    (Impl.IRS.encoder 1 1 (by decide) domain)).knowledgeSoundness
-      (WitOut := Spec.OutputWitness) init impl
-      (Spec.outputRelationFor 1 (Impl.IRS.encoder 1 1 (by decide) domain) (1 / 4))
-      (Set.univ : Set ((Spec.OutputStatement × ∀ i, Spec.OutputOracleStatement i) ×
-        Spec.OutputWitness))
-      (4 / 5) := by
+example : (Spec.oracleVerifier (ι := Fin 1) (A := Fin 1 → ZMod 5) 1 1
+    (Impl.IRS.encoder 1 1 (by decide) domain)).nonAdaptiveKnowledgeSoundness
+      (Spec.outputRelationFor 1 (Impl.IRS.encoder 1 1 (by decide) domain) (1 / 4)) Set.univ D
+      ((4 / 5 : ℝ≥0) : ℝ≥0∞) := by
   rw [← winning_set_error_eq]
-  exact Spec.oracleVerifier_knowledgeSoundness_winningSetUpperBound init impl
-    (Impl.IRS.encoder 1 1 (by decide) domain) (1 / 4)
+  exact Spec.oracleVerifier_knowledgeSoundness_winningSetUpperBound
+    (Impl.IRS.encoder 1 1 (by decide) domain) (1 / 4) D
 
-example : (Spec.oracleVerifier (k := 1) (t := 1)
-    (Impl.IRS.encoder 1 1 (by decide) domain)).knowledgeSoundness
-      (WitOut := Spec.OutputWitness) init impl
-      (Spec.outputRelationFor 1 (Impl.IRS.encoder 1 1 (by decide) domain) (1 / 4))
-      (Set.univ : Set ((Spec.OutputStatement × ∀ i, Spec.OutputOracleStatement i) ×
-        Spec.OutputWitness))
-      (4 / 5) := by
+example : (Spec.oracleVerifier (ι := Fin 1) (A := Fin 1 → ZMod 5) 1 1
+    (Impl.IRS.encoder 1 1 (by decide) domain)).nonAdaptiveKnowledgeSoundness
+      (Spec.outputRelationFor 1 (Impl.IRS.encoder 1 1 (by decide) domain) (1 / 4)) Set.univ D
+      ((4 / 5 : ℝ≥0) : ℝ≥0∞) := by
   rw [← extractor_error_eq]
   exact Impl.IRS.oracleVerifier_knowledgeSoundness 1 1 1 (by decide) domain
-    (by decide) (1 / 4) scalar_radius init impl
+    (by decide) (1 / 4) scalar_radius D
+
+/-- The named executable extractor wins the game of Construction 6.2 with error `4/5`. -/
+example : (Spec.oracleVerifier (ι := Fin 1) (A := Fin 1 → ZMod 5) 1 1
+    (Impl.IRS.encoder 1 1 (by decide) domain)).nonAdaptiveKnowledgeSoundnessWithExtractor
+      (Spec.outputRelationFor 1 (Impl.IRS.encoder 1 1 (by decide) domain) (1 / 4)) Set.univ D
+      (Impl.IRS.straightlineExtractor 1 1 1 (by decide) domain)
+      ((4 / 5 : ℝ≥0) : ℝ≥0∞) := by
+  rw [← extractor_error_eq]
+  exact Impl.IRS.oracleVerifier_knowledgeSoundnessWith_straightlineExtractor 1 1 1 (by decide)
+    domain (by decide) (1 / 4) scalar_radius D
 
 end Games
 

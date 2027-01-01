@@ -7,7 +7,6 @@ module
 
 public import ArkLib.ProofSystem.ToyProblem.Impl.FRS
 public import ArkLib.ProofSystem.ToyProblem.Impl.IRS
-public import ArkLib.ProofSystem.ToyProblem.Spec.SimplifiedIOR
 
 /-!
 # Neutral fixed-radius reference interface for the toy problem
@@ -25,7 +24,7 @@ parameter point; obtaining a numeral additionally requires the MCA/CA capacity b
 `Data/CodingTheory/ProximityGap/CapacityBounds`. These include the Johnson-range bound proved
 via [DKT26], with the printed constant from [BCHKS25] Theorem 4.6, alongside other proved bounds
 and external assumptions. They are deliberately outside this file's import cone (see the
-"Verified reduction and numeric bounds" section of `Spec/General.lean` and the numeric-route
+"Verified reduction and numeric bounds" section of `KnowledgeSoundness.lean` and the numeric-route
 notes in `Impl/IRS.lean`).
 -/
 

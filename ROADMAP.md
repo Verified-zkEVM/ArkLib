@@ -19,7 +19,7 @@ On 2026-12-31, ArkLib adopted the **native-only rule** from the 2026-12-11 updat
 Port each legacy protocol to the interaction layer and prove its security there, or delete it.
 Deleting legacy code requires no proof of correspondence with the native version.
 
-1. Fill the gaps in native FRI and batched FRI. Port the toy problem and the remaining parts
+1. Fill the gaps in native FRI and batched FRI. Port the remaining parts
    of Binius (generic Basefold components, ring switching and FRI-Binius). Port Hachi after
    implementing native transcript trees and coordinate-wise special soundness (#1410).
 2. Delete `ArkLib/OracleReduction/`.
@@ -118,10 +118,20 @@ batched FRI and Binary Basefold remain in the tree pending removal.
   `Plonk.plonk_nonAdaptiveKnowledgeSoundnessWithExtractor`, with error `(7N - 3) / |F|`; and the
   same theorems for `Plonk.plonkCircuit`. The prover, the verifier, the sampler and the extractors
   `Plonk.plonkExtractor` and `Plonk.plonkCircuitExtractor` are executable.
-- **Toy problem** ([`ProofSystem/ToyProblem/`](ArkLib/ProofSystem/ToyProblem/)):
+- **Toy problem** ([`ProofSystem/ToyProblem/`](ArkLib/ProofSystem/ToyProblem/)): Constructions 6.2
+  and 6.9 of ABF26 on the interaction layer, written with the `protocol` notation. Proved:
   `ToyProblem.Spec.oracleReduction_perfectCompleteness`;
-  `ToyProblem.Spec.oracleVerifier_knowledgeSoundness_winningSetUpperBound`. Executable IRS and FRS
-  implementations are in [`ToyProblem/Impl/`](ArkLib/ProofSystem/ToyProblem/Impl/).
+  `ToyProblem.Spec.oracleVerifier_rbrKnowledgeSoundness`;
+  `ToyProblem.Spec.oracleVerifier_knowledgeSoundness_winningSetUpperBound`; the same for
+  Construction 6.9. The prover, the verifier and the sampler are executable. The interleaved
+  Reed–Solomon (IRS) instantiation in
+  [`ToyProblem/Impl/IRS.lean`](ArkLib/ProofSystem/ToyProblem/Impl/IRS.lean) has executable
+  straightline and round-by-round extractors, named in its knowledge-soundness theorems. These
+  theorems bound probabilities only: the protocol has no measured extraction bound. The FRS
+  instantiation in
+  [`ToyProblem/Impl/FRS.lean`](ArkLib/ProofSystem/ToyProblem/Impl/FRS.lean) fixes reference
+  parameters; its generator and encoders are noncomputable.
+  `lake exe toyproblem-runtime` runs both protocols on a small IRS fixture.
 - **KZG** ([`Commitments/Functional/KZG/`](ArkLib/Commitments/Functional/KZG/)): the scheme in
   additive notation over a field, with computable commitment, opening and verification. Proved:
   pointwise correctness (`KZG.verifyOpening_generateOpening`), and explicit reductions whose

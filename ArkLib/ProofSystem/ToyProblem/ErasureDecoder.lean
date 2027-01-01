@@ -1,11 +1,11 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Alexander Hicks
+Authors: Alexander Hicks, Quang Dao
 -/
 module
 
-public import ArkLib.ProofSystem.ToyProblem.Spec.General
+public import ArkLib.ProofSystem.ToyProblem.Relations
 public import ArkLib.Data.CodingTheory.ReedSolomon
 public import CompPoly.Univariate.Lagrange
 -- `rw [toPoly]` unfolds a CompPoly definition whose body is not exposed.
@@ -57,12 +57,14 @@ noncomputable def rsPolynomial (k : ℕ) (m : Fin k → F) : Polynomial F :=
   ((Polynomial.degreeLTEquiv F k).symm m).val
 
 omit [DecidableEq F] [BEq F] [LawfulBEq F] in
+/-- The coefficient of `rsPolynomial k m` at each index `j < k` is `m j`. -/
 @[simp]
 theorem rsPolynomial_coeff (k : ℕ) (m : Fin k → F) (j : Fin k) :
     (rsPolynomial k m).coeff j = m j := by
   exact congrFun ((Polynomial.degreeLTEquiv F k).apply_symm_apply m) j
 
 omit [DecidableEq F] [BEq F] [LawfulBEq F] in
+/-- `rsPolynomial k m` has degree less than `k`. -/
 theorem rsPolynomial_degree_lt (k : ℕ) (m : Fin k → F) :
     (rsPolynomial k m).degree < k := by
   exact Polynomial.mem_degreeLT.mp ((Polynomial.degreeLTEquiv F k).symm m).property
@@ -84,6 +86,7 @@ def rsEncoder (k : ℕ) (domain : ι ↪ F) : (Fin k → F) →ₗ[F] (ι → F)
       rw [_root_.mul_assoc] }
 
 omit [DecidableEq ι] [DecidableEq F] [BEq F] [LawfulBEq F] in
+/-- `rsEncoder` evaluates the polynomial `rsPolynomial k m` at the domain point of `j`. -/
 @[simp]
 theorem rsEncoder_apply (k : ℕ) (domain : ι ↪ F) (m : Fin k → F) (j : ι) :
     rsEncoder k domain m j = (rsPolynomial k m).eval (domain j) := by
@@ -206,7 +209,7 @@ omit [DecidableEq F] in
 `nodes` (an erasure pattern: only the non-erased `nodes` coordinates matter), then the
 decoder returns exactly `p`'s coefficients. This is the erasure-decoding guarantee: the
 degree-`< #nodes` interpolant is unique, so decoding recovers the true message. It
-discharges the `hli` hypothesis of `Spec/General.lean :: erasureExtractor_mem_of_leftInverse`
+discharges the `hli` hypothesis of `Relations.lean :: erasureExtractor_mem_of_leftInverse`
 whenever the Reed–Solomon `encode` is evaluation of a degree-`< k` message over a domain
 containing `≥ k` agreement coordinates. -/
 theorem interpolationDecoder_eq_coeff {k : ℕ} {nodes : Finset ι} {domain : ι → F}
@@ -253,6 +256,8 @@ theorem rsErasureDecoder_eq_some [Fintype ι] {k : ℕ} {domain : ι ↪ F}
     exact rsPolynomial_coeff k m j
   rw [rsErasureDecoder, ite_eq_left hcard, hdecode, ite_eq_left hval]
 
+/-- Recovery contract for `rsErasureDecodeOrZero`: under the hypotheses of
+`rsErasureDecoder_eq_some`, it returns the coefficient message `m`. -/
 theorem rsErasureDecodeOrZero_eq [Fintype ι] {k : ℕ} {domain : ι ↪ F}
     {nodes : Finset ι} {w : ι → F} {m : Fin k → F}
     (hcard : k ≤ nodes.card)
@@ -267,6 +272,8 @@ def gammaAgreementSet [Fintype ι] {k : ℕ} (encode : (Fin k → F) → (ι →
   Finset.univ.filter (fun j ↦ encode g j = f₁ j + γ • f₂ j)
 
 omit [DecidableEq ι] [BEq F] [LawfulBEq F] in
+/-- A position `j` lies in `gammaAgreementSet encode f₁ f₂ γ g` exactly when
+`encode g j = f₁ j + γ • f₂ j`. -/
 @[simp]
 theorem mem_gammaAgreementSet [Fintype ι] {k : ℕ}
     {encode : (Fin k → F) → (ι → F)}

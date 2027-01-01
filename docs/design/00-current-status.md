@@ -605,7 +605,11 @@ older VCVio semantics, so each port is rewritten and re-audited on a fresh ArkLi
 Plonk and Spartan exist only on the interaction layer. Plonk is the `protocol` block `Plonk.plonk`
 of design record D20, and the legacy Plonk reductions are deleted. The clean Plonk mathematics in
 the subfolders of `ProofSystem/Plonk/` remains. The legacy Spartan is
-deleted (see above).
+deleted (see above). The ABF26 §6 toy problem (Constructions 6.2 and 6.9) is written with the
+`protocol` notation in `ProofSystem/ToyProblem/Protocol.lean`, with perfect completeness,
+round-by-round knowledge soundness and knowledge soundness on the interaction layer. Its legacy
+specification is deleted. The derived output oracle of Construction 6.9 is the oracle map
+`ToyProblem.SimplifiedIOR.combinedWord`.
 
 ## Where the remaining work is specified
 

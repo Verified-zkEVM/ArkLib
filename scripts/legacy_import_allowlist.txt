@@ -57,7 +57,4 @@ ArkLib/ProofSystem/RingSwitching/Packing/ProductSumcheck/SeqCompose.lean
 ArkLib/ProofSystem/RingSwitching/Packing/ProductSumcheck/Terminal.lean
 ArkLib/ProofSystem/RingSwitching/Packing/RingSwitch.lean
 ArkLib/ProofSystem/RingSwitching/RoundVerifiers.lean
-ArkLib/ProofSystem/ToyProblem/Spec/General.lean
-ArkLib/ProofSystem/ToyProblem/Spec/SimplifiedIOR.lean
 ArkLibTest/ProofSystem/RingSwitching/Conformance/DirectOpening.lean
-scripts/ToyProblemRuntime.lean

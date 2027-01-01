@@ -946,8 +946,9 @@ home_page/            site assets and assembled website root
   remain proposed in the [execution design](../design/03b-extractor-execution.md).
 - Round-by-round security lives in `Security/RoundByRound.lean` (state functions,
   `Extractor.RoundByRound`, and the notions `rbrSoundness` / `rbrKnowledgeSoundness`), on top of
-  the probability glue in `Security/RbrGame.lean` (the challenge-first bounds over
-  `simulateQ`/`OptionT` used by ToyProblem knowledge-soundness proofs). This is a **separate axis**
+  the probability glue in `Security/RbrGame.lean` (challenge-first bounds over
+  `simulateQ`/`OptionT`). The toy problem no longer uses this file: its knowledge-soundness proofs
+  run on the interaction layer's native games. This is a **separate axis**
   from the
   transcript-tree notions below: its extractor type is `Extractor.RoundByRound` on transcripts,
   not `Extractor.TreeBased`, and it carries no escape-event layer.
@@ -1076,13 +1077,16 @@ home_page/            site assets and assembled website root
   retaining the folding coefficient `ϑ / (2^ϑ - 1)`. See the
   [consumer guide](ring-switching-consumers.md).
 
-- The ABF26 Section 6 toy IOP lives under `ProofSystem/ToyProblem/`. `Spec/` contains the
-  domain-generic protocol and extraction theorems. `Impl/IRS.lean` supplies the computable
-  interleaved Reed--Solomon extractor, and `Impl/FRS.lean` contains neutral KoalaBear folded-RS
-  reference points. `Codegen.lean` enforces compiler-IR availability. The simplified IOR
-  (`SimplifiedIOR`) is an `OracleReduction` with a query-by-query virtual output oracle and
-  exact named interleaved-RS straightline and RBR extractors. The compiled small-parameter
-  checks run with `lake exe toyproblem-runtime`. The security theorems themselves are parametric
+- The ABF26 Section 6 toy IOP lives under `ProofSystem/ToyProblem/`, on the interaction layer.
+  `Relations.lean` holds the statements, relations and per-round bounds. `Protocol.lean` writes
+  Constructions 6.2 and 6.9 with the `protocol` notation (`Spec.combineAndSpotCheck`,
+  `SimplifiedIOR.combinationRound`). `Completeness.lean`, `RoundByRound.lean` and
+  `KnowledgeSoundness.lean` prove perfect completeness, round-by-round knowledge soundness and
+  knowledge soundness for both, with executable extractors. `Impl/IRS.lean` supplies the
+  computable interleaved Reed--Solomon extractor, and `Impl/FRS.lean` contains neutral KoalaBear
+  folded-RS reference points. `Codegen.lean` enforces compiler-IR availability. Construction 6.9
+  outputs the combined word as a virtual oracle (`SimplifiedIOR.combinedWord`). The compiled
+  small-parameter checks run with `lake exe toyproblem-runtime`. The security theorems themselves are parametric
   in the code, the radius, and the repetition count, so they apply at production sizes without
   evaluation. Turning
   such a theorem into a *numeric* error value also needs the MCA/CA capacity bounds in
