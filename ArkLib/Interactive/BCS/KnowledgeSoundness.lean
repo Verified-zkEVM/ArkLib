@@ -13,7 +13,8 @@ public import ArkLib.Interactive.Security.Implications.KnowledgeSoundness
 /-!
 # Straight-line knowledge soundness of interactive BCS
 
-T2 extends the adaptive reduction of Lemma 24.3.2 of [ChiesaYogev2024] to knowledge.
+The proof of adaptive knowledge soundness extends the adaptive reduction in
+Lemma 24.3.2 of [ChiesaYogev2024] to knowledge extraction.
 The source decoder uses the compiled prover's saved transcript. Extraction drift accounts
 for the change from commitment-time prefixes to the final log.
 
@@ -25,15 +26,17 @@ for the change from commitment-time prefixes to the final log.
 
 ## Main statements
 
-* `bcs_boundedKnowledgeSoundness` adds the cover's sum to the source knowledge error.
+* `bcs_boundedKnowledgeSoundness` adds the sum of the extraction errors to the source
+  knowledge error.
 * `bcs_boundedKnowledgeSoundness_clear` preserves the source error with clear commitments.
 * `bcs_boundedKnowledgeSoundness_of_rbr` supplies one extractor for every prover budget.
 
 ## Implementation notes
 
 The compiled and source experiments both separate verification from the extractor's coin
-draws. On an accepting trace without faults the two reconstructed transcripts agree, so
-the private draws have identical laws even for a randomized source extractor.
+draws. On an accepting trace without an extraction failure, the two reconstructed
+transcripts agree. Hence the private draws have identical laws even for a randomized
+source extractor.
 
 ## References
 
@@ -53,8 +56,8 @@ open scoped ENNReal
 variable {ι : Type} {ambient : OracleSpec.{0, 0} ι} {p : OracleProtocolSpec}
   {X S T W U : Type} {I : OracleInterface X} {B : OracleBundle}
 
-/-- Adapt the argument decoder to the IOP prover's saved input and terminal record. On
-acceptance the source and compiled statements differ only by empty oracle data.
+/-- Adapt the argument decoder to the input and record that the IOP prover saves at a leaf.
+On acceptance the source and compiled statements differ only by empty oracle data.
 The source knowledge bound covers arbitrary records chosen by the source prover. The
 recorded input selects `D`, even if it differs from the actual input used by the relation
 and extractor. The reduction saves the actual input, compiled transcript and prover output. -/
@@ -67,8 +70,8 @@ def sourceDecoder (p : OracleProtocolSpec) {q : ProtocolSpec} {O : Transcript q 
     let record := obs.2.1
     (D record.1).witness ⟨record.2.1, record.2.2, some y.1⟩ y.1 rfl
 
-/-- Extract each slot from the final flat prover log and run the IOP extractor with its
-own private coins. Verification queries never enter the extraction log. -/
+/-- Extract each oracle message from the final flat prover log and run the IOP extractor
+with its own private coins. Verification queries never enter the extraction log. -/
 def bcsExtractor (s : Schemes ambient p) (e : Extractors s)
     (E : Extractor.OracleStraightLine p X W U) :
     Extractor.StraightLine ambient (protocol s) X W U :=
@@ -226,15 +229,15 @@ private theorem reduced_failure_le
 omit [∀ c, SampleableType (challengeSpec oracleRoles p c)] in
 /-- On a good trace, both decoders see the same accepted outcome and both source
 extractor calls receive the same oracle transcript. -/
-private theorem failure_le_of_no_fault
+private theorem failure_le_of_no_extractionFailure
     (z : Trace ambient (protocol s) O (S × B.Data) T) (hz : z ∈ support (traceRun s world V adv))
-    (good : ¬ AcceptedFault s d (fun _ => True) z) :
+    (good : ¬ AcceptedExtractionFailure s d (fun _ => True) z) :
     Pr{let r ← finalExtraction E s d D z}[compiledFailure R K s D r] ≤
     Pr{let r ← reducedExtraction V E s d D z}[sourceKnowledgeFailure R K s D r] := by
   by_cases valid : (D z.input).judgement.valid K z.obs
   · obtain ⟨y, hy, u, hu, hk⟩ := valid
     change z.obs.2.2 = some y at hy
-    obtain ⟨agree, accept⟩ := localView s d world V adv z y hz hy good
+    obtain ⟨agree, accept⟩ := source_accepts_of_compiled_accepts s d world V adv z y hz hy good
     unfold finalExtraction reducedExtraction onlineExtraction sourceExtraction
     rw [accept, ← agree]
     obtain ⟨input, initial, ⟨tr, out, verdict⟩, seg⟩ := z
@@ -246,11 +249,12 @@ private theorem failure_le_of_no_fault
   · rw [finalExtraction, afterVerdict, prEvent_map]
     exact (prEvent_eq_zero_of_forall_not _ _ fun _ h => valid h.1).le.trans zero_le
 
-/-- The only additional loss is the probability of an accepted fault. -/
+/-- The only additional loss is the joint probability of acceptance and extraction failure. -/
 private theorem compiled_failure_le (δ : ℝ≥0∞)
     (source : V.nonAdaptiveKnowledgeSoundnessWithExtractor R {z | (z.1.1, z.2) ∈ K}
       (sourceDecoder p D) E ε)
-    (faults : Pr{let z ← traceRun s world V adv}[AcceptedFault s d (fun _ => True) z] ≤ δ) :
+    (failures :
+      Pr{let z ← traceRun s world V adv}[AcceptedExtractionFailure s d (fun _ => True) z] ≤ δ) :
     Pr{let z ← (world.prod (.fresh _)).experiment ((verifier s V).adaptiveExtractionGame
       (fun x => (D x).witness) (bcsExtractor s d.extractors E) adv)}[
         compiledFailure R K s D z] ≤ ε + δ := by
@@ -258,20 +262,20 @@ private theorem compiled_failure_le (δ : ℝ≥0∞)
   have h := prEvent_bind_le_add_of_disagree (ε₂ := 0) (q := fun b : Prop => b)
     (my := fun z => compiledFailure R K s D <$> finalExtraction E s d D z)
     (oc := fun z => sourceKnowledgeFailure R K s D <$> reducedExtraction V E s d D z)
-    faults (by
+    failures (by
       intro z hz good
       rw [add_zero, prEvent_map, prEvent_map]
-      exact failure_le_of_no_fault world V R K E s d D adv z hz good)
+      exact failure_le_of_no_extractionFailure world V R K E s d D adv z hz good)
   rw [← _root_.map_bind, ← _root_.map_bind, prEvent_map, prEvent_map, add_zero] at h
   exact h.trans (add_le_add (reduced_failure_le world V R K ε E s d D adv source) le_rfl)
 
 /-- Transfer the source knowledge bound to an arbitrary bounded prover. -/
-private theorem knowledgeSoundness_of_fault_bound (δ : ℝ≥0∞)
+private theorem knowledgeSoundness_of_failure_bound (δ : ℝ≥0∞)
     (source : V.nonAdaptiveKnowledgeSoundnessWithExtractor R {z | (z.1.1, z.2) ∈ K}
       (sourceDecoder p D) E ε)
-    (faults : ∀ adv : AdaptiveProver ambient (S × B.Data) (protocol s) O,
+    (failures : ∀ adv : AdaptiveProver ambient (S × B.Data) (protocol s) O,
       IsQueryBoundP adv.program (AdaptiveProver.worldSelector (fun _ => True)) t →
-      Pr{let z ← traceRun s world V adv}[AcceptedFault s d (fun _ => True) z] ≤ δ) :
+      Pr{let z ← traceRun s world V adv}[AcceptedExtractionFailure s d (fun _ => True) z] ≤ δ) :
     (verifier s V).boundedKnowledgeSoundnessWithExtractor world (fun _ => True) R K t D
       (bcsExtractor s d.extractors E) (ε + δ) := by
   intro (a : BoundedAdaptiveProver ambient (S × B.Data) (protocol s) O (fun _ => True) t)
@@ -281,7 +285,7 @@ private theorem knowledgeSoundness_of_fault_bound (δ : ℝ≥0∞)
     have obs := (extraction_observation world V E s d D a.val).evalDist_eq
     rw [evalDist_map _ measurable_from_top] at obs
     exact obs
-  · have h := compiled_failure_le world V R K ε E s d D a.val δ source (faults a.val a.property)
+  · have h := compiled_failure_le world V R K ε E s d D a.val δ source (failures a.val a.property)
     rw [prEvent_eq_evalDist_of_discrete] at h
     exact h
 
@@ -298,31 +302,31 @@ theorem bcs_boundedKnowledgeSoundness_clear (eqs : Comparisons p)
     (verifier (clearSchemes ambient eqs) V).boundedKnowledgeSoundnessWithExtractor world
       (fun _ => True) R K t D (bcsExtractor _ (clearExtractors ambient eqs) E) ε := by
   rw [← add_zero ε]
-  refine knowledgeSoundness_of_fault_bound world V R K ε t E _
+  refine knowledgeSoundness_of_failure_bound world V R K ε t E _
     (clearBudgets ambient eqs) D 0 source ?_
   intro adv _
   exact le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun _ hz =>
-    clear_noFault world V eqs adv hz)
+    clear_noExtractionFailure world V eqs adv hz)
 
-variable (s : Schemes ambient p) (d : Budgets s) (C : Cover s d)
+variable (s : Schemes ambient p) (d : Budgets s) (C : ExtractionGames s d)
   [∀ c, SampleableType (challengeSpec plainRoles (protocol s) c)]
   {O : Transcript (protocol s) → Type}
   (D : S × B.Data → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := O) T U)
 
 /-- Suppose the source extractor has knowledge error at most `ε` for the adapted decoder
-and all supported decision logs respect the slot read caps. Assume stability, bounded
-verification cost and online batch extractability for each backend. For any adaptive
-prover making at most `t` world queries, the probability of a valid decoded output in `K`
-without an extracted witness in `R` is at most `ε + C.error t`. The same extractor works
-at every prover budget. -/
+and every supported decision log respects the read bound at each oracle node. Each oracle
+scheme must satisfy stability, its verification cost bound and online batch extractability.
+For any adaptive prover making at most `t` world queries, the probability of a valid decoded
+output in `K` without an extracted witness in `R` is at most `ε + C.error t`. The same
+extractor works at every prover budget. -/
 theorem bcs_boundedKnowledgeSoundness
     (source : V.nonAdaptiveKnowledgeSoundnessWithExtractor R {z | (z.1.1, z.2) ∈ K}
       (sourceDecoder p D) E ε)
-    (reads : ReadBound s d V) (secure : Secure s d world C) :
+    (reads : ReadBound s d V) (extractable : OnlineExtractable s d world C) :
     (verifier s V).boundedKnowledgeSoundnessWithExtractor world (fun _ => True) R K t D
       (bcsExtractor s d.extractors E) (ε + C.error t) := by
-  exact knowledgeSoundness_of_fault_bound world V R K ε t E s d D (C.error t) source
-    fun adv h => bad_le s d world V adv C t h reads secure
+  exact knowledgeSoundness_of_failure_bound world V R K ε t E s d D (C.error t) source
+    fun adv h => extractionFailure_le_error s d world V adv C t h reads extractable
 
 /-- A round-by-round knowledge bound supplies one source extractor for all prover budgets.
 The source contribution is bounded by the largest path sum of node errors. -/
@@ -331,14 +335,14 @@ theorem bcs_boundedKnowledgeSoundness_of_rbr (err : ChallengeNode oracleRoles p 
     (paths : ∀ r, ∑ c ∈ challengeNodesOn oracleRoles p r, err c ≤ ε)
     (reads : ReadBound s d V) :
     ∃ E : Extractor.OracleStraightLine p (S × B.Data) W U,
-      ∀ t, Secure s d world C →
+      ∀ t, OnlineExtractable s d world C →
         (verifier s V).boundedKnowledgeSoundnessWithExtractor world (fun _ => True) R K t D
           (bcsExtractor s d.extractors E) (ε + C.error t) := by
   have h := OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness_le
     source (sourceDecoder p D) paths
   obtain ⟨E, hE⟩ := (V.nonAdaptiveKnowledgeSoundness_iff (.fresh _) _ _ _ _).mp h
-  refine ⟨E, fun t secure => bcs_boundedKnowledgeSoundness world V R K ε t E s d C D
-    ?_ reads secure⟩
+  refine ⟨E, fun t extractable => bcs_boundedKnowledgeSoundness world V R K ε t E s d C D
+    ?_ reads extractable⟩
   exact (V.nonAdaptiveKnowledgeSoundnessWithExtractor_iff (.fresh _) _ _ _ _ _).mpr hE
 
 end Interactive.BCS

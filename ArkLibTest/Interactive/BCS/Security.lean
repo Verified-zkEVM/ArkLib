@@ -19,8 +19,9 @@ import ArkLib.Interactive.BCS.Stability
 The input `some b` has witness `b`. The verifier compares the oracle message with the input
 and returns the bit. The output witness must be its complement. The input `none` is false.
 
-We instantiate the general and clear forms of T1 and T2 from #1876. The failure experiment
-checks that a missing extractor matters when a decoder supplies a valid witness.
+We instantiate the general and clear forms of `bcs_boundedSoundness` and
+`bcs_boundedKnowledgeSoundness` from #1876. The failure experiment checks that a missing
+extractor matters when a decoder supplies a valid witness.
 
 ## Implementation notes
 
@@ -70,7 +71,7 @@ private abbrev s : Schemes envSpec p := clearSchemes envSpec eqs
 private abbrev q := protocol s
 local instance (u : bit.Query) : DecidableEq (bit.spec u) := inferInstanceAs (DecidableEq Bool)
 private abbrev fc := clear (ambient := envSpec) bit
-private abbrev bkd := backend s (.inl ())
+private abbrev bitScheme := oracleScheme s (.inl ())
 
 /-- Charge the single query even though the clear verifier never calls the world. -/
 private def budgets : Budgets s
@@ -78,12 +79,12 @@ private def budgets : Budgets s
   | .inr i => nomatch i
 
 /-- The only commitment has one game with zero error at every budget. -/
-private def cover : Cover s budgets where
+private def games : ExtractionGames s budgets where
   J := Unit
   eqJ := inferInstance
   label _ := ()
   unique := by rintro ⟨⟨⟩, ⟨⟩⟩; exact List.nodup_singleton ()
-  game _ := bkd
+  game _ := bitScheme
   budget _ := budgets (.inl ())
   same := by
     rintro (⟨⟩ | i)
@@ -97,13 +98,13 @@ private theorem batch_done (qs : List Unit) :
   | nil => rfl
   | cons _ _ ih => exact ih
 
-local instance sourceSamples (c : ChallengeNode oracleRoles p) : SampleableType
+local instance sourceSampleable (c : ChallengeNode oracleRoles p) : SampleableType
     (challengeSpec oracleRoles p c) := by
   rcases c with ⟨_ | ⟨_, i⟩, h⟩
   · contradiction
   · exact i.elim
 
-/-- No choice of claims introduces a challenge in the clear opening suffix. -/
+/-- No choice of claims introduces a challenge in the opening phase for clear commitments. -/
 example (c : ChallengeNode plainRoles q) : False := by
   rcases c with ⟨_ | ⟨_, _ | ⟨⟨⟨qs, _⟩, _⟩, i⟩⟩, h⟩
   · contradiction
@@ -114,19 +115,19 @@ example (c : ChallengeNode plainRoles q) : False := by
 
 local instance (c : ChallengeNode plainRoles q) : SampleableType
     (challengeSpec plainRoles q c) :=
-  protocolSamples s sourceSamples (fun
+  protocolSampleable s sourceSampleable (fun
     | .inl _ => fun _ i => i.val.elim
     | .inr i => nomatch i) c
 
-private theorem secure : Secure s budgets world cover := by
+private theorem extractable : OnlineExtractable s budgets world games := by
   intro j
-  have free : CheckBound (cover.game j) 0 := by
+  have free : CheckBound (games.game j) 0 := by
     intro query pp cm ans tr
     exact isQueryBoundP_pure _ _ _
   refine ⟨rfl, stable_of_queryFree world free, free, ?_⟩
   have inst : ∀ qs c, SampleableType
       (challengeSpec plainRoles (fc.sequentialBatch.openProtocolSpec qs) c) :=
-    batchSamples fc (fun _ i => i.val.elim)
+    batchSampleable fc (fun _ i => i.val.elim)
   exact ⟨inst, clear_batch_extractable world bit (ChallengeSampler.uniform _)⟩
 
 /-- Even an inconsistent reply gives a log with exactly one read. -/
@@ -215,28 +216,28 @@ private abbrev compiled := compile s source
 
 private abbrev argExtract := bcsExtractor s (clearExtractors envSpec eqs) extract
 
-private theorem error_zero (t : ℕ) : cover.error t = 0 := by
-  unfold Cover.error
+private theorem error_zero (t : ℕ) : games.error t = 0 := by
+  unfold ExtractionGames.error
   exact tsum_zero
 
-/-- T1 applies with one label, one read and zero verification queries. -/
+/-- `bcs_boundedSoundness` applies with one label, one read and zero verification queries. -/
 example (t : ℕ) : compiled.verifier.boundedSoundness world (fun _ => True) language
     {true} t 0 := by
-  have h := bcs_boundedSoundness world V language {true} 0 t s budgets cover sourceSound
-    readBound secure
+  have h := bcs_boundedSoundness world V language {true} 0 t s budgets games sourceSound
+    readBound extractable
   rw [error_zero, add_zero] at h
   exact h
 
-/-- The clear specialization needs neither a cover nor a read bound. -/
+/-- The clear specialization needs neither extraction games nor a read bound. -/
 example (t : ℕ) : compiled.verifier.boundedSoundness world (fun _ => True) language
     {true} t 0 :=
   bcs_boundedSoundness_clear world V language {true} 0 t eqs sourceSound
 
-/-- T2 uses the extractor from the same cover. -/
+/-- `bcs_boundedKnowledgeSoundness` uses the extractor from the same extraction game. -/
 example (t : ℕ) : compiled.verifier.boundedKnowledgeSoundnessWithExtractor world
     (fun _ => True) relation output t decoder (bcsExtractor s budgets.extractors extract) 0 := by
-  have h := bcs_boundedKnowledgeSoundness world V relation output 0 t extract s budgets cover
-    decoder sourceKnowledge readBound secure
+  have h := bcs_boundedKnowledgeSoundness world V relation output 0 t extract s budgets games
+    decoder sourceKnowledge readBound extractable
   rw [error_zero, add_zero] at h
   exact h
 
