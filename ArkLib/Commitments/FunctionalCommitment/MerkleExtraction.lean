@@ -21,7 +21,8 @@ may publish several roots, choose them adaptively and open any number of positio
 The adversary need not know a whole tree, or any tree at all, below a root that it publishes. The
 tree in the log may be incomplete, and the extractor gives each missing leaf the default value
 `fill`. The guarantee then says that the adversary cannot open a missing leaf to an answer that
-differs from the one decoded from this default, except with the same small probability.
+differs from the one obtained by decoding the tree after its missing leaves are filled, except with
+the same small probability.
 
 For `q` hash queries of the adversary, `V` hash queries of the verifier, `c` commitments, trees with
 `ℓ` leaves and digests in `α`, the probability that an accepted answer differs from the data

@@ -14,7 +14,9 @@ public import ArkLib.Commitments.FunctionalCommitment.Extraction
 The online extraction game gives the verifier one budget `V` for all of its queries, and a batch
 stops at its first rejected path. VCVio's extraction bound instead charges every path in full.
 This file shows that `V` also bounds the second count: if the verifier makes at most `V` queries
-for all oracle answers, then the lengths of all claimed authentication paths sum to at most `V`.
+for all oracle answers, then the lengths of all claimed authentication paths whose targets are
+published commitments sum to at most `V`. A claim whose target is not a published commitment
+contributes nothing to this sum, whatever path it supplies.
 
 ## Main definitions
 
