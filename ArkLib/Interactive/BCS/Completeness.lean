@@ -15,8 +15,13 @@ public import ArkLib.Interactive.Security.Completeness
 
 For each related input, the honest prover and verifier must agree on the output statement,
 and the prover must return a related witness. The bounds below allow the source reduction
-and the batch openings to fail. The errors add along a path. Public branches can reuse
-the same budget because the honest source chooses the path independently of the commitments.
+and the batch openings to fail. The errors add along a path.
+
+Public branches can share one opening budget even when a root reveals the branch. The honest
+source never reads the roots or the commitment coins, so `run_commitProver` lets us sample
+the entire source run first. Conditional on each run, the path, data and read list are fixed,
+and the same opening bound holds over fresh commitment and opening coins. This argument does
+not justify taking a maximum over adversarially selected games.
 
 ## Main statements
 
