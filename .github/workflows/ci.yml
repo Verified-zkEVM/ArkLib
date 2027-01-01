@@ -218,7 +218,7 @@ jobs:
           cat "$RUNNER_TEMP/source-trust.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set up Lean environment
-        uses: leanprover/lean-action@v1.7.1
+        uses: leanprover/lean-action@v1.8.0
         with:
           auto-config: false
           build: false
@@ -463,7 +463,7 @@ jobs:
             ${{ runner.os }}-arklib-build-
 
       - name: Set up Lean environment
-        uses: leanprover/lean-action@v1.7.1
+        uses: leanprover/lean-action@v1.8.0
         with:
           auto-config: false
           build: false
