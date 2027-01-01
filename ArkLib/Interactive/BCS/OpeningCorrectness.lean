@@ -19,9 +19,9 @@ public import ArkLib.ToMathlib.Data.ENNReal.Operations
 ## Implementation notes
 
 Fix the ambient table. The verifier then acts deterministically on each opening transcript.
-This permits reordering the remaining commitments after the first batch interaction. Use a
-uniform sampler independent of the roots for that calculation, then transfer the bound to
-the actual sampler, which can depend on all the roots.
+We can therefore sample the remaining commitments after the first batch interaction.
+For this calculation, use a uniform sampler independent of the commitments. Then transfer
+the bound to the actual sampler, which can depend on all the commitments.
 
 ## References
 
@@ -138,12 +138,12 @@ private def pathTrial (s : Schemes ambient p) (r : Path p)
   trial table (openings s r c) (openProver s r c a.1 a.2 data)
     (openVerifier s r c a.1) draw
 
-/-- In each subtree choose uniform draws independently of the public roots and bound the
-probability of accepting the entire path. -/
+/-- In each subtree, choose uniform draws independently of the public commitments and bound
+the probability of accepting the entire path. -/
 private theorem pathTrial_correct (s : Schemes ambient p) (r : Path p)
     (data : (oracleMessageBundle p r).Data) (qs : List (oracleMessageBundle p r).Query)
     (δ : ℝ≥0∞) (h : BatchCorrect table s δ) :
-    ∃ draw : Draw (openings s r (claimsFor s r data qs)), UniformDraw draw ∧
+    ∃ draw : Draw (openings s r (claimsFor s r data qs)), IsUniformDraw draw ∧
       1 - δ ≤ Pr{let ok ← pathTrial table s r data (claimsFor s r data qs) draw}[ok.isSome] := by
   induction p generalizing δ with
   | pure u =>
@@ -172,7 +172,7 @@ private theorem pathTrial_correct (s : Schemes ambient p) (r : Path p)
       let claim := claimsFor (p := next ()) s.2 r data.2 (qs.filterMap Sum.getRight?)
       let q := s.1.fc.sequentialBatch.openProtocolSpec keys
       let tail := openings (p := next ()) s.2 r claim
-      obtain ⟨d, hu⟩ : ∃ d : Draw q, UniformDraw d := by
+      obtain ⟨d, hu⟩ : ∃ d : Draw q, IsUniformDraw d := by
         obtain ⟨_, inst, _⟩ := hx
         exact ⟨_, s.1.batch_uniform keys⟩
       obtain ⟨e, hv, he⟩ := ih () s.2 r data.2 (qs.filterMap Sum.getRight?) y hy
@@ -193,8 +193,8 @@ private theorem pathTrial_correct (s : Schemes ambient p) (r : Path p)
 `1 - δ`. The challenge sampler can depend on the commitments as long as each draw is uniform. -/
 theorem openings_correct (s : Schemes ambient p) (r : Path p)
     (data : (oracleMessageBundle p r).Data) (qs : List (oracleMessageBundle p r).Query)
-    (draw : Roots s r → Draw (openings s r (claimsFor s r data qs)))
-    (hu : ∀ cm, UniformDraw (draw cm)) (δ : ℝ≥0∞) (h : BatchCorrect table s δ) :
+    (draw : Commitments s r → Draw (openings s r (claimsFor s r data qs)))
+    (hu : ∀ cm, IsUniformDraw (draw cm)) (δ : ℝ≥0∞) (h : BatchCorrect table s δ) :
     let c := claimsFor s r data qs
     1 - δ ≤ Pr{let ok ← (simulateQ (unifFwdAnswerImpl table) (do
       let a ← commitAll s r data

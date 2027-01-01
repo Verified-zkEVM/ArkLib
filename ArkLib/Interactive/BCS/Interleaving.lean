@@ -14,7 +14,7 @@ public import ArkLib.Interactive.Security.Adaptive
 
 ## Main definitions
 
-* `UniformDraw` permits a different uniform sampler at each challenge.
+* `IsUniformDraw` permits a different uniform sampler at each challenge.
 
 ## Main statements
 
@@ -42,14 +42,14 @@ variable {ι : Type} {ambient : OracleSpec.{0, 0} ι} {p : OracleProtocolSpec}
   {A D Z : Type}
 
 /-- Every challenge uses a uniform sampler for its own type. The enumerations may differ. -/
-def UniformDraw {q : ProtocolSpec} (draw : Draw q) : Prop :=
+def IsUniformDraw {q : ProtocolSpec} (draw : Draw q) : Prop :=
   ∀ i, ∃ inst : SampleableType (challengeSpec plainRoles q i), draw i = @uniformSample _ inst
 
 /-- The restrictions of a uniform draw to the two parts of an appended protocol are uniform. -/
 theorem uniform_split (q tail : ProtocolSpec)
-    (draw : Draw (q.append fun _ => tail)) (hu : UniformDraw draw) :
-    UniformDraw (q := q) ⟨prefixDraw plainRoles q (fun _ => tail) draw⟩ ∧
-    ∀ path, UniformDraw (q := tail) ⟨suffixDraw plainRoles q (fun _ => tail) draw path⟩ := by
+    (draw : Draw (q.append fun _ => tail)) (hu : IsUniformDraw draw) :
+    IsUniformDraw (q := q) ⟨prefixDraw plainRoles q (fun _ => tail) draw⟩ ∧
+    ∀ path, IsUniformDraw (q := tail) ⟨suffixDraw plainRoles q (fun _ => tail) draw path⟩ := by
   induction q with
   | pure => exact ⟨fun c => c.val.elim, fun _ => hu⟩
   | liftBind a next ih =>
@@ -64,9 +64,9 @@ theorem uniform_split (q tail : ProtocolSpec)
 
 /-- A uniform prefix followed by a uniform suffix gives uniform challenges throughout. -/
 theorem uniform_append (q tail : ProtocolSpec)
-    (first : Draw q) (more : Path q → Draw tail) (h₁ : UniformDraw first)
-    (h₂ : ∀ path, UniformDraw (more path)) :
-    UniformDraw (q := q.append fun _ => tail)
+    (first : Draw q) (more : Path q → Draw tail) (h₁ : IsUniformDraw first)
+    (h₂ : ∀ path, IsUniformDraw (more path)) :
+    IsUniformDraw (q := q.append fun _ => tail)
       ⟨combineDraw plainRoles q (fun _ => tail) first (fun path => more path)⟩ := by
   induction q with
   | pure => exact h₂ ⟨⟩
@@ -107,17 +107,17 @@ private theorem fromState_swap (world : StatefulOracle unifSpec ambient) (st : w
 private theorem run_commitProver_fromState (world : StatefulOracle unifSpec ambient)
     (s : Schemes ambient p) (k : Path p → ProtocolSpec)
     [source : ∀ c, SampleableType (challengeSpec oracleRoles p c)]
-    [draw : ∀ c, SampleableType (challengeSpec plainRoles (front s k) c)]
-    (f : (v : ViewTranscript p) → (oracleMessageBundle p v.path).Data → Roots s v.path →
+    [draw : ∀ c, SampleableType (challengeSpec plainRoles (commitPhase s k) c)]
+    (f : (v : ViewTranscript p) → (oracleMessageBundle p v.path).Data → Commitments s v.path →
       Aux s v.path → A → ProverStrategy (unifSpec + ambient) (k v.path) (fun _ => D))
     (P : OracleProverStrategy unifSpec p (fun _ => A))
-    (test : (v : ViewTranscript p) → Roots s v.path → Transcript (k v.path) → D →
+    (test : (v : ViewTranscript p) → Commitments s v.path → Transcript (k v.path) → D →
       OracleComp (unifSpec + ambient) Z)
     (st : world.State) :
     fromState world st (do
-      let r ← Interaction.TwoParty.Lens.run (front s k) (commitProver s k f P)
+      let r ← Interaction.TwoParty.Lens.run (commitPhase s k) (commitProver s k f P)
         (sampler plainRoles _ fun c =>
-          liftComp (challengeQueryImpl plainRoles (front s k) c) (unifSpec + ambient))
+          liftComp (challengeQueryImpl plainRoles (commitPhase s k) c) (unifSpec + ambient))
       let z := parse s k r.1
       test z.1 z.2.1 z.2.2 r.2.1) =ᵈ (do
       let r ← Interaction.TwoParty.Lens.run p P (sampler oracleRoles _
@@ -126,7 +126,7 @@ private theorem run_commitProver_fromState (world : StatefulOracle unifSpec ambi
       let d := viewMessages p r.1
       fromState world st do
         let a ← commitAll s v.path d
-        let draws := remaining s k (challengeQueryImpl plainRoles (front s k)) v a.1
+        let draws := remaining s k (challengeQueryImpl plainRoles (commitPhase s k)) v a.1
         let z ← Interaction.TwoParty.Lens.run (k v.path) (f v d a.1 a.2 r.2.1)
           (sampler plainRoles _ fun c => liftComp (draws c) (unifSpec + ambient))
         test v a.1 z.1 z.2.1) := by
@@ -143,7 +143,7 @@ private theorem run_commitProver_fromState (world : StatefulOracle unifSpec ambi
     cases a with
     | message X =>
       erw [run_sampler_sender (roles := plainRoles) (a := .message X)
-        (next := fun x => front (p := next x) (s x) fun r => k ⟨x, r⟩) rfl,
+        (next := fun x => commitPhase (p := next x) (s x) fun r => k ⟨x, r⟩) rfl,
         run_sampler_sender (roles := oracleRoles) (a := .message X) (next := next) rfl,
         cast_eq, cast_eq, commitProver, bind_assoc]
       erw [fromState_lift]
@@ -154,7 +154,7 @@ private theorem run_commitProver_fromState (world : StatefulOracle unifSpec ambi
         (fun v => f ⟨x.1, v⟩) x.2 (fun v => test ⟨x.1, v⟩) st
     | challenge C =>
       erw [run_sampler_receiver (roles := plainRoles) (a := .challenge C)
-        (next := fun _ => front (p := next ()) s fun r => k ⟨(), r⟩) rfl,
+        (next := fun _ => commitPhase (p := next ()) s fun r => k ⟨(), r⟩) rfl,
         run_sampler_receiver (roles := oracleRoles) (a := .challenge C) (next := next) rfl,
         cast_eq, cast_eq, commitProver, bind_assoc]
       erw [fromState_lift]
@@ -168,7 +168,7 @@ private theorem run_commitProver_fromState (world : StatefulOracle unifSpec ambi
         (fun v => f ⟨x, v⟩) (more x) (fun v => test ⟨x, v⟩) st
     | oracle X I =>
       erw [run_sampler_sender (roles := plainRoles) (a := .message s.1.fc.Cm)
-        (next := fun _ => front (p := next ()) s.2 fun r => k ⟨(), r⟩) rfl,
+        (next := fun _ => commitPhase (p := next ()) s.2 fun r => k ⟨(), r⟩) rfl,
         run_sampler_sender (roles := oracleRoles) (a := .oracle X I) (next := next) rfl,
         cast_eq, cast_eq, commitProver]
       erw [bind_assoc]
@@ -181,7 +181,7 @@ private theorem run_commitProver_fromState (world : StatefulOracle unifSpec ambi
         dsimp only
         arg 3
         erw [commitAll, bind_assoc]
-      refine fromState_swap world st _ _ _ _ fun root st' => ?_
+      refine fromState_swap world st _ _ _ _ fun cm st' => ?_
       conv_rhs =>
         arg 2
         ext
@@ -189,9 +189,9 @@ private theorem run_commitProver_fromState (world : StatefulOracle unifSpec ambi
         erw [bind_assoc]
       exact ih () s.2 (fun r => k ⟨(), r⟩)
         (source := fun c => source ⟨.inr ⟨(), c.val⟩, c.property⟩)
-        (draw := fun c => draw ⟨.inr ⟨root.1, c.val⟩, c.property⟩)
-        (fun v d cm aux => f ⟨(), v⟩ (x.1, d) (root.1, cm) (root.2, aux)) x.2
-        (fun v cm => test ⟨(), v⟩ (root.1, cm)) st'
+        (draw := fun c => draw ⟨.inr ⟨cm.1, c.val⟩, c.property⟩)
+        (fun v d cms aux => f ⟨(), v⟩ (x.1, d) (cm.1, cms) (cm.2, aux)) x.2
+        (fun v cms => test ⟨(), v⟩ (cm.1, cms)) st'
 
 /-- Sampling the source strategy first and committing afterwards preserves the law of every
 continuation that observes the public view, commitments, suffix transcript and prover output.
@@ -199,16 +199,16 @@ The source challenges and the corresponding compiled challenges are fresh and un
 theorem run_commitProver (world : StatefulOracle unifSpec ambient)
     (s : Schemes ambient p) (k : Path p → ProtocolSpec)
     [source : ∀ c, SampleableType (challengeSpec oracleRoles p c)]
-    [draw : ∀ c, SampleableType (challengeSpec plainRoles (front s k) c)]
-    (f : (v : ViewTranscript p) → (oracleMessageBundle p v.path).Data → Roots s v.path →
+    [draw : ∀ c, SampleableType (challengeSpec plainRoles (commitPhase s k) c)]
+    (f : (v : ViewTranscript p) → (oracleMessageBundle p v.path).Data → Commitments s v.path →
       Aux s v.path → A → ProverStrategy (unifSpec + ambient) (k v.path) (fun _ => D))
     (P : OracleProverStrategy unifSpec p (fun _ => A))
-    (test : (v : ViewTranscript p) → Roots s v.path → Transcript (k v.path) → D →
+    (test : (v : ViewTranscript p) → Commitments s v.path → Transcript (k v.path) → D →
       OracleComp (unifSpec + ambient) Z) :
     world.experiment (do
-      let r ← Interaction.TwoParty.Lens.run (front s k) (commitProver s k f P)
+      let r ← Interaction.TwoParty.Lens.run (commitPhase s k) (commitProver s k f P)
         (sampler plainRoles _ fun c =>
-          liftComp (challengeQueryImpl plainRoles (front s k) c) (unifSpec + ambient))
+          liftComp (challengeQueryImpl plainRoles (commitPhase s k) c) (unifSpec + ambient))
       let z := parse s k r.1
       test z.1 z.2.1 z.2.2 r.2.1) =ᵈ (do
       let r ← Interaction.TwoParty.Lens.run p P (sampler oracleRoles _
@@ -217,7 +217,7 @@ theorem run_commitProver (world : StatefulOracle unifSpec ambient)
       let d := viewMessages p r.1
       world.experiment do
         let a ← commitAll s v.path d
-        let draws := remaining s k (challengeQueryImpl plainRoles (front s k)) v a.1
+        let draws := remaining s k (challengeQueryImpl plainRoles (commitPhase s k)) v a.1
         let z ← Interaction.TwoParty.Lens.run (k v.path) (f v d a.1 a.2 r.2.1)
           (sampler plainRoles _ fun c => liftComp (draws c) (unifSpec + ambient))
         test v a.1 z.1 z.2.1) := by
