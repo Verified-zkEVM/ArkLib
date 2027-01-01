@@ -89,9 +89,9 @@ theorem concreteError_lt :
       err < Binius.FRIBinius.RingSwitch.concreteError 2
         (L := Gf16) (ℓ' := 1) (R := 1) (ϑ := 1) 8 := by
   refine ⟨?_, ?_, ?_⟩
-  · norm_num [Binius.FRIBinius.Unrolled.concreteError, CoreInteraction.foldingBlockFactor_one,
+  · norm_num [Binius.FRIBinius.Unrolled.concreteError, foldingBlockFactor_one,
       card_gf16]
-  · norm_num [Binius.FRIBinius.Unrolled.concreteError, CoreInteraction.foldingBlockFactor_one,
+  · norm_num [Binius.FRIBinius.Unrolled.concreteError, foldingBlockFactor_one,
       card_gf16]
   · rw [← Binius.FRIBinius.Unrolled.concreteError_add_eq]
     exact lt_add_of_pos_right _ (by norm_num [card_gf16])
@@ -219,8 +219,8 @@ example :
   constructor
   · norm_num [Binius.FRIBinius.RingSwitch.concreteError,
       FullBinaryBasefold.concreteBinaryBasefoldKnowledgeError,
-      CoreInteraction.foldingBlockFactor_one, card_extension]
-  · norm_num [Binius.FRIBinius.Unrolled.concreteError, CoreInteraction.foldingBlockFactor_one,
+      foldingBlockFactor_one, card_extension]
+  · norm_num [Binius.FRIBinius.Unrolled.concreteError, foldingBlockFactor_one,
       card_extension]
 
 /-! ### Two folds per block with more domain vectors than packing vectors -/
@@ -273,7 +273,7 @@ example :
       err < 6 / 256 + 16 / 256 + (5 / 8 : ℝ≥0) ^ 8 ∧
       err < 1 := by
   have hsub : (4 : ℝ≥0) - 1 = 3 := tsub_eq_of_eq_add (by norm_num)
-  norm_num [Binius.FRIBinius.Unrolled.concreteError, CoreInteraction.foldingBlockFactor,
+  norm_num [Binius.FRIBinius.Unrolled.concreteError, foldingBlockFactor,
     card_extension, hsub]
 
 -- Both folding terms have coefficient 2/3; modular pays 4/256 for the separate sum-check.

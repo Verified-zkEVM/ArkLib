@@ -118,7 +118,7 @@ theorem full_error_sum_lt_one :
     (ℓ' := 1) (R := 1) (ϑ := 1) (by decide) 8)
   norm_num [Binius.FRIBinius.RingSwitch.concreteError,
     Binius.BinaryBasefold.FullBinaryBasefold.concreteBinaryBasefoldKnowledgeError,
-    Binius.BinaryBasefold.CoreInteraction.foldingBlockFactor_one, card_gf16]
+    Binius.BinaryBasefold.foldingBlockFactor_one, card_gf16]
 
 end Actual
 end ArkLibTest.RingSwitchingConformance.BiniusComposition

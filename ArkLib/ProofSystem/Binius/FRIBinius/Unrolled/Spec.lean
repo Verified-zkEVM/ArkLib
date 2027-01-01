@@ -7,6 +7,7 @@ module
 
 public import ArkLib.ProofSystem.Binius.FRIBinius.Prelude
 public import ArkLib.ProofSystem.RingSwitching.Packing.TensorPrefix
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.FoldingBlockFactor
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.ProductClaim
 public import ArkLib.ProofSystem.Binius.FRIBinius.RingSwitch
 
@@ -62,7 +63,7 @@ noncomputable def fullError (γ : ℕ) :
 /-- The closed-form bound with block-size coefficient `ϑ / (2^ϑ - 1)`. -/
 noncomputable def concreteError (γ : ℕ) : ℝ≥0 :=
   ((κ : ℝ≥0) + 2 * ℓ') / Fintype.card L +
-    BinaryBasefold.CoreInteraction.foldingBlockFactor ϑ *
+    BinaryBasefold.foldingBlockFactor ϑ *
       ((2 ^ (ℓ' + R) : ℝ≥0) / Fintype.card L) +
     ((1 / 2 : ℝ≥0) + 1 / (2 * 2 ^ R)) ^ γ
 

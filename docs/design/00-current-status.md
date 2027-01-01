@@ -260,8 +260,10 @@ round-by-round knowledge soundness of `basefold`, with the uniform sampler, from
 does, and `ℓ + R < d` for a basis of length `d`, which omits the paper's endpoint `ℓ + R = d`.
 With `ℓ = ϑ(k + 1)`, its errors sum
 along a run to at most `ℓ · 2 / |L| + ∑_{b ≤ k} ϑ · 2 ^ (ℓ + R - ϑ(b + 1)) / |L|` plus the query
-error `(1/2 + 1/(2 · 2^R))^γ` (D18, section 7). No module of the block imports the legacy
-Basefold specification or the legacy layer.
+error `(1/2 + 1/(2 · 2^R))^γ` (D18, section 7). `basefold_nonAdaptiveKnowledgeSoundness` proves
+knowledge soundness of `basefold` with the closed-form error of [DP24],
+`2ℓ / |L| + ϑ / (2^ϑ - 1) · 2 ^ (ℓ + R) / |L| + (1/2 + 1/(2 · 2^R))^γ`, for every output
+decoder. No module of the block imports the legacy Basefold specification or the legacy layer.
 
 Spartan for R1CS on the interaction layer is written as `Choreo` scripts in
 `ArkLib/ProofSystem/Spartan/` ([D19](interaction-rebuild/D19-spartan.md), #1760). The
