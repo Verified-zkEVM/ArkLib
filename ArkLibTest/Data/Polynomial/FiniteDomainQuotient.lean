@@ -5,7 +5,9 @@ Authors: Quang Dao
 -/
 
 import ArkLib.Data.Polynomial.FiniteDomainQuotient
+import Mathlib.Algebra.Field.ZMod
 import Mathlib.FieldTheory.Finite.Basic
+import Mathlib.Algebra.Group.Subgroup.Finite
 import Mathlib.Tactic.NormNum
 
 /-!
@@ -13,12 +15,17 @@ import Mathlib.Tactic.NormNum
 
 Small-field examples cover empty domains, zero dividends, exact quotient degrees, a false claim
 with a nontrivial probability bound, and executable evaluation on a multiplicative subgroup.
+With a degree budget of zero, dividing the constant one by the vanishing polynomial of `{0}`
+returns a zero quotient at cutoff `1`.
 -/
 
-open Polynomial
 open scoped ENNReal ProbabilityTheory
 
 instance : Fact (Nat.Prime 5) := ⟨by decide⟩
+
+section
+
+open Polynomial
 
 namespace Polynomial
 
@@ -103,3 +110,86 @@ example (x : ZMod 5) :
 /-- info: [4, 0, 0, 0, 0] -/
 #guard_msgs in
 #eval ([0, 1, 2, 3, 4] : List (ZMod 5)).map subgroupEval
+
+end
+
+namespace ArkLibTest.FiniteDomainQuotientTest
+
+open CompPoly FiniteDomainQuotient OracleComp OracleSpec
+
+private abbrev F := ZMod 5
+
+private instance : DecidablePred (· ∈ (⊤ : Subgroup Fˣ)) := fun _ => isTrue trivial
+
+private def points : Finset F := {0, 1}
+
+private def domain : FiniteDomainQuotient.Domain F :=
+  FiniteDomainQuotient.finiteDomain points
+
+private def honestPolynomial : Poly F 2 :=
+  ⟨nodal points, by
+    rw [CPolynomial.degreeLT_toPoly, Polynomial.mem_degreeLT, nodal_toPoly, Lagrange.degree_nodal]
+    exact_mod_cast (show points.card < 2 + 1 by decide)⟩
+
+private def falsePolynomial : Poly F 2 :=
+  ⟨CPolynomial.C 1, by
+    rw [CPolynomial.degreeLT_toPoly, CPolynomial.C_toPoly, Polynomial.mem_degreeLT]
+    exact Polynomial.degree_C_le.trans_lt (by decide)⟩
+
+private def zeroQuotient : Poly F (2 - points.card) := 0
+
+example : eval (quotient points honestPolynomial) (2 : F) = 1 := by decide +kernel
+
+run_cmd do
+  unless eval (quotient points honestPolynomial) (2 : F) == 1 do
+    throwError "The honest quotient must be constant one."
+
+/-- The nonzero constant `1`, a dividend within the input budget `d = 0`. -/
+private def constantDividend : Poly F 0 :=
+  ⟨CPolynomial.C 1, by
+    rw [CPolynomial.degreeLT_toPoly, CPolynomial.C_toPoly, Polynomial.mem_degreeLT]
+    exact Polynomial.degree_C_le.trans_lt (by decide)⟩
+
+/-- Division by the vanishing polynomial of `{0}` at input budget `0`, which `#{0} = 1` exhausts.
+The ascription checks that `quotient` returns a polynomial of cutoff `1`. -/
+private def exhaustedQuotient : CPolynomial.DegreeLT F 1 :=
+  quotient ({0} : Finset F) constantDividend
+
+-- Monic division leaves the cutoff `1 - natDegree X = 0`, and `quotient` widens it to cutoff `1`.
+example : exhaustedQuotient =
+    CPolynomial.DegreeLT.castLE (Nat.sub_le 1 _)
+      (CPolynomial.DegreeLT.divByMonic constantDividend (nodal {0}) (nodal_monic {0})) :=
+  rfl
+
+example : ∀ z : F, eval constantDividend z = 1 := by decide +kernel
+
+example : ∀ z : F, eval exhaustedQuotient z = 0 := by decide +kernel
+
+run_cmd do
+  for z in List.finRange 5 do
+    unless eval constantDividend (z.val : F) == 1 do
+      throwError "The dividend must be the constant one."
+    unless eval exhaustedQuotient (z.val : F) == 0 do
+      throwError "Division with an exhausted degree budget must return zero."
+
+example :
+    Pr{let z ← $ᵗ F}[eval falsePolynomial z =
+      eval zeroQuotient z * domain.evalNodal z] ≤ (2 : ℝ≥0∞) / 5 := by
+  have hfalse : ¬ Polynomial.ZeroOn points falsePolynomial.val.toPoly := by
+    intro h
+    have hzero := h 0 (by decide)
+    simp [falsePolynomial] at hzero
+  have hbound := Polynomial.prob_eval_eq_mul_nodal_le (S := points) (d := 2)
+    (by decide) hfalse (natDegree_toPoly_le falsePolynomial) (natDegree_toPoly_le zeroQuotient)
+  have hpoints : domain.points = points := rfl
+  simpa only [eval_eq, domain.evalNodal_eq, hpoints, ZMod.card, Nat.cast_ofNat] using hbound
+
+example (z : F) :
+    (FiniteDomainQuotient.subgroupDomain (⊤ : Subgroup Fˣ)).evalNodal z = z ^ 4 - 1 := by
+  simp [FiniteDomainQuotient.subgroupDomain, F, Nat.totient_prime (by decide : Nat.Prime 5)]
+
+run_cmd do
+  unless (FiniteDomainQuotient.subgroupDomain (⊤ : Subgroup Fˣ)).evalNodal 2 == 0 do
+    throwError "Subgroup powering must vanish at a nonzero field element."
+
+end ArkLibTest.FiniteDomainQuotientTest

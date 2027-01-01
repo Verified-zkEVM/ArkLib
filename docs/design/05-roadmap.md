@@ -4,9 +4,7 @@
 ArkLib's interaction layer (`ArkLib/Interactive/`). The
 [current-status page](00-current-status.md) records what has landed and the supported dependency
 versions. Protocol-level status, including the legacy-layer protocol developments, is on the
-public [roadmap](../../ROADMAP.md), which also states the
-[migration plan](../../ROADMAP.md#priority-replace-the-legacy-layer): feature parity, ports with
-a proved equivalence, then deletion of the legacy layer. The design documents define the model: see the
+public [roadmap](../../ROADMAP.md). The design documents define the model in the
 [oracle-reduction core](02-oracle-reduction-core.md),
 [oracle execution and security games](03-adversarial-oracle-execution.md), and
 [oracle-elimination compiler](04-oracle-elimination-compiler.md).
@@ -39,51 +37,45 @@ and then `FinalEval.finalCheck`, which checks the final claim with queries. The 
 
 ## Interaction-layer protocol clients
 
-[Current status](00-current-status.md#interaction-layer-security) records which protocols use the
-interaction layer and which of its certificates still lack a protocol client. A legacy-layer assembly does not
-port a protocol.
+On 2026-12-31, ArkLib extended the **native-only rule** of
+[issue #1410](https://github.com/Verified-zkEVM/ArkLib/issues/1410) (2026-12-11) to every
+protocol. Port each legacy protocol to the interaction layer and prove its security there,
+or delete it. No proof of correspondence with the legacy version is required before deletion.
+Spartan and Plonk exist only on the interaction layer.
 
-1. **Efficient Sumcheck and legacy correspondence.** Optimize the Boolean multilinear case using
-   CompPoly evaluation tables, with proved message/update algorithms and separately stated costs.
-   The computable general prover alone makes no efficiency claim. Relate the Sumcheck
-   `(Sumcheck.oracleSummand R deg).chain`
-   ([D13](interaction-rebuild/D13-choreo.md), [D14](interaction-rebuild/D14-sumcheck-summands.md))
-   to the legacy Sumcheck, so that the complete legacy-layer and interaction-layer security games
-   are related; do not treat the interaction-layer result as silently proving the legacy
-   declarations. The single-round legacy correspondence and `indexedVerifier`, which earlier
-   versions of this item named, were removed with the old interaction-layer Sumcheck.
+Follow the [removal order](../../ROADMAP.md#priority-replace-the-legacy-layer).
+
+1. Fill the gaps in native FRI and batched FRI. Port the toy problem and the remaining parts
+   of Binius (generic Basefold components, ring switching and FRI-Binius). Implement native
+   transcript trees and coordinate-wise special soundness (#1410) before porting Hachi.
+2. Delete `ArkLib/OracleReduction/`.
+
+The [public roadmap](../../ROADMAP.md#priority-replace-the-legacy-layer) lists the native
+protocols. [Interaction-layer security](00-current-status.md#interaction-layer-security)
+describes the security certificates and their protocol clients. For each protocol, record the
+exact statement, oracle interface, prover information, success event and error bound.
+
+1. **Efficient Sumcheck.** Optimize the Boolean multilinear case using CompPoly evaluation
+   tables, with proved message/update algorithms and separately stated costs.
+   The computable general prover alone makes no efficiency claim.
 2. **An interaction-layer knowledge client.** Instantiate `KnowledgeStateFunction` for a protocol
    with a nontrivial witness, for example a committed or hidden polynomial. State the witness
    relation explicitly and prove `OracleVerifier.rbrKnowledgeSoundness` for the actual verifier,
-   with challenge draws that read only the verifier view.
+   with fresh uniform challenges and an error per challenge node.
    `OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`
    (`Security/Implications/KnowledgeSoundness.lean`) gives straight-line knowledge soundness, with
-   the state function's backward maps as the extractor, under two further conditions. First, it
-   takes the node form `OracleVerifier.rbrKnowledgeSoundnessUsing`, in which the draw and the
-   error depend only on the challenge node. It does not cover draws that read the verifier view.
-   Second, it needs a decoder compatible with the output relation: a map `decode` from the
-   prover's output witness to an output witness of the state function, and the hypothesis `hrel`.
-   `hrel` asks that `decode` gives a valid output witness whenever the verifier accepts and the
-   output decoder reads a related witness from the prover's output. With stage programs
-   (`MeasuredKnowledgeStateFunction`) and a budgeted program for `decode`,
+   the state function's backward maps as the extractor. For a supplied draw it takes
+   `V.rbrKnowledgeSoundnessUsing draw I O err` to
+   `V.nonAdaptiveKnowledgeSoundnessUsing draw I O D ε`. For uniform challenges, state the
+   conclusion as `V.nonAdaptiveKnowledgeSoundness I O D ε`.
+   State the input and output relations as sets of statement-witness pairs. The output decoder
+   returns a witness of the state function's output type. The extractor runs the backward maps
+   directly on that witness, and the game checks the same output relation. With stage programs
+   (`MeasuredKnowledgeStateFunction`),
    `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing`
    (`Security/Implications/MeasuredKnowledgeSoundness.lean`) also bounds the operation counts of
    that extractor. The client should name such stage programs.
-3. **FRI slice.** Use a derived virtual oracle view and prove a two-way bridge to the established
-   legacy presentation. The `Choreo` scripts of FRI ([D17](interaction-rebuild/D17-fri.md)) prove
-   codeword completeness in the interaction layer, and their soundness is to be proved there
-   directly. Neither result is a correspondence with legacy FRI. A two-way correspondence must
-   relate the two before legacy FRI is deleted. It covers each word restricted to its scheduled
-   domain, and the final polynomial in the public statement instead of the legacy oracle slot. This
-   requirement holds independently of the new soundness proof.
-4. **Spartan-like slice.** Use a fresh prover message and prove the corresponding two-way bridge.
-5. **Broader migration.** Port further FRI, Spartan, Plonk, BCS and Nova protocols one at a time.
-   Keep the legacy security namespace until each migrated protocol has its own proved
-   correspondence.
-
-For each slice, record the exact statement, oracle interface, prover information, success event,
-and error bound. A protocol's use of the generic API is evidence for that client; it does not
-automatically prove every legacy equivalence.
+3. **Further protocols.** Develop BCS and Nova directly on the interaction layer.
 
 ## Protocol definitions
 
@@ -148,11 +140,11 @@ written, stated and proved; the migration order of the previous section is separ
 
 **Rewinding knowledge soundness.** Tracked in
 [issue #1410](https://github.com/Verified-zkEVM/ArkLib/issues/1410). The protocol-free rerun
-engine and tree finder belong in VCVio. ArkLib supplies a legacy-layer instance, an interaction-layer instance in
-which one run executes the strategies against a verifier replaying a challenge script, and the
-consumers (special soundness, coordinate-wise special soundness, Hachi). The issue records the
-decisions: a fixed private tape, expected and truncated run-count bounds, and public-coin
-verifiers only.
+engine and tree finder belong in VCVio. The 2026-12-11 decision dropped the legacy instance.
+ArkLib will implement only the interaction-layer instance for special soundness, coordinate-wise
+special soundness and Hachi. Each run executes the strategies against a public-coin verifier
+that replays a challenge script. The design fixes a private tape and bounds both expected
+and truncated run counts.
 
 Record [D12](interaction-rebuild/D12-resources-and-rewinding.md#5-rewinding-design-note) proposes
 the interaction-layer interface. A harness records handles at challenge nodes, and a
@@ -212,7 +204,7 @@ The milestone legend is fixed across the efficiency chapters:
 
 ### Native resource composition
 
-FRI instantiates a production native measured certificate (below).
+FRI and WHIR both use measured extraction stages.
 `ArkLib/Interactive/Security/Composition/MeasuredStages.lean` proves resource closure under a
 change of input statement (the deleted generic layer's `changeInputState`) and under protocol
 append. `KnowledgeStateFunction.MeasuredStages.comap` pulls the stage programs back along a change
@@ -230,8 +222,12 @@ Complete execution still needs bounds on intermediate sizes and on the cost of c
 FRI is a concrete client: `ArkLib/ProofSystem/Fri/MeasuredKnowledge.lean` defines
 `Fri.friMeasuredStages` and `Fri.friMeasuredKnowledgeStateFunction`, proves that the composed
 program computes `extractAlong` (`Fri.run_friMeasuredStages`) and bounds its cost by
-`extractCostBound n s d d` (`Fri.programAlong_budget_friMeasuredStages_le`). The other native
-clients are acceptance fixtures. The measured straight-line theorems
+`extractCostBound n s d d` (`Fri.programAlong_budget_friMeasuredStages_le`).
+WHIR uses `Whir.whirMeasuredStages` in
+[`MeasuredKnowledge.lean`](../../ArkLib/ProofSystem/Whir/Protocol/MeasuredKnowledge.lean)
+to bound the costs of straight-line, state-restoration and Fiat–Shamir extraction.
+
+The measured straight-line theorems
 (`Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing`, its oracle and
 Choreo forms) bound the stage programs by one common step bound per move, and so do the measured
 state-restoration and Fiat–Shamir theorems
@@ -241,13 +237,23 @@ gives FRI's end-to-end measured knowledge soundness
 (`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources`). One piece remains open: measured
 state-restoration and Fiat–Shamir knowledge for FRI. FRI's round-by-round knowledge soundness
 (`Fri.fri_rbrKnowledgeSoundness`) and its stage programs exist. A measured form of
-`Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` needs a named plain image of the supplied
-oracle state function, with its local bound, and a lemma that transports `extractAlong` from the
-plain image to the oracle function at `p.ofPlainTranscript tr`. Today
-`OracleProtocolSpec.rbrKnowledgeSoundnessPrefixDraw_toPlain_iff` builds that image inside an existential proof,
-from the private helpers `stepOfPlain` and `leafOfPlain`. The cost proof can then run the original
-oracle stage programs at `p.ofPlainTranscript tr`, with no transport of measured stages. The world
-and sampler facts are already public (`OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript`,
+`Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` can use the plain image of the supplied
+oracle state function. `OracleProtocolSpec.rbrKnowledgeSoundnessUsing_toPlain_iff` transfers the
+existence of a bounded state function. For a particular extractor, `Choreo/KnowledgeToPlain.lean`
+supplies `KnowledgeStateFunction.toPlain`, `locallyBounded_toPlain` and `extractAlong_toPlain`.
+`toPlain` needs a leaf map `leaf` with `K.extractAlong x tr w = some (leaf x tr w)` for every
+input, transcript and output witness (`hleaf`), rejected transcripts included. Local boundedness
+does not give this equation, since the root map may return `none`, so a FRI proof has to show
+that its oracle state function extracts on every transcript. With that equation,
+`Choreo.toPlain_srKnowledgeSoundnessWithResources` (`Choreo/MeasuredFiatShamir.lean`) gives the
+measured transfer. Its other premises are the agreement of the measured and unmeasured oracle state
+functions on completed extraction (`agree : M.extractAlong = K.extractAlong`), local boundedness,
+the stage budget, the move bound and the keyed-query counting proof. It takes no output-validity
+premise: the state functions and the game share one output
+relation. The cost proof can then run the
+original oracle stage programs at `p.ofPlainTranscript tr`, with no transport of measured stages.
+The world and sampler facts are already public
+(`OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript`,
 `Choreo.prEvent_challengeQueryImpl_toPlain`). Legacy tree/escape resource scoping is another
 priority; obtaining a tree and producing an escape remain separate from processing it.
 
@@ -268,7 +274,7 @@ dependency upgrades separate.
 | Profile valuation/pricing, when a concrete consumer needs it | Preserve raw finite `Kind → ℕ` counts while deriving a chosen scalar/weighted statistic through existing APIs where sufficient | Finite kinds/support or summability for sums; monotone additive valuation or a separately proved bound; maximum/saturation labelled as derived statistics, not raw counts |
 | Actual Horner operation profile | Instrument CompPoly's actual Horner fold through existing `Array.foldrM`, following the current adapter placement or a demonstrated shared API need | Output equality on all inputs and a profile for that fold; do not relabel the measured power-sum program's counts |
 | E5-count: Toy terminal decoding certificate | Measure an eager Toy decoder and terminal certificate; may ship before E3 | Finite witness tables with projection equality to the named extractor on all inputs, measured agreement, interpolation on the full retained set, re-encoding and materialization, with unchanged `certifiedExtractorError` |
-| E6-count: Toy round-by-round certificate | First add a legacy stage-resource contract or port Toy to the native games with a proved correspondence; then measure and compose its actual backward maps | Explicit legacy/native prerequisite, per-stage and depth-bounded composed budgets, exact extractor identities and existing errors, with E2 exclusions stated |
+| E6-count: Toy round-by-round certificate | First add a legacy stage-resource contract or port Toy to the native games. Then measure and compose its actual backward maps | Explicit legacy/native prerequisite, per-stage and depth-bounded composed budgets, exact extractor identities and existing errors, with E2 exclusions stated |
 | Legacy tree/CWSS and escape-resource contracts | Fix structured-input/leaf-witness representations and tree-size bounds | Name tree-processing and escape-producing algorithms, separate obtaining the tree, and state costs without a terminal-collapse or efficient-knowledge implication |
 | Algebraic execution backend (E3a) | Proposed route, replaceable: build a generic algebraic execution backend for the PolyFun/VCVio quantitative layer | Executable code type with semantics for field operations, indices, control and storage; gate on realizing one real FRI fold-consistency check with proved output agreement and execution bound |
 | Complete execution bounds (E3) | Required later: add `knowledgeSoundnessWithin` in a declared execution model | Named backend code with semantic agreement and its execution bound, fixed executable generator, bounded encoded code/constants/setup, statement/prefix uniformity, bounded primitive operands/results, charged pure work, termination/access, and reviewed adequacy; no standard-machine claim |
@@ -368,8 +374,7 @@ either limitation.
   bring the next PR onto the updated `main` and verify that the change was preserved.
 - Reuse a supported upstream API before adding another wrapper or executor. Put reusable additions
   in the library that owns them; remove temporary ArkLib adapters when the upstream API lands.
-- Use a real protocol or security theorem to test each foundational API. Keep the legacy namespace
-  until each migrated protocol has a proved correspondence.
+- Use a real protocol or security theorem to test each foundational API.
 - Keep dependency bumps separate from theorem changes. Add no new `sorry` and run the repository's
   required validation before commit.
 - Update [00-current-status.md](00-current-status.md) when a result lands.

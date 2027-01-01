@@ -4,15 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
 
-import ArkLib.OracleReduction.Composition.Sequential.Append.NoAmbient
 import ArkLib.OracleReduction.Composition.Sequential.General
+import ArkLib.OracleReduction.Composition.Sequential.NoAmbient
 
 /-!
 # Ordinary soundness and knowledge-soundness composition API regressions
 
 Two one-challenge verifiers preserve the input statement and reject complementary challenges.
 Their zero-error soundness bounds hold against arbitrary provers, including arbitrary auxiliary
-input and output types. The examples exercise binary, plain-model and finite-chain interfaces.
+input and output types. The examples exercise binary and finite-chain interfaces.
 -/
 
 open OracleComp OracleSpec ProtocolSpec
@@ -54,11 +54,6 @@ second-stage bound uniform over deterministic initial states. -/
 theorem binary : ((stage true).append (stage false)).soundness init impl language language 0 := by
   simpa using Verifier.append_soundness (stage true) (stage false)
     (stage_soundness init impl true) (fun s => stage_soundness (pure s) impl false)
-
-/-- The plain-model interface needs only the two component bounds at the same initialization. -/
-theorem plain : ((stage true).append (stage false)).soundness init impl language language 0 := by
-  simpa using Verifier.append_soundness_of_empty (stage true) (stage false)
-    (stage_soundness init impl true) (stage_soundness init impl false)
 
 /-- The finite-chain API accepts guarded instances and per-state component bounds. -/
 theorem chain :
@@ -106,7 +101,7 @@ theorem stage_knowledgeSoundness (expected : Bool) :
       (Extractor.Straightline.ofTranscriptAndOutput outputExtractor) 0 := by
   rw [(guarded expected).knowledgeSoundnessWith_iff]
   intro Aux stmt aux P
-  rw [ENNReal.coe_zero, le_zero_iff]
+  rw [ENNReal.coe_zero, nonpos_iff_eq_zero]
   apply prEvent_eq_zero_of_forall_not
   rintro z ⟨_, hf, hr⟩
   exact hf z.1.2.2 rfl hr
@@ -119,13 +114,6 @@ theorem binary_knowledgeWith :
   simpa using Verifier.append_knowledgeSoundnessWith (guarded true)
     outputExtractor outputExtractor (stage_knowledgeSoundness init impl true)
     (fun s => stage_knowledgeSoundness (pure s) impl false)
-
-/-- Plain-model composition accepts both component certificates at the same initialization. -/
-theorem plain_knowledge :
-    ((stage true).append (stage false)).knowledgeSoundness init impl relation relation 0 := by
-  simpa using Verifier.append_knowledgeSoundness_of_empty (stage true) (stage false) id
-    ⟨outputExtractor, stage_knowledgeSoundness init impl true⟩
-    ⟨outputExtractor, stage_knowledgeSoundness init impl false⟩
 
 /-- The named finite-chain API exposes its executable folded extractor. -/
 theorem chain_knowledgeWith :
@@ -277,10 +265,6 @@ end Stateful
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms binary_knowledgeWith
-/-- info: 'OrdinaryCompositionRegression.plain_knowledge' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms plain_knowledge
 /-- info: 'OrdinaryCompositionRegression.chain_knowledgeWith' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -294,10 +278,6 @@ end Stateful
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms binary
-/-- info: 'OrdinaryCompositionRegression.plain' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms plain
 /-- info: 'OrdinaryCompositionRegression.chain' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

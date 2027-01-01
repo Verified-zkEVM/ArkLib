@@ -53,8 +53,8 @@ example : ¬ Function.Injective (LinearMap.pi fun x : zeroLocus K
   refine X_notMem_span_X_sq (Ideal.Quotient.eq_zero_iff_mem.mp (hinj ?_))
   rw [map_zero]
   funext x
-  change aeval x.1 (X 0) = 0
-  rw [aeval_X, eq_zero_of_mem_zeroLocus_span_X_sq x.2, Pi.zero_apply]
+  change aeval x.val (X 0) = 0
+  rw [aeval_X, eq_zero_of_mem_zeroLocus_span_X_sq x.property, Pi.zero_apply]
 
 /-- A finite zero locus without radicality: over `K`, the zero locus of `(x ^ 2)` is `{0}`, so the
 Hilbert polynomial of the non-radical ideal `(x ^ 2)` has natural degree zero. -/

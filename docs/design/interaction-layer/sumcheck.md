@@ -1,5 +1,8 @@
 # Sumcheck in the interaction layer
 
+> On 2026-12-31 ArkLib deleted the legacy bridge (`ArkLib/Interactive/Legacy/`) and the legacy
+> modules that only the bridge used. This record still cites some of them.
+
 ## Current status
 
 A PR of 2026-12-10 removed the interaction-layer Sum-check that the rest of this page describes:
@@ -24,6 +27,12 @@ removed them. The tests `CompositionCertificates`, `LegacyVerifier`,
 `PolynomialOwners`, `Relative` and `Spec/RoundPolynomial` stay, and `Runtime` is new.
 `LegacyVerifier` now builds the legacy two-message transcript locally, since its former source
 `LegacyEquivalence` is removed.
+
+Later, #1900 deleted the legacy specification (`Spec/General`, `Spec/RoundPolynomial`,
+`Spec/SingleRound`) and the tests `CompositionCertificates`, `LegacyVerifier` and
+`Spec/RoundPolynomial`. The two sum facts of `LegacyVerifier` (rows #1 and #2 below) moved to
+`ArkLibTest/ProofSystem/Sumcheck/Round.lean` as `input_sum_fails` and `message_sum_passes`.
+The two client migrations below took place earlier, in #1752.
 
 Two clients of the removed modules moved to the Sum-check:
 
@@ -638,7 +647,8 @@ security proofs do not use a legacy fold-to-sequential bridge.
 The original kept `ArkLibTest/ProofSystem/Sumcheck/LegacyVerifier.lean` is outside D7's editable
 paths. The deletion of the frozen Sumcheck layer retargeted it from the frozen `legacyTranscript`
 to `Sumcheck.simpleLegacyTranscript`, which has the same definition. None of the new Core
-tests imports it.
+tests imports it. #1900 later deleted it and kept rows #1 and #2 in
+`ArkLibTest/ProofSystem/Sumcheck/Round.lean`.
 
 ### Supporting declarations added by D7
 
@@ -693,9 +703,8 @@ message representation or original-oracle behavior quantified by the correspondi
 
 `Interactive.OracleVerifier.Agrees` and the laws in `Security/Agreement.lean` that transport a
 verifier use its fixed output statement type `T` and output oracle bundle `outputs`, the same at
-every path. The draw and error transport laws (`prefixDraw_ofNodes_cast`,
-`prefixError_ofNodes_cast`) transport no verifier output. Outcomes and
-output problems use `OracleVerifier.Output T outputs`. The decision and output-map cast laws and
+every path. Outcomes and output problems use `OracleVerifier.Output T outputs`.
+The decision and output-map cast laws and
 ordinary runs take the prover-spec index, output indices, moves and responses in `Type`, as the
 universe policy requires. `cast_eq_eqRec` identifies the transport of a verifier along a tree
 equality with ordinary equality substitution, which keeps the output carriers fixed while
@@ -706,21 +715,19 @@ depends on the path.
 
 Agreement accepts general `OracleBundle` inputs. A bundle has no universe parameters, and its
 queries and data lie in `Type`. Indexed inputs specialize this API through
-`OracleBundle.ofIndexed`. Round-by-round knowledge agreement and transport retain `Win stmt`,
-`W stmt tr`, and relations `relOut stmt tr output witness`, with witnesses in `Type`. They also preserve the
-parent's challenge draws, which read the verifier's view of each prefix (`PrefixDraw viewRoles`),
-and its full-prefix local errors. Sumcheck's compatibility theorem uses
-`rbrKnowledgeSoundnessUsing`, the parent specialization that ignores prefix history, and
-rewrites it to the view form with `rbrKnowledgeSoundnessUsing_iff_prefixDraw`.
+`OracleBundle.ofIndexed`. Round-by-round knowledge agreement and transport use the same
+input and output sets of statement-witness pairs on both sides, with fixed witness types in `Type`.
+Sumcheck uses `rbrKnowledgeSoundnessUsing`. Agreement keeps the draw and error at every
+challenge node, and transport carries both along the protocol equality.
 
 | Reviewed contract | Status | Evidence |
 |---|---|---|
 | F7: path-dependent outputs throughout Agreement | superseded by plain outputs | Verifier output types are plain (record D6): `Agrees`, its consequences and the laws that transport a verifier use the verifier's fixed output statement type `T` and output bundle `outputs`. A claim that should follow a public message carries a tag in its statement. Transporting a verifier along a tree equality is equality substitution (`cast_eq_eqRec`). |
-| 3A: statement-dependent knowledge witnesses and relations | equivalent | `Agrees.rbrKnowledgeSoundnessPrefixDraw_iff` and `rbrKnowledgeSoundnessPrefixDraw_cast` use the unchanged owner's argument shapes. Sumcheck passes `fun _ _ t w => (t, w) ∈ Spec.relationRound R n deg D (Fin.last n)`. |
+| 3A: statement-dependent knowledge witnesses and relations | dependent forms in the generic API | `Agrees.rbrKnowledgeSoundnessUsing_iff` and `rbrKnowledgeSoundnessUsing_cast` take sets of pairs. The generic `Interactive.rbrKnowledgeSoundnessUsing` permits dependent witness types. |
 
 `ArkLibTest/Interactive/AgreementUniverses.lean` imports the public API. Its verifiers have a
 plain output statement type `StmtOut` and output bundle `outputOracles`. Its knowledge client
-uses statement-dependent input witnesses and statement-and-transcript-dependent output witnesses.
+uses fixed input and output witness types and relations given as sets of pairs.
 Since step 2 of the
 [universe policy](../interaction-rebuild/D2-ownership-and-universes.md#migration) migration, the
 security definitions and these clients take their data in `Type`.

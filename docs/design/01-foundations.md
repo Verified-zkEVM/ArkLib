@@ -144,7 +144,7 @@ VCVio already owns the semantics ArkLib should build on:
 | Oracle programs | `OracleSpec`, `OracleComp`, `QueryImpl`, `simulateQ` | do not define a second oracle free monad or evaluator |
 | Handler algebra | construction, composition, linking, stateful execution, query-preserving laws | express source routing and substitution through these laws |
 | Instrumentation | tracing before/after a query, logging, caching, counting, weighted cost | reuse erasure, failure, support, and bound-transfer theorems |
-| Resources | query bounds, `ResourceProfile`, `QueryCost`, `CostModel` | refine with protocol labels; do not create a parallel ledger |
+| Resources | query bounds, `ResourceProfile`, `QueryCost`, charge functions `spec.Domain → ω` | refine with protocol labels; do not create a parallel ledger |
 | Probability | measure denotation and kernels; `𝒟[…]` and `Pr{…}[…]` | observation boundaries use measures; the discrete `Pr[...]`/`evalSPMF` surface is retired (VCVio #836/#839, ArkLib #913) |
 | Responders | `ProbResponder`, oracle strategies and machines, wired runs | reuse for probabilistic interaction execution |
 | Complexity | ranked certificates, strict oracle-PPT witnesses, `HandlerCertificate` | keep backend-relative evidence explicit |
@@ -243,7 +243,8 @@ profile, or causal transducer.
 - Mechanical dependency changes stay separate from semantic API changes.
 - A temporary downstream adapter names its upstream destination and carries a deletion test.
 - The archived prototype is a proof and API source bank, never a merge base.
-- Legacy ArkLib consumers remain until a concrete protocol has a proved two-way bridge.
+- Follow the
+  [native-only rule and removal order](../../ROADMAP.md#priority-replace-the-legacy-layer).
 - Interface names freeze only after a real downstream client exercises all observable components.
 
 The [roadmap](05-roadmap.md) gives the implementation sequence;

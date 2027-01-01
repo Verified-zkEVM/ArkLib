@@ -25,11 +25,12 @@ public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Blo
 
   ## What is defined here
 
-  The combinatorics of `SS(S, ℓ, k)` (`CoordEq`, `IsSpecialSoundFamily`) is in
-  `Combinatorics.lean`, and the `CWSSStructure` of intrinsically valid per-round coordinate
-  decompositions `Challenge i ≃ Sᵢ^{ℓᵢ}` and soundness parameters `kᵢ`, with its shape
-  `CWSSStructure.toShape`, is in `Homogeneous.lean`. This file defines the predicates, for a
-  structure with a layout per round (`BlockCWSSStructure`, `BlockStructure.lean`); a homogeneous
+  `ArkLib/Security/CoordinateWise/Combinatorics.lean` defines the combinatorics of `SS(S, ℓ, k)`
+  (`CoordEq`, `IsSpecialSoundFamily`). `Homogeneous.lean` defines `CWSSStructure` and its shape
+  `CWSSStructure.toShape`. The structure records intrinsically valid per-round coordinate
+  decompositions `Challenge i ≃ Sᵢ^{ℓᵢ}` and soundness parameters `kᵢ`.
+  This file defines the predicates for a structure with a layout per round
+  (`BlockCWSSStructure`, `BlockStructure.lean`). A homogeneous
   structure `D` enters as `D.toBlock`, with the bridges
   `Verifier.coordinateWiseSpecialSound_toBlock_iff` and its siblings.
 
@@ -47,8 +48,7 @@ public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Blo
   `D.toShape`, so the generic theory — the shape transports, the classical closer, the composition
   theorems — applies at the CWSS shape with no separate proof.
 
-  Plain `(k)`-special soundness is the `ℓᵢ = 1` case (`Verifier.specialSound` in
-  `Security.SpecialSoundness`).
+  Plain `(k)`-special soundness is the `ℓᵢ = 1` case.
 
   ## References
 
@@ -98,8 +98,7 @@ def coordinateWiseSpecialSoundWith (D : BlockCWSSStructure pSpec)
 
 /-- Coordinate-wise special soundness for the tree shape induced by `D`, with input relation
 `relIn` and output relation `relOut`. Acceptance is represented by the output relation's language.
-At `D = (CWSSStructure.ofSpecialSound k hk).toBlock` it is ordinary `k`-special soundness
-(`Verifier.coordinateWiseSpecialSound_ofSpecialSound_iff`).
+At `D = (CWSSStructure.ofSpecialSound k hk).toBlock` it is ordinary `k`-special soundness.
 
 This form quantifies existentially over an extractor; `coordinateWiseSpecialSoundWith` retains
 its identity. Neither form bounds extraction time. Use the escape variants when the conclusion

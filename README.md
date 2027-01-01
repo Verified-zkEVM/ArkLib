@@ -81,12 +81,11 @@ an `Option`, though rejection stays separate from a failure of the oracle comput
 [Limitations of the legacy layer](docs/design/legacy-layer-limitations.md) explains each one and
 what the interaction layer does instead.
 
-Developing the interaction layer is the project's priority. The migration proceeds in three
-stages: feature parity, then porting protocols one at a time with a proved equivalence to the
-legacy version, then deleting the legacy layer. The
-[roadmap](ROADMAP.md#priority-replace-the-legacy-layer) details the plan and its progress. Until
-the port is complete, ArkLib makes no backward-compatibility guarantees and does not promise
-deprecation periods.
+Developing the interaction layer is the project's priority. Under the
+[native-only rule](ROADMAP.md#priority-replace-the-legacy-layer), we port each legacy protocol
+and prove its security in the interaction layer, or delete it. Deletion requires no proof of
+equivalence with the legacy version. Until the migration is complete, ArkLib makes no
+backward-compatibility guarantees and does not promise deprecation periods.
 
 ## Repository layout
 
@@ -96,11 +95,9 @@ Around the core:
   [`ArkLib/Interactive/`](ArkLib/Interactive/)
   hold the [two layers](#two-layers).
 - [`ArkLib/ProofSystem/`](ArkLib/ProofSystem/) holds protocols and reusable protocol components.
-- [`ArkLib/OracleReduction/InteractiveProof/`](ArkLib/OracleReduction/InteractiveProof/) holds public-coin interactive-proof
-  security, currently using the legacy protocol representation.
 - [`ArkLib/NonInteractiveArgument/`](ArkLib/NonInteractiveArgument/) holds protocol-independent NARG interfaces and security games.
-  [`ArkLib/OracleReduction/NARG/`](ArkLib/OracleReduction/NARG/) connects them to legacy non-interactive reductions
-  (`Adapter.lean`) and holds the canonical Fiat–Shamir transform (`FiatShamir/`).
+- [`ArkLib/Interactive/FiatShamir/`](ArkLib/Interactive/FiatShamir/) holds the canonical and
+  duplex-sponge Fiat–Shamir transforms.
 - [`ArkLib/Security/`](ArkLib/Security/) holds shared game execution and private-coin operations that depend on neither interaction layer.
 - [`ArkLib/Commitments/`](ArkLib/Commitments/) holds commitment schemes and opening arguments.
 - [`ArkLib/Data/`](ArkLib/Data/) holds supporting mathematics: coding theory, proximity gaps,

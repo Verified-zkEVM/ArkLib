@@ -50,9 +50,10 @@ and the departures from the paper (section 12).
   states it in terms of the residual polynomials.
 - [`ArkLib/ProofSystem/Plonk/Security.lean`](../../../ArkLib/ProofSystem/Plonk/Security.lean)
   proves `Plonk.plonk_rbrSoundness`, `Plonk.plonk_nonAdaptiveSoundness`,
-  `Plonk.plonk_rbrKnowledgeSoundness` and the straight-line `Plonk.plonk_nonAdaptiveKnowledgeSoundnessWith`
-  by composing the theorems of the stages. The extractor `Plonk.plonkExtractor` reads the wire
-  table from round 1.
+  `Plonk.plonk_rbrKnowledgeSoundness` and the straight-line
+  `Plonk.plonk_nonAdaptiveKnowledgeSoundnessWithExtractor` by composing the theorems of the stages.
+  These theorems use fresh uniform challenges, as does `Plonk.plonk_completeness`.
+  The extractor `Plonk.plonkExtractor` reads the wire table from round 1.
 - [`ArkLib/ProofSystem/Plonk/Completeness.lean`](../../../ArkLib/ProofSystem/Plonk/Completeness.lean)
   proves `Plonk.plonk_completeness` with error `3N / |F|`. The honest prover fails only when a
   factor `a_c(h) + β S_σc(h) + γ` of the accumulator's denominator vanishes at `(β, γ)`, the event

@@ -18,19 +18,11 @@ that underlies Binius BinaryBasefold and Binius RingSwitching. (Hachi's §4.3 su
 like this — see `SumcheckMultiplierParam` — but carries its own guarded round layer under
 `Commitments/Functional/Hachi/Sumcheck/`, for the reasons set out in that folder's umbrella.)
 
-Unlike the canonical, oracle-mode sumcheck in `ArkLib/ProofSystem/Sumcheck/Spec/*`, where
-the polynomial being sumchecked is an oracle statement accessible to the verifier, here
-the polynomial `H = m · t` is the prover's *witness*: `t` is a committed multilinear, `m`
-is a context-dependent multilinear multiplier, and `H` is their degree-2 product. The
-verifier sees only the prover's round polynomials `pᵢ`, not `H` directly.
-
-The two modes coexist as parallel primitives under `Sumcheck`.
-
-## TODO (option C, tracked separately)
-
-A refinement theorem connecting the two modes — given `H = m · t`, derive structured-mode
-soundness from canonical-mode soundness — is left for follow-up work. Until then, the two
-modes carry independent proofs.
+At round `i`, the prover's witness contains the committed multilinear polynomial `t'` and a
+projection `Hᵢ` of the initial product `P · Q(t')`. To obtain `Hᵢ`, the prover fixes the first
+`i` variables to the previous challenges. In the multilinear specialization, `Q = X` and the
+multiplier `P = m` is multilinear, giving the initial product `m · t'`. The verifier sees only
+the round polynomials `pᵢ`.
 
 ## Contents (lifted from `Binius.BinaryBasefold.Basic` § `SumcheckOperations` and
 `Sumcheck.Structured.SumcheckWitness`)

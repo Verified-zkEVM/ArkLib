@@ -9,10 +9,9 @@ Many developments are paper-scoped and spread across several modules.
 ArkLib/
   Data/               foundational math, coding theory, polynomials, probability, etc.
   Interactive/        interaction layer: protocols as PolyFun trees, execution, security
+    FiatShamir/       canonical and duplex-sponge Fiat–Shamir transforms
   Relation/           claims, witness relations, oracle interfaces and oracle data families
   OracleReduction/    legacy IOR abstractions and security theory
-    InteractiveProof/ honest protocols and public-coin security
-    NARG/             legacy NARG adapters and canonical Fiat–Shamir
   NonInteractiveArgument/  protocol-independent NARG interfaces and adaptive games
   Security/           shared game execution and private-coin operations
   Commitments/        commitments and opening arguments
@@ -53,8 +52,10 @@ home_page/            site assets and assembled website root
   `Completeness.lean` states completeness of a reduction or an oracle reduction, and
   `Soundness.lean` states non-adaptive soundness of a verifier. `Extractor.lean` defines the
   extraction interfaces, and `KnowledgeSoundness.lean` states non-adaptive knowledge soundness of a
-  verifier with an extractor. `RoundByRound/` holds the prefix draws (`Prefix.lean`),
-  round-by-round soundness and knowledge soundness, step-by-step inductive round-by-round soundness trees (`Tree.lean`,
+  verifier with an extractor. `UnboundedExtraction.lean` shows that the existence of such an
+  extractor, without a cost bound, is equivalent to relation soundness. `RoundByRound/` holds
+  partial transcripts, challenge nodes and node draws (`Prefix.lean`), round-by-round soundness
+  and knowledge soundness, step-by-step inductive round-by-round soundness trees (`Tree.lean`,
   `RBRSoundnessTree`), their knowledge counterparts (`KnowledgeTree.lean`, `RBRKnowledgeTree` and
   `RBRKnowledgeCert`), backward extraction and local bounds (`Extraction.lean`), and measured
   extraction.
@@ -86,11 +87,22 @@ home_page/            site assets and assembled website root
   events at the challenges (`CompleteOutside`), composes it, and bounds the completeness error by
   the bad events' probabilities. Those bounds (`BadEventTree.Bounded`) are taken under the chosen
   sampler, and a client proves them on every prefix with no earlier bad event, including prefixes
-  of probability zero. `Legacy/` embeds legacy protocol
-  specifications
-  ([legacy embedding](../design/interaction-layer/legacy-embedding.md)), including the oracle
-  tree of appended specifications (`Legacy/OracleAppend.lean`) and pure challenge slots
-  (`Legacy/PureSlots.lean`). Its acceptance tests live in `ArkLibTest/Interactive/`.
+  of probability zero.
+  `FiatShamir/DuplexSponge/` compiles general protocol specifications into salted non-interactive
+  reductions. `Completeness.lean` covers fixed sponges and perfect completeness for random
+  sponges. See the
+  [interaction-layer DSFS compiler](fiat-shamir.md#interaction-layer-duplex-sponge-compiler).
+  The zero-knowledge simulator lives in `Simulator.lean` and `Programming.lean`, with the
+  hybrid proofs under `ZeroKnowledge/`. The public theorems are in `ZeroKnowledge.lean`.
+  Their branchwise round and decoder conditions live in `Nondegeneracy.lean` and
+  `DecoderBias.lean`. The auxiliary soundness hybrids and protocol-dependent DSFS query
+  and trace transformations live in `Soundness/`. `StaticCodec.lean` describes the fixed
+  schedules used by the soundness analysis. `SaltedVerifier.lean` prepends the salt to
+  the source verifier. `Soundness.lean` and `KnowledgeSoundness.lean` state the adaptive
+  guarantees for static codecs. `KeyLemma.lean` contains the joint logged hybrid comparison.
+  Extraction proofs live in `KnowledgeSoundness/`. The first zero-knowledge hybrid uses
+  the lazy permutation trace in
+  `ArkLib/Security/PermutationProgramming/PermutationTrace.lean` (built on `Conditioning.lean`).
 - `ProofSystem/Sumcheck/` contains the interaction-layer Sumcheck, which states
   Sumcheck as one `Choreo` round per variable at CompPoly carriers, over any summand.
   `Summand.lean` presents the summand by a public statement and oracles (`Summand`, with plain
@@ -102,37 +114,25 @@ home_page/            site assets and assembled website root
   prove perfect completeness and, over a finite integral domain with uniform challenges,
   round-by-round soundness and soundness `k * deg / |R|` for every summand; see
   [D13](../design/interaction-rebuild/D13-choreo.md) and
-  [D14](../design/interaction-rebuild/D14-sumcheck-summands.md). The rest of the folder serves the
-  legacy layer and the computable carriers: `Spec/` is the legacy Sumcheck specification and its
-  round-polynomial lemmas (`Spec/RoundPolynomial`),
-  `Structured*` the witness-mode Sumcheck that Binary Basefold and ring switching use, `Domain`
-  the evaluation domains, and `Impl/` the CompPoly round messages (`Representation`) and honest
-  round polynomials (`IndexedProjection`). A PR of 2026-12-10 removed the earlier
+  [D14](../design/interaction-rebuild/D14-sumcheck-summands.md).
+  Binary Basefold and ring switching use the witness-mode Sumcheck in `Structured*`.
+  `Domain` defines evaluation domains. `Impl/` supplies CompPoly round messages
+  (`Representation`) and honest round polynomials (`IndexedProjection`).
+  A PR of 2026-12-10 removed the earlier
   interaction-layer Sumcheck core (`indexedVerifier` and its modules);
   [the Sumcheck design page](../design/interaction-layer/sumcheck.md) records what it contained.
-  Tests live in `ArkLibTest/ProofSystem/Sumcheck/`: `Summand.lean`, `Runtime.lean` (the claims
-  that `scripts/SumcheckRuntime.lean` runs), `LegacyVerifier.lean` (regressions of the legacy
-  single-round verifier), `Spec/RoundPolynomial.lean`, `PolynomialOwners.lean` and
-  `CompositionCertificates.lean`.
+  Tests in `ArkLibTest/ProofSystem/Sumcheck/` include `Summand.lean`, `PolynomialOwners.lean`
+  and `Runtime.lean` (the claims that `scripts/SumcheckRuntime.lean` runs).
 - `ArkLib/OracleReduction/` remains the conceptual center of the legacy reduction and security
   layer while protocol clients migrate. Core transcript operations live in `ProtocolSpec/Basic.lean`.
-  Message and challenge prefix lemmas live in `ProtocolSpec/PrefixLemmas.lean`. Round and
-  optional-run factorization lemmas live in `Execution.lean`.
-- `ArkLib/OracleReduction/InteractiveProof/IP.lean` owns the honest protocol interface and its compatibility
-  with the legacy reduction. `Soundness.lean` owns adaptive interactive security.
-  `StateRestorationSoundness.lean` owns the general and ordinary `IP` state-restoration
-  games and private-coin preservation lemmas. `ZeroKnowledge.lean` defines honest-verifier zero
-  knowledge. These modules reuse the legacy protocol specification and executor.
+  `Execution.lean` contains round and optional-run factorization lemmas.
 - `ArkLib/NonInteractiveArgument/NARG.lean` owns the honest argument interface and completeness,
   along with adaptive soundness and knowledge-soundness games and statement-size restrictions.
   `ZeroKnowledge.lean` defines the two-stage adaptive simulation games.
-  `ArkLib/OracleReduction/NARG/Adapter.lean` adapts legacy one-message reductions and transports
-  their experiments across private-sampling adapters.
-- `ArkLib/OracleReduction/NARG/FiatShamir/Canonical.lean` exports the [canonical transform
-  and its completeness results](fiat-shamir.md). Its `Construction.lean`
-  defines the statement-keyed transform. `Completeness.lean` states fixed-table perfect
-  completeness and shared lazy random-oracle completeness, with execution lemmas in
-  `Completeness/Shared.lean`.
+- `ArkLib/Interactive/FiatShamir/Compiler.lean` defines the [canonical transform](fiat-shamir.md).
+  `Completeness.lean` proves that it preserves the source error with a shared random oracle.
+  `Soundness.lean` and `KnowledgeSoundness.lean` relate its security to state restoration.
+  `Salt.lean` covers salted protocols and `MeasuredKnowledgeSoundness.lean` bounds extractor costs.
 - `ArkLib/Security/` contains only shared security machinery: `Game.lean` initializes
   and executes a shared oracle, `PrivateCoins.lean` separates private samples from
   public-query budgets and logs, and `PermutationProgramming/` holds the generic permutation
@@ -141,11 +141,12 @@ home_page/            site assets and assembled website root
   meaning; otherwise the left monad is preferred, then the right. Use `addLift` with an explicit
   target when both handlers need lifting into a third monad. The lemmas `QueryImpl.add_lift_right`
   and `QueryImpl.add_lift_left` normalize the inferred lifts for existing sum lemmas.
+  `DuplexSponge/` holds the ideal overwrite-duplex sponge and the hash and permutation oracles
+  for the DSFS compiler. It also contains the protocol-independent trace index, BackTrack
+  and LookAhead scans, and pending rate cache.
   These modules import neither interaction layer. The `NARG.lean` and `ZeroKnowledge.lean` tests
-  in `ArkLibTest/NonInteractiveArgument/` exercise this boundary, and
-  `ArkLibTest/OracleReduction/NARG/Adapter.lean` tests the adapters.
-  Shared private-coin tests live in `ArkLibTest/Security/PrivateCoins.lean`, and interactive-proof
-  clients, including SR sampling tests, live in `ArkLibTest/OracleReduction/InteractiveProof/`.
+  in `ArkLibTest/NonInteractiveArgument/` exercise this boundary.
+  Shared private-coin tests live in `ArkLibTest/Security/PrivateCoins.lean`.
 - `ArkLib/Relation/Basic.lean` is the neutral owner of claims, witness relations,
   and oracle data families. It depends on no protocol tree.
   `Relation/OracleInterface.lean` defines the `OracleInterface` class and its instances for
@@ -154,10 +155,7 @@ home_page/            site assets and assembled website root
   layer keeps its own preliminaries, `Direction` and `acceptRejectOracleRel`, in
   `OracleReduction/Prelude.lean`.
   `Relation/OracleInterface/CPolynomial.lean` lets a computable polynomial of degree less than `d`
-  (`CompPoly.CPolynomial.DegreeLT F d`) answer evaluation queries by Horner's rule. Two legacy
-  components import it: generator batching takes oracles of `DegreeLT F d`
-  (`GeneratorBatch.Poly F d`), and the quotient zero test takes oracles of `DegreeLT F (d + 1)`
-  (`FiniteDomainQuotient.Poly F d`). On the interaction layer, the zero test of
+  (`CompPoly.CPolynomial.DegreeLT F d`) answer evaluation queries by Horner's rule. The zero test in
   `ProofSystem/VanishingCheck/Univariate/` sends its quotient as an oracle of this type.
 - `ArkLib/Data/`, `ArkLib/ToMathlib/`, and `ArkLib/ToCompPoly/` support the
   core with reusable definitions and lemmas.
@@ -294,13 +292,14 @@ home_page/            site assets and assembled website root
   wire oracle, the copy fingerprint, the grand product, the power batch and the zero test on the
   `N`-th roots of unity. It proves the read-back theorems `Plonk.eval_plonk` (the decision in
   terms of the evaluations at `ζ`) and `Plonk.eval_plonk_residuals` (the decision in terms of the
-  residual polynomials). `Security.lean` proves round-by-round soundness
-  (`Plonk.plonk_rbrSoundness`), soundness with error `(7N - 3) / |F|` (`Plonk.plonk_nonAdaptiveSoundness`),
+  residual polynomials). The PLONK verifier and reduction draw fresh uniform challenges.
+  `Security.lean` proves round-by-round soundness (`Plonk.plonk_rbrSoundness`), soundness with
+  error `(7N - 3) / |F|` (`Plonk.plonk_nonAdaptiveSoundness`),
   round-by-round knowledge soundness (`Plonk.plonk_rbrKnowledgeSoundness`) and knowledge
   soundness with the straight-line extractor `Plonk.plonkExtractor`
-  (`Plonk.plonk_nonAdaptiveKnowledgeSoundnessWith`) by composing the theorems of the stages.
-  `Completeness.lean` proves completeness with error `3N / |F|` (`Plonk.plonk_completeness`) by
-  composing the completeness of the stages outside the bad fingerprint challenges.
+  (`Plonk.plonk_nonAdaptiveKnowledgeSoundnessWithExtractor`) by composing the theorems of the
+  stages. `Completeness.lean` proves completeness with error `3N / |F|` (`Plonk.plonk_completeness`)
+  by composing the completeness of the stages outside the bad fingerprint challenges.
   `Circuit.lean` defines the reduction `Plonk.plonkCircuit`, whose prover computes the wire table
   from the private assignment. It proves completeness, soundness and knowledge soundness of
   `Plonk.plonkCircuit` for the circuit relation `Plonk.circuitRelation`. Its extractor
@@ -315,26 +314,15 @@ home_page/            site assets and assembled website root
   and the sign fixture with the uniform sampler. It does not run `Plonk.plonkCircuit` or the
   extractors.
 
-- `ProofSystem/Component/GeneratorBatch.lean` batches polynomial zero tests with a single
-  seed from a zero-evading generator. It provides the virtual evaluation oracle, extractor,
-  guarded form, perfect completeness, and round-by-round knowledge certificates. Its output
-  relation is the input relation of `Component/QuotientZeroTest.lean`; the quotient stage
-  performs the acceptance check. Power, affine, and multilinear weights are instances of this
-  same component, selected by the generator parameter.
+- `VanishingCheck.Univariate.generatorBatch` batches vanishing claims with one seed.
+  The verifier keeps the input oracles and passes the seed to the batch evaluator that
+  `VanishingCheck.Univariate.zeroTest` uses.
   Weighted polynomial arithmetic and the vanishing-to-dot-product probability bound live in
   `Data/Polynomial/GeneratorBatch.lean`; its “Power weights” section also owns
   `Polynomial.powerBatch` and its algebra lemmas for coding-theory consumers. Generator
   zero-evasion bounds for powers, affine coordinates, and multilinear tensors live in
   `Data/CodingTheory/ProximityGenerator/ZeroEvading.lean`. `MultilinearBasic.lean` owns the
   shared tensor definitions so this theory does not depend on Reed–Solomon agreement results.
-  `Component/GeneratorBatch.lean` and `Component/QuotientZeroTest.lean` are legacy oracle
-  reductions. Their interaction-layer counterparts in `ProofSystem/VanishingCheck/Univariate/`
-  (above) are `VanishingCheck.Univariate.generatorBatch`, with its power case
-  `VanishingCheck.Univariate.powerBatch`, and `VanishingCheck.Univariate.zeroTest`.
-  The blueprint states the zero test on `VanishingCheck.Univariate.zeroTest` and generator
-  batching on `Component/GeneratorBatch.lean`, which alone exports the batch as a virtual output
-  oracle. A follow-up of design record D20, section 10.4, ports that oracle and deletes both
-  components.
 
 - `ProofSystem/Fri/FoldingSoundness.lean` and `QuerySoundness.lean` contain the algebraic
   soundness arguments; `ErrorBounds.lean` instantiates existing numerical MCA bounds.
@@ -379,96 +367,20 @@ home_page/            site assets and assembled website root
   that are not yet formalized.
 
 - `ArkLib.lean` is a generated umbrella import file, not a hand-maintained module index.
-- `DuplexSponge/Defs.lean` defines the duplex sponge interface.
-  `DuplexSpongeOracleFamily.sample` samples the hash function and permutation once.
-  `DuplexSpongeOracleFamily.withStatefulOracle` keeps that realization fixed while threading
-  the ambient state.
-  The reference protocol runner lives in `DuplexSponge/Completeness/ReferenceExecution.lean`.
-- `InteractiveProof/IP.lean` owns `InteractiveProver`, `InteractiveVerifier`, and
-  `InteractiveProtocol`, with a private uniform-coin slot before the shared oracles.
-  `NonInteractiveArgument/NARG.lean` owns the honest prover and
-  verifier interface. The compilers in `FiatShamir/Canonical/Construction.lean` and
-  `FiatShamir/DuplexSponge/Construction.lean` expose NARG-string generation and Boolean
-  verification as functions.
-  Explicit `toReductionProver`, `toReductionVerifier`, and `toReduction` adapters retain the
-  existing security machinery. Exact computation equalities connect the application compilers
-  to those compatibility views without changing oracle effects. See
-  [fiat-shamir.md](fiat-shamir.md) for entry points and hypotheses.
-- `FiatShamir/Codec.lean` owns the protocol-message codec. `DuplexSponge/Sponge.lean` owns the
-  ideal-oracle sponge. `DuplexSponge/Construction.lean` owns the full-walk round runner and the
-  length-parameterized prover and verifier compilers.
-  `duplexSpongeFiatShamir δ sampleSalt` samples one private ambient salt, absorbs it once, and
-  uses the same salt for every round. The canonical FS transformation is `fiatShamirSalted δ sampleSalt`
-  in `FiatShamir/Canonical/Construction.lean`. Salt is NARG metadata. Application statements,
-  witnesses, relations, and interactive message types remain unchanged. Abstract `compileFiatShamir`
-  supplies the generic salt adapter; state restoration carries the salt separately from the IP statement.
-  The sampler cannot inspect application inputs, witness-bearing prover states, or the FS oracle.
-  The uniform-salt compilers take `InteractiveProtocol oSpec` and produce
-  `NonInteractiveArgument.Randomized (oSpec + fsSpec)`, where `fsSpec` is the canonical verifier
-  message or duplex-sponge oracle. The completeness predicates supply uniform private coins internally.
-  Default DSFS completeness runs all verifier message handlers and needs no terminal-state
-  preservation hypothesis. A zero-length salt has no encoded symbols and no wire-format marker.
-  Use `pure #v[]` for a query-free zero-length sampler; arbitrary zero-length sampler computations
-  can still make ambient queries, even though their return value is unique.
-  The default runner absorbs messages whenever a later verifier message exists and runs through
-  `Fin.last n`. `DuplexSponge/Optimized.lean` exposes the variant that stops at
-  `ProtocolSpec.proverMessageEnd`, with conditional completeness results.
-  The reduction prover's terminal output is `(true, ())`.
-  `Canonical/Security/Soundness.lean` exposes soundness and knowledge-soundness statements;
-  their proofs live in `Canonical/Security/Proofs/Soundness.lean`.
-  DSFS soundness, knowledge soundness, and zero knowledge are downstream work.
-  Prefer inferred lifts in DSFS `do` blocks. `open scoped DuplexSpongeFS` pins honest
-  permutation queries to the forward slot; unrestricted inference can select the identically
-  typed inverse slot. Keep explicit lifts when stating routing equations or crossing ambiguous
-  oracle interfaces.
-  `DuplexSponge/Completeness/ReferenceExecution.lean` contains the full reference runner and
-  `Prover.withTranscript`. `DuplexSponge/Completeness/Execution.lean` tracks the reference
-  execution's ambient state. `Completeness/FullWalk.lean` identifies the default prover with
-  that execution. `Optimized/Completeness.lean` shows that the optimized prover has the full
-  walk's law when the omitted handlers preserve the ambient state, and transfers the full-walk
-  results to it. `Perfect.lean`
-  gives transcript reconstruction and fixed-oracle support inclusion. The public
-  statements live in `DuplexSponge/Completeness.lean`.
-  The quantitative proof uses `Security/PermutationProgramming/Comparison.lean` and
-  `DuplexSponge/Completeness/{TaggedExecution,IIDExecution,Capacity,Bounds}.lean`.
-  Generic one-message execution and stateless completeness lemmas live in
-  `OracleReduction/Execution.lean` and `OracleReduction/Security/Basic.lean`; read-only handler
-  simulation lives upstream in `VCVio/OracleComp/SimSemantics/StateT/Basic.lean`.
-  Complete-prefix conversion lemmas belong beside `ProtocolSpec.MessagesUpTo.completeMessages`.
-  The reference executions support the completeness proofs.
-- The quantitative DSFS completeness hypotheses live in `FiatShamir/DecoderBias.lean` and
-  `DuplexSponge/Nondegeneracy.lean`. Its support lives in `DuplexSponge/QueryBounds.lean` and
-  `DuplexSponge/Permutation/CapacityBounds.lean`. The rate-block budget and capacity loss live in
-  `DuplexSponge/Completeness/ErrorBound.lean`. Generic permutation oracle specifications,
+- `ArkLib/Security/DuplexSponge/QueryBounds.lean` and `CapacityBounds.lean` provide shared
+  query and capacity bounds. Generic permutation oracle specifications,
   conditioning, subdistribution, uniform restriction, programming, and comparison lemmas live
-  in `ArkLib/Security/PermutationProgramming/`; `DuplexSponge/Sponge.lean` re-exports the
-  oracle specifications from `Oracle.lean` there. `Data/Equiv/VectorAppend.lean` splits a
-  vector into two fixed-length pieces.
+  in `ArkLib/Security/PermutationProgramming/`. The sponge imports the generic oracle
+  specifications from `PermutationProgramming/Oracle.lean`. `Data/Equiv/VectorAppend.lean`
+  splits a vector into two fixed-length pieces.
 - General DSFS probability and sampling infrastructure comes from VCV-io: `discreteTVDist` with
   mixture and triangle bounds in `VCVio/EvalDist/DiscreteTVDist` and
   `VCVio/OracleComp/EvalDist/DiscreteTVDistBind`, finitely supported comparisons in
   `VCVio/EvalDist/FiniteSupport`, stateful handler laws in
   `VCVio/OracleComp/SimSemantics/StateT/`, and uniform sampling in
   `VCVio/OracleComp/Constructions/SampleableType`.
-- The native random-table sampler is `OracleReduction.sampleRandomOracleTable` in
-  `OracleReduction/Security/OracleSampling.lean`.
-- For Fiat–Shamir, `InteractiveProof/StateRestorationSoundness.lean` owns the legacy
-  state-restoration prover types, experiments, and predicates. The `IP` namespace in the same
-  module gives their ordinary public-coin specialization with an empty ambient oracle.
-  Its single-salt game keeps `Salt` separate from the IP statement, verifier, and input relation;
-  `srVerifierMessageOracle (StmtIn × Salt) pSpec` supplies the query format directly.
-  Its `knowledgeSoundnessProverVerifierExp` retains the transcript and public query logs before extraction.
-  Protocol-specific encodings and theorem assembly stay in their protocol directories.
-  The adaptive and coin-bearing SR predicates take a `queryBoundSelector` predicate and an
-  `IsQueryBoundP` budget. The predicate selects which queries count toward the bound.
-  Uniform knowledge soundness fixes one extractor before quantifying over natural-number budgets;
-  the `WithExtractor` predicates express the guarantee for a supplied extractor at one budget.
-  `FiatShamir/Canonical/Security/Soundness.lean` states the transfers to the canonical single-salt
-  transform. `FiatShamir/Canonical/Completeness.lean` states fixed-oracle perfect completeness and
-  preservation of arbitrary completeness error for lazy random-oracle execution. The
-  completeness proofs live in the adjacent `Canonical/Completeness/` directory. The reusable
-  support criterion lives in `OracleReduction/Security/Basic.lean`, with message-prefix lemmas
-  in `OracleReduction/ProtocolSpec/PrefixLemmas.lean`.
+- `Interactive/Security/StateRestoration/Game.lean` defines the state-restoration game.
+  `Notions.lean` defines soundness and knowledge soundness for this game.
 - Across the PolyFun/VCVio boundary, import generic polynomial-functor and handler structure from
   PolyFun and oracle/probability specializations from VCVio. Dependency internals are not an ArkLib
   proof surface: if an ordinary import is missing a usable law, upstream that law rather than reaching through the module boundary.
@@ -712,9 +624,8 @@ home_page/            site assets and assembled website root
     honest side — `honestComputeG`, one round's perfect completeness (axiom-clean), the `m₀`-fold
     honest chain sharing its verifier with `roundsChain`, and
     `bridge ▷ rounds ▷ final evaluation`. `Sumcheck/Basic.lean`
-    re-exports the folder and records why this round layer is *not* built on the generic
-    `ProofSystem/Sumcheck/` modes (their rejection convention is incompatible with tree-based
-    extraction, and neither carries a soundness certificate to inherit). The folded honest
+    re-exports the folder and explains why Hachi pairs two round polynomials under one
+    challenge and proves coordinate-wise special soundness. The folded honest
     completeness statements use proved guarded composition and suffix completeness from every
     shared oracle state; their axiom dependencies are standard only.
   - `EndPiece/` (§4.3, closing) — the **terminal link** of the opening: the prover sends the
@@ -1013,29 +924,21 @@ home_page/            site assets and assembled website root
   defines shape append, `appendSplit`, the generic structure-preservation/recombination lemmas
   for sequential protocol append, and `ChallengeTree.EscapeEvent.append` (composition of escape
   events along that split). The umbrella `Security/TranscriptTree.lean` re-exports both files.
-  Both plain and coordinate-wise special soundness are instances of `Verifier.treeSpecialSound` for
-  different shapes; neither special-soundness file imports the other.
-  `Security/CoordinateWiseSpecialSoundness/Layout.lean` defines the blocks and layouts of one vector
-  challenge (a star per block, a nested tree across blocks). `BlockStructure.lean` defines
+  `Verifier.treeSpecialSound` takes a challenge tree shape. For thresholds `kᵢ ≥ 2`,
+  `CWSSStructure.ofSpecialSound` gives the one-coordinate construction for plain special soundness.
+  `ArkLib/Security/CoordinateWise/Layout.lean` defines the blocks and layouts of one vector
+  challenge (a star per block, a nested tree across blocks). In the same directory,
+  `LayoutVecTree.lean`, `LayoutBlockFinder.lean` and `LayoutTreeFinder.lean` connect layouts to
+  VCVio's rewinding finders. The first reads a tree of a layout as a structured
+  `Rewinding.VecTree`. The second relates a block's stars, error and arity to VCVio's block
+  finder. The third runs VCVio's multi-round block finder on the blocks of a layout, with the
+  layout's error and leaf count as its error and cost.
+  In `OracleReduction/Security/CoordinateWiseSpecialSoundness/`, `BlockStructure.lean` defines
   `BlockCWSSStructure`, a layout per round, and maps `CWSSStructure` into it with the same tree
   shape. `BlockComposition.lean` appends such structures (`BlockCWSSStructure.append`).
-  `LayoutVecTree.lean`, `LayoutBlockFinder.lean` and `LayoutTreeFinder.lean` are the only files of
-  this folder that import the VCVio rewinding finder: the first reads a tree of a layout as a
-  structured `Rewinding.VecTree`, the second relates a block's stars, error and arity to VCVio's
-  block finder, and the third runs VCVio's multi-round block finder on the blocks of a layout, with
-  the layout's error and leaf count as its error and cost.
-- `Security/UnboundedExtraction.lean` records what `Verifier.knowledgeSoundness` means without
-  an extractor cost bound: the classical selector `Extractor.Straightline.choose` makes it
-  equivalent to `Verifier.relationSoundness` (`Verifier.knowledgeSoundness_iff_relationSoundness`).
-  `knowledgeSoundnessWith` names an extractor without cost.
+- `Verifier.knowledgeSoundnessWith` names an extractor without bounding its cost.
   `knowledgeSoundnessWithResources` adds declared instruction counts; complete execution bounds
   remain proposed in the [execution design](../design/03b-extractor-execution.md).
-- Plain `(k)`-special soundness lives in `Security/SpecialSoundness.lean`. It is the instance of
-  `Verifier.treeSpecialSound` for the pairwise-distinct shape `distinctShape k` (arity `kᵢ`, node
-  predicate `Function.Injective`), with input/output relations like CWSS; it is the `ℓᵢ = 1`
-  specialization of coordinate-wise special soundness. The bridge
-  `coordinateWiseSpecialSound (ofSpecialSound k) ↔ specialSound k` lives in
-  `Security/Implications.lean`.
 - Round-by-round security lives in `Security/RoundByRound.lean` (state functions,
   `Extractor.RoundByRound`, and the notions `rbrSoundness` / `rbrKnowledgeSoundness`), on top of
   the probability glue in `Security/RbrGame.lean` (the challenge-first bounds over
@@ -1043,13 +946,8 @@ home_page/            site assets and assembled website root
   from the
   transcript-tree notions below: its extractor type is `Extractor.RoundByRound` on transcripts,
   not `Extractor.TreeBased`, and it carries no escape-event layer.
-  `Security/Implications.lean` identifies round-by-round knowledge soundness with soundness of the
-  induced languages under unbounded extraction. Without
-  input witnesses the identification holds for all relations and errors exactly when no input
-  statement, full transcript and output witness exist together
-  (`Verifier.forall_rbrSoundness_iff_rbrKnowledgeSoundness_iff`), because
-  only then does a round-by-round extractor exist (`Extractor.RoundByRound.exists_nonempty_iff`);
-  `ArkLibTest/OracleReduction/RoundByRoundCharacterization.lean` checks the separating example.
+  `Extractor.RoundByRound.exists_nonempty_iff` characterizes when a total extractor exists.
+  `ArkLibTest/OracleReduction/RoundByRoundCharacterization.lean` checks the empty-witness case.
   `Security/Guarded.lean` defines guarded verifiers, independent of any security notion:
   `Verifier.IsGuardedWith`/`IsGuarded`, their data form `Verifier.GuardedForm` (check and verdict
   map as fields), `GuardedForm.append`, the seam run lemma `Verifier.append_run_guardedLeft`, and
@@ -1103,9 +1001,9 @@ home_page/            site assets and assembled website root
   equals the handler's answer.
 
   [sr-resources]: ../design/03a-extractor-efficiency.md#state-restoration-resource-contract
-- Coordinate-wise special soundness ([FMN24]/[NOZ26]) lives in
-  `Security/CoordinateWiseSpecialSoundness/`: `Combinatorics` defines the `SS(S, ℓ, k)`
-  combinatorics (`CoordEq`, `IsSpecialSoundFamily`), `Homogeneous` defines `CWSSStructure` and
+- `ArkLib/Security/CoordinateWise/Combinatorics.lean` defines the `SS(S, ℓ, k)` combinatorics
+  (`CoordEq`, `IsSpecialSoundFamily`) for coordinate-wise special soundness ([FMN24]/[NOZ26]).
+  In `Security/CoordinateWiseSpecialSoundness/`, `Homogeneous` defines `CWSSStructure` and
   `CWSSStructure.toShape`, and `Basic` defines both forms of the soundness notion, stated for
   `BlockCWSSStructure` (a layout per round; a homogeneous structure enters as
   `CWSSStructure.toBlock`, with the bridges `Verifier.coordinateWiseSpecialSoundWith_toBlock_iff`
@@ -1242,9 +1140,7 @@ home_page/            site assets and assembled website root
   - `Append/Security.lean` — proved guarded ordinary soundness and pure-extractor knowledge
     soundness, with a guarded first verifier and a suffix bound valid from every deterministic
     shared oracle state.
-  - `Append/NoAmbient.lean` — ordinary composition with one initialization and no ambient oracles.
 
-  `Sequential/Completeness.lean` adds finite-chain completeness for pure outputs/verdicts;
   `Sequential/GuardedCompleteness.lean` handles deterministic rejecting verifiers.
   `Sequential/GuardedNary.lean` extends guarded completeness to finite chains;
   `Sequential/GuardedRoundByRound.lean` extends guarded round-by-round knowledge

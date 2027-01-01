@@ -625,10 +625,10 @@ Questions for the maintainer, mostly about rewinding:
    logs or from the resume that recorded the handle.
 8. **Sparse trees.** Coordinate-wise special soundness extracts from trees that are not products
    of thresholds. Its finder is VCVio's `OracleComp.blockFinder`
-   (`VCVio/CryptoFoundations/CoordinateFork/BlockFinder.lean:48`); `LayoutBlockFinder` in the
-   legacy development is the adapter that relates it to layouts. Whether a future sparse-tree or
-   layout-level composition of such finders belongs in VCVio beside `IsTreeFinder`, or in
-   ArkLib.
+   (`VCVio/CryptoFoundations/CoordinateFork/BlockFinder.lean:48`).
+   `ArkLib/Security/CoordinateWise/LayoutBlockFinder.lean` relates it to layouts.
+   Whether a future sparse-tree or layout-level composition of such finders belongs in VCVio
+   beside `IsTreeFinder`, or in ArkLib.
 9. **Las Vegas or capped.** Whether the primary statement is the expected-cost (Las Vegas)
    extractor with truncation as a corollary, or the capped extractor with its own error.
 10. **Resources elsewhere.** Whether the round-by-round notions, which take no adversary model,

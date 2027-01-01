@@ -375,7 +375,7 @@ theorem echoLoop_perfectlyComplete (n : ℕ) :
 example (n : ℕ)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles
       (repeatProtocolSpec (fun _ => roundProtocolSpec F) n OracleProtocolSpec.done))) :
-    (oracleReduction (echoLoop (F := F) n)).completeness oracle Set.univ Set.univ 0 :=
+    (oracleReduction (echoLoop (F := F) n)).completenessWithOracle oracle Set.univ Set.univ 0 :=
   (echoLoop_perfectlyComplete n).completeness oracle
 
 variable [SampleableType F]
@@ -388,7 +388,7 @@ theorem rbrSoundnessUsing_univ {p : OracleProtocolSpec} {StmtIn StmtOut : Type}
     (outputLanguage : Set (OracleVerifier.Output StmtOut Out))
     (draw : QueryImpl (challengeSpec oracleRoles p) ProbComp)
     (ε : ChallengeNode oracleRoles p → ℝ≥0∞) :
-    V.rbrSoundnessUsing Set.univ outputLanguage draw ε := by
+    V.rbrSoundnessUsing draw Set.univ outputLanguage ε := by
   rw [OracleVerifier.rbrSoundnessUsing_iff]
   exact ⟨⟨fun _ _ _ => True, fun _ _ => Set.mem_univ _, fun _ _ _ _ hn _ => absurd trivial hn,
     fun _ _ _ hn => absurd trivial hn⟩, fun stmt h => absurd (Set.mem_univ stmt) h⟩
@@ -689,9 +689,9 @@ example (n : ℕ) :
 /-- **Soundness of the evaluation loop with summed errors**, by
 `Choreo.nonAdaptiveSoundness_repeatDown`. The errors are `0`, and so is their sum. -/
 example (n : ℕ) :
-    (oracleVerifier (evalLoop n)).nonAdaptiveSoundness
-      (.ofStateless ⟨repeatDownNodes n OracleProtocolSpec.done
-        (fun _ => uniformDraw digitProtocolSpec) (uniformDraw OracleProtocolSpec.done)⟩)
+    (oracleVerifier (evalLoop n)).nonAdaptiveSoundnessUsing
+      ⟨repeatDownNodes n OracleProtocolSpec.done
+        (fun _ => uniformDraw digitProtocolSpec) (uniformDraw OracleProtocolSpec.done)⟩
       Set.univ Set.univ ((∑ _ : Fin n, 0) + 0) := by
   rw [evalLoop_eq]
   exact nonAdaptiveSoundness_repeatDown (T := fun k => (Fin k → ℕ) → ℕ) (B := fun _ => .empty)

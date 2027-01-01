@@ -17,11 +17,11 @@ This file proves round-by-round soundness of the Sum-check part of Binary Basefo
 ([DP24], Construction 4.12): one round `sumcheckRound`, and one block `commitBlock` of `ϑ` rounds
 with its commitment. Numbered references are to the May 2026 revision of [DP24] (ePrint 2024/504).
 
-The languages fix a predicate `G` that ties the oracle data to a multilinear `t`, with at most one
-`t` for each oracle data (`hG`). A statement `(s, r')` is in the language when some `t` with
-`G w t` has the honest claim `s = honestClaim r t r'`. For a block, `G` reads the first committed
-word `f⁽⁰⁾` of the history. The intended instance is unique-decoding closeness of `f⁽⁰⁾` to the
-encoding of `t`, the legacy `FirstOracleWitnessConsistent`.
+The languages fix a relation `G` between oracle data and multilinears, with at most one
+witness `t` for each `w` (`hG`). A statement `(s, r')` is in the language when some `t` with
+`(w, t) ∈ G` has the honest claim `s = honestClaim r t r'`. For a block, `G` reads the first
+committed word `f⁽⁰⁾` of the history. The intended instance is unique-decoding closeness of
+`f⁽⁰⁾` to the encoding of `t`, the legacy `FirstOracleWitnessConsistent`.
 
 A round is sound by the Sum-check argument. Let `t` be the one witness of `w`, and let the claim
 `s` be false for it. If the check `h(0) + h(1) = s` passes, then `h` differs from the honest round
@@ -56,9 +56,9 @@ is the business of the query phase, and the plan for it is in
 
 ## Implementation notes
 
-* **Plain soundness, not knowledge soundness.** The witness `t` is not extracted here. The
-  language quantifies over it, and uniqueness (`hG`) turns the union over witnesses into one
-  event. Round-by-round knowledge soundness of Binary Basefold is intended, not existing.
+* **Plain soundness.** The language quantifies over the witness `t` without extracting it.
+  Uniqueness (`hG`) turns the union over witnesses into one event. In `Knowledge.lean`,
+  `basefold_rbrKnowledgeSoundness` proves round-by-round knowledge soundness of Binary Basefold.
 * **The check enters the bad event.** A `verifier checks` line is not a node of the protocol. The
   bad event of a round asks that the check passes, that the output claim is true for a witness,
   and nothing else. When the check fails, the event is empty.
@@ -86,27 +86,37 @@ section Languages
 
 variable {ℓ : ℕ} {D : Type}
 
-/-- **The true claims after `i` rounds.** The predicate `G w t` ties the oracle data `w` to a
-multilinear `t`. A statement `(s, r')` with oracle data `w` is in the language when some `t` with
-`G w t` has the honest claim `s = honestClaim r t r'` after the challenges `r'`. -/
-def claimLanguage (r : Fin ℓ → L) (G : D → Input L 1 ℓ → Prop) (i : ℕ) :
+/-- The set of pairs of a statement `((s, r'), w)` and a witness `t` such that `G` relates the
+oracle data `w` to `t` and `s` is the honest claim after the challenges `r'`. -/
+def claimWitnessRel (r : Fin ℓ → L) (G : Set (D × Input L 1 ℓ)) (i : ℕ) :
+    Set (((L × (Fin i → L)) × D) × Input L 1 ℓ) :=
+  {q | (q.1.2, q.2) ∈ G ∧ q.1.1.1 = honestClaim r q.2 q.1.1.2}
+
+/-- **The true claims after `i` rounds.** A statement `(s, r')` with oracle data `w` is in the
+language when some `t` with `(w, t) ∈ G` has the honest claim `s = honestClaim r t r'`. -/
+def claimLanguage (r : Fin ℓ → L) (G : Set (D × Input L 1 ℓ)) (i : ℕ) :
     Set ((L × (Fin i → L)) × D) :=
-  {x | ∃ t, G x.2 t ∧ x.1.1 = honestClaim r t x.1.2}
+  (claimWitnessRel r G i).language
+
+/-- The preimage of `G` that keeps the first word of the history and the witness `t`. -/
+def firstWordRel (G : Set ((L → L) × Input L 1 ℓ)) (b : ℕ) :
+    Set ((Fin (b + 1) → L → L) × Input L 1 ℓ) :=
+  (fun q : (Fin (b + 1) → L → L) × Input L 1 ℓ => (q.1 0, q.2)) ⁻¹' G
 
 /-- **The true claims after `i` rounds, for a history of `b + 1` words.** This is
-`claimLanguage` with the predicate `G` applied to the first word `f⁽⁰⁾` of the history. -/
-abbrev blockLanguage (r : Fin ℓ → L) (G : (L → L) → Input L 1 ℓ → Prop) (i b : ℕ) :
+`claimLanguage` with the relation `G` on the first word `f⁽⁰⁾` of the history. -/
+abbrev blockLanguage (r : Fin ℓ → L) (G : Set ((L → L) × Input L 1 ℓ)) (i b : ℕ) :
     Set ((L × (Fin i → L)) × (Fin (b + 1) → L → L)) :=
-  claimLanguage r (fun w t => G (w 0) t) i
+  claimLanguage r (firstWordRel G b) i
 
 /-- **The bad event of a round** on the statement `x = ((s, r'), w)`. After the message `h`, the
 challenge `r'ᵢ` is bad when the check `h(0) + h(1) = s` passes and the output claim `h(r'ᵢ)` is
 the honest claim of a witness of `w` after the challenges `r'` and `r'ᵢ`. -/
-def roundBadEvents (r : Fin ℓ → L) (G : D → Input L 1 ℓ → Prop) {i : ℕ}
+def roundBadEvents (r : Fin ℓ → L) (G : Set (D × Input L 1 ℓ)) {i : ℕ}
     (x : (L × (Fin i → L)) × D) : BadEventTree oracleRoles (roundProtocolSpec L) :=
   .message fun h => .oracleChallenge (fun y =>
     evaluate L 2 h 0 + evaluate L 2 h 1 = x.1.1 ∧
-      ∃ t, G x.2 t ∧ evaluate L 2 h y = honestClaim r t (Fin.snoc x.1.2 y)) fun _ => .done
+      ∃ t, (x.2, t) ∈ G ∧ evaluate L 2 h y = honestClaim r t (Fin.snoc x.1.2 y)) fun _ => .done
 
 end Languages
 
@@ -136,7 +146,7 @@ round polynomial of `t` at `0` or at `1`. The output claim is true only if the t
 challenge (`evaluate_honestMessage`), which has probability at most `2 / |L|`
 (`Probability.prob_agreement_of_sum_ne`). -/
 theorem sumcheckRound_rbrSoundness {B : OracleBundle} (r : Fin ℓ → L)
-    (G : B.Data → Input L 1 ℓ → Prop) (hG : ∀ w t t', G w t → G w t' → t = t') {i : ℕ}
+    (G : Set (B.Data × Input L 1 ℓ)) (hG : ∀ w t t', (w, t) ∈ G → (w, t') ∈ G → t = t') {i : ℕ}
     (hi : i < ℓ) :
     (oracleVerifier (sumcheckRound r i (B := B))).rbrSoundness (claimLanguage r G i)
       (claimLanguage r G (i + 1)) (roundError L) := by
@@ -144,15 +154,15 @@ theorem sumcheckRound_rbrSoundness {B : OracleBundle} (r : Fin ℓ → L)
     (fun x hx h => ⟨?_, fun _ _ => trivial⟩) fun x hx tr hchecks hout => ?_
   · obtain ⟨⟨s, r'⟩, w⟩ := x
     change Pr{let y ← $ᵗ L}[evaluate L 2 h 0 + evaluate L 2 h 1 = s ∧
-      ∃ t, G w t ∧ evaluate L 2 h y = honestClaim r t (Fin.snoc r' y)] ≤
+      ∃ t, (w, t) ∈ G ∧ evaluate L 2 h y = honestClaim r t (Fin.snoc r' y)] ≤
         (((2 : ℕ) : ℝ≥0) / Fintype.card L : ℝ≥0)
     by_cases hsum : evaluate L 2 h 0 + evaluate L 2 h 1 = s
-    · by_cases hex : ∃ t, G w t
+    · by_cases hex : ∃ t, (w, t) ∈ G
       · obtain ⟨t, ht⟩ := hex
         have hne : evaluate L 2 h 0 + evaluate L 2 h 1 ≠
             evaluate L 2 (honestMessage r t r') 0 + evaluate L 2 (honestMessage r t r') 1 := by
           rw [hsum, evaluate_honestMessage_zero_add_one r t r' hi]
-          exact fun heq => hx ⟨t, ht, heq⟩
+          exact fun heq => hx ((Set.mem_language_iff (claimWitnessRel r G i) _).mpr ⟨t, ht, heq⟩)
         obtain ⟨a, ha⟩ : ∃ a : L, evaluate L 2 h a ≠ evaluate L 2 (honestMessage r t r') a := by
           by_contra! hall
           exact hne (by rw [hall 0, hall 1])
@@ -169,6 +179,7 @@ theorem sumcheckRound_rbrSoundness {B : OracleBundle} (r : Fin ℓ → L)
   · obtain ⟨⟨s, r'⟩, w⟩ := x
     obtain ⟨h, y, ⟨⟩⟩ := tr
     rw [eval_sumcheckRound] at hchecks hout
+    rw [claimLanguage, Set.mem_language_iff] at hout
     exact .inl ⟨of_decide_eq_true (hchecks _ List.mem_cons_self), hout⟩
 
 /-! ### One block -/
@@ -181,7 +192,7 @@ word to the history, the first word does not change, and neither does the claim.
 has no challenge: an output in `blockLanguage r G (ϑ * (b + 1)) (b + 1)` comes from an input in
 `blockLanguage r G (ϑ * b + ϑ) b`. -/
 theorem commitTail_rbrSoundness (r : Fin (ϑ * (k + 1)) → L)
-    (G : (L → L) → Input L 1 (ϑ * (k + 1)) → Prop) (b : ℕ)
+    (G : Set ((L → L) × Input L 1 (ϑ * (k + 1)))) (b : ℕ)
     (ε : ChallengeNode oracleRoles
       (OracleProtocolSpec.oracle (L → L) OracleInterface.instFunction OracleProtocolSpec.done) →
       ℝ≥0∞) :
@@ -191,9 +202,11 @@ theorem commitTail_rbrSoundness (r : Fin (ϑ * (k + 1)) → L)
     (fun _ _ _ => trivial) fun x hx tr _ hout => hx ?_
   obtain ⟨⟨s, r'⟩, w⟩ := x
   obtain ⟨g, ⟨⟩⟩ := tr
+  rw [blockLanguage, claimLanguage, Set.mem_language_iff] at hout ⊢
   obtain ⟨t, ht, hs⟩ := hout
   refine ⟨t, ?_, hs⟩
-  change G (Fin.snoc (α := fun _ => L → L) w g (Fin.castSucc 0)) t at ht
+  change (w 0, t) ∈ G
+  change (Fin.snoc (α := fun _ => L → L) w g (Fin.castSucc 0), t) ∈ G at ht
   rwa [Fin.snoc_castSucc] at ht
 
 /-- **Round-by-round soundness of block `b`.** Let `G` tie each word `f⁽⁰⁾` to at most one
@@ -203,7 +216,8 @@ sampler and the error `2 / |L|` at each of its `ϑ` challenges (`blockError`). E
 by `sumcheckRound_rbrSoundness`, the commitment by `commitTail_rbrSoundness`, and
 `Choreo.rbrSoundness_repeatUp` composes them along `commitBlock_eq_repeatUp`. -/
 theorem commitBlock_rbrSoundness (r : Fin (ϑ * (k + 1)) → L)
-    (G : (L → L) → Input L 1 (ϑ * (k + 1)) → Prop) (hG : ∀ f t t', G f t → G f t' → t = t')
+    (G : Set ((L → L) × Input L 1 (ϑ * (k + 1))))
+    (hG : ∀ f t t', (f, t) ∈ G → (f, t') ∈ G → t = t')
     {b : ℕ} (hb : b ≤ k) :
     (oracleVerifier (commitBlock β r b)).rbrSoundness (blockLanguage r G (ϑ * b) b)
       (blockLanguage r G (ϑ * (b + 1)) (b + 1))
@@ -215,7 +229,7 @@ theorem commitBlock_rbrSoundness (r : Fin (ϑ * (k + 1)) → L)
     (p := fun _ => roundProtocolSpec L) ϑ (fun j y => sumcheckRound r (ϑ * b + j) y) _
     (fun j => blockLanguage r G (ϑ * b + j) b) (fun _ => roundError L)
     (fun j => sumcheckRound_rbrSoundness (B := (historySlot L b).bundle) (i := ϑ * b + j) r
-      (fun w t => G (w 0) t) (fun w t t' => hG (w 0) t t') (by
+      (firstWordRel G b) (fun w t t' => hG (w 0) t t') (by
       have := j.isLt
       rw [Nat.mul_add_one] at hle
       omega))

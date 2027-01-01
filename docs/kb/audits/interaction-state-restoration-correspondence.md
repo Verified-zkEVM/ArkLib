@@ -52,18 +52,18 @@ and the witness interface changed, as the last items record.
   works at the budget. The soundness conclusions quantify universally over output families and
   bounded provers. For the named plain extractor
   `KnowledgeStateFunction.srExtractor`,
-  `Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness` gives the same `Q * sup + sup`
-  bound, and `srError_le_uniform` weakens it to `(Q + k) * e`.
-- **Witness and decoder.** The removed theorems allowed an input witness type that depends on
-  the statement, and their output relation could inspect the selected input, the transcript and
-  the raw witness. The tree knowledge notion fixes one `WitIn : Type`, an input relation on pairs
-  of a statement and a `WitIn`, and an external relation on the output statement and a decoded
-  witness. The extractor returns an optional `WitIn`. A fixture whose input witness type depends
-  on the statement must encode it in a fixed carrier, for example a dependent pair of a statement
-  and a witness, and adapt the input relation and the root map `extractRoot` of its knowledge
-  state function. A new decoder cannot do this: the decoder returns an optional terminal witness
-  of type `W stmt tr`. Decoder changes serve only output witnesses, and the decoder must succeed,
-  with a related result, on every related supported acceptance.
+  `Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness` gives the same
+  `Q * sup + sup` bound, and `srError_le_uniform` weakens it to `(Q + k) * e`.
+- **Witness types and relations.** The removed theorems allowed an input witness type that
+  depends on the statement. Their output relation could inspect the selected input, the
+  transcript and the raw witness. In the tree game, `Verifier.srKnowledgeSoundness` fixes
+  `WitIn` and `DecodedWit` and uses sets of statement-witness pairs. The extractor returns an
+  optional `WitIn`. A fixture with statement-dependent input witnesses must encode them in a
+  fixed type, for example a dependent pair of a statement and a witness, and adapt the input
+  relation and the root map `extractRoot`. In
+  `Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness`, the game and the
+  knowledge state function share `outputRelation`. The payload reader supplies a witness of
+  type `DecodedWit` directly to `KnowledgeStateFunction.srExtractor` for backward extraction.
 - **Verifier-free bounds** (`restoredExecution_knowledge_soundness` and
   `restoredExecution_knowledge_soundness_nonuniform`). The removed theorems also bounded, with no
   verifier, the event that an arbitrary terminal validity predicate `validOutput` holds and
@@ -75,13 +75,18 @@ and the witness interface changed, as the last items record.
 - **Closed-oracle game** (`closedVerificationGame`). Partial: `OracleVerifier.toPlain` outputs
   the accepted statement with the data of the output oracles, and
   `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` gives `(Q + k) * e` for it, with
-  uniform challenges and no world oracle. No game runs an oracle verifier natively.
+  uniform challenges over any `world` for the empty oracle specification with
+  `[Nonempty world.State]`. No game runs an oracle verifier natively.
 - **Scripted replay** (`run_scriptedProver`, `run_scriptedProver_of_mem_support`,
   `closedVerificationGame_eval_run`). No counterpart. The tree layer does not export a theorem
   that `OracleVerifier.run` on the completed transcript returns the same transcript and verdict.
-- **Salted keys.** No dedicated counterpart. Keys hold no salt of their own. A protocol that
-  sends a salt as a prover message gets salted keys from that message, but no theorem treats a
-  separate prover-chosen salt field per round.
+- **Salted keys.** Keys hold no salt of their own; a salt is a prover message. `p.salt S`
+  (`ArkLib/Interactive/ProtocolSpec/Salt.lean`) inserts a prover-chosen salt before every
+  challenge, and `Verifier.srSoundness_ignoreSalt` and `Verifier.srKnowledgeSoundness_ignoreSalt`
+  bound its game by the round-by-round errors of `p`. The one salt of duplex-sponge Fiat–Shamir,
+  sent before the first move, has the soundness counterpart
+  `DuplexSponge.srSoundness_prependSaltVerifier`.
+  The [Chiesa–Yogev note](../papers/ChiesaYogev2024.md) compares these games with Definition 23.2.1.
 - **Measured extraction**
   (`MeasuredKnowledgeStateFunction.stateRestoration_oracle_knowledge_soundness_nonuniform`, its
   `_withReadOut` form, `extractionProgram`). No state-restoration theorem replaces them: the
@@ -115,9 +120,10 @@ The results now live in these modules under `ArkLib/Interactive/Security/`, whic
 [current status](../../design/00-current-status.md#interaction-layer-security) lists with the
 pull requests that landed them:
 
-- ordinary soundness from round-by-round soundness: `Implications`
-  (`OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform`, and `Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le`
-  for Choreo blocks, which `Sumcheck.Summand.sumcheck_nonAdaptiveSoundness` applies);
+- `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform` in `Implications` preserves
+  the supplied draw in `nonAdaptiveSoundnessUsing`. The uniform bound concerns node errors.
+  `Sumcheck.Summand.sumcheck_nonAdaptiveSoundness` applies
+  `Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le` with fresh uniform challenges.
 - backward extraction and knowledge composition: `RoundByRound` (`KnowledgeStateFunction`),
   `RoundByRound/Extraction`, `Composition/RoundByRoundKnowledge` and
   `Composition/KnowledgeStateFunction`;
@@ -141,6 +147,9 @@ The tree game now covers them. These items were left open in October and remain 
 - one extractor and one error bound for a whole range of proximity parameters `δ`. Indexing
   `relIn`, `relOut` and the knowledge state function by `δ` gives a separate
   theorem for each `δ`, whose extractor may depend on `δ`.
+
+On 2026-12-31 ArkLib deleted the conditional transfers and the legacy single-salt game.
+ArkLib no longer requires a legacy adapter. The textbook correspondence remains open.
 
 ## WARP's probability statement and the native statement
 
@@ -213,11 +222,13 @@ unqueried ancestors or adding their reconstruction to its query budget.
 
 The old layer contains useful ingredients, not merely obsolete notation:
 
-- [ProtocolSpec/Basic](../../../ArkLib/OracleReduction/ProtocolSpec/Basic.lean) defines
+- [ProtocolSpec/Basic][protocol-spec-basic-legacy] defines
   `challengeOracleInterfaceSR` using the input and `MessagesUpTo` at the challenge index.
   The latter stores prover messages, not prior verifier responses. Thus the actual old key
   already has the important challenge-free shape despite prose referring to a transcript.
   `deriveTranscriptSR` also performs completion after the adversary selects its input/messages.
+  On 2026-12-31 ArkLib deleted `challengeOracleInterfaceSR` and `deriveTranscriptSR`; the link
+  points to the file before that deletion.
 - [Salt](../../../ArkLib/OracleReduction/Salt.lean) pairs each prover message with its salt and
   proves verifier-query/output simulation facts for the transformed interface. This is a useful
   model for a future representation adapter. The new presentation keeps salts in restoration
@@ -327,3 +338,5 @@ a separate probability bound for completion conditioned on the adversary's selec
 weighted probability theorem is applied. `stateRestoration_oracle_knowledge_soundness_nonuniform`
 then uses the same closed-game equation and `outputLaw` as the uniform theorem. Thus the
 sharpening changes neither the extractor's information nor the output relation's observation.
+
+[protocol-spec-basic-legacy]: https://github.com/Verified-zkEVM/ArkLib/blob/eb55e2540636e1741669f2ddd569c39522d15f03/ArkLib/OracleReduction/ProtocolSpec/Basic.lean

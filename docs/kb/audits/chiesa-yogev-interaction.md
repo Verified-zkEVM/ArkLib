@@ -46,13 +46,13 @@ their composition, state-restoration knowledge soundness, and measured extractio
 [execution design](../../design/03-adversarial-oracle-execution.md).
 
 The relative Sum-check (`Sumcheck.Relative.Summand.sumcheck`) has a soundness theorem for every
-prover, with error `k * deg / |R|`. It starts from a false claim with `k` variables left about a
-summand that the verifier sees through public statements and oracles, and it bounds the
-probability that the verifier outputs a true final claim (`sumcheck_nonAdaptiveSoundness`). The final claim
-is an output claim about virtual oracles, not an extra verifier query performed at the end;
-`checkedSumcheck` adds that query. `sumcheck_rbrSoundness` gives round-by-round error `deg / |R|`
-at every challenge, and `sumcheck_completeness` gives perfect completeness for every challenge
-oracle, stateful or stateless (`StatefulOracle`). `scripts/SumcheckRuntime.lean` runs the loop
+prover under fresh uniform challenges. From a false claim with `k` variables left,
+`sumcheck_nonAdaptiveSoundness` bounds the probability of a true final claim by
+`k * deg / |R|`. The verifier sees the summand through public statements and oracles.
+The final claim concerns virtual oracles. `checkedSumcheck` adds the final verifier query.
+`sumcheck_rbrSoundness` gives error `deg / |R|` at every challenge. `sumcheck_completeness`
+proves `OracleReduction.completenessWithOracle` with zero error for every challenge oracle,
+including stateful ones. `scripts/SumcheckRuntime.lean` runs the loop
 over `ZMod 17`; running it is not an efficiency claim. The claims carry no witness. These theorems
 therefore do not extract a hidden polynomial.
 
@@ -63,9 +63,9 @@ described before.
 Sources: [loop][sumcheck-loop], [round][sumcheck-round],
 [summands][sumcheck-summand].
 
-What remains open is the use of the generic results. No protocol under `ArkLib/ProofSystem/`
-instantiates the interaction-layer knowledge or state-restoration certificates. There is no
-interaction-layer rewinding extractor, and no Fiat–Shamir or BCS bridge from state restoration.
+The interaction layer now proves round-by-round knowledge soundness for Sum-check
+(`sumcheck_rbrKnowledgeSoundness`) and FRI (`fri_rbrKnowledgeSoundness`) directly.
+It still lacks a rewinding extractor and a BCS bridge from state restoration.
 At `ace55c3e29`, these security results did not yet exist and this paragraph named them as the
 missing layer.
 
@@ -83,7 +83,7 @@ missing layer.
 | Book component | Current foothold | Still required or not yet audited |
 |---|---|---|
 | Random oracles and basic cryptography | VCVio oracle programs, cached worlds, logs, query and collision bounds | Match each source experiment and resource convention; no whole-chapter audit yet |
-| Sigma protocols, IPs and Fiat-Shamir | Protocol and ROM infrastructure; legacy FS constructions | Exact transform, backtracking, malformed-query simulation and security correspondence |
+| Sigma protocols, IPs and Fiat-Shamir | Protocol and ROM infrastructure, [canonical and duplex-sponge compilers](../../wiki/fiat-shamir.md) | Exact transform, backtracking, malformed-query simulation and security correspondence |
 | Commitments and online Merkle extraction | VCVio deterministic binding and strong raw-digest extraction results | Encoded payload, salt/configuration, event and resource transport |
 | PCPs, Kilian and Micali | General proof-system and commitment ingredients | Source-specific constructions and theorem inventory not audited here |
 | IOPs, interactive BCS and BCS | Native oracle reductions, output interfaces, compiler design, and native state-restoration knowledge soundness for fixed-round protocols | Source-exact SR games, interactive lowering, hash-chain compiler and composed security |
@@ -209,14 +209,17 @@ discrepancy with CY. It does not resolve the all-input knowledge definition. Als
 terminal law still executes a verifier from fresh initialization; a native effectful theorem
 must refer to the actual retained runtime state. The runtime results of
 [`CompositionSoundness`][runtime-soundness] (`Verifier.append_soundness_runtime`,
-`OracleVerifier.append_soundness_runtime`) follow the latter discipline. The native
-`validAcceptance` asks for positive acceptance probability from some ambient state, so the leaf
-obligations cover every state the run may retain.
+`OracleVerifier.append_soundness_runtime`) follow the latter discipline. For a plain verifier,
+`V.validAcceptance world stmt tr M` holds if the verifier can accept an output in `M` with
+positive probability from some state in `world.State`. The verifier uses `world.impl`, and the
+state need not lie in the support of `world.init`. The leaf obligations therefore cover every
+state that the run may retain.
 
 The pinned VCVio already provides [`RoundByRound.GameFamily`][vc-rbr] with context-dependent
 sampling, `IsBounded` and an event-probability characterization. The interaction layer's
-[round-by-round module][native-rbr] does not use it. It defines its own prefix draws
-(`PrefixDraw`, `sampleAt`) and bounds the local event at every fixed prefix.
+[round-by-round module][native-rbr] does not use it. It draws each challenge from a draw indexed
+by challenge nodes: `sampleAt` queries the draw at the node `spineChallenge` of the prefix. It
+bounds the local event at every fixed prefix.
 
 One state-law subtlety remains. The native `StateFunction.emptyTranscript` law requires only that a true
 root state implies the language, so the state may be true at the root
@@ -293,7 +296,8 @@ compares it with WARP.
 > **Update, December 12, 2026.** The previous sentence predates the legacy single-salt game in
 > `ArkLib/OracleReduction/InteractiveProof/StateRestorationSoundness.lean` and the Fiat–Shamir
 > bridge from the interaction layer's state-restoration game. The interaction layer's
-> fixed-round game was also removed on that date.
+> fixed-round game was also removed on that date. ArkLib deleted the legacy single-salt game on
+> 2026-12-31, so the sentence holds again.
 
 ### 7. The compiler needs causal extraction and actual promise transport
 
@@ -348,13 +352,16 @@ records what changed on `main`.
 | Fixed-prefix ordinary RBR append | [Append/RoundByRound][legacy-rbr-append], with pure first verifier | Useful proof skeleton; do not drop purity or inherit fresh-state terminal assumptions | No change to this assessment found |
 | Salt construction and output-query simulation | [Salt][legacy-salt] | Keep concrete syntax/simulation lemmas; whole-execution and SR security transport remain obligations | No change to this assessment found |
 | General knowledge composition and RBR implications | [Append/Security][legacy-security-append] and [Implications][legacy-implications] contain admissions | Desired conclusions to restate and prove, not established infrastructure | Neither file contains `sorry`. #1360 proved soundness and knowledge soundness of append; the state-restoration implications left with #1409 |
-| Rewinding and SR operational interfaces | [Rewinding][legacy-rewinding] lacks an implemented runner; [SR][legacy-sr] discards actual logs in its knowledge game | Preserve intended capabilities in notes, replace deficient game contracts | Rewinding still has no runner; its docstring says execution is not yet formalized. #1409 removed legacy SR |
-| BCS, slow FS and sponge security | [BCS][legacy-bcs] has a message rename with larger transforms commented; [FS][legacy-fs] has admitted completeness and unfinished security | No proved shortcut to the book's compiler | #1426 removed the commented BCS transforms; BCS keeps only the message rename. #1362 proved FS completeness; FS security is still not stated |
+| Rewinding and SR operational interfaces | [SR][legacy-sr] discards actual logs in its knowledge game | Preserve intended capabilities in notes, replace deficient game contracts | ArkLib still lacks a rewinding runner. #1409 removed legacy SR |
+| BCS, slow FS and sponge security | [FS][legacy-fs] has admitted completeness and unfinished security | No proved shortcut to the book's compiler | The interaction layer proves [Fiat–Shamir completeness and security](../../wiki/fiat-shamir.md) |
 
-On `main`, the `RoundByRound.ofRelation` extractor chooses an input witness by classical choice
-and makes no time claim. It should not be used to satisfy compiler knowledge obligations. At
-`ace55c3e29`, functional commitment `extractability` also ended in a `False` placeholder; #1422
-replaced it with a real experiment (`extractabilityExperiment`).
+On 2026-12-31 ArkLib deleted `Implications.lean`, which had no admissions at deletion.
+
+Until 2026-12-31, the `RoundByRound.ofRelation` extractor on `main` chose an input witness by
+classical choice and made no time claim. It should not have been used to satisfy compiler
+knowledge obligations. ArkLib deleted it on 2026-12-31. At `ace55c3e29`, functional commitment
+`extractability` also ended in a `False` placeholder; #1422 replaced it with a real experiment
+(`extractabilityExperiment`).
 
 A promising small reuse experiment is to encode a native committed-scalar fork bundle as a
 legacy extraction tree, read leaf witnesses from actual opening messages, define a direct
@@ -431,8 +438,6 @@ than the formal empty/prover/full-transcript clauses.
 [legacy-salt]: https://github.com/Verified-zkEVM/ArkLib/blob/ace55c3e29da1fc55a321378ada55ea4f7ed8790/ArkLib/OracleReduction/Salt.lean
 [legacy-security-append]: https://github.com/Verified-zkEVM/ArkLib/blob/ace55c3e29da1fc55a321378ada55ea4f7ed8790/ArkLib/OracleReduction/Composition/Sequential/Append/Security.lean
 [legacy-implications]: https://github.com/Verified-zkEVM/ArkLib/blob/ace55c3e29da1fc55a321378ada55ea4f7ed8790/ArkLib/OracleReduction/Security/Implications.lean
-[legacy-rewinding]: https://github.com/Verified-zkEVM/ArkLib/blob/ace55c3e29da1fc55a321378ada55ea4f7ed8790/ArkLib/OracleReduction/Security/Rewinding.lean
-[legacy-bcs]: https://github.com/Verified-zkEVM/ArkLib/blob/ace55c3e29da1fc55a321378ada55ea4f7ed8790/ArkLib/OracleReduction/BCS/Basic.lean
 [legacy-fs]: https://github.com/Verified-zkEVM/ArkLib/blob/ace55c3e29da1fc55a321378ada55ea4f7ed8790/ArkLib/OracleReduction/FiatShamir/Basic.lean
 [vc-hashing]: https://github.com/Verified-zkEVM/VCVio/blob/f5119c64ebb055d69c143704e12eba6df7dc386c/VCVio/CryptoFoundations/MerkleTree/Hashing/Defs.lean
 [vc-binding]: https://github.com/Verified-zkEVM/VCVio/blob/f5119c64ebb055d69c143704e12eba6df7dc386c/VCVio/CryptoFoundations/MerkleTree/Hashing/Binding.lean

@@ -36,10 +36,10 @@ namespace Vandermonde
 
 /-- A non-square Vandermonde matrix. -/
 def nonsquare [Semiring F] (ι' : ℕ) (α : ι → F) : Matrix ι (Fin ι') F :=
-  Matrix.of fun i j => (α i) ^ j.1
+  Matrix.of fun i j => (α i) ^ j.val
 
 lemma nonsquare_mulVecLin [CommSemiring F] {ι' : ℕ} {α₁ : ι ↪ F} {α₂ : Fin ι' → F} {i : ι} :
-    (nonsquare ι' α₁).mulVecLin α₂ i = ∑ x, α₂ x * α₁ i ^ x.1 := by
+    (nonsquare ι' α₁).mulVecLin α₂ i = ∑ x, α₂ x * α₁ i ^ x.val := by
   simp [nonsquare, mulVec_eq_sum]
 
 /-- The transpose of a non-square Vandermonde matrix. -/

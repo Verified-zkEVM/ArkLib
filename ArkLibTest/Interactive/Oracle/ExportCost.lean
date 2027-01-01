@@ -23,10 +23,10 @@ open Interactive.RoutingTests (prefixBundle exported exportMap)
 namespace Interactive.ExportCostTests
 
 /-- Each query costs one unit. -/
-def unitCost {ι : Type} (spec : OracleSpec ι) : CostModel spec Nat := ⟨fun _ => 1⟩
+def unitCost {ι : Type} (spec : OracleSpec ι) : spec.Domain → Nat := fun _ => 1
 
 /-- Every query to the exported oracle is charged two units. -/
-def exportCost : CostModel exported.spec Nat := ⟨fun _ => 2⟩
+def exportCost : exported.spec.Domain → Nat := fun _ => 2
 
 /-- The exported query's implementation makes two unit-cost queries. -/
 theorem exportMap_cost (q : exported.spec.Domain) :
@@ -49,7 +49,7 @@ example : WorstCaseCostBound
 -- `WorstCaseCostBound` bounds completed paths only. A query with an empty response type ends no
 -- completed path, so a program that makes one, charged one unit, satisfies the bound zero.
 example : WorstCaseCostBound ((Unit →ₒ Empty).query () : OracleComp (Unit →ₒ Empty) Empty)
-    (⟨fun _ => (1 : Nat)⟩ : CostModel (Unit →ₒ Empty) Nat) 0 := by
+    (fun _ => (1 : Nat)) 0 := by
   rw [worstCaseCostBound_iff_support_bound]
   intro z hz
   exact z.1.elim

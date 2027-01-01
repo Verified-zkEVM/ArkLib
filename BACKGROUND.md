@@ -492,11 +492,10 @@ documents linked at the top of this page.
 ### 4.2 Removing interaction with Fiat–Shamir
 
 The Fiat–Shamir transformation [FS86] replaces each verifier challenge by a hash of the
-conversation so far. ArkLib's basic version derives the $i$-th challenge from a Fiat–Shamir oracle
-applied to the input statement and all prover messages up to round $i$, following [CY24]; see
-[`OracleReduction/NARG/FiatShamir/Canonical/Construction.lean`](ArkLib/OracleReduction/NARG/FiatShamir/Canonical/Construction.lean). In the
-literature, the security of this transformation in the random oracle model follows from the
-state-restoration (knowledge) soundness of the interactive protocol (Section 3.3) [BCS16, CY24].
+conversation so far. ArkLib's [canonical compiler](ArkLib/Interactive/FiatShamir/Compiler.lean)
+derives each challenge from the input statement and the preceding prover messages, following
+[CY24]. In the random oracle model, state-restoration (knowledge) soundness of the interactive
+protocol implies (knowledge) soundness of the transform (Section 3.3) [BCS16, CY24].
 Special-sound protocols have a separate route: [AFK22] and [AFKR26] bound the knowledge error of
 the Fiat–Shamir transformation directly, with a loss linear in the number of random-oracle queries
 (Section 3.4).
@@ -1325,14 +1324,12 @@ where extractor failure counts as a bad event. Giving the extractor the output w
 reduction-of-knowledge view, and seeing the query logs is the usual straightline extraction in the
 random oracle model.
 
-The definition places no bound on the extractor's cost. The existential form
-`Verifier.knowledgeSoundness` is therefore equivalent to *relation soundness*: the theorem
-`Verifier.knowledgeSoundness_iff_relationSoundness` in
-[`Security/UnboundedExtraction.lean`](ArkLib/OracleReduction/Security/UnboundedExtraction.lean)
-shows that an unbounded extractor can simply choose a witness when one exists. A cost bound for the
-same named extractor makes `knowledgeSoundnessWith` an efficient straightline extraction statement;
-[`Security/Resources.lean`](ArkLib/OracleReduction/Security/Resources.lean) states such bounds
-through measured programs. [KP23] also permits adversary-dependent rewinding extraction, while the
+`Verifier.knowledgeSoundness` places no bound on the extractor's cost. An unbounded extractor
+can simply choose a witness when one exists. `knowledgeSoundnessWith` fixes the extractor.
+Efficient straightline extraction also requires a bound on its complete execution.
+[`Security/Resources.lean`](ArkLib/OracleReduction/Security/Resources.lean) bounds only the
+declared instruction charges of a measured program that returns the same result. Pure computation
+incurs no charge. [KP23] also permits adversary-dependent rewinding extraction, while the
 RBR notion of [CMS19] extracts from a qualifying prefix. Transferring either result requires
 matching its extractor access, quantifiers, success experiment, and efficiency assumptions.
 
@@ -1377,15 +1374,10 @@ Remark 5.6. It is closest to WARP's witness-indexed formulation (Section 3.2). W
 defined up to a proximity bound, carries explicit per-round extraction times, and keeps the same
 witness across prover moves. ArkLib allows a different witness type at each stage and backward maps
 across prover moves as well as challenges, and imposes no cost bound; efficiency is a separate
-obligation, as for straightline extraction. For nonempty input-witness types, the unbounded RBR
-notions coincide for the induced languages, by `rbrSoundness_iff_rbrKnowledgeSoundness` in
-[`Security/Implications.lean`](ArkLib/OracleReduction/Security/Implications.lean). Empty witness
-types require the separate degenerate-case conditions in that file.
+obligation, as for straightline extraction.
 
-**Special soundness and CWSS.** `Verifier.specialSound`
-([`Security/SpecialSoundness.lean`](ArkLib/OracleReduction/Security/SpecialSoundness.lean)) is
-the instance of a shape-generic tree special soundness (`Verifier.treeSpecialSound`), and
-`coordinateWiseSpecialSound`
+**Special soundness and CWSS.** ArkLib states `Verifier.treeSpecialSound` for a general tree
+shape. Its specialization `coordinateWiseSpecialSound`
 ([`Security/CoordinateWiseSpecialSoundness/Basic.lean`](ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean))
 follows [FMN24]. For reductions, the tree extractor consumes witness-labelled successful output
 leaves: it receives a valid output witness at every leaf, the output-witness input of a
@@ -1472,10 +1464,9 @@ $\varepsilon$ and every path has at most $k$ challenges. The knowledge theorem h
 premise, on the decoder that turns the extractor's witness into a terminal witness of the knowledge
 state function. Take any statement and transcript, any output that the verifier accepts from some
 world state, and any external witness that the output relation relates to that output. The
-decoder must succeed on that witness after `readWitness` converts it to the extractor's witness
-type, and must return a terminal witness that satisfies the terminal relation with that same
-output. The premise covers every such external witness, not only the witnesses that the prover's
-payload yields.
+decoder must succeed on that witness and return a terminal witness that satisfies the terminal
+relation with that same output. The premise covers every such external witness, including those
+that the prover's payload never yields.
 
 **Extractor efficiency is a separate obligation.** The core certificate names backward witness
 maps but imposes neither computability nor a cost bound. Cryptographic knowledge claims must attach
@@ -1484,8 +1475,7 @@ execution and resource bounds for those same maps; the linked design documents
 describe that discipline.
 
 The legacy and interaction layers coexist. A theorem about one does not by itself prove a theorem
-about the other; correspondence results between them are tracked in the status documents linked at
-the top of this page.
+about the other.
 
 ## 7. Related formalization efforts
 

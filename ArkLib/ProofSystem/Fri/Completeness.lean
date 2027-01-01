@@ -164,7 +164,7 @@ theorem foldRound_perfectlyComplete (i : Fin k) :
 implementation (`foldRound_perfectlyComplete`). -/
 theorem foldRound_completeness (i : Fin k)
     (challenges : QueryImpl (challengeSpec oracleRoles (foldProtocolSpec F)) ProbComp) :
-    (Choreo.oracleReduction (foldRound s i)).completeness (.ofStateless challenges)
+    (Choreo.oracleReduction (foldRound s i)).completenessUsing challenges
       (foldRel ω s d i.castSucc) (foldRel ω s d i.succ) 0 :=
   (foldRound_perfectlyComplete ω s d i).completeness _
 
@@ -213,7 +213,7 @@ theorem finalFold_perfectlyComplete :
 (`finalFold_perfectlyComplete`). -/
 theorem finalFold_completeness
     (challenges : QueryImpl (challengeSpec oracleRoles (finalProtocolSpec F)) ProbComp) :
-    (Choreo.oracleReduction (finalFold s d)).completeness (.ofStateless challenges)
+    (Choreo.oracleReduction (finalFold s d)).completenessUsing challenges
       (foldRel ω s d (Fin.last k)) (finalRel ω s d) 0 :=
   (finalFold_perfectlyComplete ω s d).completeness _
 
@@ -279,7 +279,7 @@ theorem queryRound_perfectlyComplete (l : ℕ) :
 implementation (`queryRound_perfectlyComplete`). -/
 theorem queryRound_completeness (l : ℕ)
     (challenges : QueryImpl (challengeSpec oracleRoles (queryProtocolSpec n l)) ProbComp) :
-    (Choreo.oracleReduction (queryRound ω s hs l)).completeness (.ofStateless challenges)
+    (Choreo.oracleReduction (queryRound ω s hs l)).completenessUsing challenges
       (finalRel ω s d) (finalRel ω s d) 0 :=
   (queryRound_perfectlyComplete ω s hs d l).completeness _
 
@@ -323,7 +323,7 @@ with error `0` from a codeword (`foldRel ω s d 0`) to the final relation `final
 `fri_perfectlyComplete`. -/
 theorem fri_completeness (l : ℕ)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (friProtocolSpec F n k l))) :
-    (Choreo.oracleReduction (fri ω s hs d l)).completeness oracle (foldRel ω s d 0)
+    (Choreo.oracleReduction (fri ω s hs d l)).completenessWithOracle oracle (foldRel ω s d 0)
       (finalRel ω s d) 0 :=
   (fri_perfectlyComplete ω s hs d l).completeness oracle
 

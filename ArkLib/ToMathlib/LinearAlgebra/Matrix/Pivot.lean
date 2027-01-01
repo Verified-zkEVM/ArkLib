@@ -27,8 +27,8 @@ theorem exists_mul_eq_pivot {F : Type*} [Field F] {s L : ℕ} (A : Matrix (Fin s
   classical
   obtain ⟨κ, a, ha, hsp, hli⟩ := exists_linearIndependent' F A.col
   have hrank : A.rank = s := by simpa using hA.rank_matrix
-  have h1 : Module.finrank F (Submodule.span F (Set.range A.col)) = s := by
-    rw [← Matrix.rank_eq_finrank_span_cols]; exact hrank
+  have h1 : Module.finrank F (Submodule.span F (Set.range A.col)) = s :=
+    (Matrix.finrank_span_range_col A).trans hrank
   have : Fintype κ := Fintype.ofInjective a ha
   have h2 := finrank_span_eq_card hli
   rw [hsp, h1] at h2

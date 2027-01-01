@@ -437,7 +437,7 @@ abbrev powerBatch (polys : Fin k → Stmt → In.Data → F<(d + 1)) (B : Residu
 - **Soundness.** `generatorBatch_rbrSoundness`, for `[SampleableType S]` and a pointwise bound
   `hG : ∀ v ≠ 0, Pr{let σ ← $ᵗ S}[G σ ⬝ᵥ v = 0] ≤ ε`, with error `ε` at `σ`. The seed type needs no
   other instance, as in the legacy theorems, which omit `[Fintype S] [Nonempty S]`
-  (`Component/GeneratorBatch.lean:200–245`). The dot product needs `Fintype` only on the coordinate
+  (`Component/GeneratorBatch.lean`). The dot product needs `Fintype` only on the coordinate
   type `Fin k`, and Choreo builds the uniform sampler of the one-challenge protocol from
   `SampleableType S` alone (`HasUniformChallenges.challenge`, `Choreo/Draw.lean:199–202`, and
   `uniformDraw_challenge_root`, `:247`). The knowledge corollaries take the same instance.
@@ -528,7 +528,7 @@ residuals, in `F<(4 (N − 1) + 1)`. `plonkBatch_toPoly` is `hB`, from `batchLT_
 
 `ArkLib/ProofSystem/VanishingCheck/Univariate/ZeroTest.lean`. The quotient test of GWZC19
 Lemma 4.5 over a certified finite domain, for a residual `P : Residual F Stmt In d`. The domain is
-the legacy `QuotientZeroTest.Domain` (`Component/QuotientZeroTest.lean:35–50`), moved to
+the legacy `QuotientZeroTest.Domain` (`Component/QuotientZeroTest.lean`), moved to
 `Data/Polynomial/FiniteDomainQuotient.lean` by PR 3a:
 
 ```lean
@@ -569,8 +569,8 @@ points `rootsOfUnityPoints ω hω` and `evalNodal z = z ^ N − 1`. Its certific
   bounded by `natDegree_sub_mul_nodal_le`, `:84`).
 - **Knowledge.** `zeroTest_rbrKnowledgeSoundness` follows by `Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`.
   The straight-line theorem names its extractor, as the legacy
-  `oracleVerifier_knowledgeSoundnessWith` (`Component/QuotientZeroTest.lean:264`) names
-  `rbrExtractor` (`:164`). The witness is `Unit`, and the extractor is the constant one:
+  `oracleVerifier_knowledgeSoundnessWith` (`Component/QuotientZeroTest.lean`) names
+  `rbrExtractor`. The witness is `Unit`, and the extractor is the constant one:
 
   ```lean
   theorem zeroTest_nonAdaptiveKnowledgeSoundnessWith (hcard : D.points.card ≤ d) :
@@ -756,7 +756,7 @@ The proof of `plonk_nonAdaptiveKnowledgeSoundnessWith` opens the existential and
    `OptionT.mk (pure (some tr.1))` by the extractor equation. By function extensionality it equals
    `plonkExtractor ix`.
 4. Bound the error by `(7N − 3) / |F|` with `sum_plonkError_le` and
-   `AdversaryModel.knowledgeSoundnessWith_mono` (`:340`).
+   `AdversaryModel.knowledgeSoundnessWith_mono` (`Security/KnowledgeSoundness.lean`).
 
 `plonk_nonAdaptiveKnowledgeSoundness` follows by exhibiting `plonkExtractor ix`.
 
@@ -1221,7 +1221,7 @@ The legacy carriers become abbreviations of the CompPoly carrier in the same PR:
   `d + 1`.
 
 The two legacy instances `instance (d) : OracleInterface (Poly F d)` at
-`ProofSystem/Component/GeneratorBatch.lean:30` and `ProofSystem/Component/QuotientZeroTest.lean:55`
+`ProofSystem/Component/GeneratorBatch.lean` and `ProofSystem/Component/QuotientZeroTest.lean`
 are deleted in the same PR. The new instance answers the same values, and keeping them would give
 two instances for the same type. PR 1 migrates every caller of the two carriers: the legacy
 components and the legacy PLONK modules. Their membership proofs change from `natDegree` bounds to
@@ -1277,7 +1277,7 @@ a reduction, a verifier or a security notion, and reusing them transfers no secu
 
 The standalone components `Component/QuotientZeroTest.lean` and `Component/GeneratorBatch.lean` stay
 through this stack (section 10.4). `Component/QuotientZeroTest.lean` is imported by
-`Component/GeneratorBatch.lean:9`, `ArkLibTest/ProofSystem/QuotientZeroTest.lean:7` and
+`Component/GeneratorBatch.lean`, `ArkLibTest/ProofSystem/QuotientZeroTest.lean` and
 `ArkLib.lean`. `Component/GeneratorBatch.lean` is imported by `Plonk/GrandProduct/Reduction.lean`,
 `ArkLib.lean` and `ArkLibTest/ProofSystem/GeneratorBatch.lean`.
 
@@ -1293,7 +1293,7 @@ The generic stages must not import `Plonk`. Every declaration they use from `Plo
 | `Plonk/Encoding/Computable.lean` | `interpolate` (:27), `interpolate_toPoly` (:32), `interpolate_mem_degreeLT` (:37), `eval_interpolate` (:44) | `EvaluationDomain.lean` |
 | `Plonk/Batch/Data.lean` | `points` (:26), restated as below, and `vanishes_iff_zeroOn` (:30) | `EvaluationDomain.lean` |
 | `Plonk/Quotient/Data.lean` | `points_card` (:23), `nodal_eq` (:30), `eval_nodal` (:51) | `EvaluationDomain.lean` |
-| `Component/QuotientZeroTest.lean` | `Domain`, `finiteDomain`, `subgroupDomain` (:35–50) | `FiniteDomainQuotient.lean`, as `FiniteDomainQuotient.Domain` |
+| `Component/QuotientZeroTest.lean` | `Domain`, `finiteDomain`, `subgroupDomain` | `FiniteDomainQuotient.lean`, as `FiniteDomainQuotient.Domain` |
 | new | `rootsOfUnityDomain ω hω hN`, with `evalNodal z = z ^ N − 1` and the certificate `eval_nodal` | `EvaluationDomain.lean` |
 | `Plonk/Accumulator/Basic.lean` | `AccumulatorRelation` (:53), `accumulator_products_eq` (:97), `honestAccumulator` (:124), `eval_honestAccumulator` (:131), `honestAccumulator_relation` (:138) | `CyclicAccumulator.lean` |
 | `Plonk/Accumulator/Residual.lean` | `boundaryResidual` (:30), `recurrenceResidual` (:34), `vanishes_boundaryResidual_iff` (:38), `eval_recurrenceResidual` (:52), `vanishes_recurrenceResidual_iff` (:57), `accumulatorRelation_iff_vanishes` (:65), `degree_boundaryResidual_le` (:81) | `CyclicAccumulator.lean` |
@@ -1335,7 +1335,7 @@ lemmas and the executable quotient stay in `Data/Polynomial/FiniteDomainQuotient
 
 ### 10.4 The standalone components
 
-`Component/QuotientZeroTest.lean:34–50,228–270` and `Component/GeneratorBatch.lean:35–67,204–245`
+`Component/QuotientZeroTest.lean` and `Component/GeneratorBatch.lean`
 prove more general results than PLONK needs, and the blueprint states them
 (`blueprint/src/proof_systems/simple_protocols.tex:207–253`). The port keeps every result:
 
@@ -1343,7 +1343,7 @@ prove more general results than PLONK needs, and the blueprint states them
 |---|---|---|
 | zero test over any certified finite domain | generalized: `zeroTest` takes `FiniteDomainQuotient.Domain`, and the subgroup domain is an instance (section 4.5) | cheap: the honest quotient, the degree lemma and the probability bound already work over any finite set |
 | zero test on one polynomial oracle | generalized: `Residual.ofOracle` is that input (section 4.1) | cheap: a residual whose evaluator makes one query |
-| zero test, fixed-prefix round-by-round knowledge and ordinary knowledge with the named extractor `rbrExtractor.foldExtractor` (`Component/QuotientZeroTest.lean:164`, `:264`) | generalized: `zeroTest_rbrKnowledgeSoundness`, and `zeroTest_nonAdaptiveKnowledgeSoundnessWith` for the named constant extractor `fun _ _ _ => OptionT.mk (pure (some ()))` (section 4.5) | cheap: `Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`, then the explicit-state #1766 bridge on `toKnowledgeStateFunction`; the round-by-round statement becomes nodewise, and both extractors return the only witness `()` |
+| zero test, fixed-prefix round-by-round knowledge and ordinary knowledge with the named extractor `rbrExtractor.foldExtractor` (`Component/QuotientZeroTest.lean`) | generalized: `zeroTest_rbrKnowledgeSoundness`, and `zeroTest_nonAdaptiveKnowledgeSoundnessWith` for the named constant extractor `fun _ _ _ => OptionT.mk (pure (some ()))` (section 4.5) | cheap: `Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`, then the explicit-state #1766 bridge on `toKnowledgeStateFunction`; the round-by-round statement becomes nodewise, and both extractors return the only witness `()` |
 | batching with a zero-evading generator over any seed type with `[SampleableType S]` | generalized: `generatorBatch G`, with `powerBatch` as the instance, and the same single instance on `S` (section 4.4) | cheap: `prob_zeroOn_generatorBatch_le_of_pointwise` and `prob_zeroOn_generatorBatch_le` already take `G` and only `[SampleableType S]` |
 | batching on an arbitrary finite domain | generalized: `H` is any `Finset F` | cheap: no lemma uses the subgroup |
 | batching, fixed-prefix round-by-round knowledge | generalized: `generatorBatch_rbrKnowledgeSoundness` | cheap: the same `Unit` lemma |
@@ -1352,17 +1352,17 @@ prove more general results than PLONK needs, and the blueprint states them
 PR 6 therefore repoints `def:quotient_zero_test` and its theorem to the new zero test and keeps
 `def:generator_batch` and its theorem on `Component/GeneratorBatch.lean`. The legacy batch builds on
 `Component/QuotientZeroTest.lean` for its output relation, its output oracle family and its composed
-test (`ArkLibTest/ProofSystem/GeneratorBatch.lean:34–77`). Both component files and both tests stay.
+test (`ArkLibTest/ProofSystem/GeneratorBatch.lean`). Both component files and both tests stay.
 The blueprint text of `def:generator_batch` describes the output relation as a vanishing claim of
 degree at most `d`, which the repointed zero test states too.
 
 **What the legacy batch proves.** `Component/GeneratorBatch.lean` proves four things about the
 stage: query simulation of the batch oracle from the input oracles (`simulateQ_queryBatch`,
-`outputSimulation`, `:84–130`), a materialized verifier output (`output`, `:65`, which
-`oracleVerifier_toVerifier`, `:124`, shows the verifier returns), perfect completeness
-(`oracleReduction_perfectCompleteness`, `:177`) and fixed-prefix knowledge
-(`oracleVerifier_rbrKnowledgeSoundnessWith`, `:204–245`). Its output relation is definitionally the
-quotient test's input relation (`relOut_eq_quotient_relIn`, `:60`). The query law and the quotient
+`outputSimulation`), a materialized verifier output (`output`, which
+`oracleVerifier_toVerifier` shows the verifier returns), perfect completeness
+(`oracleReduction_perfectCompleteness`) and fixed-prefix knowledge
+(`oracleVerifier_rbrKnowledgeSoundnessWith`). Its output relation is definitionally the
+quotient test's input relation (`relOut_eq_quotient_relIn`). The query law and the quotient
 seam are two separate guarantees. The query law comes from the query implementation. The direct
 quotient seam comes from the matching output carrier and vanishing relation, not from the query
 implementation. Exporting a materialized polynomial alone would lose the query law. The follow-up

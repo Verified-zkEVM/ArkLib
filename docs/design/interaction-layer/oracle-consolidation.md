@@ -1,5 +1,8 @@
 # Oracle-access type consolidation
 
+> On 2026-12-31 ArkLib deleted the legacy bridge (`ArkLib/Interactive/Legacy/`) and the legacy
+> modules that only the bridge used. This record still cites some of them.
+
 **Status:** Implemented. Design D was the recommended option, and the migration order in
 [section 5](#5-migration-plan) was settled on 2026-11-25. PRs #1591 to #1603 then implemented PRs 1
 to 5 of section 5 together with universe migration steps 5 and 6:
@@ -27,6 +30,12 @@ A PR of 2026-12-10 removed most of the Sumcheck modules that this survey cites, 
 rest of the old interaction-layer Sumcheck. The Sumcheck in
 `ArkLib/ProofSystem/Sumcheck/` replaces them. The survey's file and line citations record
 the code as it was when the survey was written.
+
+After ArkLib removed the unused `VectorIOR` module, only
+`ArkLib/OracleReduction/ProtocolSpec/Basic.lean` still references `ProtocolSpec.OracleInterfaces`.
+#1900 deleted further modules that the survey cites, among them
+`ArkLib/OracleReduction/BCS/Basic.lean` and `RandomQuery.lean`, `GeneratorBatch.lean` and
+`QuotientZeroTest.lean` under `ArkLib/ProofSystem/Component/`.
 
 The Lean prototype that accompanied this proposal is no longer in the repository, because the
 definitions it prototyped now live in `ArkLib/`. Its last version, at
@@ -82,12 +91,12 @@ adoption of `OracleContext`, `OracleBundle.tensor`, `OracleBundle.ofSpec`, `Orac
 | `OracleMap` | Structure, `ArkLib/Interactive/Oracle/Verifier.lean:143` | 22 / 27 | 303 | Morphism between two `OracleBundle`s pairing `f : In.Data → Out.Data`, `impl : QueryImpl Out.spec (OracleComp In.spec)`, and agreement `law`. Used for `OracleVerifier.outputMap`, path routing, stage composition, and derived oracles. |
 | `OraclePos` | Inductive, `ArkLib/Interactive/Signature.lean:46` | 11 / 4 | 57 | Protocol tree positions `message X`, `challenge C`, and `oracle X interface` (`Signature.lean:49`). Carries `OracleInterface X` directly on the position. |
 
-**Compatibility note on legacy `OracleInterfaces`.** The class `ProtocolSpec.OracleInterfaces`
-(`ArkLib/OracleReduction/ProtocolSpec/Basic.lean:657`) appears in only 2 files and 7 hits
-(`ArkLib/OracleReduction/ProtocolSpec/Basic.lean` and `ArkLib/OracleReduction/VectorIOR.lean:79`).
-It belongs to the legacy `OracleReduction/` layer and retires with that layer. Flattening
-`OracleInterface` does not break `OracleInterfaces` because `OracleInterfaces` stores `Option
-(OracleInterface (pSpec.Message i))` without accessing `toOC`.
+**Compatibility note on legacy `OracleInterfaces`.** At `06caa6290d`, the class
+`ProtocolSpec.OracleInterfaces` (`ArkLib/OracleReduction/ProtocolSpec/Basic.lean:657`) appeared
+seven times across two files, including one instance for vector protocols. The class belongs to
+the legacy `OracleReduction/` layer and retires with that layer. Flattening `OracleInterface`
+does not break `OracleInterfaces` because `OracleInterfaces` stores
+`Option (OracleInterface (pSpec.Message i))` without accessing `toOC`.
 
 ### Operations on `OracleInterface`
 

@@ -6,9 +6,9 @@ We start by introducing a number of simple oracle reductions that serve as funda
 
 The simplest possible oracle reduction is one that performs no computation at all. Both the prover and verifier simply pass their inputs through unchanged. While seemingly trivial, this reduction serves as an important identity element for composition and provides a base case for lifting and lens operations.
 
-\begin{definition}[DoNothing Reduction]
+\begin{definition}[Identity Reduction]
     \label{def:donothing_reduction}
-    The DoNothing reduction is a zero-round protocol with the following components:
+    The identity reduction is a zero-round protocol with the following components:
     \begin{itemize}
         \item \textbf{Protocol specification}: $\pSpec := []$ (empty protocol, no messages exchanged)
         \item \textbf{Prover}: Simply stores the input statement and witness, and outputs them unchanged
@@ -16,25 +16,21 @@ The simplest possible oracle reduction is one that performs no computation at al
         \item \textbf{Input relation}: Any relation $R_{\mathsf{in}} : \StmtIn \to \WitIn \to \Prop$
         \item \textbf{Output relation}: The same relation $R_{\mathsf{out}} := R_{\mathsf{in}}$
     \end{itemize}
-    \lean{DoNothing.reduction, DoNothing.oracleReduction}
-    \leanok
 \end{definition}
 
-\begin{theorem}[DoNothing Perfect Completeness]
-    The DoNothing reduction satisfies perfect completeness for any input relation.
-    \lean{DoNothing.reduction_perfectCompleteness, DoNothing.oracleReduction_perfectCompleteness}
-    \leanok
+\begin{theorem}[Identity Perfect Completeness]
+    The identity reduction satisfies perfect completeness for any input relation.
     \uses{def:donothing_reduction}
 \end{theorem}
 
-\begin{theorem}[DoNothing Round-by-Round Knowledge Soundness]
-    The DoNothing verifier and oracle verifier are round-by-round knowledge sound with error $0$ for any relation.
-    \lean{DoNothing.verifier_rbrKnowledgeSoundness, DoNothing.oracleVerifier_rbrKnowledgeSoundness}
-    \leanok
+\begin{theorem}[Identity Round-by-Round Knowledge Soundness]
+    Both identity verifiers are round-by-round knowledge sound with error $0$
+    for every relation.
     \uses{def:donothing_reduction}
 \end{theorem}
 
-The oracle version of DoNothing handles oracle statements by passing them through unchanged as well. The prover receives both non-oracle and oracle statements as input, and outputs them in the same form to the verifier.
+In the oracle version, the prover passes both the public statement and the oracle
+statements to the verifier unchanged.
 
 \subsection{Sending the Witness}
 
@@ -127,9 +123,11 @@ SendSingleWitness is the identity instance of a more general one-message stage.
 
 One of the most fundamental oracle reductions tests whether two values computed from the statement and the oracle statements are equal, by comparing them at a single random query.
 
-\begin{definition}[RandomQuery Oracle Reduction]
+\begin{definition}[Random Query Oracle Reduction]
     \label{def:randomquery_oracle_reduction}
-    Fix a type $M$ with an oracle interface and two maps $f, g$ that send a statement $x$ and oracle statements $\mathsf{o}$ to elements $f(x, \mathsf{o}), g(x, \mathsf{o}) \in M$. The RandomQuery reduction is:
+    Fix a type $M$ with an oracle interface. The maps $f$ and $g$ take a statement $x$
+    and oracle statements $\mathsf{o}$ to elements of $M$. The random query reduction
+    proceeds as follows.
     \begin{itemize}
         \item \textbf{Protocol specification}: $\pSpec := [(\VtoPdir, \mathsf{Query})]$ (single challenge from verifier)
         \item \textbf{Input relation}: $R_{\mathsf{in}}((x, \mathsf{o}), ()) := (f(x, \mathsf{o}) = g(x, \mathsf{o}))$
@@ -138,22 +136,21 @@ One of the most fundamental oracle reductions tests whether two values computed 
         \item \textbf{Output relation}: $R_{\mathsf{out}}(((q, x), \mathsf{o}), ()) := (\mathsf{answer}(f(x, \mathsf{o}), q) = \mathsf{answer}(g(x, \mathsf{o}), q))$
     \end{itemize}
     Taking $f$ and $g$ to be two oracle statements gives the test of equality between two oracles; taking $g$ to be a value read from the statement checks a claimed query response.
-    \lean{RandomQuery.oracleReduction}
-    \leanok
     \uses{def:oracle_reduction}
 \end{definition}
 
-\begin{theorem}[RandomQuery Perfect Completeness]
-    The RandomQuery oracle reduction satisfies perfect completeness: if $f(x, \mathsf{o}) = g(x, \mathsf{o})$, the two values agree on every query.
-    \lean{RandomQuery.oracleReduction_completeness}
-    \leanok
+\begin{theorem}[Random Query Perfect Completeness]
+    The random query oracle reduction is perfectly complete. If
+    $f(x, \mathsf{o}) = g(x, \mathsf{o})$, the two values agree on every query.
     \uses{def:randomquery_oracle_reduction}
 \end{theorem}
 
-\begin{theorem}[RandomQuery Knowledge Soundness]
-    Suppose that whenever $f(x, \mathsf{o}) \neq g(x, \mathsf{o})$, a uniformly random query $q$ satisfies $\mathsf{answer}(f(x, \mathsf{o}), q) = \mathsf{answer}(g(x, \mathsf{o}), q)$ with probability at most $\varepsilon$. Then the RandomQuery oracle reduction satisfies fixed-prefix round-by-round knowledge soundness with error $\varepsilon$.
-    \lean{RandomQuery.oracleVerifier_rbrKnowledgeSoundness}
-    \leanok
+\begin{theorem}[Random Query Knowledge Soundness]
+    Suppose that whenever $f(x, \mathsf{o}) \neq g(x, \mathsf{o})$, a uniform query $q$
+    satisfies $\mathsf{answer}(f(x, \mathsf{o}), q) =
+    \mathsf{answer}(g(x, \mathsf{o}), q)$ with probability at most $\varepsilon$.
+    Then the random query oracle reduction satisfies fixed-prefix round-by-round
+    knowledge soundness with error $\varepsilon$.
     \uses{def:randomquery_oracle_reduction}
 \end{theorem}
 
@@ -167,18 +164,19 @@ The agreement bound only needs to hold for the pairs $f(x, \mathsf{o}), g(x, \ma
     \leanok
 \end{definition}
 
-\begin{theorem}[RandomQuery Knowledge Soundness from Distance]
-    If the oracle interface on $M$ has oracle distance at most $d$, then the RandomQuery oracle reduction satisfies round-by-round knowledge soundness with error $\frac{d}{|\mathsf{Query}|}$.
-    \lean{RandomQuery.oracleVerifier_rbrKnowledgeSoundness_of_distanceLE}
-    \leanok
+\begin{theorem}[Random Query Knowledge Soundness from Distance]
+    If the oracle interface on $M$ has oracle distance at most $d$, the random query
+    oracle reduction is round-by-round knowledge sound with error $\frac{d}{|\mathsf{Query}|}$.
     \uses{def:randomquery_oracle_reduction, def:oracle_distance}
 \end{theorem}
 
 \subsubsection{Random Evaluation of a Polynomial}
 
-Polynomial identity testing is the instance of RandomQuery in which $M$ is the type of multivariate polynomials in $m$ variables over a field $\mathbb{F}$, a query is a point of $\mathbb{F}^m$ answered by evaluation, and $g = 0$. To test $P = Q$, take $f = P - Q$.
+Polynomial identity testing uses the random query reduction with $g = 0$.
+Here $M$ consists of polynomials in $m$ variables over a field $\mathbb{F}$.
+A query asks for the value at a point of $\mathbb{F}^m$. To test $P = Q$, take $f = P - Q$.
 
-\begin{definition}[RandomEvaluation Oracle Reduction]
+\begin{definition}[Random Evaluation Oracle Reduction]
     \label{def:random_evaluation}
     Given a map $P$ from statements and oracle statements to polynomials in $\mathbb{F}[X_1, \ldots, X_m]$:
     \begin{itemize}
@@ -186,29 +184,36 @@ Polynomial identity testing is the instance of RandomQuery in which $M$ is the t
         \item \textbf{Protocol specification}: Single challenge $\tau \in \mathbb{F}^m$ from verifier to prover
         \item \textbf{Output relation}: $P(x, \mathsf{o})(\tau) = 0$ for the sampled point $\tau$
     \end{itemize}
-    \lean{RandomEvaluation.oracleReduction}
-    \leanok
     \uses{def:randomquery_oracle_reduction}
 \end{definition}
 
-\begin{theorem}[RandomEvaluation Soundness]
-    If every $P(x, \mathsf{o})$ has total degree at most $d$, the RandomEvaluation reduction satisfies fixed-prefix round-by-round knowledge soundness with error $\frac{d}{|\mathbb{F}|}$. This follows from the Schwartz--Zippel lemma: a nonzero polynomial of total degree at most $d$ vanishes at a uniformly random point of $\mathbb{F}^m$ with probability at most $\frac{d}{|\mathbb{F}|}$. For multilinear polynomials the error is $\frac{m}{|\mathbb{F}|}$.
-    \lean{RandomEvaluation.oracleVerifier_rbrKnowledgeSoundness,
-      RandomEvaluation.oracleVerifier_rbrKnowledgeSoundness_of_degreeOf_le_one}
-    \leanok
+\begin{theorem}[Random Evaluation Soundness]
+    If every $P(x, \mathsf{o})$ has total degree at most $d$, the random evaluation
+    reduction satisfies fixed-prefix round-by-round knowledge soundness with error
+    $\frac{d}{|\mathbb{F}|}$. By the Schwartz--Zippel lemma, a nonzero polynomial of
+    total degree at most $d$ vanishes at a uniform point of $\mathbb{F}^m$ with
+    probability at most $\frac{d}{|\mathbb{F}|}$. For multilinear polynomials the
+    error is $\frac{m}{|\mathbb{F}|}$.
     \uses{def:random_evaluation}
 \end{theorem}
 
 \subsection{Vanishing on a Finite Domain}
 
-Fix a field $\mathbb{F}$, a finite domain $H \subseteq \mathbb{F}$ with vanishing polynomial $Z_H(X) = \prod_{h \in H} (X - h)$, and a degree bound $d$ with $|H| \leq d$. The claims in this subsection are that polynomial oracles of degree at most $d$ vanish on $H$.
+Fix a field $\mathbb{F}$, a finite domain $H \subseteq \mathbb{F}$ with vanishing polynomial
+$Z_H(X) = \prod_{h \in H} (X - h)$, and a degree bound $d$. We test whether polynomials of
+degree at most $d$ vanish on $H$.
 
 \begin{definition}[Quotient Zero Test]
     \label{def:quotient_zero_test}
-    The input is a residual $f$ of degree at most $d$: a polynomial read from the statement and the input oracles, with a verifier program that computes $f(z)$ from oracle queries. One polynomial oracle of degree at most $d$, which the program queries once at $z$, is a residual. The domain $H$ comes with a function that evaluates $Z_H$. There is no witness.
+    A residual consists of a polynomial $f$ of degree at most $d$ determined by the statement
+    and input oracles, a verifier program and a proof that for every input and point $z$ the
+    program returns $f(z)$ from oracle queries without making any checks. For a single
+    polynomial oracle, the program simply queries it at $z$. The domain $H$ comes with a
+    function that evaluates $Z_H$. There is no witness.
     \begin{itemize}
         \item \textbf{Input relation}: $f(h) = 0$ for every $h \in H$
-        \item \textbf{Protocol specification}: The prover sends a polynomial oracle $q$ of degree at most $d - |H|$; then the verifier sends a uniformly random $z \in \mathbb{F}$
+        \item \textbf{Protocol specification}: The prover sends a polynomial oracle $q$ of
+          degree at most $\max(d - |H|, 0)$. The verifier sends a challenge $z \in \mathbb{F}$.
         \item \textbf{Honest prover}: Sends the quotient $q = f / Z_H$
         \item \textbf{Verifier}: Computes $f(z)$ with the program of the residual, queries $q(z)$, and rejects unless $f(z) = q(z) \cdot Z_H(z)$
         \item \textbf{Output relation}: Every output is accepted; no oracle statements remain
@@ -220,10 +225,14 @@ Fix a field $\mathbb{F}$, a finite domain $H \subseteq \mathbb{F}$ with vanishin
 \end{definition}
 
 \begin{theorem}[Quotient Zero Test Security]
-    The quotient zero test is perfectly complete, for a domain of any size. If $|H| \leq d$ and $z$ is uniform, its verifier is nodewise round-by-round knowledge sound with error $\frac{d}{|\mathbb{F}|}$ at its single challenge, and knowledge sound with the same total error and the straight-line extractor that returns the unit witness.
+    The quotient zero test is perfectly complete for every finite domain $H$.
+    Suppose $|H| \leq d$ and the verifier samples $z$ uniformly from a finite field $\mathbb{F}$.
+    Then the verifier is nodewise round-by-round knowledge sound with error
+    $\frac{d}{|\mathbb{F}|}$ at its single challenge. It is also non-adaptively knowledge
+    sound with the same total error and the straight-line extractor that returns the unit witness.
     \lean{VanishingCheck.Univariate.zeroTest_perfectlyComplete,
       VanishingCheck.Univariate.zeroTest_rbrKnowledgeSoundness,
-      VanishingCheck.Univariate.zeroTest_nonAdaptiveKnowledgeSoundnessWith}
+      VanishingCheck.Univariate.zeroTest_nonAdaptiveKnowledgeSoundnessWithExtractor}
     \leanok
     \uses{def:quotient_zero_test}
 \end{theorem}
@@ -232,35 +241,49 @@ Several vanishing claims can be batched into one before running the zero test. A
 
 \begin{definition}[Generator Batching]
     \label{def:generator_batch}
-    Fix a degree bound $d$ and a generator $G : S \to \mathbb{F}^k$. The input is a family of $k$ polynomial oracles $f_1, \ldots, f_k$ of degree strictly less than $d$, with no witness.
+    Fix a degree bound $d$ and a generator $G : S \to \mathbb{F}^k$. The statement and input
+    oracles determine $k$ polynomials $f_1, \ldots, f_k$ of degree at most $d$.
+    Batching requires a residual $B$ and a proof that for every statement $x$, seed $s$ and
+    input oracle data $\mathsf{o}$, the following equality holds in $\mathbb{F}[X]$:
+    \[
+        B((x,s),\mathsf{o}) = \sum_{i=1}^k G(s)_i \cdot f_i(x,\mathsf{o}).
+    \]
+    At every point $z$, the evaluator for $B$ must return the value of this polynomial
+    using the input oracles without making any checks.
     \begin{itemize}
         \item \textbf{Input relation}: every $f_i$ vanishes on $H$
-        \item \textbf{Protocol specification}: The verifier sends a uniformly random seed $s \in S$; there are no prover messages
-        \item \textbf{Output oracle statement}: The batched polynomial $\sum_{i} G(s)_i \cdot f_i$, whose evaluations are simulated by querying each $f_i$ at the same point
-        \item \textbf{Output relation}: The input relation of the quotient zero test for the batched polynomial
+        \item \textbf{Challenge}: The verifier sends a seed $s \in S$.
+        \item \textbf{Output}: The verifier appends $s$ to the statement and
+          keeps the input oracles.
+        \item \textbf{Output relation}: The batched polynomial $B((x,s),\mathsf{o})$
+          vanishes on $H$.
     \end{itemize}
-    The batched output is supplied to the quotient zero test under that test's inclusive budget of
-    degree at most $d$.
-    \lean{GeneratorBatch.oracleReduction}
+    The quotient zero test can now use the evaluator for $B$.
+    \lean{VanishingCheck.Univariate.generatorBatch}
     \leanok
     \uses{def:oracle_reduction, def:quotient_zero_test}
 \end{definition}
 
 \begin{theorem}[Generator Batching Security]
-    Generator batching is perfectly complete. If $S$ is finite and nonempty and $G$ is $\varepsilon$-zero-evading, the verifier is fixed-prefix round-by-round knowledge sound with error $\varepsilon$ at its single challenge.
-    \lean{GeneratorBatch.oracleReduction_perfectCompleteness,
-      GeneratorBatch.oracleVerifier_rbrKnowledgeSoundness}
+    Generator batching is perfectly complete. If the verifier samples $s$ uniformly from $S$
+    and $G$ is $\varepsilon$-zero-evading, the verifier is round-by-round knowledge sound
+    with unit witness and error $\varepsilon$ at the seed.
+    \lean{VanishingCheck.Univariate.generatorBatch_perfectlyComplete,
+      VanishingCheck.Univariate.generatorBatch_rbrKnowledgeSoundness}
     \leanok
     \uses{def:generator_batch}
 \end{theorem}
 
 \subsection{Sending a Claim}
 
-The SendClaim reduction lets the prover send a claim computed from the input statement, as one oracle message. The verifier does not check the claim; the check is carried by the output relation.
+The prover sends a claim computed from the input statement as one oracle message.
+The output relation checks the claim. The verifier performs no check.
 
-\begin{definition}[SendClaim Oracle Reduction]
+\begin{definition}[Claim Transmission Oracle Reduction]
     \label{def:sendclaim_oracle_reduction}
-    Fix a message type $M$ with an oracle interface, a map $f$ from statements and oracle statements to $M$, and a predicate $P$ on a statement, its oracle statements and a message. The SendClaim reduction is a one-round protocol with no witness:
+    Fix a message type $M$ with an oracle interface, a map $f$ from statements and
+    oracle statements to $M$, and a predicate $P$ on a statement, its oracle statements
+    and a message. Claim transmission takes one round and requires no witness.
     \begin{itemize}
         \item \textbf{Protocol specification}: $\pSpec := [(\PtoVdir, M)]$ (single oracle message)
         \item \textbf{Prover}: Sends $f(\mathsf{stmt}, \mathsf{o})$ as the message
@@ -268,37 +291,35 @@ The SendClaim reduction lets the prover send a claim computed from the input sta
         \item \textbf{Output oracle statements}: The input oracle statements together with the message, indexed by $\iota_{\mathsf{in}} \oplus \Fin(1)$
         \item \textbf{Output relation}: The input oracle statements (at $\mathsf{inl}$) satisfy $R_{\mathsf{in}}$, and $P(\mathsf{stmt}, \mathsf{o}, m)$ holds for the message $m$ at $\mathsf{inr}(0)$
     \end{itemize}
-    \lean{SendClaim.oracleReduction, SendClaim.toORelOut}
-    \leanok
     \uses{def:oracle_reduction}
 \end{definition}
 
-\begin{theorem}[SendClaim Coordinate-wise Special Soundness]
-    The SendClaim oracle verifier is coordinate-wise special sound for every coordinate-wise structure, with the trivial extractor: acceptance into the output relation forces the input into $R_{\mathsf{in}}$.
-    \lean{SendClaim.oracleVerifier_coordinateWiseSpecialSoundWith}
-    \leanok
+\begin{theorem}[Claim Transmission Coordinate-wise Special Soundness]
+    The claim transmission oracle verifier is coordinate-wise special sound for every
+    coordinate-wise structure with the trivial extractor. Acceptance into the output
+    relation forces the input into $R_{\mathsf{in}}$.
     \uses{def:sendclaim_oracle_reduction}
 \end{theorem}
 
-\begin{theorem}[SendClaim Perfect Completeness]
-    If every input in $R_{\mathsf{in}}$ satisfies $P(\mathsf{stmt}, \mathsf{o}, f(\mathsf{stmt}, \mathsf{o}))$, the SendClaim oracle reduction is perfectly complete.
-    % \lean{SendClaim.oracleReduction_completeness} % TODO: not formalized
+\begin{theorem}[Claim Transmission Perfect Completeness]
+    If every input in $R_{\mathsf{in}}$ satisfies
+    $P(\mathsf{stmt}, \mathsf{o}, f(\mathsf{stmt}, \mathsf{o}))$, the claim transmission
+    oracle reduction is perfectly complete.
     \uses{def:sendclaim_oracle_reduction}
 \end{theorem}
 
 \subsection{Sending a Challenge}
 
-\begin{definition}[SendChallenge Oracle Reduction]
+\begin{definition}[Challenge Oracle Reduction]
     \label{def:sendchallenge_oracle_reduction}
-    Fix a challenge alphabet $C$ and a length $\ell$. The SendChallenge reduction is a one-round protocol with no witness and no check:
+    Fix a challenge alphabet $C$ and a length $\ell$. The challenge reduction takes
+    one round and requires no witness or check.
     \begin{itemize}
         \item \textbf{Protocol specification}: $\pSpec := [(\VtoPdir, C^{\ell})]$
         \item \textbf{Verifier}: Samples $c \in C^{\ell}$ and appends it to the statement; the oracle statements pass through
         \item \textbf{Output statement}: $(\mathsf{stmt}, c)$
     \end{itemize}
     A lone challenge round has nothing to extract, so it has no security statement of its own. Its verifier is pure, so it can be a left factor of a coordinate-wise special-soundness composition, where it contributes one challenge round with $\ell$ coordinates over $C$ and soundness parameter $2$.
-    \lean{SendChallenge.oracleReduction, SendChallenge.foldBlockStructure}
-    \leanok
     \uses{def:oracle_reduction}
 \end{definition}
 
@@ -361,9 +382,9 @@ A fundamental building block for constructing complex proof systems is the abili
 
 Another essential building block is the ability to verify that a given predicate holds for a statement without requiring additional witness information.
 
-\begin{definition}[CheckClaim Reduction]
+\begin{definition}[Claim Check Reduction]
     \label{def:checkclaim_reduction}
-    The CheckClaim reduction is a zero-round protocol that verifies predicates:
+    The claim check reduction is a zero-round protocol that verifies predicates:
     \begin{itemize}
         \item \textbf{Protocol specification}: $\pSpec := []$ (no messages exchanged)
         \item \textbf{Predicate}: $\mathsf{pred} : \StmtIn \to \Prop$ (decidable)
@@ -372,19 +393,16 @@ Another essential building block is the ability to verify that a given predicate
         \item \textbf{Input relation}: $R_{\mathsf{in}}(\mathsf{stmt}, ()) := \mathsf{pred}(\mathsf{stmt})$
         \item \textbf{Output relation}: $R_{\mathsf{out}}(\mathsf{stmt}, ()) := \mathsf{True}$ (trivial after verification)
     \end{itemize}
-    \lean{CheckClaim.reduction}
-    \leanok
     \uses{def:reduction}
 \end{definition}
 
-\begin{theorem}[CheckClaim Security]
-    The CheckClaim reduction satisfies perfect completeness, and its verifier is round-by-round knowledge sound with error $0$.
-    \lean{CheckClaim.reduction_completeness, CheckClaim.verifier_rbrKnowledgeSoundness}
-    \leanok
+\begin{theorem}[Claim Check Security]
+    The claim check reduction is perfectly complete. Its verifier is round-by-round
+    knowledge sound with error $0$.
     \uses{def:checkclaim_reduction}
 \end{theorem}
 
-\begin{definition}[CheckClaim Oracle Reduction]
+\begin{definition}[Claim Check Oracle Reduction]
     \label{def:checkclaim_oracle_reduction}
     The oracle version checks a predicate $P(\mathsf{stmt}, \mathsf{o})$ on the statement and the oracle statements. Its verifier is a pure pass-through: it returns the statement and oracle statements unchanged and runs no check. The check is carried by the output relation:
     \begin{itemize}
@@ -392,16 +410,13 @@ Another essential building block is the ability to verify that a given predicate
         \item \textbf{Output relation}: $R_{\mathsf{out}} := R_{\mathsf{in}} \cap \{(\mathsf{stmt}, \mathsf{o}) \mid P(\mathsf{stmt}, \mathsf{o})\}$
     \end{itemize}
     A pure verifier can be the left factor of a coordinate-wise special-soundness composition, which a verifier that rejects at runtime cannot.
-    \lean{CheckClaim.oracleReduction, CheckClaim.oracleRelOut}
-    \leanok
     \uses{def:oracle_reduction, def:checkclaim_reduction}
 \end{definition}
 
-\begin{theorem}[CheckClaim Oracle Security]
-    If every input in $R_{\mathsf{in}}$ satisfies $P$, the CheckClaim oracle reduction is perfectly complete. Its oracle verifier is coordinate-wise special sound for every coordinate-wise structure, with the trivial extractor.
-    \lean{CheckClaim.oracleReduction_completeness,
-      CheckClaim.oracleVerifier_coordinateWiseSpecialSoundWith}
-    \leanok
+\begin{theorem}[Claim Check Oracle Security]
+    If every input in $R_{\mathsf{in}}$ satisfies $P$, the claim check oracle reduction
+    is perfectly complete. Its oracle verifier is coordinate-wise special sound for
+    every coordinate-wise structure with the trivial extractor.
     \uses{def:checkclaim_oracle_reduction}
 \end{theorem}
 
@@ -410,14 +425,10 @@ Another essential building block is the ability to verify that a given predicate
 \begin{definition}[No-interaction Reduction]
     \label{def:no_interaction_reduction}
     A zero-round reduction is determined by a pure statement map $\mathsf{mapStmt} : \StmtIn \to \StmtOut$ and a witness map $\mathsf{mapWit} : \StmtIn \to \WitIn \to \OracleComp\ \mathcal{O}\ \WitOut$ that may query the shared oracles. The verifier outputs $\mathsf{mapStmt}(\mathsf{stmt})$; the prover outputs it together with the result of $\mathsf{mapWit}$.
-    \lean{NoInteraction.reduction}
-    \leanok
     \uses{def:reduction}
 \end{definition}
 
 \begin{theorem}[No-interaction Completeness]
     If, for every input $(\mathsf{stmt}, \mathsf{wit}) \in R_{\mathsf{in}}$, running $\mathsf{mapWit}(\mathsf{stmt}, \mathsf{wit})$ yields $w'$ with $(\mathsf{mapStmt}(\mathsf{stmt}), w') \in R_{\mathsf{out}}$ with probability at least $1 - \varepsilon$, then the reduction is complete with error $\varepsilon$.
-    \lean{NoInteraction.reduction_completeness}
-    \leanok
     \uses{def:no_interaction_reduction}
 \end{theorem}

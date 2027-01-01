@@ -21,8 +21,6 @@ Let \(\InstanceSpace,\SaltType\) be finite statement and salt spaces, and let th
        \qquad(i\in[\IPVerifierMessageCount]).
 \end{equation*}
 The \(i\)-th round oracle answers a query \((\Instance,\SaltString,\IPProverMessage_1,\ldots,\IPProverMessage_{m_i})\) with the corresponding value of \(\OracleFunction_i\). Repeating a query to the same round oracle returns the same answer. If no prover message precedes round \(i\), its oracle input consists only of the instance and salt. The paper uses \(\InstanceSpace=\Bits^{\le\InstanceSizeBound}\) and \(\SaltType=\Bits^{\SaltLength}\).
-\lean{OracleReduction.sampleFiatShamirChallengeTable, ProtocolSpec.fsVerifierMessageOracle}
-\leanok
 \uses{def:fiat_shamir_spec}
 \end{definition}
 
@@ -56,33 +54,26 @@ including verifier positions after the last prover message. In
   (\IPProverMessage_j)_{j\in[\IPProverMessageCount]},
   (\IPVerifierMessage_i)_{i\in[\IPVerifierMessageCount]})\).
 \end{enumerate}
-The verifier reconstructs the full IP transcript from the supplied prover messages and these verifier messages, in their protocol order. This is the same reconstruction used in the single-salt state-restoration game. The byte-facing compiler serializes the NARG string as in \Cref{def:narg_serializer}.
-\lean{InteractiveProtocol.Core.toReduction_verdict,
-  InteractiveProver.compileFiatShamir_eq_sendMessage, InteractiveVerifier.compileFiatShamir_eq_verify,
-  InteractiveProtocol.Core.compileFiatShamir, InteractiveProtocol.Core.compileFiatShamirBytes,
-  InteractiveProtocol.compileFiatShamirUniform, InteractiveProtocol.compileFiatShamirBytesUniform, Prover.compileFiatShamir, Verifier.compileFiatShamir, Reduction.compileFiatShamir, ProtocolSpec.Messages.deriveTranscriptFS, ProtocolSpec.Messages.deriveTranscriptSR, ProtocolSpec.MessagesUpTo.deriveTranscriptSRAux}
-\leanok
+The verifier reconstructs the full IP transcript from the supplied prover messages and these
+verifier messages in protocol order. The single-salt state-restoration game uses the same
+reconstruction.
+In the interaction layer, the salt can be the first prover message. The verifier discards
+it before applying the original decision procedure.
 \uses{def:public_coin_ip_structure, def:basic_fs_oracle_distribution, def:ip_state_restoration_game, def:transcript}
 \end{construction}
 
 \begin{theorem}[Completeness of basic Fiat--Shamir]
 \label{thm:basic_fs_completeness}
-\lean{InteractiveProtocol.compileFiatShamirBytes_perfectCompleteness,
-  InteractiveProtocol.compileFiatShamirBytes_completeness,
-  InteractiveProtocol.compileFiatShamir_completeness,
-  InteractiveProtocol.compileFiatShamir_perfectCompleteness,
-  fiatShamirSalted_completeness, canonicalFiatShamir_completeness_randomOracle,
-  fiatShamir_completeness_randomOracle}
-\leanok
 \uses{constr:basic_fiat_shamir, def:completeness}
 If \(\IPSymbol\) has completeness error at most \(\epsilon\ge0\) for relation \(\Relation\), then
 \(\FiatShamir[\IPSymbol,\SaltLength]\) has completeness error at most \(\epsilon\) in the
 oracle distribution of \Cref{def:basic_fs_oracle_distribution}. The prover and verifier use
 the same lazy Fiat--Shamir random oracle, with an initially empty query cache. The interactive
 and compiled experiments use the same ambient oracle handler and initial ambient-state
-distribution. The compiled prover draws the salt uniformly from the leading private-coin slot,
-followed by the ambient and Fiat--Shamir challenge oracles. Perfect completeness holds for every fixed
-verifier-message function shared by the prover and verifier.
+distribution. The compiled prover samples the salt uniformly with private coins.
+
+If \(\IPSymbol\) has perfect completeness, the compiled argument has perfect completeness
+for every fixed family of verifier-message functions shared by the prover and verifier.
 \end{theorem}
 
 \begin{proof}
@@ -100,14 +91,53 @@ the interactive verifier from that ambient state. The acceptance probability is 
 
 For perfect completeness, fix the salt and the verifier-message functions. Each answer
 given by a fixed function occurs with positive probability when the interactive verifier
-samples the corresponding message uniformly. Every resulting transcript and verifier starting
-state are therefore in the support of the interactive execution. Perfect interactive
-completeness gives acceptance with probability one, which is preserved by averaging over
-the salt and functions.
-\leanok
+samples the corresponding message uniformly. Thus each resulting pair of transcript and
+initial verifier state lies in the joint support of the interactive execution. Perfect
+interactive completeness gives acceptance with probability one. Averaging over the salt
+preserves this probability for each fixed family of functions.
 \end{proof}
 
-The following security statements allow public parameters \((\secpar,\InstanceSizeBound)\). Fix the relation \(\Relation\), the size function \(\InstanceSizeOf{\cdot}\), and an IP family indexed by these parameters. For each salt size \(s\), also fix the salt space and verifier message function distribution. The basic-FS argument uses salt size \(s(\secpar,\InstanceSizeBound)\) and the same distribution as its state-restoration premise. For these security statements, the distribution may be any joint distribution of round functions; the quantitative completeness bound above uses the independent uniform distribution. All these families are fixed before the query budget and malicious prover are chosen. In Lean, fix the security parameter first and apply the soundness and knowledge-soundness theorems at salt size $s(\secpar,\InstanceSizeBound)$, instance-size bound $\InstanceSizeBound$, and query budget $\CountedQueryBound$. The salt is supplied separately from the IP statement, as in \Cref{def:ip_state_restoration_game}.
+\begin{remark}[Completeness in the interaction layer]
+\label{rem:basic_fs_interaction_completeness}
+The canonical compiler preserves the completeness error of its input reduction in the
+cached random-oracle model. For a protocol with an initial salt message, the premise
+applies to the reduction that already sends the salt. The compiler itself adds no salt.
+\lean{Interactive.DuplexSponge.saltedProtocol, Interactive.DuplexSponge.prependSaltVerifier,
+  Interactive.Reduction.fiatShamir_completeness}
+\leanok
+\uses{def:prover_fiat_shamir, def:verifier_fiat_shamir, def:completeness}
+\end{remark}
+
+The following security statements allow public parameters \((\secpar,\InstanceSizeBound)\).
+Fix the relation \(\Relation\), the size function \(\InstanceSizeOf{\cdot}\), and an IP family
+indexed by these parameters. For each salt size \(s\), fix a salt space and a joint distribution
+of round functions. The basic-FS argument uses salt size \(s(\secpar,\InstanceSizeBound)\)
+and the same distribution as its state-restoration premise. The security statements allow
+any such distribution. The quantitative completeness bound above assumes independent uniform
+functions. Fix all these families before choosing the query budget and malicious prover.
+Supply the salt separately from the IP statement, as in \Cref{def:ip_state_restoration_game}.
+
+\begin{remark}[State restoration in the interaction layer]
+\label{rem:basic_fs_interaction_sr}
+In Lean, fix one protocol, verifier and ambient oracle. The Fiat--Shamir and state-restoration
+games start with an empty challenge cache. Each game draws a fresh uniform challenge for
+each new pair of statement and challenge node. With the same query-counting rule, adaptive
+Fiat--Shamir soundness and state-restoration soundness are equivalent at each query budget
+with the same error. Any restriction on statement size must be supplied separately.
+
+For knowledge soundness, both games again count the same queries. The state-restoration
+game uses the claim and witness checks that \texttt{srClaim} and \texttt{srWitness}
+derive from the Fiat--Shamir output decoder.
+The equivalence holds for a fixed extractor and its translation at a given budget.
+It also holds when one extractor must meet the error bound at every budget for this
+protocol, verifier and ambient oracle. The statements below allow more general distributions
+of round functions.
+\lean{Interactive.Verifier.fiatShamir_soundness_iff_sr,
+  Interactive.Verifier.fiatShamir_knowledgeSoundnessWithExtractor_iff_sr,
+  Interactive.Verifier.fiatShamir_knowledgeSoundness_iff_sr_uniform}
+\leanok
+\uses{constr:basic_fiat_shamir, def:ip_state_restoration_soundness, def:sr_knowledge_soundness}
+\end{remark}
 
 \begin{theorem}[Basic Fiat--Shamir soundness {\cite[Theorem~3.18]{CO25}~\cite[Theorem~14.3.1]{ChiesaYogev2024}}]
 \label{thm:basic_fs_soundness}
@@ -116,8 +146,6 @@ For each \(\secpar\), suppose that the IP family has state-restoration soundness
   \NARGSoundnessError(\secpar,\InstanceSizeBound,\CountedQueryBound)
     \le\IPSRSoundnessError(\secpar;s(\secpar,\InstanceSizeBound),\InstanceSizeBound,\CountedQueryBound).
 \end{equation*}
-\lean{CanonicalFS.soundness_of_srSoundness}
-\leanok
 \uses{constr:basic_fiat_shamir, def:ip_state_restoration_soundness, def:narg_adaptive_soundness}
 \end{theorem}
 
@@ -132,7 +160,6 @@ Couple the two executions by using the same round functions and prover randomnes
   \quad\land\quad b=1
 \end{equation*}
 has the same probability in both experiments. A missing output is nonaccepting in both. The final transcript-reconstruction queries do not count toward the adversary's budget in either experiment. Applying the SR soundness bound gives the claimed inequality.
-\leanok
 \end{proof}
 
 \begin{definition}[Basic Fiat--Shamir extractor from a state-restoration extractor]
@@ -144,16 +171,20 @@ Let \(\SRExtractor\) be a straightline SR knowledge extractor. Define the basic-
   \OracleFunction_i(\Instance,\SaltString,
     \IPProverMessage_1,\ldots,\IPProverMessage_{m_i}).
 \end{equation*}
-If this query is absent, use a fixed default message in \(\IPVerifierMessageSpace{i}\).
+If this query is absent, return \(\bot\).
 \item Return
 \begin{equation*}
   \WitnessValue\leftarrow\SRExtractor
     (\Instance,\SaltString,\IPProverMessages,\IPVerifierMessages,\QueryLog_P).
 \end{equation*}
 \end{enumerate}
-The verifier log reconstructs the full IP transcript; the prover log is the SR move--response trace supplied to \(\SRExtractor\). The extractor may use private randomness, makes no public oracle queries, and does not invoke the prover. It returns \(\bot\) if \(\SRExtractor\) does. On logs from the argument verifier, every required query is present, so the default messages are unused.
+The extractor reconstructs the full IP transcript from the verifier log and passes the prover log
+as the SR move--response trace to \(\SRExtractor\). The wrapper makes no public oracle
+queries of its own. It returns \(\bot\) if \(\SRExtractor\) does. The argument verifier logs
+every required query. In the interaction layer the salt belongs to the path, and the wrapper
+also passes the decoded output witness and the verifier's ambient log to the SR extractor.
 \uses{def:sr_knowledge_soundness, def:adaptive_narg_knowledge_soundness, constr:basic_fiat_shamir}
-\lean{CanonicalFS.publicCoinExtractor}
+\lean{Interactive.SRExtractor.toNARG}
 \leanok
 \end{definition}
 
@@ -169,10 +200,8 @@ The bound holds for the extractor family constructed from the supplied SR extrac
 Here straightline refers to the log-based interface of
 \Cref{def:adaptive_narg_knowledge_soundness}. The extractor can use private randomness
 and receives both public query logs. The paper's deterministic extractor receives the
-prover's log as its only query log. The Lean statement gives a bound on error.
+prover's log as its only query log.
 \uses{constr:basic_fiat_shamir, def:adaptive_narg_knowledge_soundness, def:sr_knowledge_soundness, def:basic_fs_straightline_extractor}
-\leanok
-\lean{CanonicalFS.knowledgeSoundness_of_srKnowledgeSoundnessWithExtractor}
 \end{theorem}
 
 \begin{proof}
@@ -186,5 +215,4 @@ Fix the parameters and a malicious argument prover, and construct the SR prover 
   \quad\land\quad\bigl(\WitnessValue=\bot\ \lor\ (\Instance,\WitnessValue)\notin\Relation\bigr)
 \end{equation*}
 has the same probability in the two experiments. The SR prover makes at most \(\CountedQueryBound\) moves, so the assumed SR knowledge-soundness bound applies.
-\leanok
 \end{proof}

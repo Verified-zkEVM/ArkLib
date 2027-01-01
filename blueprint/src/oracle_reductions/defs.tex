@@ -201,10 +201,14 @@ We define some supporting definitions for a protocol specification.
         \item The type of all \emph{messages} from prover to verifier is
         \begin{equation*} \pSpec.\Messages := \prod_{i : \pSpec.\MessageIdx} \pSpec.\Message\ i \end{equation*}
 
+        \item The type \(\pSpec.\MessagesUpTo\;k\) contains the prover messages at positions
+        strictly before \(k\).
+
         \item The type of all \emph{challenges} from verifier to prover is
         \begin{equation*} \pSpec.\Challenges := \prod_{i : \pSpec.\ChallengeIdx} \pSpec.\Challenge\ i \end{equation*}
     \end{itemize}
-    \lean{ProtocolSpec.Transcript, ProtocolSpec.FullTranscript, ProtocolSpec.Messages, ProtocolSpec.Challenges}
+    \lean{ProtocolSpec.Transcript, ProtocolSpec.FullTranscript, ProtocolSpec.Messages,
+      ProtocolSpec.MessagesUpTo, ProtocolSpec.Challenges}
     \leanok
     \uses{def:protocol_spec, def:protocol_spec_components}
 \end{definition}
@@ -398,11 +402,6 @@ The predicate \(\IPVerifier\) is the final decision procedure, not the source
 of these messages. The public-coin view below records the message exchange
 without evaluating that predicate.
 The prover uses private randomness, and the IP has no additional oracle access.
-The Lean specialization uses a Boolean verifier with an empty external-oracle
-interface; an implementation that returns no verifier result is treated as rejecting.
-The general reduction interfaces remain available internally.
-\lean{IP.Verifier}
-\leanok
 \end{definition}
 
 \paragraph{Transcript notation.}
@@ -642,9 +641,6 @@ For knowledge soundness, we need to consider different types of extractors that 
         \item A function that runs the extractor with the prover's oracle interface, allowing for calling the prover multiple times
     \end{itemize}
     This allows the extractor to rewind the prover to earlier states and try different challenges.
-    Only the interface is defined; no knowledge-soundness notion uses it yet.
-    \lean{Extractor.Rewinding}
-    \leanok
     \uses{def:prover, def:oracle_interface}
 \end{definition}
 
@@ -721,8 +717,6 @@ not yet formalized.
     \label{thm:knowledge_soundness_iff_relation_soundness}
     Knowledge soundness with error \(\epsilon\) holds if and only if relation soundness with error
     \(\epsilon\) holds, for the same relations.
-    \lean{Verifier.knowledgeSoundness_iff_relationSoundness}
-    \leanok
     \uses{def:knowledge_soundness}
 \end{theorem}
 
@@ -853,21 +847,21 @@ share every message before the round where their challenges diverge.
     \(\InputRelation, \OutputRelation\) if there is a tree-based extractor such that, for every input
     statement and every challenge tree that satisfies \(S\) and on which the verifier accepts every
     leaf, the extractor returns a valid input witness from every valid witnessing of the leaves.
-    \emph{\((k_i)\)-special soundness} is the instance in which the \(k_i\) sibling challenges at
-    each round are pairwise distinct. \emph{Coordinate-wise special soundness}~\cite{FMN24} is the
-    instance with arity \(\ell_i(k_i - 1) + 1\) and the coordinate-wise sibling condition.
-    \lean{Verifier.treeSpecialSound, Verifier.specialSound, Verifier.coordinateWiseSpecialSound,
+    \emph{Coordinate-wise special soundness}~\cite{FMN24} uses the shape with arity
+    \(\ell_i(k_i - 1) + 1\) and the coordinate-wise sibling condition.
+    \lean{Verifier.treeSpecialSound, Verifier.coordinateWiseSpecialSound,
       Verifier.coordinateWiseSpecialSoundWith}
     \leanok
     \uses{def:challenge_tree}
 \end{definition}
 
+\emph{\((k_i)\)-special soundness} uses the shape in which each challenge round \(i\)
+has \(k_i\) children at each node and the sibling challenges are pairwise distinct.
+
 \begin{theorem}[Coordinate-Wise Special Soundness Generalizes Special Soundness]
     \label{thm:cwss_of_special_sound_iff}
     For \(k_i \geq 2\), coordinate-wise special soundness with one coordinate per round (\(\ell_i = 1\))
     is equivalent to \((k_i)\)-special soundness, for the same relations.
-    \lean{Verifier.coordinateWiseSpecialSound_ofSpecialSound_iff}
-    \leanok
     \uses{def:tree_special_soundness}
 \end{theorem}
 
@@ -908,7 +902,7 @@ verifier runs, so the usual argument does not apply.
     Round-by-round knowledge soundness for relations \(\InputRelation, \OutputRelation\) with error
     function \(\epsilon\) implies round-by-round soundness for the induced languages (the statements
     that have some valid witness) with the same error function \(\epsilon\).
-    \lean{Verifier.rbrKnowledgeSoundness_implies_rbrSoundness}
+    \lean{Verifier.rbrSoundness_of_rbrKnowledgeSoundness}
     \leanok
     \uses{def:round_by_round_knowledge_soundness, def:round_by_round_soundness}
 \end{theorem}
@@ -921,9 +915,6 @@ verifier runs, so the usual argument does not apply.
     if and only if the input witness type is nonempty, or no input statement, full transcript and
     output witness exist together. The condition depends neither on the verifier nor on the error.
     The equivalence uses an unconstrained round-by-round extractor.
-    \lean{Verifier.rbrSoundness_iff_rbrKnowledgeSoundness,
-      Verifier.forall_rbrSoundness_iff_rbrKnowledgeSoundness_iff}
-    \leanok
     \uses{def:round_by_round_knowledge_soundness, def:round_by_round_soundness}
 \end{theorem}
 
@@ -957,7 +948,8 @@ verifier runs, so the usual argument does not apply.
     \emph{Honest-verifier} zero-knowledge asks for a simulator whose transcripts, on every valid
     input, are (statistically) indistinguishable from those of the interaction between the honest
     prover and the honest verifier. Full zero-knowledge asks the same against every (malicious)
-    verifier. Public-coin honest-verifier zero-knowledge is formalized below (\Cref{def:hvzk}); full interactive zero-knowledge is not.
+    verifier. \Cref{def:hvzk} defines public-coin honest-verifier zero-knowledge. ArkLib does not
+    formalize full interactive zero-knowledge.
 \end{remark}
 
 \input{oracle_reductions/security/zero-knowledge}
@@ -1073,10 +1065,9 @@ oracle supplies them, and the adversary cannot choose them as part of a prefix.
     an output in the output language is at most \(\epsilon\).
 
     The adversary's output carries a payload. An optional \textbf{payload reader} reads a decoded
-    output witness from the payload, the accepted output and the completed view, and a map
-    \texttt{readWitness} converts a decoded witness into the extractor's input type. A
-    \textbf{state-restoration extractor} is straight line: it receives the input statement, the
-    selected path, the completed view, the converted witness and both public query logs, and it
+    output witness from the payload, the accepted output and the completed view.
+    A straight-line \textbf{state-restoration extractor} receives the input statement, the
+    selected path, the completed view, the decoded witness and both public query logs. It
     may draw private coins and query the world and the challenge oracle, sharing their state with
     the game. A verifier has \textbf{state-restoration knowledge soundness} error \(\epsilon\)
     at budget \(Q\) if some extractor works for every adversary with budget \(Q\): extraction
@@ -1092,7 +1083,7 @@ oracle supplies them, and the adversary cannot choose them as part of a prefix.
     \lean{Interactive.Verifier.srModel,
       Interactive.Verifier.srSoundness,
       Interactive.SRExtractor,
-      Interactive.Verifier.srKnowledgeSoundnessWith,
+      Interactive.Verifier.srKnowledgeSoundnessWithExtractor,
       Interactive.Verifier.srKnowledgeSoundness}
     \leanok
     \uses{def:sr_experiment}
@@ -1103,8 +1094,8 @@ oracle supplies them, and the adversary cannot choose them as part of a prefix.
     For an input \(z\), an \textbf{interaction-layer round-by-round extractor} assigns to each
     transcript prefix a knowledge state (a witness type with a validity predicate) and a named
     map that transports a later witness one step backward. A prefix records the earlier
-    challenge values; a challenge node does not. Only the error is indexed by challenge
-    nodes. It is \emph{prover preserving} if prover
+    challenge values. The challenge node determines the draw and the error.
+    The state function is \emph{prover preserving} if prover
     messages cannot make an invalid witness valid under these maps. It is \emph{locally bounded}
     with error \(\epsilon_c\) at challenge node \(c\) if, at every authored transcript prefix
     ending at \(c\), including prefixes of probability zero in an honest run, the
@@ -1114,7 +1105,6 @@ oracle supplies them, and the adversary cannot choose them as part of a prefix.
     program for each extraction stage.
     \lean{Interactive.KnowledgeStateFunction,
       Interactive.KnowledgeStateFunction.LocallyBounded,
-      Interactive.KnowledgeStateFunction.LocallyBoundedPrefixDraw,
       Interactive.rbrKnowledgeSoundness,
       Interactive.MeasuredKnowledgeStateFunction}
     \leanok
@@ -1157,40 +1147,36 @@ oracle supplies them, and the adversary cannot choose them as part of a prefix.
 
 \begin{theorem}[State-Restoration Knowledge Soundness]
     \label{thm:sr_knowledge_soundness}
-    Suppose the verifier is round-by-round knowledge sound with error \(\epsilon_c\) at each
-    challenge node \(c\), under uniform challenges: there is a knowledge certificate, locally
-    bounded with these node errors, whose terminal witnesses are valid when the verifier can accept
-    with an output related to them by the terminal relation. Its states need not coincide with the
-    relations at the endpoints. Two one-way implications connect them: a true root state yields,
-    through the root extraction map, a witness in the input relation; and a valid terminal witness
-    yields, through the leaf map, a true state at the leaf.
+    Suppose the verifier is round-by-round knowledge sound under uniform challenges, with
+    a knowledge certificate locally bounded by \(\epsilon_c\) at each challenge node \(c\).
+    The certificate and the game of \Cref{def:interaction_sr_notions} use the same output
+    relation \(R_{\mathrm{out}}\) and the same fixed output witness type. A witness \(w\) is valid
+    at input \(z\) and transcript \(\tau\) if the verifier can accept some \(t\) from some world
+    state on \(z,\tau\) with \((t,w)\in R_{\mathrm{out}}\). The leaf map sends a valid terminal
+    witness to a witness satisfying the leaf predicate. The root map sends a witness satisfying
+    the root predicate to a witness in the input relation.
 
-    Suppose also that a \textbf{terminal decoder} maps the converted witness of
-    \Cref{def:interaction_sr_notions} to an optional terminal witness, and that it is compatible
-    with the output relation: for every input statement \(z\), every transcript \(\tau\), every
-    output \(t\) that the verifier, from some world state, can accept on \(z\) and \(\tau\),
-    and every external witness \(w\) with \((t, w)\) in the output relation, decoding
-    \(\texttt{readWitness}(w)\) succeeds and gives a terminal witness related to \(t\) by the
-    terminal relation. The condition covers every such \(w\), not only the witnesses that the
-    payload reader returns. The theorem needs it. Take a verifier with no challenges that accepts,
-    an empty input relation, an empty terminal relation and a knowledge state that is false
-    everywhere. The other conditions hold and the bound is zero, yet extraction fails with
-    probability one against an adversary whose output lies in a nonempty output relation.
     Consider adversaries that make at most \(Q\) challenge-oracle queries, counted as in
-    \Cref{def:sr_experiment}. Then the completed-view extractor, which decodes the converted
-    witness and runs the named backward maps along the completed transcript, gives
+    \Cref{def:sr_experiment}. The completed-view extractor runs the backward maps along the
+    completed transcript starting from the witness that the payload reader returns. It gives
     state-restoration knowledge soundness at every budget \(Q\) with error
     \begin{equation*}
         Q \cdot \sup_c \epsilon_c + \sup_{\text{paths } p} \sum_{c \text{ on } p} \epsilon_c .
     \end{equation*}
     With node errors at most \(e\) and at most \(k\) challenge nodes per path, the error is at
-    most \((Q + k) \cdot e\). The extractor uses no oracle and neither query log. When backward
-    extraction, on every successful decode with valid acceptance, equals a given function of the
-    input and the prover messages, the deterministic extractor that applies this function has the
-    same error. It has the prover-message form of \cite[Construction~31.3.2]{ChiesaYogev2024}.
+    most \((Q + k) \cdot e\). The extractor uses no oracle and neither query log.
+    Suppose a function \(f\) of the input and prover messages satisfies
+    \[
+        f(z,\operatorname{path}(\tau)) = F.\mathrm{extractAlong}(z,\tau,w)
+    \]
+    for every \(z,\tau,w\) such that the verifier can accept some \(t\) from some world state on
+    \(z,\tau\) with \((t,w)\in R_{\mathrm{out}}\), where \(F\) is the knowledge state function.
+    The equality includes failure on both sides. Then the deterministic extractor that applies
+    \(f\) has the same error bound and the prover-message form of
+    \cite[Construction~31.3.2]{ChiesaYogev2024}.
     \lean{Interactive.KnowledgeStateFunction.srExtractor,
-      Interactive.Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness,
-      Interactive.Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness_of_factors,
+      Interactive.Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness,
+      Interactive.Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness_of_factors,
       Interactive.Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness,
       Interactive.Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform,
       Interactive.Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness}
@@ -1199,9 +1185,10 @@ oracle supplies them, and the adversary cannot choose them as part of a prefix.
 \end{theorem}
 \begin{proof}
     \leanok
-    Suppose the verifier accepts with an output related to the decoded output witness, and
-    extraction fails. By the compatibility condition, the terminal decoder gives a valid terminal
-    witness, whose state at the leaf is true.
+    Suppose the verifier accepts \(t\), the payload reader returns \(w\),
+    \((t,w)\in R_{\mathrm{out}}\), and extraction fails. The accepting run witnesses valid
+    acceptance for \(w\) because the game and the certificate use the same output relation.
+    The leaf map therefore gives a witness satisfying the leaf predicate.
     The state at the root is false, because a true root state would give a witness in the input
     relation. Prover messages carry a true state backward to a true state. The completed path
     therefore contains a challenge at which the knowledge state switches from false to true.
@@ -1240,7 +1227,7 @@ transform is separate from the legacy transform with one salt string of
 \begin{definition}[Counted prover queries]
   \label{def:counted_queries}
 An argument prover is \emph{\(\CountedQueryBound\)-query} if it makes at most   \(\CountedQueryBound\) calls to the oracles designated by the experiment in every   execution, for every sequence of oracle replies and private choices; repeated   queries count again. Private coins do not contribute to the count.
-  \lean{OracleComp.publicQuerySelector, Verifier.StateRestoration.isSrChallengeMove}
+  \lean{OracleComp.publicQuerySelector}
   \leanok
 \end{definition}
 

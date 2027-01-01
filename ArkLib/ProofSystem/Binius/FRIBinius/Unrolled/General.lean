@@ -32,11 +32,8 @@ exact encoding.
 ## What the security statements assert
 
 * `fullVerifier_rbrKnowledgeSoundness` is `Verifier.rbrKnowledgeSoundness`, with per-challenge
-  error `fullError`. The input witness type is inhabited, so with unrestricted extractors this
-  statement is equivalent to round-by-round soundness of the languages
-  (`Verifier.rbrSoundness_iff_rbrKnowledgeSoundness`).
-* `fullVerifier_knowledgeSoundness` is terminal knowledge soundness with an unbounded extractor,
-  hence equivalent to relation soundness (`Verifier.knowledgeSoundness_iff_relationSoundness`).
+  error `fullError`.
+* `fullVerifier_knowledgeSoundness` proves terminal knowledge soundness with an unbounded extractor.
 * `fullVerifier_soundness` is soundness for the language of the input relation.
 
 Both ordinary theorems use the sum of `fullError`: the batching error plus the Binary Basefold

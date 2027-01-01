@@ -66,6 +66,9 @@ loop of `Sumcheck/CodecLoop.lean`.
   `Sumcheck.WeightedSummand.eval_sumcheckWith_target`,
   `Sumcheck.WeightedSummand.eval_sumcheckWith_checks`: the output and the checks of the
   loop with the plain codec.
+* `Sumcheck.WeightedSummand.eval_sumcheckWith_checks_of_determines`,
+  `Sumcheck.WeightedSummand.validAcceptance_sumcheckWith_iff_of_determines`: when the codec
+  determines each rule, every round passes and only the final claim remains to check.
 * `Sumcheck.WeightedSummand.sumcheckWith_perfectlyComplete`,
   `Sumcheck.WeightedSummand.sumcheckWith_completeness`: the loop is perfectly complete
   when the codec is lawful for the rules of the rounds.
@@ -74,6 +77,8 @@ loop of `Sumcheck/CodecLoop.lean`.
   `Sumcheck.WeightedSummand.sumcheckWith_rbrKnowledgeSoundness`: round-by-round soundness
   with error `deg / |R|` at every challenge, soundness with error `n * deg / |R|`, and
   round-by-round knowledge soundness with witness `Unit`, for every codec.
+
+Parts of this file were produced with OpenAI Codex.
 -/
 
 @[expose] public section
@@ -261,6 +266,39 @@ theorem eval_sumcheckWith_checks (n : ℕ) (W : Type) (c : R × S.Stmt n) (o : (
     simp only [S.weight_fixStmt]
     rfl
 
+/-- When decoding determines the rule at every round, every transcript passes all round
+checks. This says nothing about the truth of the final claim. -/
+theorem eval_sumcheckWith_checks_of_determines (n : ℕ) (W : Type)
+    (c : R × S.Stmt n) (o : (S.Oracle n).Data) (tr : OracleTranscript (C.sumcheckProtocolSpec n))
+    (hC : ∀ (k : Fin n) (x : S.Stmt (k.val + 1)), C.Determines (S.rule x)) :
+    ∀ chk ∈ ((S.sumcheckWith C n W c).eval o tr).1, chk.holds = true := by
+  induction n with
+  | zero => exact fun _ h ↦ (List.not_mem_nil h).elim
+  | succ n ih =>
+    obtain ⟨msg, r, tr⟩ := tr
+    obtain ⟨t, x⟩ := c
+    have h := Choreo.eval_bind (S.roundWith C n W (t, x)) (S.sumcheckWith C n W) o
+      (⟨msg, r, ⟨⟩⟩ : OracleTranscript C.roundProtocolSpec) tr
+    rw [show ((S.sumcheckWith C (n + 1) W (t, x)).eval o ⟨msg, r, tr⟩).1 = _ from
+      congrArg Prod.fst h]
+    simp only [S.check_roundWith_of_determines C n W t x (hC (Fin.last n) x) o msg r,
+      List.singleton_append, List.forall_mem_cons]
+    exact ⟨trivial, ih _ _ tr (fun k ↦ hC k.castSucc)⟩
+
+/-- For a codec that determines every round rule, valid acceptance is equivalent to the
+final claim on the decoded transcript belonging to the output language. -/
+theorem validAcceptance_sumcheckWith_iff_of_determines (n : ℕ) (c : R × S.Stmt n)
+    (o : (S.Oracle n).Data) (tr : OracleTranscript (C.sumcheckProtocolSpec n))
+    (hC : ∀ (k : Fin n) (x : S.Stmt (k.val + 1)), C.Determines (S.rule x)) :
+    (Choreo.oracleVerifier (S.sumcheckWith C n)).validAcceptance (c, o) tr (S.language 0) ↔
+      let full := S.decodeTranscript C n c tr
+      let r := sumcheckChallenges R deg n full
+      ((sumcheckTarget R deg n c.1 full, S.fixStmts r c.2), (S.fixOracles r).f o) ∈
+        S.language 0 := by
+  rw [Choreo.oracleVerifier_validAcceptance_iff,
+    and_iff_right (S.eval_sumcheckWith_checks_of_determines C n Unit c o tr hC),
+    S.eval_sumcheckWith, S.eval_sumcheckWith_output]
+
 /-! ### Completeness -/
 
 /-- The weighted loop of no rounds passes every claim, its oracle data and the prover's state on
@@ -291,7 +329,7 @@ theorem sumcheckWith_completeness (n : ℕ)
     (hC : ∀ (k : Fin n) (x : S.Stmt (k.val + 1)), C.Lawful (S.rule x)) {W : Type}
     (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariant inv)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (C.sumcheckProtocolSpec n))) :
-    (Choreo.oracleReduction (S.sumcheckWith C n W)).completeness oracle
+    (Choreo.oracleReduction (S.sumcheckWith C n W)).completenessWithOracle oracle
       (S.relation inv n) (S.relation inv 0) 0 :=
   (S.sumcheckWith_perfectlyComplete C n hC inv hinv).completeness oracle
 
@@ -333,7 +371,7 @@ final claim with probability at most `n * deg / |R|`. The errors of `sumcheckWit
 sum to this bound along every path (`Codec.sum_challengeNodesOn_sumcheckRbrError_le`). -/
 theorem sumcheckWith_nonAdaptiveSoundness (n : ℕ) :
     (Choreo.oracleVerifier (S.sumcheckWith C n)).nonAdaptiveSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩) (S.language n)
+      (S.language n)
       (S.language 0) ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le (S.sumcheckWith_rbrSoundness C n)
     (C.sum_challengeNodesOn_sumcheckRbrError_le n)
@@ -344,11 +382,11 @@ knowledge sound by `Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`, and
 `Choreo.rbrKnowledgeSoundness_repeatDown` composes the rounds. -/
 theorem sumcheckWith_rbrKnowledgeSoundness (n : ℕ) :
     (Choreo.oracleVerifier (S.sumcheckWith C n)).rbrKnowledgeSoundness
-      (fun c (_ : Unit) => c ∈ S.language n) (fun _ _ out (_ : Unit) => out ∈ S.language 0)
+      (S.language n).unitRelation (S.language 0).unitRelation
       (C.sumcheckRbrError n) :=
   Choreo.rbrKnowledgeSoundness_repeatDown (T := fun k => R × S.Stmt k) (B := S.Oracle)
     (W := fun _ => Unit) (p := fun _ => C.roundProtocolSpec) (Wit := fun _ => Unit) n
-    (fun k => S.roundWith C k) (S.sumcheckWith C 0) (fun k c _ => c ∈ S.language k) _
+    (fun k => S.roundWith C k) (S.sumcheckWith C 0) (fun k => (S.language k).unitRelation) _
     (fun k => Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing (S.roundWith_rbrSoundness C k))
     (Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing (S.sumcheckWith_zero_rbrSoundness C))
 

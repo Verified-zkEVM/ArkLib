@@ -137,6 +137,14 @@ statement, including unreachable ones, and every suffix strategy. The execution 
 needs lawful distribution semantics. It does not assume independent stages, uniform challenges,
 finite message sets, or lossless execution.
 
+In the interaction layer, `Verifier.append_nonAdaptiveSoundness_of_nonAdaptiveSoundness`
+and `Reduction.append_completeness` take an ambient `world` and a draw for the whole protocol.
+The `Using` premises restrict that draw to the prefix and each suffix. The suffix premise
+ranges over every path and every state, with `{ world with init := pure state }` as its
+ambient oracle. The `hreorder` premise compares the actual run with a run that checks the
+prefix at the boundary. Soundness compares the verdict distributions on false inputs.
+Completeness compares the outcome distributions on related inputs.
+
 The restricted-oracle theorem `OracleVerifier.append_soundness_weighted_ae` in
 `Security/Composition/Soundness.lean` takes a caller-supplied exceptional event. It identifies the actual intermediate
 closed claim and routes suffix queries through its exported interface. Its prefix is one ordinary
@@ -323,13 +331,11 @@ queries inside the game.
   `Interactive.Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness` (`OfRoundByRound.lean`):
   with an error `ε c` at each challenge node `c`, the bound is `Q * ⨆ c, ε c` plus the supremum
   over paths of the sum of `ε` along the path.
-- The knowledge theorems also take the decoder compatibility premise `hrel`. Take any statement
-  and transcript, any output `t` that the verifier accepts from some world state, and any
-  external witness `w` with `(t, w)` in the output relation. Then `decode` must succeed on the
-  converted witness `readWitness … t w` and return a terminal witness that satisfies `relOut`
-  with `t`. The premise covers every such `w`, not only the witnesses that the payload reader
-  returns. Round-by-round knowledge soundness and the query bound alone do not suffice, because
-  the output relation is independent of the terminal relation of the knowledge state function.
+- In `Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness`, the game and the
+  knowledge state function `F` share `outputRelation` and the fixed witness type `DecodedWit`.
+  The payload reader `witness` supplies `out`. If the verifier accepts `t` and
+  `(t, out) ∈ outputRelation`, then `out` is a valid terminal witness.
+  `KnowledgeStateFunction.srExtractor` runs `F.extractAlong stmt view.val out` directly.
 - The `_uniform` versions: if every `ε c ≤ e` and every path has at most `k` challenge nodes, the
   bound is `(Q + k) * e`.
 - Oracle verifiers enter through `OracleVerifier.toPlain`.
@@ -339,9 +345,11 @@ The interaction-layer Fiat–Shamir transform has its bridge:
 `Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness` (`Interactive/FiatShamir/`)
 derive its soundness and knowledge soundness from these theorems. The knowledge theorem states
 that one extractor works at every budget with the uniform bound. It builds that extractor inside
-its proof, as `E.toNARG` for the completed-view extractor `E`, and concludes an existential. It
-takes the same decoder premise, with `FiatShamir.srReadOut` as the conversion. The legacy
-Fiat–Shamir transform, with one salt string, is treated separately in the legacy layer.
+its proof as `E.toNARG` for the completed-view extractor `E = F.srExtractor`.
+`FiatShamir.srWitness` reads a witness of type `DecodedWit` from the compiled proof's payload.
+The extractor uses that witness directly, and the compiled game uses the source verifier's
+output relation. The legacy layer treats the
+Fiat–Shamir transform with one salt string separately.
 Still open: rewinding knowledge soundness
 ([#1410](https://github.com/Verified-zkEVM/ArkLib/issues/1410)) and the bridge to BCS, which are
 tracked in the [roadmap](05-roadmap.md#rewinding-and-compiled-protocol-security).
@@ -462,6 +470,5 @@ explicit.
 - Quantum access requires a separate linear execution model and lies outside this classical core.
 
 State restoration and compiler security require causal query evidence, extraction, resource bounds,
-and guarantee transport beyond ordinary composition. FRI and Spartan ports and their two-way
-legacy correspondences are separate clients; they are not prerequisites for establishing the
-composition API against Sumcheck.
+and guarantee transport beyond ordinary composition. We can establish the composition API for
+Sumcheck independently of FRI, Spartan and other protocols.

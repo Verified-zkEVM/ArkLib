@@ -503,18 +503,27 @@ about the protocol that the others hide.
 
 **Agreement transfers security.** `Interactive.OracleVerifier.Agrees V V'`
 (`Security/Agreement.lean`) says that two oracle verifiers on the same protocol tree decide the
-same way on every input statement, input oracle data and full transcript: both reject, or both
-accept with the same output statement and the same output oracle data. Agreeing verifiers satisfy
-the same security notions in the same experiment: `Agrees.completeness_iff`,
-`Agrees.oracleVerifier_nonAdaptiveSoundness_iff` for `OracleVerifier.nonAdaptiveSoundness`,
-`Agrees.nonAdaptiveKnowledgeSoundness_iff` for the non-adaptive straight-line interface with a fixed output
-decoder, `Agrees.rbrSoundnessUsing_iff` and `Agrees.rbrKnowledgeSoundnessPrefixDraw_iff`.
-`Agrees.nonAdaptiveSoundness_iff` concerns the non-adaptive model with a fixed verdict function. Each theorem
-fixes the experiment on both sides: the languages or relations, the challenge oracle or sampler,
-and the error, and `Agrees.completeness_iff` also fixes the honest prover. `OracleVerifier.cast`
-transports a verifier along an equality of protocol trees and keeps its security
-(`nonAdaptiveSoundness_cast`, `rbrSoundnessUsing_cast`, `rbrKnowledgeSoundnessPrefixDraw_cast`). `nonAdaptiveSoundness_cast` is the
-non-adaptive-model theorem with the verifier's own verdict. These theorems transport the challenge
+same way on every input statement, input oracle data and full transcript. Both reject or both
+accept with the same output statement and the same output oracle data. Each agreement theorem
+fixes the languages or relations, challenge source and error on both sides.
+
+- `Agrees.oracleVerifier_nonAdaptiveSoundness_iff` compares
+  `OracleVerifier.nonAdaptiveSoundnessWithOracle` for each stateful oracle.
+  `OracleVerifier.nonAdaptiveSoundness` is its uniform instance. `Agrees.nonAdaptiveSoundness_iff`
+  compares the non-adaptive models for a fixed verdict function.
+- `Agrees.nonAdaptiveKnowledgeSoundness_iff` compares `nonAdaptiveKnowledgeSoundnessWithOracle`
+  for the same output decoder.
+- `Agrees.completeness_iff` fixes the honest prover family.
+  `Agrees.oracleReduction_completeness_iff` compares `OracleReduction.completenessWithOracle`
+  for the same honest prover.
+- `Agrees.rbrSoundnessUsing_iff` and `Agrees.rbrKnowledgeSoundnessUsing_iff` transfer the
+  round-by-round notions for a given draw.
+
+`OracleVerifier.cast` transports a verifier along an equality of protocol trees and preserves
+its security
+(`nonAdaptiveSoundness_cast`, `rbrSoundnessUsing_cast`, `rbrKnowledgeSoundnessUsing_cast`).
+`nonAdaptiveSoundness_cast` uses the verifier's own verdict in the non-adaptive model.
+These theorems transport the challenge
 oracle or sampler along the tree equality too, and the round-by-round forms also transport the
 errors.
 
@@ -583,19 +592,11 @@ stated and proved. The order in which protocols move off the legacy layer is sep
 5. Split the interaction layer into its model, its statements and its proofs.
 6. Prove the theorem that connects the main and the Sum-check.
 
-The interaction-layer Sum-check outside `Sumcheck/` was removed in
-[#1752](https://github.com/Verified-zkEVM/ArkLib/pull/1752). Twelve of its
-modules stayed with the legacy specification. The deletion of the legacy Spartan removed three of
-them, `Impl/OracleProver`, `Impl/Projection` and `Spec/PolynomialInterface`, which only the legacy
-Spartan used. The other nine stay for different reasons:
+After [#1752](https://github.com/Verified-zkEVM/ArkLib/pull/1752) and the removal of the
+legacy protocols, six supporting modules remain in use.
 
-- The blueprint's Sum-check chapter cites `Spec/General` and `Spec/SingleRound`. No module
-  imports `Spec/General` except the generated umbrella `ArkLib.lean`. `Spec/SingleRound` is also
-  imported by `Spec/General`, `Spec/RoundPolynomial` and two tests.
 - The Sum-check uses `Impl/IndexedProjection`, which imports `Impl/Representation`. Both
   move under the restructured Sum-check.
 - The legacy Binary Basefold and ring-switching developments use `Structured`,
   `Structured/RoundLemmas` and `Structured/SingleRound`. `Structured` imports `Domain`. These four
   stay until those developments are ported or retired.
-- `Spec/RoundPolynomial` proves round-polynomial lemmas about the legacy specification. Apart
-  from the generated umbrella `ArkLib.lean`, only its test imports it.

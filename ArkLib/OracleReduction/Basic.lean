@@ -50,9 +50,8 @@ We can then specialize our definition to obtain specific instantiations in the l
   - **Interactive Oracle Proofs** (IOPs) are a special kind of IORs where the output statement is
     Boolean (i.e. `accept/reject`), there is no oracle output statements, and the output witness is
     trivial.
-  - Further specialization of IOPs include **Vector IOPs**, **Polynomial IOPs**, and so on, are
-    defined in downstream files. Note that vector IOPs is the original definition of IOPs [BCS16],
-    while polynomial IOPs were later introduced in [BCG+19] and others.
+  - [BCS16] introduced IOPs as **Vector IOPs**. In **Polynomial IOPs** [DARK], the verifier
+    queries evaluations of bounded-degree polynomials.
   - **Interactive Proofs** (IPs) are a combination of IRs and IOPs.
   - **Non-Interactive Reductions** (for example, folding or accumulation schemes) are IRs with a
     single message from the prover.
@@ -157,10 +156,10 @@ structure ProverRound {ι : Type} (oSpec : OracleSpec ι) {n : ℕ} (pSpec : Pro
     extends ProverState n where
   /-- Send a message and update the prover's state -/
   sendMessage (i : MessageIdx pSpec) :
-    PrvState i.1.castSucc → OracleComp oSpec (pSpec.Message i × PrvState i.1.succ)
+    PrvState i.val.castSucc → OracleComp oSpec (pSpec.Message i × PrvState i.val.succ)
   /-- Receive a challenge and update the prover's state -/
   receiveChallenge (i : ChallengeIdx pSpec) :
-    PrvState i.1.castSucc → OracleComp oSpec (pSpec.Challenge i → PrvState i.1.succ)
+    PrvState i.val.castSucc → OracleComp oSpec (pSpec.Challenge i → PrvState i.val.succ)
 
 /-- Route the oracle queries made by the round algorithms. -/
 def ProverRound.mapOracles {ι κ : Type} {oSpec : OracleSpec ι} {targetSpec : OracleSpec κ}
@@ -257,14 +256,6 @@ prove knowledge soundness implies soundness.
 structure Verifier {ι : Type} (oSpec : OracleSpec ι)
     (StmtIn StmtOut : Type) {n : ℕ} (pSpec : ProtocolSpec n) where
   verify : StmtIn → FullTranscript pSpec → OptionT (OracleComp oSpec) StmtOut
-
-/-- Embed the verifier's queries into another oracle specification. -/
-def Verifier.liftOracles {ι κ : Type} {oSpec : OracleSpec ι} {targetSpec : OracleSpec κ}
-    [MonadLiftT (OracleQuery oSpec) (OracleQuery targetSpec)]
-    {StmtIn StmtOut : Type} {n : ℕ} {pSpec : ProtocolSpec n}
-    (V : Verifier oSpec StmtIn StmtOut pSpec) :
-    Verifier targetSpec StmtIn StmtOut pSpec where
-  verify x tr := OptionT.mk (liftComp (V.verify x tr).run targetSpec)
 
 /-- Route a prover's round and output queries while retaining its private states. -/
 def Prover.mapOracles {ι κ : Type} {oSpec : OracleSpec ι} {targetSpec : OracleSpec κ}
@@ -781,17 +772,6 @@ interface for its uninhabited output-oracle family. -/
     Bool Empty (fun _ : Empty => Unit) Unit n pSpec Oₛ
       Oₘ (fun i => nomatch i) oracleProof
 
-/-- A **non-interactive prover** is a prover that only sends a single message to the verifier. -/
-@[reducible] def NonInteractiveProver (Message : Type) {ι : Type} (oSpec : OracleSpec ι)
-    (StmtIn WitIn StmtOut WitOut : Type) :=
-  Prover oSpec StmtIn WitIn StmtOut WitOut ⟨!v[.P_to_V], !v[Message]⟩
-
-/-- A **non-interactive verifier** is a verifier that only receives a single message from the
-  prover. -/
-@[reducible] def NonInteractiveVerifier (Message : Type) {ι : Type} (oSpec : OracleSpec ι)
-    (StmtIn StmtOut : Type) :=
-  Verifier oSpec StmtIn StmtOut ⟨!v[.P_to_V], !v[Message]⟩
-
 /-- A **non-interactive reduction** is an interactive reduction with only a single message from the
   prover to the verifier (and none in the other direction). -/
 @[reducible] def NonInteractiveReduction (Message : Type) {ι : Type} (oSpec : OracleSpec ι)
@@ -1100,12 +1080,3 @@ theorem Verifier.PureForm.isPure {V : Verifier oSpec StmtIn StmtOut pSpec} (P : 
 end IsPure
 
 end Classes
-
-namespace Verifier
-variable {ι : Type} {spec : OracleSpec ι} {Statement : Type} {rounds : ℕ}
-  {pSpec : ProtocolSpec rounds}
-/-- Guard the final Boolean decision by the statement-size bound, after the same execution. -/
-def restrictSize (V : Verifier spec Statement Bool pSpec) (size : Statement → ℕ)
-    (bound : ℕ) : Verifier spec Statement Bool pSpec where
-  verify x tr := (fun b => decide (size x ≤ bound) && b) <$> V.verify x tr
-end Verifier

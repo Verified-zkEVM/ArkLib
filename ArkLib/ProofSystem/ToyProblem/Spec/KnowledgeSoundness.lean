@@ -128,7 +128,7 @@ private theorem prover_run_map_eq {k t : ℕ} {Aux β : Type}
     Prover.processRound_of_dir_eq_P_to_V 1 h1,
     Prover.processRound_of_dir_eq_V_to_P 2 h2,
     map_eq_bind_pure_comp, bind_assoc, liftComp_eq_liftM, pure_bind,
-    Function.comp, Fin.castSucc_zero', Fin.isValue]
+    Function.comp, Fin.castSucc_zero, Fin.isValue]
   dsimp only [Fin.succ, Fin.castSucc, Fin.castAdd, Fin.castLE, Fin.castLT, Fin.last]
   simp only [MonadLift.monadLift, liftM, monadLift, MonadLiftT.monadLift,
     FullTranscript.challenges, FullTranscript.messages,
@@ -205,7 +205,7 @@ theorem oracleVerifier_knowledgeSoundnessWith_of_transition_failure_prob_le
           stmt.1 stmt.2.1 stmt.2.2 (oStmt 0) (oStmt 1) γ g)
     ?hε₂ ?hoa ?h₁ ?h₂
   case hε₂ =>
-    exact ENNReal.coe_le_one_iff.mpr (pow_le_one' tsub_le_self t)
+    exact ENNReal.coe_le_one_iff.mpr (pow_le_one tsub_le_self t)
   case h₁ =>
     exact hgamma (stmt, oStmt)
   case h₂ =>
@@ -440,9 +440,7 @@ theorem oracleVerifier_knowledgeSoundnessWith_choiceStraightlineExtractor
 
 omit [DecidableEq ι] [Fintype A] in
 /-- Existential knowledge soundness for the winning-set/spot-check upper bound, retained as
-a corollary of the theorem naming the classical extractor. Like every existential
-knowledge-soundness statement, it has the content of relation soundness
-(`Verifier.knowledgeSoundness_iff_relationSoundness`).
+a corollary of the theorem naming the classical extractor.
 
 **Consumer note on `δ`.**  No hypothesis constrains `δ` here, and that is sound: the error
 `winningSetUpperBound encode δ t` is the winning-set/spot-check expression at

@@ -356,7 +356,7 @@ theorem basefold_completeness (hβ : ∀ j < ϑ * (k + 1), subspaceVanishing β 
     (R γ : ℕ)
     (oracle : StatefulOracle unifSpec
       (challengeSpec oracleRoles (basefoldProtocolSpec L ϑ k R γ))) :
-    (Choreo.oracleReduction (basefold β (ϑ := ϑ) (k := k) R γ)).completeness oracle
+    (Choreo.oracleReduction (basefold β (ϑ := ϑ) (k := k) R γ)).completenessWithOracle oracle
       (inputRel β) Set.univ 0 :=
   (basefold_perfectlyComplete hβ R γ).completeness oracle
 

@@ -6,14 +6,13 @@ Authors: Richard Goodman, ArkLib Contributors
 
 import ArkLib.OracleReduction.Composition.Sequential.Append.OneMessage
 import ArkLib.OracleReduction.Composition.Sequential.Append.RoundByRound
-import ArkLib.OracleReduction.Composition.Sequential.Completeness
 
 /-!
 # Specialized composition contracts and their axiom boundaries
 
 The one-message specialization retains arbitrary effectful component provers and accepts the
-all-distributions suffix premise used by the original theorem. The n-ary and RBR
-results depend only on the proved guarded composition theorems.
+all-distributions suffix premise used by the original theorem. The round-by-round soundness
+theorem assumes a pure first verifier.
 -/
 
 open OracleComp OracleSpec ProtocolSpec
@@ -62,20 +61,6 @@ info: 'Reduction.append_perfectCompleteness_of_oneMessage' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Reduction.append_perfectCompleteness_of_oneMessage
-
-/--
-info: 'Reduction.seqCompose_completeness_of_pure' depends on axioms:
-[propext, Classical.choice, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Reduction.seqCompose_completeness_of_pure
-
-/--
-info: 'Reduction.seqCompose_perfectCompleteness_of_pure' depends on axioms:
-[propext, Classical.choice, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Reduction.seqCompose_perfectCompleteness_of_pure
 
 /--
 info: 'Verifier.append_rbrSoundness_of_pure_first' depends on axioms:

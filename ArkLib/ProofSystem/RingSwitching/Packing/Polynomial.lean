@@ -80,7 +80,7 @@ theorem unpack_coeff {m : ℕ} (p : data.P⦃≤ 1⦄[X Fin m]) (i : data.ιP) (
     (data.unpack p i).val.coeff d = data.packBasis.repr (p.val.coeff d) i := by
   classical
   simp only [unpack, MvPolynomial.coeff_sum, MvPolynomial.coeff_monomial]
-  rw [Finset.sum_ite_eq' p.val.support d]
+  rw [Finset.sum_ite_eq p.val.support d]
   split_ifs with hd
   · rfl
   · rw [MvPolynomial.notMem_support_iff.mp hd]
@@ -92,7 +92,8 @@ theorem packedMLE_unpack {m : ℕ} (p : data.P⦃≤ 1⦄[X Fin m]) :
     data.packedMLE (data.unpack p) = p := by
   refine Subtype.ext (MvPolynomial.ext _ _ fun d => ?_)
   rw [packedMLE_val, MvPolynomial.coeff_sum]
-  simp only [MvPolynomial.coeff_smul, MvPolynomial.coeff_map, unpack_coeff, smul_eq_mul]
+  simp only [AddMonoidAlgebra.coeff_smul, smul_apply, MvPolynomial.coeff_map, unpack_coeff,
+    smul_eq_mul]
   calc
     ∑ i, data.packBasis i * algebraMap B data.P (data.packBasis.repr (p.val.coeff d) i)
         = ∑ i, data.packBasis.repr (p.val.coeff d) i • data.packBasis i :=
@@ -109,7 +110,7 @@ theorem unpack_packedMLE {m : ℕ} (ps : data.ιP → B⦃≤ 1⦄[X Fin m]) :
   have hcoeff : (data.packedMLE ps).val.coeff d =
       ∑ j, (ps j).val.coeff d • data.packBasis j := by
     rw [packedMLE_val, MvPolynomial.coeff_sum]
-    simp only [MvPolynomial.coeff_smul, MvPolynomial.coeff_map, smul_eq_mul]
+    simp only [AddMonoidAlgebra.coeff_smul, smul_apply, MvPolynomial.coeff_map, smul_eq_mul]
     exact Finset.sum_congr rfl fun j _ => by rw [Algebra.smul_def, mul_comm]
   rw [hcoeff]
   exact congrFun (data.packBasis.repr_sum_self fun j => (ps j).val.coeff d) i

@@ -63,8 +63,10 @@ row cube, and the relation reads the matrices only at their entries.
 * `Spartan.mulVecPoly`, `Spartan.residualPoly`: the row polynomials `Mz` and `Az · Bz - Cz`.
 * `Spartan.residualSummand`: the residual `G = Az · Bz - Cz` as a `Sumcheck.Summand` with
   degree bound `2`.
-* `Spartan.r1csLanguage`: the claims `(x, (P, w))` whose witness table `w` satisfies the R1CS
-  instance with public input `x` and the matrices `decodeMatrices P` that the tables present.
+* `Spartan.r1csRelation`: the pairs `((x, P), w)` where `w` satisfies the R1CS instance with
+  public input `x` and matrices `decodeMatrices P`.
+* `Spartan.r1csLanguage`: the same pairs regrouped as claims `(x, (P, w))` after the prover
+  sends `w` as an oracle. `Security.lean` uses this language for steps 2 to 7.
 
 ## Main statements
 
@@ -441,12 +443,30 @@ variable (R pp)
 
 /-! ### The bridge to R1CS -/
 
-/-- **The R1CS claims about the oracles of `residualSummand` with all row variables left**: the
-public inputs `x` and oracle data `(P, w)` such that the witness table `w` satisfies the R1CS
-instance with public input `x` and the matrices `decodeMatrices P` that the tables present. -/
+/-- **The input relation of Spartan** is the set of pairs `((x, M), w)` where `w` satisfies the
+R1CS instance with public input `x` and matrices `decodeMatrices M`. -/
+def r1csRelation :
+    Set ((R1CS.Statement R pp.toSizeR1CS × (matrixOracle R pp pp.ℓ_m).Data) ×
+      R1CS.Witness R pp.toSizeR1CS) :=
+  {q | R1CS.relation R pp.toSizeR1CS q.1.1 (decodeMatrices q.1.2) q.2}
+
+variable {R pp}
+
+omit [DecidableEq R] in
+/-- A witness belongs to the input relation exactly when it satisfies the decoded instance. -/
+@[simp] theorem mem_r1csRelation_iff (x : R1CS.Statement R pp.toSizeR1CS)
+    (M : (matrixOracle R pp pp.ℓ_m).Data) (w : R1CS.Witness R pp.toSizeR1CS) :
+    ((x, M), w) ∈ r1csRelation R pp ↔ R1CS.relation R pp.toSizeR1CS x (decodeMatrices M) w :=
+  Iff.rfl
+
+variable (R pp)
+
+/-- **The claims after step 1.** The claim `(x, (P, w))` keeps the public input `x`, the matrix
+tables `P` and the witness table `w` sent by the prover. It belongs to this language exactly
+when `((x, P), w)` belongs to `r1csRelation`. -/
 def r1csLanguage :
     Set (R1CS.Statement R pp.toSizeR1CS × ((residualSummand R pp).Oracle pp.ℓ_m).Data) :=
-  {q | R1CS.relation R pp.toSizeR1CS q.1 (decodeMatrices q.2.1) q.2.2}
+  (fun q => ((q.1, q.2.1), q.2.2)) ⁻¹' r1csRelation R pp
 
 variable {R pp}
 

@@ -55,9 +55,7 @@ distributions. The factorization-based perfect-completeness wrapper accepts suff
 from every initial distribution and specializes it to `pure s`.
 
 `Append/OneMessage.lean` supplies `append_perfectCompleteness_of_oneMessage` for two one-message
-protocols with pure verifiers, allowing effectful prover outputs. `Sequential/Completeness.lean`
-supplies `seqCompose_completeness_of_pure` for finite chains with pure prover outputs and verifiers,
-requiring each component to be complete from every deterministic state.
+protocols with pure verifiers, allowing effectful prover outputs.
 The ordinary pure-verifier binary theorems have oracle-reduction wrappers in
 `Append/Completeness.lean`, using `OracleReduction.append_toReduction`.
 
@@ -90,9 +88,7 @@ the component bounds.
 
 `Append/ProverSplit.lean` restricts arbitrary adversaries at the seam.
 `Append/OrdinaryComposition.lean` supplies prefix extraction and its bad-event bound, along
-with `OracleComp.prEvent_bind_split_le`. `Append/NoAmbient.lean` specializes these results to
-empty ambient oracles, where both bounds can use one initialization. Its soundness theorem
-requires no fallback, including when the intermediate statement type is empty.
+with `OracleComp.prEvent_bind_split_le`.
 `ArkLibTest/OracleReduction/Composition/Sequential/OrdinaryComposition.lean` checks these APIs,
 extractor execution, exact axiom dependencies, and a suffix that queries a shared counter.
 
@@ -118,7 +114,7 @@ Binary Basefold's core interaction composes all its rounds this way.
 
 `Security/GuardedBridges.lean` derives ordinary knowledge
 soundness from a guarded verifier's round-by-round knowledge guarantee, with the sum of the
-per-challenge errors. Sumcheck, Packing and Binary Basefold use the proved
+per-challenge errors. Packing and Binary Basefold use the proved
 completeness interfaces above. Each client supplies its own component and honest-oracle premises.
 Binary Basefold's `General.lean` composes its actual core and query through the proved guarded
 completeness and RBR interfaces. Its completeness premise is strict honest encoding;
