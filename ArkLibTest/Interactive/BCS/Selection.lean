@@ -17,14 +17,14 @@ Two queries to a single bit can never disagree in the source IOP.
 
 * `scheme` accepts any claim on a matching key.
 * `attempt` reads the hidden bit and uses it to choose the public message.
-* `cover` charges the two schemes separately.
+* `games` charges the two schemes separately.
 
 ## Main statements
 
 * A fixed key lets the compiled prover claim inconsistent answers with probability one half.
 * Reading the bit before sending the key raises this probability to one.
-* A cover charges both distinct games. Identical alternatives can share a label, but two
-  publications on the same path require distinct labels.
+* Both distinct extraction games contribute to the error. Identical alternatives can share
+  a label, but two publications on the same path require distinct labels.
 
 ## Implementation notes
 
@@ -32,9 +32,9 @@ Each verification query reads the original hidden bit. The extraction game allow
 number of publications and verification queries, even though the attack uses just one
 publication and two verification queries.
 
-Lean proves the per-key batch bound for all budgets, constructs `Secure` and proves
-probability one for the compiled decision `result id`. Two steps remain informal. A
-one-query adaptive prover reads the bit and sends the resulting challenge-free wire.
+Lean proves the per-key batch bound for all budgets, establishes `OnlineExtractable` and
+proves that the compiled decision `result id` accepts with probability one. Two steps remain
+informal. A one-query adaptive prover reads the bit and sends the resulting challenge-free wire.
 Pointwise rejection of all source transcripts gives source soundness error zero.
 
 ## References
@@ -84,15 +84,15 @@ example (tr : OracleTranscript p) :
   obtain ⟨_, b, ⟨⟩⟩ := tr
   cases b <;> rfl
 
-private def slots (key : Bool → Bool) : Schemes shared p :=
+private def schemes (key : Bool → Bool) : Schemes shared p :=
   fun m => (⟨scheme (key m), (), inferInstanceAs (DecidableEq Bool)⟩, ⟨⟩)
 
-private def budget (key : Bool → Bool) : Budgets (slots key)
+private def budget (key : Bool → Bool) : Budgets (schemes key)
   | ⟨_, .inl _⟩ => ⟨⟨fun _ cm _ => cm⟩, 2, 1⟩
   | ⟨_, .inr i⟩ => nomatch i
 
-/-- The two addresses correspond exactly to the two possible keys. -/
-private def byKey : Bool ≃ Address p where
+/-- The two oracle nodes correspond exactly to the two possible keys. -/
+private def byKey : Bool ≃ OracleNode p where
   toFun b := ⟨b, .inl ()⟩
   invFun := Sigma.fst
   left_inv _ := rfl
@@ -101,17 +101,17 @@ private def byKey : Bool ≃ Address p where
     · rfl
     · exact i.elim
 
-private def cover (e : ℝ≥0∞) : Cover (slots id) (budget id) :=
+private def games (e : ℝ≥0∞) : ExtractionGames (schemes id) (budget id) :=
   letI := byKey.symm.decidableEq
-  Cover.ofSlots (slots id) (budget id) fun _ _ _ _ => e
+  ExtractionGames.ofNodes (schemes id) (budget id) fun _ _ _ _ => e
 
 private def identical := fun _ : Bool => false
 
-private def reused (e : ℝ≥0∞) : Cover (slots identical) (budget identical) where
+private def reused (e : ℝ≥0∞) : ExtractionGames (schemes identical) (budget identical) where
   J := Unit
   eqJ := inferInstance
   label _ := ()
-  game _ := backend (slots identical) ⟨false, .inl ()⟩
+  game _ := oracleScheme (schemes identical) ⟨false, .inl ()⟩
   budget _ := budget identical ⟨false, .inl ()⟩
   unique := by rintro ⟨_, ⟨⟨⟩, ⟨⟩⟩⟩; exact List.nodup_singleton _
   same := by
@@ -121,9 +121,10 @@ private def reused (e : ℝ≥0∞) : Cover (slots identical) (budget identical)
   rate _ _ _ _ := e
 
 /-- The two keyed games contribute a full unit of error. -/
-example (t : ℕ) : (cover (1 / 2)).error t = 1 := by
-  unfold cover
-  rw [Cover.error_ofSlots, ← byKey.tsum_eq, tsum_fintype, Fintype.sum_bool, ENNReal.add_halves]
+example (t : ℕ) : (games (1 / 2)).error t = 1 := by
+  unfold games
+  rw [ExtractionGames.error_ofNodes, ← byKey.tsum_eq, tsum_fintype, Fintype.sum_bool,
+    ENNReal.add_halves]
 
 /-- Identical games on mutually exclusive branches can share one charge. -/
 example (t : ℕ) : (reused (1 / 2)).error t = 1 / 2 := by
@@ -132,8 +133,8 @@ example (t : ℕ) : (reused (1 / 2)).error t = 1 / 2 := by
 
 private abbrev two : OracleProtocolSpec := .oracle Bool bit (.oracle Bool bit .done)
 
-/-- Even identical backends cannot share a game along one path. -/
-example {s : Schemes shared two} {d : Budgets s} (C : Cover s d) :
+/-- Two oracle nodes on one path need distinct games even if their schemes are identical. -/
+example {s : Schemes shared two} {d : Budgets s} (C : ExtractionGames s d) :
     C.label (.inl ()) ≠ C.label (.inr (.inl ())) := by
   have h := C.unique ⟨(), ⟨(), ⟨⟩⟩⟩
   change [C.label (.inl ()), C.label (.inr (.inl ()))].Nodup at h
@@ -141,12 +142,12 @@ example {s : Schemes shared two} {d : Budgets s} (C : Cover s d) :
 
 private def table (b : Bool) : QueryImpl shared Id := ⟨fun _ => b⟩
 
-private def forged (key : Bool) : Transcript (protocol (slots id)) :=
+private def forged (key : Bool) : Transcript (protocol (schemes id)) :=
   ⟨key, false, (⟨[false, true], fun i => decide (i.val = 1)⟩, ()), ⟨⟩⟩
 
 private def attempt (pick : Bool → Bool) : OracleComp shared (Option Unit) := do
   let observed ← QueryImpl.id' shared ()
-  ((verifier (slots id) source).verify ((), ()) (forged (pick observed))).run
+  ((verifier (schemes id) source).verify ((), ()) (forged (pick observed))).run
 
 private def result (pick : Bool → Bool) (b : Bool) : Option Unit :=
   simulateQ (table b) (attempt pick)
@@ -161,7 +162,7 @@ info: [[some PUnit.unit, none, some PUnit.unit], [none, some PUnit.unit, some PU
 private theorem accepts (key b : Bool) : result (fun _ => key) b = some () ↔ b = key := by
   cases key <;> cases b <;> decide
 
-/-- Knowing the hidden bit does not help with a fixed backend. -/
+/-- Knowing the hidden bit does not help when the commitment scheme is fixed. -/
 example (key : Bool) :
     Pr{let b ← $ᵗ Bool}[result (fun _ => key) b = some ()] = 1 / 2 := by
   rw [prEvent_congr _ _ (fun b => b = key) (accepts key),
@@ -238,7 +239,7 @@ private theorem noWin (key b : Bool) (hne : b ≠ key) (chal : (batch key).Chall
 private def readOnly : QueryImpl shared (StateT Bool ProbComp) :=
   ⟨fun _ b => pure (b, b)⟩
 
-/-- The bit never changes, so the game can use a fixed table for all queries. -/
+/-- The game can use a fixed table for all queries because the bit never changes. -/
 private theorem fixedTable {α : Type} (program : OracleComp (unifSpec + shared) α)
     (b : Bool) : (simulateQ (ambientImpl readOnly) program).run b =
       (fun a => (a, b)) <$> simulateQ (unifFwdAnswerImpl (table b)) program := by
@@ -272,17 +273,17 @@ private theorem extractable (key : Bool) (chal : (batch key).ChallengeSampler) :
   · rw [SampleableType.prEvent_uniformSample_eq_singleton, Fintype.card_bool,
       Nat.cast_ofNat, one_div]
 
-/-- The two backend games cannot share a label. On a false table, their decisions on
-a false opening claim differ. -/
-example (C : Cover (slots id) (budget id)) :
+/-- The two extraction games cannot share a label. When the table returns false, the
+verifiers disagree on a false opening claim. -/
+example (C : ExtractionGames (schemes id) (budget id)) :
     C.label ⟨false, .inl ()⟩ ≠ C.label ⟨true, .inl ()⟩ := by
   intro same
   have left := congrArg Sigma.fst (C.same ⟨false, .inl ()⟩)
   have right := congrArg Sigma.fst (C.same ⟨true, .inl ()⟩)
   have eq := left.trans ((congrArg C.game same).trans right.symm)
-  change (⟨Bool, bit, ⟨scheme false, (), _⟩⟩ : Backend shared) =
+  change (⟨Bool, bit, ⟨scheme false, (), _⟩⟩ : OracleScheme shared) =
     ⟨Bool, bit, ⟨scheme true, (), _⟩⟩ at eq
-  simp only [Backend.mk.injEq, heq_eq_eq, Slot.mk.injEq] at eq
+  simp only [OracleScheme.mk.injEq, heq_eq_eq, Scheme.mk.injEq] at eq
   have h := eq.2.2.1
   unfold scheme at h
   simp only [FunctionalCommitment.mk.injEq, heq_eq_eq, true_and] at h
@@ -311,9 +312,9 @@ private theorem empty_protocol (key : Bool) (qs : List Bool) :
   | nil => rfl
   | cons _ _ ih => exact ih
 
-/-- The per-game bounds, stability and setup hypotheses of T1 and T2 all hold.
-The two different labels account for the extra loss. -/
-example : Secure (slots id) (budget id) world (cover (1 / 2)) := by
+/-- The per-game bounds, stability and setup hypotheses of `bcs_boundedSoundness` and
+`bcs_boundedKnowledgeSoundness` all hold. The two different labels account for the extra loss. -/
+example : OnlineExtractable (schemes id) (budget id) world (games (1 / 2)) := by
   intro i
   obtain ⟨key, rfl⟩ := byKey.surjective i
   refine ⟨rfl, ?_, ?_, ?_⟩

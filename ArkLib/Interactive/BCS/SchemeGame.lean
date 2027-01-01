@@ -7,20 +7,21 @@ module
 
 public import ArkLib.Interactive.BCS.Execution
 public import ArkLib.Interactive.BCS.SelectedCheck
-public import ArkLib.Interactive.BCS.TerminalGame
+public import ArkLib.Interactive.BCS.OpeningPhaseGame
 
 /-!
-# From a faulty compiled run to a backend game
+# From extraction failure in a compiled run to a win in the extraction game
 
 ## Main statements
 
-* `bad_le_game` bounds the probability of an accepted fault at a given label.
+* `extractionFailure_le_advantage` bounds the joint probability of acceptance and
+  extraction failure at a given label.
 
 ## Implementation notes
 
 After fixing the label, run the prover once. Until verification, both experiments see the
 same transcript, checkpoints and final log. The comparison of verdicts is one-sided because
-the compiled verifier also requires the other slots to pass.
+the compiled verifier requires the openings at all other oracle nodes on the path to pass.
 
 ## References
 
@@ -73,44 +74,44 @@ private theorem simulatePlay_le (w : StatefulOracle unifSpec ambient)
 
 variable (s : Schemes ambient p) (d : Budgets s) (world : StatefulOracle unifSpec ambient)
   {O : Transcript (protocol s) → Type} (V : OracleVerifier p S T B .empty)
-  [samples : ∀ c, SampleableType (challengeSpec plainRoles (protocol s) c)]
+  [sampleable : ∀ c, SampleableType (challengeSpec plainRoles (protocol s) c)]
   (adv : AdaptiveProver ambient (S × B.Data) (protocol s) O)
-  (b : Backend ambient) (m : SlotSelection s b)
-  (chal : b.slot.fc.sequentialBatch.ChallengeSampler)
+  (b : OracleScheme ambient) (m : NodeSelection s b)
+  (chal : b.scheme.fc.sequentialBatch.ChallengeSampler)
 
-/-- After the prover stops, the backend checks only the projected claim, if any. -/
+/-- After the prover stops, the oracle scheme checks only the projected claim, if any. -/
 private def projectedCheck (input : S × B.Data) (tr : Transcript (protocol s))
     (cuts : ℕ → QueryLog ambient) (last : Memory world) :
-    ProbComp b.slot.fc.sequentialBatch.OnlineExtractionTranscript :=
-  let z := parse s (terminal s) tr
+    ProbComp b.scheme.fc.sequentialBatch.OnlineExtractionTranscript :=
+  let z := parse s (openingPhase s) tr
   runChecks b world (if (replay s V input z.1 z.2.2.1).isSome then
     selectedClaims b s m z.1.path z.2.2.1 z.2.2.2 else emptyClaims b)
     last (selectedPoints b s m z.1 z.2.1 cuts)
 
-/-- Collecting a plan in the game uses no additional publications. -/
-private theorem play_eq (pp : b.slot.fc.sequentialBatch.PP) :
+/-- The game collects the claims without any additional publications. -/
+private theorem play_eq (pp : b.scheme.fc.sequentialBatch.PP) :
     OnlineAdversary.play _ chal (adversary s V adv b m) pp =
-      (adversary s V adv b m pp >>= fun plan => liftCompLeft (collectPlan b chal plan)) := by
+      (adversary s V adv b m pp >>= fun plan => liftCompLeft (collectClaims b chal plan)) := by
   unfold OnlineAdversary.play
   refine bind_congr fun plan => ?_
-  simp only [collectPlan, liftCompLeft, liftComp_bind, liftComp_pure]
+  simp only [collectClaims, liftCompLeft, liftComp_bind, liftComp_pure]
 
 /-- The extraction game checks the projected claim from the compiled interaction. -/
-private theorem backend_run (setup : b.slot.fc.setup = pure b.slot.pp)
-    (hc : ∀ qs, UniformDraw (chal qs)) :
-    runGame world.init world.impl (b.slot.fc.sequentialBatch.onlineExtractionGame chal
+private theorem oracleScheme_run (setup : b.scheme.fc.setup = pure b.scheme.pp)
+    (hc : ∀ qs, IsUniformDraw (chal qs)) :
+    runGame world.init world.impl (b.scheme.fc.sequentialBatch.onlineExtractionGame chal
       (adversary s V adv b m)) =ᵈ (do
         let (input, state, mem) ← choose s world adv
         simulatePlay world (protocol s) (challengeQueryImpl plainRoles _) mem
           (Strategy.mapOutput (fun _ _ => PUnit.unit) (adv.prover input state))
           (fun tr _ => projectedCheck s world V b m input tr)) := by
-  have hs : b.slot.fc.sequentialBatch.setup = pure b.slot.pp := setup
+  have hs : b.scheme.fc.sequentialBatch.setup = pure b.scheme.pp := setup
   erw [runGame_eq, onlineExtractionGame, hs, LawfulMonad.pure_bind, choose]
   conv_rhs => rw [bind_assoc]
   refine EvalDistEq.bind_right _ fun st => ?_
   erw [OnlineAdversary.afterSetup, simulateQ_bind, StateT.run'_bind', play_eq]
-  let action := adversary s V adv b m b.slot.pp >>= fun plan =>
-    liftCompLeft (extraSpec := b.slot.fc.sequentialBatch.Cm →ₒ Unit) (collectPlan b chal plan)
+  let action := adversary s V adv b m b.scheme.pp >>= fun plan =>
+    liftCompLeft (extraSpec := b.scheme.fc.sequentialBatch.Cm →ₒ Unit) (collectClaims b chal plan)
   refine EvalDistEq.trans (EvalDistEq.refl (markedRun b world action (st, [])
     (runChecks b world))) ?_
   unfold action adversary
@@ -118,69 +119,70 @@ private theorem backend_run (setup : b.slot.fc.setup = pure b.slot.pp)
   conv_rhs => rw [bind_assoc]
   refine EvalDistEq.bind_right _ fun ⟨⟨input, state⟩, mem⟩ => ?_
   rw [LawfulMonad.pure_bind]
-  exact runPublished b world s m (terminal s) (challengeQueryImpl plainRoles (protocol s))
-    (fun i => ⟨samples i, rfl⟩)
+  exact runPublished b world s m (openingPhase s) (challengeQueryImpl plainRoles (protocol s))
+    (fun i => ⟨sampleable i, rfl⟩)
     (Strategy.mapOutput (fun _ _ => PUnit.unit) (adv.prover input state)) mem
-    (terminalPlan b s m V input) (collectPlan b chal)
+    (gameOpenings b s m V input) (collectClaims b chal)
     (fun v tr => if (replay s V input v tr.1).isSome then
       selectedClaims b s m v.path tr.1 tr.2 else emptyClaims b)
-    (fun v draw P st hu => terminalPlan_run b s m V input v draw P world st chal hu hc)
+    (fun v draw P st hu => gameOpenings_run b s m V input v draw P world st chal hu hc)
     (runChecks b world)
 
-variable (C : Cover s d) (j : C.J)
+variable (C : ExtractionGames s d) (j : C.J)
 
 /-- Test the selected label after the compiled verifier has returned its verdict. -/
-private def faultAt (tr : Transcript (protocol s)) (cuts : ℕ → QueryLog ambient)
+private def failureAt (tr : Transcript (protocol s)) (cuts : ℕ → QueryLog ambient)
     (last : QueryLog ambient) (y : Option T) : Prop :=
-  let z := parse s (terminal s) tr
-  y.isSome ∧ ExtractionFault s d (fun i => C.label i = j) z.1 z.2.1 z.2.2.1 cuts last
+  let z := parse s (openingPhase s) tr
+  y.isSome ∧ ExtractionFailure s d (fun i => C.label i = j) z.1 z.2.1 z.2.2.1 cuts last
 
-omit samples in
+omit sampleable in
 /-- Compare the two verdicts after conditioning on the complete prover run. -/
 private theorem verdict_le (stable : Stable world (C.game j)) (input : S × B.Data)
     (tr : Transcript (protocol s)) (cuts : ℕ → QueryLog ambient) (last : Memory world) :
     Pr{let y ← (simulateQ world.impl ((verifier s V).verify input tr).run).run' last.1}[
-      faultAt s d C j tr cuts last.2 y] ≤
+      failureAt s d C j tr cuts last.2 y] ≤
     Pr{let z ← projectedCheck s world V (C.game j) (C.mark j) input tr cuts last}[
       Wins (C.budget j).ext z] := by
   rw [verify_eq]
-  unfold faultAt projectedCheck
-  generalize parse s (terminal s) tr = z
+  unfold failureAt projectedCheck
+  generalize parse s (openingPhase s) tr = z
   obtain ⟨v, cm, ⟨c, proof⟩⟩ := z
   dsimp only
   cases replay s V input v c with
   | none => simp
   | some y =>
-    by_cases hf : ExtractionFault s d (fun i => C.label i = j) v cm c cuts last.2
+    by_cases hf : ExtractionFailure s d (fun i => C.label i = j) v cm c cuts last.2
     · refine le_trans ?_ (openVerifier_le s d world C j stable v cm c proof cuts last hf)
       dsimp only
       rw [← map_eq_pure_bind, simulateQ_map]
       simp [StateT.run'_eq, StateT.run_map, hf]
     · simp [hf]
 
-/-- The selected game's win probability dominates the joint mass of acceptance and a
-fault at that label. Earlier verifier calls can be discarded by stability. -/
-theorem bad_le_game
+/-- The probability of acceptance and extraction failure at a given label is at most the
+win probability in the selected game. Stability lets us omit earlier verifier calls. -/
+theorem extractionFailure_le_advantage
     [∀ q c, SampleableType
-      (challengeSpec plainRoles ((C.game j).slot.fc.sequentialBatch.openProtocolSpec q) c)]
-    (setup : (C.game j).slot.fc.setup = pure (C.game j).slot.pp)
+      (challengeSpec plainRoles ((C.game j).scheme.fc.sequentialBatch.openProtocolSpec q) c)]
+    (setup : (C.game j).scheme.fc.setup = pure (C.game j).scheme.pp)
     (stable : Stable world (C.game j)) :
-    Pr{let z ← traceRun s world V adv}[AcceptedFault s d (fun i => C.label i = j) z] ≤
-      (C.game j).slot.fc.sequentialBatch.onlineExtractionAdvantage world.init world.impl
+    Pr{let z ← traceRun s world V adv}[AcceptedExtractionFailure s d (fun i => C.label i = j) z] ≤
+      (C.game j).scheme.fc.sequentialBatch.onlineExtractionAdvantage world.init world.impl
         (ChallengeSampler.uniform _) (C.budget j).ext
         (adversary s V adv (C.game j) (C.mark j)) := by
   have h := traceRun_bind s world V adv (fun _ tr _ cuts last y =>
-    pure (faultAt s d C j tr cuts last y))
+    pure (failureAt s d C j tr cuts last y))
   rw [← map_eq_pure_bind] at h
-  rw [onlineExtractionAdvantage, (backend_run s world V adv (C.game j) (C.mark j)
+  rw [onlineExtractionAdvantage, (oracleScheme_run s world V adv (C.game j) (C.mark j)
     (ChallengeSampler.uniform _) setup (fun qs i => ⟨inferInstance, rfl⟩)).prEvent_eq]
-  erw [← prEvent_map (traceRun s world V adv) (AcceptedFault s d (fun i => C.label i = j)) id]
+  erw [← prEvent_map (traceRun s world V adv)
+    (AcceptedExtractionFailure s d (fun i => C.label i = j)) id]
   erw [h]
   refine prEvent_bind_mono_of_forall_le _ _ _ _ _ fun ⟨input, state, mem⟩ => ?_
   refine simulatePlay_le world id _ _ _ mem (adv.prover input state)
     (fun tr cuts last => do
       let y ← (simulateQ world.impl ((verifier s V).verify input tr).run).run' last.1
-      pure (faultAt s d C j tr cuts last.2 y))
+      pure (failureAt s d C j tr cuts last.2 y))
     (projectedCheck s world V (C.game j) (C.mark j) input) ?_
   intro tr cuts last
   rw [← map_eq_pure_bind, prEvent_map]

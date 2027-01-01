@@ -46,20 +46,20 @@ open FunctionalCommitment
 
 variable {ι : Type} {ambient : OracleSpec.{0, 0} ι} {p : OracleProtocolSpec}
 
-/-- The game receives no claims when no slot was selected. -/
-def emptyClaims (b : Backend ambient) : OnlineAdversary.Claims b.slot.fc.sequentialBatch :=
+/-- The game receives no claims when the reduction selects no oracle node. -/
+def emptyClaims (b : OracleScheme ambient) : OnlineAdversary.Claims b.scheme.fc.sequentialBatch :=
   ⟨0, Fin.elim0, Fin.elim0⟩
 
 /-- A single opening against the unique publication of this game. -/
-def singleClaim (b : Backend ambient) (c : Claim b.iface)
-    (tr : Transcript (b.slot.fc.sequentialBatch.openProtocolSpec c.1)) :
-    OnlineAdversary.Claims b.slot.fc.sequentialBatch :=
+def singleClaim (b : OracleScheme ambient) (c : Claim b.iface)
+    (tr : Transcript (b.scheme.fc.sequentialBatch.openProtocolSpec c.1)) :
+    OnlineAdversary.Claims b.scheme.fc.sequentialBatch :=
   ⟨1, fun _ => 0, fun _ => ⟨c, tr⟩⟩
 
 /-- Project the first selected opening and discard the other transcripts. -/
-def selectedClaims (b : Backend ambient) : {p : OracleProtocolSpec} →
-    (s : Schemes ambient p) → SlotSelection s b → (r : Path p) → (c : Claims s r) →
-    Transcript (openings s r c) → OnlineAdversary.Claims b.slot.fc.sequentialBatch
+def selectedClaims (b : OracleScheme ambient) : {p : OracleProtocolSpec} →
+    (s : Schemes ambient p) → NodeSelection s b → (r : Path p) → (c : Claims s r) →
+    Transcript (openings s r c) → OnlineAdversary.Claims b.scheme.fc.sequentialBatch
   | .pure _, _, _, _, _, _ => emptyClaims b
   | .liftBind (.message _) next, s, m, ⟨x, r⟩, c, tr =>
     selectedClaims b (p := next x) (s x) (fun i => m ⟨x, i⟩) r c tr
@@ -70,14 +70,14 @@ def selectedClaims (b : Backend ambient) : {p : OracleProtocolSpec} →
     let tail := openings (p := next ()) s.2 r c.2
     let parts := Generic.Transcript.split q (fun _ => tail) tr
     match m (.inl ()) with
-    | some h => cast (congrArg (fun z : Backend ambient =>
-        OnlineAdversary.Claims z.slot.fc.sequentialBatch) h.down)
+    | some h => cast (congrArg (fun z : OracleScheme ambient =>
+        OnlineAdversary.Claims z.scheme.fc.sequentialBatch) h.down)
         (singleClaim ⟨X, I, s.1⟩ c.1 parts.1)
     | none => selectedClaims b (p := next ()) s.2 (fun i => m (.inr i)) r c.2 parts.2
 
 /-- Use the game's challenge sampler on the first marked batch and compiled draws elsewhere. -/
-def selectedDraw (b : Backend ambient) (chal : b.slot.fc.sequentialBatch.ChallengeSampler) :
-    {p : OracleProtocolSpec} → (s : Schemes ambient p) → SlotSelection s b →
+def selectedDraw (b : OracleScheme ambient) (chal : b.scheme.fc.sequentialBatch.ChallengeSampler) :
+    {p : OracleProtocolSpec} → (s : Schemes ambient p) → NodeSelection s b →
     (r : Path p) → (c : Claims s r) → Draw (openings s r c) → Draw (openings s r c)
   | .pure _, _, _, _, _, draw => draw
   | .liftBind (.message _) next, s, m, ⟨x, r⟩, c, draw =>
@@ -89,8 +89,8 @@ def selectedDraw (b : Backend ambient) (chal : b.slot.fc.sequentialBatch.Challen
     let tail := openings (p := next ()) s.2 r c.2
     match m (.inl ()) with
     | some h =>
-      let game := cast (congrArg (fun z : Backend ambient =>
-        z.slot.fc.sequentialBatch.ChallengeSampler) h.down.symm) chal
+      let game := cast (congrArg (fun z : OracleScheme ambient =>
+        z.scheme.fc.sequentialBatch.ChallengeSampler) h.down.symm) chal
       ⟨combineDraw plainRoles q (fun _ => tail) (game c.1.1)
         (suffixDraw plainRoles q (fun _ => tail) draw)⟩
     | none =>
@@ -111,10 +111,10 @@ private theorem run_combined (q tail : ProtocolSpec)
       let ⟨tr, next, _⟩ ← Interaction.TwoParty.Lens.run q
         (Focal.splitPrefix (s₁ := q) (s₂ := fun _ => tail) (Out := fun _ => PUnit) P)
         (sampler plainRoles q fun i => liftCompLeft (first i))
-      let ⟨rest, out, terminal⟩ ← Interaction.TwoParty.Lens.run tail next
+      let ⟨rest, out, openingPhase⟩ ← Interaction.TwoParty.Lens.run tail next
         (sampler plainRoles tail fun i => liftCompLeft (more (Generic.Transcript.path
           (roles := plainRoles) (s := q) tr) i))
-      pure ⟨Generic.Transcript.append q (fun _ => tail) tr rest, out, terminal⟩) := by
+      pure ⟨Generic.Transcript.append q (fun _ => tail) tr rest, out, openingPhase⟩) := by
   let draws := combineDraw plainRoles q (fun _ => tail) first more
   have prefixEq : prefixDraw plainRoles q (fun _ => tail)
       (fun c => liftCompLeft (extraSpec := ambient) (draws c)) =
@@ -133,42 +133,43 @@ private theorem run_combined (q tail : ProtocolSpec)
   rw [plainSampler_append_eq q (fun _ => tail), prefixEq, suffixEq, run_splitSampler]
 
 /-- Execute the chain and keep its chosen publication indices with the openings. -/
-def collectPlan (b : Backend ambient) (chal : b.slot.fc.sequentialBatch.ChallengeSampler)
-    (plan : b.slot.fc.sequentialBatch.OnlineOpenings) :
-    OracleComp (unifSpec + ambient) (OnlineAdversary.Claims b.slot.fc.sequentialBatch) := do
-  let os ← JointBinding.collect b.slot.fc.sequentialBatch chal plan.L plan.prover
+def collectClaims (b : OracleScheme ambient) (chal : b.scheme.fc.sequentialBatch.ChallengeSampler)
+    (plan : b.scheme.fc.sequentialBatch.OnlineOpenings) :
+    OracleComp (unifSpec + ambient) (OnlineAdversary.Claims b.scheme.fc.sequentialBatch) := do
+  let os ← JointBinding.collect b.scheme.fc.sequentialBatch chal plan.L plan.prover
   pure ⟨plan.L, plan.target, os⟩
 
-/-- The zero-claim chain still executes the terminal action of the prover. -/
-theorem collectPlan_empty (b : Backend ambient) (chal : b.slot.fc.sequentialBatch.ChallengeSampler)
+/-- The prover still runs its final action when the chain has no claims. -/
+theorem collectClaims_empty (b : OracleScheme ambient)
+    (chal : b.scheme.fc.sequentialBatch.ChallengeSampler)
     (act : OracleComp (unifSpec + ambient) PUnit) :
-    collectPlan b chal ⟨0, Fin.elim0, act⟩ = (act >>= fun _ => pure (emptyClaims b)) := by
-  simp only [collectPlan, JointBinding.collect, bind_map_left, chainProtocolSpec]
+    collectClaims b chal ⟨0, Fin.elim0, act⟩ = (act >>= fun _ => pure (emptyClaims b)) := by
+  simp only [collectClaims, JointBinding.collect, bind_map_left, chainProtocolSpec]
   erw [run_pure]
   simp only [sampler, samplerEnd, PureEnd.toStrategy, PureEnd.mapOutput,
     bind_assoc, LawfulMonad.pure_bind]
   rfl
 
 /-- A submitted batch uses the game's draws, then plays the remaining openings locally. -/
-private theorem collect_submit (b : Backend ambient)
-    (chal : b.slot.fc.sequentialBatch.ChallengeSampler)
+private theorem collect_submit (b : OracleScheme ambient)
+    (chal : b.scheme.fc.sequentialBatch.ChallengeSampler)
     (c : Claim b.iface) (tail : ProtocolSpec)
-    (draw : Draw ((b.slot.fc.sequentialBatch.openProtocolSpec c.1).append fun _ => tail))
+    (draw : Draw ((b.scheme.fc.sequentialBatch.openProtocolSpec c.1).append fun _ => tail))
     (P : OpeningStrategy ambient
-      ((b.slot.fc.sequentialBatch.openProtocolSpec c.1).append fun _ => tail)) :
-    let q := b.slot.fc.sequentialBatch.openProtocolSpec c.1
-    collectPlan b chal (submitBatch b c tail draw P) =
+      ((b.scheme.fc.sequentialBatch.openProtocolSpec c.1).append fun _ => tail)) :
+    let q := b.scheme.fc.sequentialBatch.openProtocolSpec c.1
+    collectClaims b chal (submitBatch b c tail draw P) =
     (Interaction.TwoParty.Lens.run (q.append fun _ => tail) P
       (sampler plainRoles _ fun i => liftCompLeft (combineDraw plainRoles q (fun _ => tail)
         (chal c.1) (suffixDraw plainRoles q (fun _ => tail) draw) i)) >>= fun z =>
       pure (singleClaim b c (Generic.Transcript.split q (fun _ => tail) z.1).1)) := by
-  let fc := b.slot.fc.sequentialBatch
+  let fc := b.scheme.fc.sequentialBatch
   let q := fc.openProtocolSpec c.1
   let first := Focal.splitPrefix (s₁ := q) (s₂ := fun _ => tail) (Out := fun _ => PUnit) P
   let more := suffixDraw plainRoles q (fun _ => tail) draw
   dsimp only
   rw [run_combined]
-  simp only [collectPlan, JointBinding.collect, bind_map_left, submitBatch]
+  simp only [collectClaims, JointBinding.collect, bind_map_left, submitBatch]
   refine (run_sampler_sender (roles := plainRoles)
     (a := .message ((qs : b.iface.batch.Query) × b.iface.batch.spec qs))
     (next := fun qr => (fc.openProtocolSpec qr.1).append fun _ => fc.chainProtocolSpec 0)
@@ -198,20 +199,20 @@ private theorem collect_submit (b : Backend ambient)
 
 /-- Playing the chain returned by `selectBatch` produces exactly the selected claims of
 the complete interaction, including all world queries and private draws. -/
-theorem collect_selectBatch (b : Backend ambient)
-    (chal : b.slot.fc.sequentialBatch.ChallengeSampler)
-    (s : Schemes ambient p) (m : SlotSelection s b) (r : Path p) (c : Claims s r)
+theorem collect_selectBatch (b : OracleScheme ambient)
+    (chal : b.scheme.fc.sequentialBatch.ChallengeSampler)
+    (s : Schemes ambient p) (m : NodeSelection s b) (r : Path p) (c : Claims s r)
     (draw : Draw (openings s r c)) (P : OpeningStrategy ambient (openings s r c)) :
     (selectBatch b s m r c draw P >>= fun plan =>
-      JointBinding.collect b.slot.fc.sequentialBatch chal plan.L plan.prover >>= fun os =>
-      pure (⟨plan.L, plan.target, os⟩ : OnlineAdversary.Claims b.slot.fc.sequentialBatch)) =
+      JointBinding.collect b.scheme.fc.sequentialBatch chal plan.L plan.prover >>= fun os =>
+      pure (⟨plan.L, plan.target, os⟩ : OnlineAdversary.Claims b.scheme.fc.sequentialBatch)) =
     (Interaction.TwoParty.Lens.run (openings s r c) P
       (sampler plainRoles _ fun i => liftCompLeft (selectedDraw b chal s m r c draw i)) >>=
       fun z => pure (selectedClaims b s m r c z.1)) := by
-  change (selectBatch b s m r c draw P >>= collectPlan b chal) = _
+  change (selectBatch b s m r c draw P >>= collectClaims b chal) = _
   induction p with
   | pure =>
-    erw [selectBatch, LawfulMonad.pure_bind, collectPlan_empty]
+    erw [selectBatch, LawfulMonad.pure_bind, collectClaims_empty]
     erw [run_pure]
     conv_rhs => erw [bind_assoc]
     refine bind_congr fun a => ?_
@@ -233,7 +234,7 @@ theorem collect_selectBatch (b : Backend ambient)
       rw [selectBatch]
       split
       · rename_i h hm
-        have he : (⟨X, I, s.1⟩ : Backend ambient) = b := h.down
+        have he : (⟨X, I, s.1⟩ : OracleScheme ambient) = b := h.down
         subst b
         simp only [selectedDraw, selectedClaims, hm, LawfulMonad.pure_bind]
         exact collect_submit ⟨X, I, s.1⟩ chal c.1 (openings (p := next ()) s.2 r c.2) draw P
@@ -247,11 +248,11 @@ theorem collect_selectBatch (b : Backend ambient)
         erw [LawfulMonad.pure_bind, Generic.Transcript.split_append]
 
 /-- Replacing the selected batch's challenges by the game's draws preserves uniformity. -/
-private theorem selectedDraw_uniform (b : Backend ambient)
-    (chal : b.slot.fc.sequentialBatch.ChallengeSampler)
-    (s : Schemes ambient p) (m : SlotSelection s b) (r : Path p) (c : Claims s r)
-    (draw : Draw (openings s r c)) (hu : UniformDraw draw) (hc : ∀ qs, UniformDraw (chal qs)) :
-    UniformDraw (selectedDraw b chal s m r c draw) := by
+private theorem selectedDraw_uniform (b : OracleScheme ambient)
+    (chal : b.scheme.fc.sequentialBatch.ChallengeSampler)
+    (s : Schemes ambient p) (m : NodeSelection s b) (r : Path p) (c : Claims s r)
+    (draw : Draw (openings s r c)) (hu : IsUniformDraw draw) (hc : ∀ qs, IsUniformDraw (chal qs)) :
+    IsUniformDraw (selectedDraw b chal s m r c draw) := by
   induction p with
   | pure => exact hu
   | liftBind a next ih =>
@@ -270,7 +271,7 @@ private theorem selectedDraw_uniform (b : Backend ambient)
       rw [selectedDraw]
       split
       · rename_i h _
-        have he : (⟨X, I, s.1⟩ : Backend ambient) = b := h.down
+        have he : (⟨X, I, s.1⟩ : OracleScheme ambient) = b := h.down
         subst b
         exact uniform_append q tail (chal c.1.1)
           (fun path => ⟨suffixDraw plainRoles q (fun _ => tail) draw path⟩)
@@ -280,10 +281,10 @@ private theorem selectedDraw_uniform (b : Backend ambient)
             ih () s.2 (fun i => m (.inr i)) r c.2 _ (splitDraw.2 path)
 
 /-- The selected sampler and the compiled sampler have the same law at every challenge. -/
-theorem selectedDraw_eq_dist (b : Backend ambient)
-    (chal : b.slot.fc.sequentialBatch.ChallengeSampler)
-    (s : Schemes ambient p) (m : SlotSelection s b) (r : Path p) (c : Claims s r)
-    (draw : Draw (openings s r c)) (hu : UniformDraw draw) (hc : ∀ qs, UniformDraw (chal qs))
+theorem selectedDraw_eq_dist (b : OracleScheme ambient)
+    (chal : b.scheme.fc.sequentialBatch.ChallengeSampler)
+    (s : Schemes ambient p) (m : NodeSelection s b) (r : Path p) (c : Claims s r)
+    (draw : Draw (openings s r c)) (hu : IsUniformDraw draw) (hc : ∀ qs, IsUniformDraw (chal qs))
     (i : ChallengeNode plainRoles (openings s r c)) :
     selectedDraw b chal s m r c draw i =ᵈ draw i := by
   obtain ⟨x, hx⟩ := selectedDraw_uniform b chal s m r c draw hu hc i

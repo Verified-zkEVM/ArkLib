@@ -12,10 +12,10 @@ import VCVio.CryptoFoundations.MerkleTree.Salted.Defs
 /-!
 # Merkle openings in the interactive BCS compiler
 
-These tests adapt the tagged slots of #1866 to one-position checks. Each proof carries a
-partial vector of paths. This lets the test submit missing and surplus proofs even though
-the outer protocol fixes the number of opening messages. A symbolic hash distinguishes all
-inputs, so the rejection cases depend on the path, index, root or salt under test.
+These tests adapt the tagged commitment schemes of #1866 to one-position checks. Each proof
+carries a partial vector of paths. This lets the test submit missing and surplus proofs even
+though the outer protocol fixes the number of opening messages. Because the symbolic hash
+distinguishes all inputs, rejection depends on the path, index, root or salt under test.
 
 ## Main definitions
 
@@ -24,9 +24,9 @@ inputs, so the rejection cases depend on the path, index, root or salt under tes
 
 ## Main statements
 
-The salted adapter hashes the leaf and checks the path, so its `CheckBound` is depth plus
-one. ArkLib's built-in `plainSlot` uses raw leaves and satisfies `CheckBound` at the tree depth.
-Both bounds include malformed proofs.
+The salted adapter has a `CheckBound` of depth plus one because it hashes the leaf and
+checks the path. ArkLib's built-in `plainScheme` uses raw leaves and satisfies `CheckBound`
+at the tree depth. Both bounds include malformed proofs.
 
 ## Implementation notes
 
@@ -54,7 +54,7 @@ inductive Digest where
   | junk
   deriving DecidableEq
 
-/-- Leaf and node queries share an oracle, with a separate tag for each slot. -/
+/-- Leaf and node queries share an oracle, with a separate tag for each oracle message. -/
 abbrev Input := HashQuery ℕ ℕ (Bool × Bool) Digest
 
 /-- The symbolic hash used for both committing and checking. -/
@@ -62,7 +62,7 @@ def hash : Input → Digest
   | .leaf tag (value, salt) => .leaf tag value salt
   | .node tag l r => .node tag l r
 
-/-- Assign the same slot tag to leaf and internal hashes. -/
+/-- Use the oracle message's tag for both leaf and internal hashes. -/
 def encoding (tag : ℕ) : QueryEncoding Input Unit Unit (Bool × Bool) Digest where
   leaf _ p := .leaf tag p
   node _ c := .node tag c.1 c.2
@@ -79,7 +79,7 @@ abbrev Proof (d : ℕ) := SaltedMerkle.Pf Digest Bool d
 abbrev word (d : ℕ) : OracleInterface (Fin (2 ^ d) → Bool) := OracleInterface.instFunction
 
 /-- Use the salted scheme's commitment, opening and check with singleton answer domains. -/
-abbrev slot (tag d : ℕ) : Slot (Input →ₒ Digest) (word d) :=
+abbrev scheme (tag d : ℕ) : Scheme (Input →ₒ Digest) (word d) :=
   let vc := SaltedMerkle.scheme (encoding tag) d
   ⟨FunctionalCommitment.oneMessage (PP := Unit) (Cm := Digest)
     (Aux := SaltedMerkle.Td Digest Bool d) (Proof := fun _ => Proof d) (pure ())
@@ -108,12 +108,13 @@ def bits : Fin 4 → Bool := ![true, false, false, true]
 abbrev source : OracleProtocolSpec :=
   .oracle _ (word 2) (.oracle _ (word 2) (.oracle _ (word 0) .done))
 
-/-- Changing the second tag distinguishes the shared-tag control from separate slots. -/
+/-- Vary the second tag to compare separate tags for the first two oracle messages with
+a control in which they share a tag. -/
 abbrev schemes (tag : ℕ) : Schemes (Input →ₒ Digest) source :=
-  (slot 1 2, slot tag 2, slot 3 0, PUnit.unit)
+  (scheme 1 2, scheme tag 2, scheme 3 0, PUnit.unit)
 
 /-- Read the designated index in each large word and the unique bit in the final word.
-Return the answers even if they disagree, so a false claim can pass replay. -/
+Returning the answers even if they disagree lets a false claim pass replay. -/
 def decision : OracleVerifier source (Fin 4) (Bool × Bool × Bool) .empty .empty where
   verify i v := match v with
     | ⟨(), ⟨(), ⟨(), ⟨⟩⟩⟩⟩ =>
@@ -142,9 +143,9 @@ structure Record where
 
 /-- Commit to two identical words and a single set bit, then open their requested positions. -/
 def honest (tag : ℕ) (i : Fin 4) : Record :=
-  let a := (runProver false ((slot 1 2).fc.commit () bits)).1
-  let b := (runProver false ((slot tag 2).fc.commit () bits)).1
-  let c := (runProver false ((slot 3 0).fc.commit () (fun _ => true))).1
+  let a := (runProver false ((scheme 1 2).fc.commit () bits)).1
+  let b := (runProver false ((scheme tag 2).fc.commit () bits)).1
+  let c := (runProver false ((scheme 3 0).fc.commit () (fun _ => true))).1
   ⟨a.1, b.1, c.1, SaltedMerkle.opening 2 {i} a.2, SaltedMerkle.opening 2 {i} b.2,
     SaltedMerkle.opening 0 {0} c.2⟩
 
@@ -200,7 +201,7 @@ def copy (tag : ℕ) : Bool :=
 
 /-- Read the tagged leaf inputs sent by the actual commitment algorithm. -/
 def leafInputs (last : Bool) : List (ℕ × Bool × Bool) :=
-  (runProver last ((slot 7 1).fc.commit () ![true, false])).2.reverse.filterMap fun
+  (runProver last ((scheme 7 1).fc.commit () ![true, false])).2.reverse.filterMap fun
     | .leaf tag pair => some (tag, pair)
     | .node .. => none
 
@@ -214,7 +215,7 @@ def leafInputs (last : Bool) : List (ℕ × Bool × Bool) :=
 abbrev deep : OracleProtocolSpec := .oracle _ (word 4) .done
 
 /-- Use tag seven for the large tree. -/
-abbrev large : Schemes (Input →ₒ Digest) deep := (slot 7 4, PUnit.unit)
+abbrev large : Schemes (Input →ₒ Digest) deep := (scheme 7 4, PUnit.unit)
 
 /-- Return the first bit. -/
 def firstBit : OracleVerifier deep Unit Bool .empty .empty where
@@ -228,7 +229,7 @@ def firstBit : OracleVerifier deep Unit Bool .empty .empty where
 
 /-- The honest opening state for a word whose first bit alone is set. -/
 def largeCommit : Digest × SaltedMerkle.Td Digest Bool 4 :=
-  (runProver false ((slot 7 4).fc.commit () fun i => decide (i = 0))).1
+  (runProver false ((scheme 7 4).fc.commit () fun i => decide (i = 0))).1
 
 /-- Answer and open the entire supplied list, even if the decision reads fewer bits. -/
 abbrev largeClaims (qs : List (Fin 16)) : Claims large ⟨(), ⟨⟩⟩ :=
@@ -289,7 +290,7 @@ private theorem recheck_bound (log : (Input →ₒ Digest).QueryLog) :
     exact ih _
 
 /-- The salted adapter charges one leaf hash in addition to the path. -/
-example (tag d : ℕ) : CheckBound ⟨_, word d, slot tag d⟩ (d + 1) := by
+example (tag d : ℕ) : CheckBound ⟨_, word d, scheme tag d⟩ (d + 1) := by
   intro i pp root b tr
   let ans := PartialVec.restrict (fun _ => b) {i}
   rw [isQueryBoundP_true_iff]
@@ -303,19 +304,19 @@ example (tag d : ℕ) : CheckBound ⟨_, word d, slot tag d⟩ (d + 1) := by
     simpa only [ans, PartialVec.dom_restrict, Finset.card_singleton, one_mul] using
       SaltedMerkle.length_pairs_le (encoding tag) root ans tr.1 log h
 
-/-! ### ArkLib's unsalted Merkle backend -/
+/-! ### ArkLib's unsalted Merkle commitment scheme -/
 
 open BinaryTree FunctionalCommitment
 
 /-- One internal node with two bit leaves. -/
 abbrev shape : Skeleton := .internal .leaf .leaf
 
-/-- The built-in Merkle commitment as a BCS slot. -/
-abbrev plainSlot : Slot (InductiveMerkleTree.spec Bool) (Merkle.leafInterface Bool shape) :=
+/-- The built-in Merkle commitment scheme for BCS. -/
+abbrev plainScheme : Scheme (InductiveMerkleTree.spec Bool) (Merkle.leafInterface Bool shape) :=
   ⟨Merkle.functionalCommitment Bool shape, ⟨⟩, (SkeletonLeafIndex.perfectEquiv 1).symm.decidableEq⟩
 
 /-- Checking a raw leaf costs at most one hash per level of the built-in tree. -/
-example : CheckBound ⟨_, _, plainSlot⟩ shape.depth := by
+example : CheckBound ⟨_, _, plainScheme⟩ shape.depth := by
   intro i pp root b tr
   rw [isQueryBoundP_true_iff]
   change IsTotalQueryBound ((fun ok => if ok then some PUnit.unit else none) <$>
@@ -323,15 +324,15 @@ example : CheckBound ⟨_, _, plainSlot⟩ shape.depth := by
   rw [isTotalQueryBound_map_iff]
   exact InductiveMerkleTree.verifyProof_isTotalQueryBound_skeleton_depth (α := Bool) i b root tr.1
 
-/-- The built-in Merkle slot is stable from every initial random-oracle cache. -/
+/-- The built-in Merkle scheme is stable from every initial random-oracle cache. -/
 example (cache : (InductiveMerkleTree.spec Bool).QueryCache) :
     Stable (.ofHandler (InductiveMerkleTree.spec Bool).randomOracle cache)
-      ⟨_, _, plainSlot⟩ :=
+      ⟨_, _, plainScheme⟩ :=
   stable_randomOracle cache _
 
 /-- Stability also applies when every hash query uses a fixed answer table. -/
 example (table : QueryImpl (InductiveMerkleTree.spec Bool) Id) :
-    Stable (.ofStateless (table.liftTarget ProbComp)) ⟨_, _, plainSlot⟩ :=
+    Stable (.ofStateless (table.liftTarget ProbComp)) ⟨_, _, plainScheme⟩ :=
   stable_of_stateless _ _
 
 /-- Open the left leaf with a sibling supplied by the test. -/
@@ -339,7 +340,7 @@ def plainCheck (root sibling : Bool) :
     OracleComp (InductiveMerkleTree.spec Bool) (Option PUnit) :=
   let idx : SkeletonLeafIndex shape := .ofLeft .ofLeaf
   let proof : List.Vector Bool idx.depth := ⟨[sibling], rfl⟩
-  ((plainSlot.fc.sequentialBatch.verifier [idx]).verify
+  ((plainScheme.fc.sequentialBatch.verifier [idx]).verify
     (⟨⟩, root, fun _ => true) ⟨proof, ⟨⟩⟩).run
 
 /-- Commit to two bits and compare the honest proof with a changed sibling under XOR. -/
@@ -350,8 +351,8 @@ def plainResults : Bool × Bool × Bool :=
     ⟨fun | .inl n => (0 : Fin (n + 1)) | .inr q => handler q⟩
   let data : LeafData Bool shape := .internal (.leaf true) (.leaf false)
   let idx : SkeletonLeafIndex shape := .ofLeft .ofLeaf
-  let (root, aux) := simulateQ coins (plainSlot.fc.commit ⟨⟩ data)
-  let proof := (simulateQ coins (plainSlot.fc.prover idx ⟨⟩ root true data aux)).1
+  let (root, aux) := simulateQ coins (plainScheme.fc.commit ⟨⟩ data)
+  let proof := (simulateQ coins (plainScheme.fc.prover idx ⟨⟩ root true data aux)).1
   let sibling := (show List.Vector Bool 1 from proof).head
   (root, (simulateQ handler (plainCheck root sibling)).isSome,
     (simulateQ handler (plainCheck root (!sibling))).isSome)

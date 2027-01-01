@@ -9,18 +9,20 @@ public import ArkLib.Interactive.BCS.Execution
 public import ArkLib.Interactive.BCS.Clear
 public import ArkLib.Interactive.BCS.Coupling
 public import ArkLib.Interactive.BCS.Bounds
-public import ArkLib.Interactive.BCS.BackendGame
+public import ArkLib.Interactive.BCS.SchemeGame
 public import VCVio.OracleComp.EvalDist.Sum
 public import ArkLib.Interactive.Security.Implications.RandomInput
 
 /-!
-# Bounding accepted extraction faults
+# Bounding the probability of extraction failure on accepting runs
 
 ## Main statements
 
-* `localView` transfers compiled acceptance to the online source transcript and proves
-  equality with the final extraction when no slot is faulty.
-* `bad_le` bounds the probability of any accepted fault by the cover's sum.
+* `source_accepts_of_compiled_accepts` shows that if the compiled verifier accepts and
+  extraction succeeds at every oracle node, the source verifier accepts the online transcript.
+  This transcript agrees with extraction from the final log.
+* `extractionFailure_le_error` bounds the joint probability of acceptance and any extraction
+  failure by the sum of the errors of the extraction games.
 
 ## Implementation notes
 
@@ -77,11 +79,12 @@ private def unpack (p : OracleProtocolSpec) (tr : OracleTranscript p) :
   ⟨toView p tr, viewMessages p tr⟩
 
 omit [∀ c, SampleableType (challengeSpec plainRoles (protocol s) c)] in
-/-- Without a fault all defined answers agree with extraction. The terminal log produces
-the same transcript even if the verifier did not query a slot. -/
-private theorem rebuild_of_no_fault (v : ViewTranscript p) (cm : Roots s v.path)
+/-- If extraction succeeds, all defined answers agree with the extracted messages. Extraction
+from the final log gives the same transcript even for oracle messages that the verifier never
+queried. -/
+private theorem rebuild_of_no_failure (v : ViewTranscript p) (cm : Commitments s v.path)
     (c : Claims s v.path) (logs : ℕ → QueryLog ambient) (last : QueryLog ambient)
-    (good : ¬ ExtractionFault s d (fun _ => True) v cm c logs last) :
+    (good : ¬ ExtractionFailure s d (fun _ => True) v cm c logs last) :
     let tr := rebuild s d.extractors v cm logs
     tr = rebuild s d.extractors v cm (fun _ => last) ∧
       ∃ data : (oracleMessageBundle p v.path).Data, unpack p tr = ⟨v, data⟩ ∧
@@ -108,7 +111,7 @@ private theorem rebuild_of_no_fault (v : ViewTranscript p) (cm : Roots s v.path)
           (⟨⟨x, z.1⟩, z.2⟩ : ViewData (.challenge X (next ())))) hv, ha⟩
     | oracle X I =>
       obtain ⟨⟨⟩, v⟩ := v
-      rw [ExtractionFault] at good
+      rw [ExtractionFailure] at good
       obtain ⟨head, tail⟩ := not_or.mp good
       have hh := not_or.mp (fun h => head ⟨trivial, h⟩)
       have agree := not_not.mp hh.1
@@ -159,24 +162,26 @@ theorem source_verdict_eq [∀ c, SampleableType (challengeSpec oracleRoles p c)
   obtain rfl := he
   rfl
 
-/-- The compiled decision transfers in one direction. The online and terminal source
-transcripts agree, even at slots with no queries. -/
-theorem localView (z : Trace ambient (protocol s) O (S × B.Data) T) (out : T)
+/-- If the compiled verifier accepts and extraction succeeds, the source verifier accepts
+with the same output. This implication is one-way. Online extraction and extraction from the
+final log give the same source transcript, even at oracle nodes with no queries. -/
+theorem source_accepts_of_compiled_accepts
+    (z : Trace ambient (protocol s) O (S × B.Data) T) (out : T)
     (hz : z ∈ support (traceRun s world V adv)) (accept : z.obs.2.2 = some out)
-    (good : ¬ AcceptedFault s d (fun _ => True) z) :
+    (good : ¬ AcceptedExtractionFailure s d (fun _ => True) z) :
     let tr := extractTranscript s d.extractors z.obs.1 z.cut
     tr = extractTranscript s d.extractors z.obs.1
       (fun _ => z.initial ++ z.segments.concat) ∧
       V.verifyWith z.input.1 (toView p tr) (z.input.2, viewMessages p tr) = some out := by
   have hv := trace_verdict_mem_support s world V adv hz
   rw [verify_eq, accept] at hv
-  unfold AcceptedFault at good
+  unfold AcceptedExtractionFailure at good
   dsimp only [extractTranscript]
-  generalize parse s (terminal s) z.obs.1 = parsed at hv good ⊢
+  generalize parse s (openingPhase s) z.obs.1 = parsed at hv good ⊢
   obtain ⟨v, cm, c, tr⟩ := parsed
-  have noFault : ¬ ExtractionFault s d (fun _ => True) v cm c z.cut
+  have noFailure : ¬ ExtractionFailure s d (fun _ => True) v cm c z.cut
       (z.initial ++ z.segments.concat) := fun h => good ⟨by simp [accept], h⟩
-  obtain ⟨he, data, hu, ha⟩ := rebuild_of_no_fault s d v cm c _ _ noFault
+  obtain ⟨he, data, hu, ha⟩ := rebuild_of_no_failure s d v cm c _ _ noFailure
   refine ⟨he, ?_⟩
   have h : replay s V z.input v c = some out := by
     cases hx : replay s V z.input v c with
@@ -190,42 +195,44 @@ theorem localView (z : Trace ambient (protocol s) O (S × B.Data) T) (out : T)
   exact (congrArg (fun z' => V.verifyWith z.input.1 z'.1 (z.input.2, z'.2)) hu).trans hd
 
 omit [∀ c, SampleableType (challengeSpec plainRoles (protocol s) c)] in
-/-- A fault occurs at some game label, including when several slots share one label. -/
-private theorem fault_has_label {J : Type} (label : Address p → J)
-    (v : ViewTranscript p) (cm : Roots s v.path) (c : Claims s v.path)
+/-- Every extraction failure occurs at some game label, even when several oracle nodes
+share a label. -/
+private theorem failure_has_label {J : Type} (label : OracleNode p → J)
+    (v : ViewTranscript p) (cm : Commitments s v.path) (c : Claims s v.path)
     (logs : ℕ → QueryLog ambient) (last : QueryLog ambient)
-    (fault : ExtractionFault s d (fun _ => True) v cm c logs last) :
-    ∃ j, ExtractionFault s d (fun i => label i = j) v cm c logs last := by
+    (failure : ExtractionFailure s d (fun _ => True) v cm c logs last) :
+    ∃ j, ExtractionFailure s d (fun i => label i = j) v cm c logs last := by
   induction p generalizing logs with
-  | pure => cases fault
+  | pure => cases failure
   | liftBind a next ih =>
     cases a with
     | message X =>
       obtain ⟨x, v⟩ := v
       exact ih x (s x) (fun i => d ⟨x, i⟩) (fun i => label ⟨x, i⟩) v cm c
-        (fun n => logs (n + 1)) fault
+        (fun n => logs (n + 1)) failure
     | challenge X =>
       obtain ⟨x, v⟩ := v
-      exact ih () s d label v cm c logs fault
+      exact ih () s d label v cm c logs failure
     | oracle X I =>
       obtain ⟨⟨⟩, v⟩ := v
-      rcases fault with ⟨_, h⟩ | h
+      rcases failure with ⟨_, h⟩ | h
       · exact ⟨label (.inl ()), Or.inl ⟨rfl, h⟩⟩
       · obtain ⟨j, hj⟩ := ih () s.2 (fun i => d (.inr i)) (fun i => label (.inr i))
           v cm.2 c.2 (fun n => logs (n + 1)) h
         exact ⟨j, Or.inr hj⟩
 
-variable (C : Cover s d) (t : ℕ)
+variable (C : ExtractionGames s d) (t : ℕ)
 
 /-- Union over the game labels, counting a reused label only once. -/
-theorem bad_le
+theorem extractionFailure_le_error
     (bounded : IsQueryBoundP adv.program (AdaptiveProver.worldSelector (fun _ => True)) t)
-    (reads : ReadBound s d V) (secure : Secure s d world C) :
-    Pr{let z ← traceRun s world V adv}[AcceptedFault s d (fun _ => True) z] ≤ C.error t := by
+    (reads : ReadBound s d V) (extractable : OnlineExtractable s d world C) :
+    Pr{let z ← traceRun s world V adv}[AcceptedExtractionFailure s d (fun _ => True) z] ≤
+      C.error t := by
   classical
-  let fault := fun j => AcceptedFault (O := O) (X := S × B.Data) (T := T) s d
+  let failure := fun j => AcceptedExtractionFailure (O := O) (X := S × B.Data) (T := T) s d
     (fun i => C.label i = j)
-  refine le_trans (b := ∑' j, Pr{let z ← traceRun s world V adv}[fault j z]) ?_ ?_
+  refine le_trans (b := ∑' j, Pr{let z ← traceRun s world V adv}[failure j z]) ?_ ?_
   · rw [prEvent_eq_tsum_ite]
     conv_rhs =>
       arg 1
@@ -235,23 +242,23 @@ theorem bad_le
     refine tsum_le_tsum fun z => ?_
     split
     · rename_i hz
-      have hex : ∃ j, fault j z := by
-        unfold fault
-        unfold AcceptedFault at hz ⊢
-        generalize parse s (terminal s) z.obs.1 = parsed at hz ⊢
+      have hex : ∃ j, failure j z := by
+        unfold failure
+        unfold AcceptedExtractionFailure at hz ⊢
+        generalize parse s (openingPhase s) z.obs.1 = parsed at hz ⊢
         obtain ⟨v, cm, c, tr⟩ := parsed
         obtain ⟨ok, bad⟩ := hz
-        obtain ⟨j, hj⟩ := fault_has_label s d C.label v cm c _ _ bad
+        obtain ⟨j, hj⟩ := failure_has_label s d C.label v cm c _ _ bad
         exact ⟨j, ok, hj⟩
       obtain ⟨j, hj⟩ := hex
       refine le_trans ?_ (le_tsum _ j)
       rw [ite_eq_left hj]
     · exact zero_le
   · refine tsum_le_tsum fun j => ?_
-    obtain ⟨setup, stable, cost, inst, h⟩ := secure j
+    obtain ⟨setup, stable, cost, inst, h⟩ := extractable j
     have replies (q : ι) : Nonempty (ambient q) :=
       ⟨((world.impl q).run' world.init.defaultResult).defaultResult⟩
-    exact (bad_le_game s d world V adv C j setup stable).trans
+    exact (extractionFailure_le_advantage s d world V adv C j setup stable).trans
       (h _ _ _ _ (adversary_bounded s d V adv C t j bounded reads cost _ replies))
 
 end Interactive.BCS

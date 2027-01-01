@@ -64,35 +64,36 @@ abbrev echo : FunctionalCommitment calls Bool bit where
 def fixed (b : Bool) : echo.ChallengeSampler :=
   fun _ => ⟨fun | ⟨.inl _, _⟩ => (pure b : ProbComp Bool)⟩
 
-/-- Two slots use the same opening protocol. -/
+/-- Both oracle messages use the same opening protocol. -/
 abbrev pairSpec : OracleProtocolSpec := .oracle Bool bit (.oracle Bool bit .done)
 
 /-- One delegation target. -/
-abbrev target : Backend calls := ⟨Bool, bit, echo, (), inferInstanceAs (DecidableEq Unit)⟩
+abbrev target : OracleScheme calls := ⟨Bool, bit, echo, (), inferInstanceAs (DecidableEq Unit)⟩
 
-/-- Identical schemes allow either slot to be selected. -/
-abbrev slots : Schemes calls pairSpec := (target.slot, target.slot, ⟨⟩)
+/-- Both oracle nodes use the same commitment scheme. The test can select either node. -/
+abbrev schemes : Schemes calls pairSpec := (target.scheme, target.scheme, ⟨⟩)
 
 /-- The prover opens a single position in each batch. -/
-abbrev requests : Claims slots ⟨(), (), ⟨⟩⟩ :=
+abbrev requests : Claims schemes ⟨(), (), ⟨⟩⟩ :=
   (⟨[()], fun _ => true⟩, ⟨[()], fun _ => true⟩, ())
 
 /-- The second response combines the first response and the local challenge. -/
-def replies : OpeningStrategy calls (openings slots _ requests) :=
+def replies : OpeningStrategy calls (openings schemes _ requests) :=
   pure fun b => pure ⟨b, pure fun c => pure ⟨(b : Bool) ^^ c, do
     let _ ← ask (if (b : Bool) ^^ c then 8 else 7)
     pure ⟨⟩⟩⟩
 
-/-- Select exactly one position. -/
-def select (second : Bool) : SlotSelection slots target
+/-- Select exactly one oracle node. -/
+def select (second : Bool) : NodeSelection schemes target
   | .inl _ => if second then none else some ⟨rfl⟩
   | .inr (.inl _) => if second then some ⟨rfl⟩ else none
   | .inr (.inr i) => nomatch i
 
-/-- Publish a root and submit the selected batch. Use a local one before the second batch. -/
+/-- Publish a commitment and submit the selected batch. If the test selects the second
+batch, run the first batch locally. -/
 def delegate (second : Bool) : echo.sequentialBatch.OnlineAdversary := fun _ => do
   let _ ← QueryImpl.id' (unifSpec + calls + (Bool →ₒ Unit)) (.inr true)
-  liftCompLeft (selectBatch target slots (select second) _ requests
+  liftCompLeft (selectBatch target schemes (select second) _ requests
     ⟨fun
       | ⟨.inl _, _⟩ => (pure true : ProbComp Bool)
       | ⟨.inr ⟨_, .inr ⟨_, .inl _⟩⟩, _⟩ => (pure false : ProbComp Bool)⟩ replies)
@@ -132,12 +133,12 @@ abbrev silent : FunctionalCommitment calls Bool bit where
 abbrev source : OracleProtocolSpec :=
   .oracle Bool bit (.challenge Bool (.oracle Bool bit .done))
 
-/-- Both slots use silent openings. -/
+/-- Both oracle messages use silent openings. -/
 abbrev layout : Schemes calls source :=
   (⟨silent, (), inferInstanceAs (DecidableEq Unit)⟩,
    ⟨silent, (), inferInstanceAs (DecidableEq Unit)⟩, ⟨⟩)
 
-/-- The first slot is never queried. -/
+/-- The verifier never queries the first oracle message. -/
 def decision : OracleVerifier source Unit Bool .empty .empty where
   verify _ v := match v with
     | ⟨(), ⟨_, ⟨(), ⟨⟩⟩⟩⟩ =>
@@ -223,13 +224,13 @@ def first (online : Bool) : Bool :=
 #guard_msgs in
 #eval (first true, first false)
 
--- An unread slot can still cause an accepted fault through drift alone.
-example : AcceptedFault layout budgets (fun i => i = .inl ()) record.1 := by
+-- Drift alone can cause an accepted extraction failure on an unread oracle message.
+example : AcceptedExtractionFailure layout budgets (fun i => i = .inl ()) record.1 := by
   refine ⟨rfl, Or.inl ⟨rfl, Or.inr ?_⟩⟩
   change first true ≠ first false
   decide
 
-local instance sourceSamples (c : ChallengeNode oracleRoles source) :
+local instance sourceSampleable (c : ChallengeNode oracleRoles source) :
     SampleableType (challengeSpec oracleRoles source c) := by
   rcases c with ⟨_ | ⟨_, _ | ⟨_, _ | ⟨_, i⟩⟩⟩, h⟩
   · contradiction
@@ -239,7 +240,7 @@ local instance sourceSamples (c : ChallengeNode oracleRoles source) :
 
 local instance (c : ChallengeNode plainRoles (protocol layout)) :
     SampleableType (challengeSpec plainRoles (protocol layout) c) :=
-  protocolSamples layout sourceSamples (fun
+  protocolSampleable layout sourceSampleable (fun
     | .inl _ => fun _ i => i.val.elim
     | .inr (.inl _) => fun _ i => i.val.elim
     | .inr (.inr i) => nomatch i) c
@@ -256,7 +257,7 @@ private def world : StatefulOracle unifSpec calls :=
 private def withCoins {α : Type} (p : ProbComp α) : α :=
   simulateQ (r := Id) (⟨fun n => (0 : Fin (n + 1))⟩ : QueryImpl unifSpec Id) p
 
-/-- The world supplies two false roots. Both extracted messages should be true. -/
+/-- The world supplies `false` for both commitments. Both extracted messages should be `true`. -/
 private def projected (challenge : Bool) :
     Bool × Bool × Record (Unit × OracleBundle.empty.Data) (protocol layout) (fun _ => Unit) :=
   let (input, state) := withCoins (choose layout world (player false))
@@ -276,8 +277,8 @@ example (challenge : Bool) : projected challenge =
 
 /-- Delegate the second commitment to the actual online game. -/
 def submitted (oversize : Bool) : List (List ℕ) × List Bool × List ℕ :=
-  let b := backend layout (.inr (.inl ()))
-  let mark : SlotSelection layout b := fun
+  let b := oracleScheme layout (.inr (.inl ()))
+  let mark : NodeSelection layout b := fun
     | .inl _ => none
     | .inr (.inl _) => some ⟨rfl⟩
     | .inr (.inr i) => nomatch i

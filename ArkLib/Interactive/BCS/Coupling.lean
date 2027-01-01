@@ -455,7 +455,7 @@ variable {A D : Type}
 
 /-- At a source leaf, the reduction plays the complete remaining argument and returns the
 decoded output. -/
-private theorem run_terminal (w : StatefulOracle unifSpec ambient) :
+private theorem run_openingPhase (w : StatefulOracle unifSpec ambient) :
     (q : ProtocolSpec) → {F : Transcript q → Type} →
     (P : ProverStrategy (unifSpec + ambient) q F) → (draw : Draw q) → (mem : Memory w) →
     (g : (tr : Transcript q) → F tr → D) → (f : D → ProbComp A) →
@@ -472,13 +472,13 @@ private theorem run_terminal (w : StatefulOracle unifSpec ambient) :
     erw [run_sampler_sender (roles := plainRoles) (a := .message X) (next := next) rfl,
       cast_eq, Generic.ProverStrategy.simulateWithState_node, bind_map_left, simulatePlay]
     simp only [Strategy.mapOutput, PureEnd.mapOutput, simulateQ_map, StateT.run_map, bind_map_left]
-    exact bind_congr fun ⟨⟨x, tail⟩, st⟩ => run_terminal w (next x) tail
+    exact bind_congr fun ⟨⟨x, tail⟩, st⟩ => run_openingPhase w (next x) tail
       ⟨fun c => draw ⟨.inr ⟨x, c.val⟩, c.property⟩⟩ st (fun tr => g ⟨x, tr⟩) f
   | .liftBind (.challenge X) next, _, P, draw, mem, g, f => by
     erw [run_sampler_receiver (roles := plainRoles) (a := .challenge X) (next := next) rfl,
       cast_eq, Generic.ProverStrategy.simulateWithState_node, bind_map_left, simulatePlay]
     simp only [Strategy.mapOutput, PureEnd.mapOutput, simulateQ_map, StateT.run_map, bind_map_left]
-    exact bind_congr fun ⟨more, st⟩ => bind_congr fun x => run_terminal w (next ()) (more x)
+    exact bind_congr fun ⟨more, st⟩ => bind_congr fun x => run_openingPhase w (next ()) (more x)
       ⟨fun c => draw ⟨.inr ⟨(), c.val⟩, c.property⟩⟩ st (fun tr => g ⟨x, tr⟩) f
 
 /-- Forwarding a challenge preserves its uniform law. At a send the reduction uses exactly
@@ -486,24 +486,25 @@ the current memory, before the prover continues. -/
 private theorem run_project (s : Schemes ambient p) (e : Extractors s)
     (k : Path p → ProtocolSpec)
     [source : ∀ c, SampleableType (challengeSpec oracleRoles p c)]
-    [draw : ∀ c, SampleableType (challengeSpec plainRoles (front s k) c)]
-    {F : Transcript (front s k) → Type}
-    (P : ProverStrategy (unifSpec + ambient) (front s k) F)
-    (mem : Memory world) (g : (tr : Transcript (front s k)) → F tr → D)
+    [draw : ∀ c, SampleableType (challengeSpec plainRoles (commitPhase s k) c)]
+    {F : Transcript (commitPhase s k) → Type}
+    (P : ProverStrategy (unifSpec + ambient) (commitPhase s k) F)
+    (mem : Memory world) (g : (tr : Transcript (commitPhase s k)) → F tr → D)
     (f : OracleTranscript p → D → ProbComp A) :
     (Interaction.TwoParty.Lens.run p
       (project world s e k (challengeQueryImpl plainRoles _) mem (Strategy.mapOutput g P))
       (sampler oracleRoles p (challengeQueryImpl oracleRoles _)) >>= fun z => f z.1 z.2.1) =ᵈ
-    simulatePlay world (front s k) (challengeQueryImpl plainRoles _) mem P (fun tr out cuts _ =>
-      let z := parse s k tr
-      f (rebuild s e z.1 z.2.1 cuts) (g tr out)) := by
+    simulatePlay world (commitPhase s k) (challengeQueryImpl plainRoles _) mem P
+      (fun tr out cuts _ =>
+        let z := parse s k tr
+        f (rebuild s e z.1 z.2.1 cuts) (g tr out)) := by
   induction p using FreeM.rec generalizing source mem with
   | pure u =>
     cases u
     erw [run_done (l := oracleRoles) (OutP := fun _ => D) (OutC := fun _ => Unit)
       _ (pure ()), project, bind_assoc, bind_assoc]
     simp only [LawfulMonad.pure_bind]
-    erw [run_terminal]
+    erw [run_openingPhase]
     exact .refl _
   | liftBind a next ih =>
     cases a with
@@ -579,7 +580,7 @@ theorem coupling_bind [∀ c, SampleableType (challengeSpec oracleRoles p c)]
   refine EvalDistEq.bind_right _ fun ⟨input, state, mem⟩ => ?_
   erw [bind_map_left, OracleVerifier.experiment_run_ofStateless, bind_assoc]
   simp only [LawfulMonad.pure_bind]
-  refine EvalDistEq.trans ?_ (run_project world s d.extractors (terminal s)
+  refine EvalDistEq.trans ?_ (run_project world s d.extractors (openingPhase s)
     (draw := inferInstanceAs (∀ c, SampleableType (challengeSpec plainRoles (protocol s) c)))
     (adv.prover input state) mem (fun tr out => (input, ⟨tr, out⟩)) (test input)).symm
   refine simulatePlay_congr world (protocol s) _ mem _ _ _ fun tr out cuts last => ?_

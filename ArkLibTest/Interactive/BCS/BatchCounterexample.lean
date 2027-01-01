@@ -12,10 +12,11 @@ import VCVio.OracleComp.Constructions.SampleableType.Measure
 
 An opening of `c` can certify a false bit only after the exact prefix `a` or `a, b`. A hidden
 fair bit selects the prefix. With zero adversary queries, fixing the prover's private coins
-fixes the entire list of single openings before verification. The verifier skips invalid targets,
-so deleting them leaves a fixed list of checks. At most one initial state can make this list win.
-The extractor is constant, so drift is impossible. Single-opening error is thus at most one half
-for all verification and publication budgets when the adversary cannot query the world.
+fixes the entire list of single openings before verification. The verifier skips invalid targets.
+Deleting them therefore leaves a fixed list of checks. At most one initial state can make this
+list win. Drift is impossible because the extractor is constant. When the adversary cannot
+query the world, the single-opening error is therefore at most one half for all verification
+and publication budgets.
 
 In contrast, the batch verifier stops checking `[a, b]` when `a` rejects. The game still checks
 the next batch `[c]`. This produces exactly the required prefix for either value of the hidden

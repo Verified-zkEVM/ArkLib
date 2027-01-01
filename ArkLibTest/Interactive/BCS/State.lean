@@ -18,36 +18,37 @@ import ArkLib.Interactive.BCS.Soundness
 
 * `isolated` rules out a single wrong answer in the states allowed by the isolated game.
 * `writer_extractable` and `reader_extractable` bound the isolated batch games at every budget.
-* `secure_iff` reduces the cover's remaining security obligation to stability.
+* `onlineExtractable_iff` reduces the remaining security obligation for both games to stability.
 * `unstable` rules out the stability certificate for the second check.
 * `counterexample` proves the source bound and refutes the compiled bound at zero prover cost.
 
 ## Implementation notes
 
-Two distinct positions must contain the same bit. The source requires them to differ, so
-an accepting record always represents a false statement.
+Two distinct positions must contain the same bit. Because the source requires them to
+differ, an accepting record always represents a false statement.
 
 ### Isolated online extractability
 
-Use the published commitment as the extractor in both games. It ignores the log, so
-extraction cannot drift. Fix any verification and publication budgets and any adversary
-with prover budget `t = 0`. Setup is pure. Private coins and publications leave memory
+In both games the extractor returns the published commitment. Extraction cannot drift
+because the extractor ignores the log. Fix any verification and publication budgets and any
+adversary with prover budget `t = 0`. Setup is pure. Private coins and publications leave memory
 unchanged, and the budget excludes world calls through the final opening action. Thus
 verification starts at false, whatever claims and targets the adversary chooses.
 
 In the reader game every check preserves false. In the writer game equality is required
 in every state. These invariants persist across attempts, including when a batch stops
 at its first rejection. An invalid target rejects without a check. For a valid target,
-acceptance requires equality at every position of the batch, so the answer vector agrees
-with the extracted bit even for repeated queries or an empty list. Neither winning event
+acceptance requires equality at every position of the batch. The answer vector therefore
+agrees with the extracted bit even for repeated queries or an empty list. Neither winning event
 can occur. This gives the `OnlineExtractability` rate zero at `t = 0` and one otherwise.
 With one call a prover can set the bit, publish false and open a singleton as true in
 the reader game.
 
-The compiled prover sends the fixed `wire` without world queries. With one label per slot,
-`Cover.error 0 = 0`. Yet the compiled verifier accepts the false claim with probability one.
-Its first check writes the bit before the second check reads it. The proof of `game_facts`
-uses `writer_extractable` and `reader_extractable` to justify the two rates in this sum.
+The compiled prover sends the fixed `wire` without world queries. With one label per
+oracle node, `games.error 0 = 0`. Yet the compiled verifier accepts the false claim with
+probability one. Its first check writes the bit before the second check reads it. The proof
+of `game_facts` uses `writer_extractable` and `reader_extractable` to justify the two rates
+in this sum.
 
 ## References
 
@@ -85,7 +86,7 @@ abbrev scheme (write : Bool) : FunctionalCommitment memory Bool bit where
     return if BEq.beq (α := Bool) x.2.1 x.2.2 || (!write && b) then some ⟨⟩ else none⟩
 
 /-- Package the verifier and its fixed public parameter. -/
-abbrev slot (write : Bool) : Slot memory bit :=
+abbrev bcsScheme (write : Bool) : Scheme memory bit :=
   ⟨scheme write, (), inferInstanceAs (DecidableEq Bool)⟩
 
 /-- The first message is read only to force an honest check. -/
@@ -108,7 +109,7 @@ example (a b : Bool) : unequal.verifyWith () ⟨(), (), ⟨⟩⟩ ((), a, b, ())
   cases b <;> rfl
 
 /-- A writer precedes a reader. -/
-abbrev sequential : Schemes memory source := (slot true, slot false, ⟨⟩)
+abbrev sequential : Schemes memory source := (bcsScheme true, bcsScheme false, ⟨⟩)
 
 /-- The adversary claims distinct answers and publishes false. -/
 abbrev lie : Claim bit := ⟨[false, true], fun i => i.val == 1⟩
@@ -153,7 +154,7 @@ theorem isolated (write state cm ans q : Bool) (hs : state = false ∨ write = t
   cases write <;> cases state <;> cases cm <;> cases ans <;> simp_all <;> rfl
 
 /-- A single write changes the acceptance probability from zero to one. -/
-theorem unstable : ¬ Stable world ⟨Bool, bit, slot false⟩ := by
+theorem unstable : ¬ Stable world ⟨Bool, bit, bcsScheme false⟩ := by
   intro h
   let before : OracleComp memory Unit := do
     let _ ← QueryImpl.id' memory true
@@ -166,7 +167,7 @@ theorem unstable : ¬ Stable world ⟨Bool, bit, slot false⟩ := by
 open FunctionalCommitment
 open OnlineAdversary
 
-/-- The batch scheme used at one slot of the compilation. -/
+/-- The batch scheme for one oracle message in the compiled protocol. -/
 abbrev batch (write : Bool) := (scheme write).sequentialBatch
 
 /-- A publication fixes the extracted bit independently of the log. -/
@@ -343,17 +344,17 @@ def budgets : Budgets sequential
   | .inr (.inl _) => ⟨extract false, 2, 1⟩
   | .inr (.inr i) => nomatch i
 
-local instance : DecidableEq (Address source) :=
+local instance : DecidableEq (OracleNode source) :=
   inferInstanceAs (DecidableEq (Unit ⊕ (Unit ⊕ Empty)))
 
-/-- Assign a separate label to each slot, with the rate from its isolated game. -/
-def cover : Cover sequential budgets :=
-  Cover.ofSlots sequential budgets (fun _ t _ _ => if t = 0 then 0 else 1)
+/-- Assign each oracle node a separate label and the rate from its isolated game. -/
+def games : ExtractionGames sequential budgets :=
+  ExtractionGames.ofNodes sequential budgets (fun _ t _ _ => if t = 0 then 0 else 1)
 
-/-- One game per slot charges zero total error at prover budget zero. -/
-theorem zero_error : cover.error 0 = 0 := by
-  unfold cover
-  rw [Cover.error_ofSlots]
+/-- With one game per oracle node, the total error is zero at prover budget zero. -/
+theorem zero_error : games.error 0 = 0 := by
+  unfold games
+  rw [ExtractionGames.error_ofNodes]
   simp
 
 /-- In the shared world, the compiled verifier accepts the false claim with certainty. -/
@@ -361,33 +362,33 @@ example : Pr{let z ← (simulateQ world.impl together).run' false}[z.isSome] = 1
   change Pr{let z ← (pure (some ()) : ProbComp (Option Unit))}[z.isSome] = 1
   simp
 
-/-- The setup, check cost and online extraction clauses of `Secure` for this cover. -/
+/-- The setup, check cost and online extraction clauses of `OnlineExtractable` for both games. -/
 def GameFacts : Prop :=
-  ∀ j, let b := cover.game j
-       let a := cover.budget j
-       b.slot.fc.setup = pure b.slot.pp ∧ CheckBound b a.cost ∧
+  ∀ j, let b := games.game j
+       let a := games.budget j
+       b.scheme.fc.setup = pure b.scheme.pp ∧ CheckBound b a.cost ∧
        ∃ inst : ∀ q c, SampleableType
-          (challengeSpec plainRoles (b.slot.fc.sequentialBatch.openProtocolSpec q) c),
+          (challengeSpec plainRoles (b.scheme.fc.sequentialBatch.openProtocolSpec q) c),
          letI := inst
-         b.slot.fc.sequentialBatch.OnlineExtractability world.init world.impl
-           (ChallengeSampler.uniform _) a.ext (cover.rate j)
+         b.scheme.fc.sequentialBatch.OnlineExtractability world.init world.impl
+           (ChallengeSampler.uniform _) a.ext (games.rate j)
 
-private theorem cost (write : Bool) : CheckBound ⟨Bool, bit, slot write⟩ 1 := by
+private theorem cost (write : Bool) : CheckBound ⟨Bool, bit, bcsScheme write⟩ 1 := by
   intro q pp cm ans tr
   exact ⟨Nat.le_refl 1, fun _ => Nat.le_refl 1⟩
 
-/-- Both labels satisfy the backend requirements other than stability. -/
+/-- Both oracle schemes satisfy all requirements except possibly stability. -/
 theorem game_facts : GameFacts := by
   rintro (⟨⟩ | ⟨⟩ | i)
-  · refine ⟨rfl, cost true, batchSamples (scheme true) (fun _ c => c.val.elim), ?_⟩
+  · refine ⟨rfl, cost true, batchSampleable (scheme true) (fun _ c => c.val.elim), ?_⟩
     exact writer_extractable _
-  · refine ⟨rfl, cost false, batchSamples (scheme false) (fun _ c => c.val.elim), ?_⟩
+  · refine ⟨rfl, cost false, batchSampleable (scheme false) (fun _ c => c.val.elim), ?_⟩
     exact reader_extractable _
   · exact i.elim
 
-/-- Stability is the only missing clause in the cover's security certificate. -/
-theorem secure_iff : Secure sequential budgets world cover ↔
-    ∀ j, Stable world (cover.game j) := by
+/-- Only stability remains to establish `OnlineExtractable` for these games. -/
+theorem onlineExtractable_iff : OnlineExtractable sequential budgets world games ↔
+    ∀ j, Stable world (games.game j) := by
   refine ⟨fun h j => (h j).2.1, fun h j => ?_⟩
   obtain ⟨setup, bound, online⟩ := game_facts j
   exact ⟨setup, h j, bound, online⟩
@@ -404,7 +405,7 @@ private theorem reads : ReadBound sequential budgets unequal := by
   subst log
   exact ⟨le_rfl, le_rfl, trivial⟩
 
-local instance sourceSamples (c : ChallengeNode oracleRoles source) :
+local instance sourceSampleable (c : ChallengeNode oracleRoles source) :
     SampleableType (challengeSpec oracleRoles source c) := by
   rcases c with ⟨_ | ⟨_, _ | ⟨_, i⟩⟩, h⟩
   · contradiction
@@ -413,7 +414,7 @@ local instance sourceSamples (c : ChallengeNode oracleRoles source) :
 
 local instance (c : ChallengeNode plainRoles (protocol sequential)) :
     SampleableType (challengeSpec plainRoles (protocol sequential) c) :=
-  protocolSamples sequential sourceSamples (fun
+  protocolSampleable sequential sourceSampleable (fun
     | .inl _ => fun _ i => i.val.elim
     | .inr (.inl _) => fun _ i => i.val.elim
     | .inr (.inr i) => nomatch i) c
@@ -459,14 +460,14 @@ private theorem deterministic : trial = pure (((), ()), ⟨wire, (), some ()⟩)
 /-- A zero-query prover wins the compiled soundness game with probability one. -/
 private theorem compiled_failure :
     ¬ (verifier sequential unequal).boundedSoundness world (fun _ => True)
-      ∅ Set.univ 0 (0 + cover.error 0) := by
+      ∅ Set.univ 0 (0 + games.error 0) := by
   intro sound
   let adv : BoundedAdaptiveProver memory (Unit × Unit) (protocol sequential) Out
       (fun _ => True) 0 := ⟨player, by rw [play]; exact isQueryBoundP_pure _ _ _⟩
   let : MeasurableSpace Result := ⊤
   let fail := fun z : Result =>
     z.1 ∉ (∅ : Set (Unit × Unit)) ∧ ∃ y, z.2.2.2 = some y ∧ y ∈ (Set.univ : Set Unit)
-  have h : 𝒟[trial] {z | fail z} ≤ 0 + cover.error 0 := sound Out adv
+  have h : 𝒟[trial] {z | fail z} ≤ 0 + games.error 0 := sound Out adv
   rw [← prEvent_eq_evalDist_of_discrete, deterministic, zero_error, add_zero,
     prEvent_eq_one_of_forall_mem_support] at h
   · exact one_ne_zero (le_antisymm h bot_le)
@@ -475,14 +476,15 @@ private theorem compiled_failure :
     subst z
     exact ⟨Set.notMem_empty _, (), rfl, Set.mem_univ _⟩
 
-/-- The source, read and isolated backend bounds hold at zero prover cost. The reader
-fails stability, and the compiled argument violates the predicted zero soundness bound. -/
+/-- At zero prover cost, the source and read bounds hold, as do the bounds for each
+commitment scheme in isolation. The reader fails stability, and the compiled argument
+violates the predicted zero soundness bound. -/
 theorem counterexample :
     unequal.nonAdaptiveSoundness ∅ {y | y.1 ∈ (Set.univ : Set Unit)} 0 ∧
-    ReadBound sequential budgets unequal ∧ GameFacts ∧ cover.error 0 = 0 ∧
-    ¬ Stable world (cover.game (.inr (.inl ()))) ∧
+    ReadBound sequential budgets unequal ∧ GameFacts ∧ games.error 0 = 0 ∧
+    ¬ Stable world (games.game (.inr (.inl ()))) ∧
     ¬ (verifier sequential unequal).boundedSoundness world (fun _ => True)
-      ∅ Set.univ 0 (0 + cover.error 0) :=
+      ∅ Set.univ 0 (0 + games.error 0) :=
   ⟨source_sound, reads, game_facts, zero_error, unstable, compiled_failure⟩
 
 end Interactive.BCS.Tests.Mutable
