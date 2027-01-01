@@ -348,6 +348,11 @@ across differently-written probes, whereas the set of `sorryAx` carriers is.
 
 ## Compiled execution checks
 
+Review [algorithmic implementation](../../CONTRIBUTING.md#algorithmic-implementations)
+separately from code generation. A `noncomputable` definition can still describe concrete
+computational steps. A keyword search or axiom report cannot determine whether classical choice
+replaces those steps. The [PR review workflow](../skills/make-pr-ready.md) covers this distinction.
+
 Some things a theorem cannot state — that a definition compiles to code at all, and that running
 it gives the expected answer — are checked by compiled executables under `scripts/`, declared as
 `lean_exe` targets in `lakefile.toml` and run by `validate.sh`:
