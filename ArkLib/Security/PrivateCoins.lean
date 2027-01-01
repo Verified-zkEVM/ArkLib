@@ -110,6 +110,12 @@ theorem simulateQ_assocRight {ι κ ν α : Type} {a : OracleSpec ι} {b : Oracl
 
 variable {ι κ α σ : Type} {publicSpec : OracleSpec ι} {privateSpec : OracleSpec κ}
 
+/-- Embed public queries into the left summand. This fixes the injection even when the
+public oracle specification is itself a sum. -/
+def liftCompLeft {κ' : Type} {extraSpec : OracleSpec κ'}
+    (p : OracleComp publicSpec α) : OracleComp (publicSpec + extraSpec) α :=
+  liftComp p (publicSpec + extraSpec)
+
 /-- Embed public queries into the right summand, beside private coins or other added oracles.
 This fixes the injection even when the public oracle specification is itself a sum or contains
 `unifSpec`. -/
