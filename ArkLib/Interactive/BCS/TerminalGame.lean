@@ -13,10 +13,6 @@ public import ArkLib.Interactive.BCS.OpeningGame
 After receiving the claims, the reduction decides whether to submit the selected batch to
 the backend game. Either way, it runs the remaining prover actions.
 
-## Main definitions
-
-* `terminalPlan` handles the claims message and the remaining openings after publication.
-
 ## Main statements
 
 * `terminalPlan_run` identifies the law of the submitted claims and final memory with a

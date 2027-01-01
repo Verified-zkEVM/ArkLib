@@ -25,7 +25,8 @@ of the cache. Under a fixed table the earlier queries cannot affect the check.
 
 ## References
 
-* [ChiesaYogev2024, Lemma 24.3.2]
+* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024],
+  Lemma 24.3.2.
 * VCVio, `OracleComp.QueryTracking.RandomOracle.DependentTable`
 
 Parts of this file were produced with Claude (Anthropic) and Codex (OpenAI).

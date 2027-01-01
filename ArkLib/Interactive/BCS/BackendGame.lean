@@ -24,7 +24,8 @@ the compiled verifier also requires the other slots to pass.
 
 ## References
 
-* [ChiesaYogev2024, Lemma 24.3.2]
+* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024],
+  Lemma 24.3.2.
 
 Parts of this file were produced with Claude (Anthropic) and Codex (OpenAI).
 -/

@@ -12,7 +12,7 @@ public import ArkLib.Interactive.Security.Implications.RandomInput
 /-!
 # Online extraction and the interactive BCS reduction
 
-The prover of [ChiesaYogev2024, Lemma 24.3.2] simulates the same world from input choice
+The prover in Lemma 24.3.2 of [ChiesaYogev2024] simulates the same world from input choice
 through the final opening. A separate adversary for each backend game publishes at the
 original send and delegates only that game's batch to the challenger.
 
@@ -20,7 +20,8 @@ original send and delegates only that game's batch to the challenger.
 
 * `reductionProver` runs the adaptive prover and extracts the messages online.
 * `Cover.ofSlots` assigns one game to each address.
-* `Cover.error` sums the losses over a family of backend games.
+* `Cover.error` is a possibly infinite sum in `ℝ≥0∞` over all game labels in the cover.
+* `terminalPlan` replays the claims and selects a batch if replay succeeds.
 * `adversary` submits the batch of one selected slot.
 * `traceRun` records the input, prover log segments and verdict.
 
@@ -32,7 +33,8 @@ strategies and commitments to the chosen game.
 
 ## References
 
-* [ChiesaYogev2024, Lemma 24.3.2]
+* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024],
+  Lemma 24.3.2.
 
 Parts of this file were produced with Claude (Anthropic) and Codex (OpenAI).
 -/
@@ -233,8 +235,8 @@ def CheckBound (b : Backend ambient) (cost : ℕ) : Prop :=
   ∀ q pp cm ans tr, IsQueryBoundP ((b.slot.fc.verifier q).verify (pp, cm, ans) tr).run
     (fun _ => True) cost
 
-/-- Each game has deterministic setup and PR 2 security with fresh uniform batch challenges.
-The sum covers adaptive selection across the full tree, including unvisited alternatives. -/
+/-- Each game has deterministic setup, stable checks with bounded query cost, and batch
+`OnlineExtractability` at its stated rate under fresh uniform challenges. -/
 def Secure (C : Cover s d) : Prop :=
   ∀ j, let b := C.game j
        let a := C.budget j
@@ -293,8 +295,8 @@ def selectBatch (b : Backend ambient) : {p : OracleProtocolSpec} →
         ⟨suffixDraw plainRoles q (fun _ => tail) draw
           (Generic.Transcript.path (roles := plainRoles) (s := q) tr)⟩ more
 
-/-- Simulate the compiled prefix. Publish through PR 2's extra oracle exactly at a marked
-send. The terminal continuation has no access to the publication oracle. -/
+/-- Simulate the compiled prefix and call the publication oracle at each marked send.
+The terminal continuation has no access to that oracle. -/
 def publishSelected (b : Backend ambient) : {p : OracleProtocolSpec} → (s : Schemes ambient p) →
     SlotSelection s b → (k : Path p → ProtocolSpec) →
     Draw (front s k) → OpeningStrategy ambient (front s k) →
