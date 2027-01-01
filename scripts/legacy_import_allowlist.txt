@@ -16,10 +16,6 @@ ArkLib/Commitments/Functional/Hachi/Sumcheck/Rounds.lean
 ArkLib/Commitments/Functional/Hachi/TraceHead/Completeness.lean
 ArkLib/Commitments/Functional/Hachi/TraceHead/Protocol.lean
 ArkLib/Commitments/Functional/Hachi/ZeroCheck/Reduction.lean
-ArkLib/ProofSystem/BatchedFri/EndToEnd.lean
-ArkLib/ProofSystem/BatchedFri/Security.lean
-ArkLib/ProofSystem/BatchedFri/Spec/General.lean
-ArkLib/ProofSystem/BatchedFri/Spec/SingleRound.lean
 ArkLib/ProofSystem/Binius/BinaryBasefold/CoreInteractionPhase.lean
 ArkLib/ProofSystem/Binius/BinaryBasefold/CoreInteractionPhase/Protocol.lean
 ArkLib/ProofSystem/Binius/BinaryBasefold/CoreInteractionPhase/Security.lean
@@ -36,16 +32,6 @@ ArkLib/ProofSystem/Binius/BinaryBasefold/Steps/Fold/Protocol.lean
 ArkLib/ProofSystem/Binius/FRIBinius/Unrolled/General.lean
 ArkLib/ProofSystem/Component/ReduceClaim.lean
 ArkLib/ProofSystem/Component/SendWitness.lean
-ArkLib/ProofSystem/Fri/Spec/AdaptiveSoundness.lean
-ArkLib/ProofSystem/Fri/Spec/Completeness.lean
-ArkLib/ProofSystem/Fri/Spec/General.lean
-ArkLib/ProofSystem/Fri/Spec/HonestFinalFolding.lean
-ArkLib/ProofSystem/Fri/Spec/HonestFolding.lean
-ArkLib/ProofSystem/Fri/Spec/KnowledgeSoundness.lean
-ArkLib/ProofSystem/Fri/Spec/MeasuredKnowledgeSoundness.lean
-ArkLib/ProofSystem/Fri/Spec/SingleRound.lean
-ArkLib/ProofSystem/Fri/Spec/Soundness.lean
-ArkLib/ProofSystem/Fri/Spec/Transcript.lean
 ArkLib/ProofSystem/RingSwitching/Lift/Reduction.lean
 ArkLib/ProofSystem/RingSwitching/Packing/Head.lean
 ArkLib/ProofSystem/RingSwitching/Packing/OpeningAdapter.lean

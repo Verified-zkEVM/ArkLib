@@ -57,9 +57,8 @@ the code" replaced by "`p` is a close witness":
   query event includes the failure of `finalRelation` at the extracted polynomial. That failure
   does not depend on the queries. When it holds, `extractPolynomial_spec` shows that few positions
   pass (`card_acceptingSet_div_le`), and the bound has the soundness value.
-* **No threshold hypothesis.** The theorem holds for every `θ` and `δ`. The legacy straight-line
-  theorem assumes `min θ δ ≤ 1 - 2 ^ (∑ j, s j) * d / 2 ^ n`, because its extractor can fail.
-  `extractPolynomial` cannot.
+* **No threshold hypothesis.** The theorem holds for every `θ` and `δ`. It needs no hypothesis
+  such as `min θ δ ≤ 1 - 2 ^ (∑ j, s j) * d / 2 ^ n`, because `extractPolynomial` cannot fail.
 * **Output relation.** The extractor ignores the output witness, and the theorem holds for every
   output relation `relOut`.
 * **The paper definition.** The theorem is an instance of ArkLib's unmeasured variant of BCFW25,

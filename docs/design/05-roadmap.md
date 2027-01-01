@@ -45,9 +45,9 @@ Spartan and Plonk exist only on the interaction layer.
 
 Follow the [removal order](../../ROADMAP.md#priority-replace-the-legacy-layer).
 
-1. Fill the gaps in native FRI and batched FRI. Port the toy problem and the remaining parts
-   of Binius (generic Basefold components, ring switching and FRI-Binius). Implement native
-   transcript trees and coordinate-wise special soundness (#1410) before porting Hachi.
+1. Port the toy problem and the remaining parts of Binius (generic Basefold components, ring
+   switching and FRI-Binius). Implement native transcript trees and coordinate-wise special
+   soundness (#1410) before porting Hachi.
 2. Delete `ArkLib/OracleReduction/`.
 
 The [public roadmap](../../ROADMAP.md#priority-replace-the-legacy-layer) lists the native
@@ -278,7 +278,7 @@ dependency upgrades separate.
 | Legacy tree/CWSS and escape-resource contracts | Fix structured-input/leaf-witness representations and tree-size bounds | Name tree-processing and escape-producing algorithms, separate obtaining the tree, and state costs without a terminal-collapse or efficient-knowledge implication |
 | Algebraic execution backend (E3a) | Proposed route, replaceable: build a generic algebraic execution backend for the PolyFun/VCVio quantitative layer | Executable code type with semantics for field operations, indices, control and storage; gate on realizing one real FRI fold-consistency check with proved output agreement and execution bound |
 | Complete execution bounds (E3) | Required later: add `knowledgeSoundnessWithin` in a declared execution model | Named backend code with semantic agreement and its execution bound, fixed executable generator, bounded encoded code/constants/setup, statement/prefix uniformity, bounded primitive operands/results, charged pure work, termination/access, and reviewed adequacy; no standard-machine claim |
-| Complete FRI extractor certificate (E4) | Certify all local work of FRI's same named extractor | Bound view preparation, scan/control/storage and interpolation, retain early rejection, combine with `knowledge_soundness_with`, and derive a polynomial envelope under the protocol constraints |
+| Complete FRI extractor certificate (E4) | Certify all local work of FRI's same named extractor | Bound view preparation, the reads of words, domain points, challenges and the final polynomial, scan/control/storage and interpolation, retain the guard's early return of `0` for a final polynomial with more than `d` coefficients, combine with `fri_nonAdaptiveKnowledgeSoundnessWithResources`, and derive a polynomial envelope under the protocol constraints |
 | Complete Toy execution certificates (E5-execution/E6-execution) | Realize the named eager decoder and backward extraction in the chosen execution backend | Account for the pure/prefix/carrier work excluded from operation profiles, intermediate witness sizes and the same extractor/error guarantees |
 | Security-parameter families (E7) | Deferred: add family corollaries when a consumer fixes parameter growth and negligibility policy; E3 already requires uniform code generation | One packed family realization and polynomial for fixed backend/boundary/contracts, with explicit parameter growth and representation policy |
 | Expected-time/rewinding bridge | Follow [#1410 and its existing owner plan](#rewinding-and-compiled-protocol-security) | Failed-attempt cost semantics and contextual expected-cost composition proofs remain missing; generic weighted-writer cost-bound bind laws are pathwise; specialized expected charged-query bind already exists, while total execution/rewinding substitution needs its own proof |

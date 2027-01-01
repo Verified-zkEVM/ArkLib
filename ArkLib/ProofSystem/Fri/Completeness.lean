@@ -14,23 +14,15 @@ public import ArkLib.ProofSystem.Fri.Protocol
 This file proves that FRI (`Fri.fri`) is perfectly complete on codewords. Suppose the
 input word is the evaluation on `ω` of a polynomial of degree less than `2 ^ (∑ j, s j) * d`, and
 the folds fit in the domain (`∑ j, s j ≤ n`). Then every honest run of the block accepts, and the
-output satisfies `finalRel`. The proof uses no legacy code.
+output satisfies `finalRel`.
 
-`fri_completeness` is the codeword completeness counterpart of the legacy
-`Fri.Spec.perfect_completeness`, not the same statement. The two compare after restricting each
-word to its scheduled domain and moving the final polynomial from the legacy oracle slot to the
-public statement. They differ as follows:
-
-* **Output relation.** The legacy theorem relates the terminal evaluations at radius zero. Here
-  `finalRel` relates the whole word history to a list of folded polynomials. It also states that
-  the prover's final witness is the public final polynomial.
-* **Words off their domains.** The output oracle answers every point of `F`, and `finalRel` states
-  that each later word equals its polynomial on all of `F`. Two histories that agree on every
-  scheduled domain can differ in their exported answers and in membership in `finalRel`.
-* **Experiment.** The theorem holds for every challenge oracle, stateful or not, not only for
-  uniform challenges.
-* **Domain size.** The theorem assumes `∑ j, s j ≤ n`. The legacy theorem assumes
-  `2 ^ (∑ j, s j) * d ≤ 2 ^ n`, which implies it.
+The output relation `finalRel` relates the whole word history to a list of folded polynomials.
+It also states that the prover's final witness is the public final polynomial. The output oracle
+answers every point of `F`, and `finalRel` states that each later word equals its polynomial on all
+of `F`. The theorem holds for every challenge oracle, stateful or not, not only for uniform
+challenges. The module `ArkLib.ProofSystem.Fri.CloseCompleteness` extends the result to input
+words within relative distance `δ` of a codeword, with the completeness error
+`completenessError s δ l`.
 
 Each round is proved perfectly complete on its own (`Choreo.PerfectlyComplete`), a statement about
 the support of the honest run. `Choreo.PerfectlyComplete.repeatUp` composes the fold rounds,
@@ -51,6 +43,8 @@ into completeness with error `0` of the oracle reduction of `fri`.
 
 * `Fri.foldRound_perfectlyComplete`: a fold round takes `foldRel i` to `foldRel (i + 1)`.
 * `Fri.finalFold_perfectlyComplete`: the final fold takes `foldRel k` to `finalRel`.
+* `Fri.foldConsistent_eq_true_of_fiber`: the fold checks of a query pass when the input word agrees
+  with the first polynomial on the fiber that the query reads at level `0`.
 * `Fri.foldConsistent_eq_true`: honest words pass every fold check.
 * `Fri.queryRound_perfectlyComplete`: the query round keeps `finalRel`.
 * `Fri.fri_perfectlyComplete`: every honest run of `fri` from `foldRel 0` accepts and ends
@@ -217,26 +211,23 @@ theorem finalFold_completeness
       (foldRel ω s d (Fin.last k)) (finalRel ω s d) 0 :=
   (finalFold_perfectlyComplete ω s d).completeness _
 
-/-- **Honest words pass every fold check.** Let the words be the evaluations of polynomials
-`Q 0, …, Q (k + 1)` that fold into each other with the challenges `α`. If the folds fit in the
-domain, the check of every query `z` at every level `i` passes. The check reads the values of `Q i`
-on the fiber of `z`. The folded value is the value of `Q (i + 1)` at the next point.
-`roundConsistencyCheck_eq_true_of_pow_eq` therefore applies. -/
-theorem foldConsistent_eq_true {α : Fin (k + 1) → F}
+/-- **The fold checks of a query pass when the input word agrees on its first fiber.** Let the
+words be the evaluations of polynomials `Q 0, …, Q (k + 1)` that fold into each other with the
+challenges `α`, except for the input word `w 0`. Suppose `w 0` agrees with `Q 0` on the `2 ^ s 0`
+points that the query `z` reads at level `0`. If the folds fit in the domain, the check of `z` at
+every level `i` passes. The check reads the values of `Q i` on the fiber of `z`. The folded value
+is the value of `Q (i + 1)` at the next point. `roundConsistencyCheck_eq_true_of_pow_eq` therefore
+applies. -/
+theorem foldConsistent_eq_true_of_fiber {α : Fin (k + 1) → F}
     {w : Fin (k + 1) → F → F} {Q : Fin (k + 2) → CPolynomial F} (hQ : FoldsWith s le_rfl α Q)
-    (hw0 : ∀ z, w 0 (ω z) = (Q 0).eval (ω z))
-    (hw : ∀ j : Fin k, w j.succ = fun y => (Q j.succ.castSucc).eval y)
-    (z : Fin (2 ^ n)) (i : Fin (k + 1)) :
+    (hw : ∀ j : Fin k, w j.succ = fun y => (Q j.succ.castSucc).eval y) (z : Fin (2 ^ n))
+    (hw0 : ∀ t, w 0 (fiberPoint ω s hs z 0 t) = (Q 0).eval (fiberPoint ω s hs z 0 t))
+    (i : Fin (k + 1)) :
     foldConsistent ω s hs w α (Q (Fin.last (k + 1))) z i = true := by
   have hval (t : Fin (2 ^ (s i : ℕ))) :
       w i (fiberPoint ω s hs z i t) = (Q i.castSucc).eval (fiberPoint ω s hs z i t) := by
     cases i using Fin.cases with
-    | zero =>
-      obtain ⟨v, hv⟩ : ∃ v, fiberPoint ω s hs z 0 t = ω v ^ 2 ^ foldingPrefix s (Fin.castSucc 0) :=
-        ⟨_, subdomain_apply_eq_pow ω _ _⟩
-      rw [Fin.castSucc_zero, foldingPrefix_zero, pow_zero, pow_one] at hv
-      rw [hv, Fin.castSucc_zero]
-      exact hw0 v
+    | zero => exact hw0 t
     | succ j => exact congrFun (hw j) _
   have hnext : (if h : (i : ℕ) < k then w ⟨i + 1, by omega⟩ (foldPoint ω s z i)
       else (Q (Fin.last (k + 1))).eval (foldPoint ω s z i)) =
@@ -254,6 +245,24 @@ theorem foldConsistent_eq_true {α : Fin (k + 1) → F}
   rw [foldConsistent, hnext, hQ i]
   simp only [hval]
   exact hcheck
+
+/-- **Honest words pass every fold check.** Let the words be the evaluations of polynomials
+`Q 0, …, Q (k + 1)` that fold into each other with the challenges `α`. If the folds fit in the
+domain, the check of every query `z` at every level `i` passes. Each point that `z` reads at level
+`0` is a point `ω v` of the domain, where `w 0` agrees with `Q 0`, so
+`foldConsistent_eq_true_of_fiber` applies. -/
+theorem foldConsistent_eq_true {α : Fin (k + 1) → F}
+    {w : Fin (k + 1) → F → F} {Q : Fin (k + 2) → CPolynomial F} (hQ : FoldsWith s le_rfl α Q)
+    (hw0 : ∀ z, w 0 (ω z) = (Q 0).eval (ω z))
+    (hw : ∀ j : Fin k, w j.succ = fun y => (Q j.succ.castSucc).eval y)
+    (z : Fin (2 ^ n)) (i : Fin (k + 1)) :
+    foldConsistent ω s hs w α (Q (Fin.last (k + 1))) z i = true := by
+  refine foldConsistent_eq_true_of_fiber ω s hs hQ hw z (fun t => ?_) i
+  obtain ⟨v, hv⟩ : ∃ v, fiberPoint ω s hs z 0 t = ω v ^ 2 ^ foldingPrefix s (Fin.castSucc 0) :=
+    ⟨_, subdomain_apply_eq_pow ω _ _⟩
+  rw [Fin.castSucc_zero, foldingPrefix_zero, pow_zero, pow_one] at hv
+  rw [hv]
+  exact hw0 v
 
 /-- **Perfect completeness of the query round**, when the folds fit in the domain. The honest
 words pass every fold check, and the relation `finalRel` holds after the round as before. -/

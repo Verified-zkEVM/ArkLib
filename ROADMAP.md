@@ -19,8 +19,8 @@ On 2026-12-31, ArkLib adopted the **native-only rule** from the 2026-12-11 updat
 Port each legacy protocol to the interaction layer and prove its security there, or delete it.
 Deleting legacy code requires no proof of correspondence with the native version.
 
-1. Fill the gaps in native FRI and batched FRI. Port the toy problem and the remaining parts
-   of Binius (generic Basefold components, ring switching and FRI-Binius). Port Hachi after
+1. Port the toy problem and the remaining parts of Binius (generic Basefold components, ring
+   switching and FRI-Binius). Port Hachi after
    implementing native transcript trees and coordinate-wise special soundness (#1410).
 2. Delete `ArkLib/OracleReduction/`.
 
@@ -51,8 +51,8 @@ and remaining proof gaps in detail.
 
 The following protocols have formal specifications and the security results listed below.
 Executable implementations are available for selected protocols; each entry names them. Unless an
-entry says so, the specification is not claimed to be executable. The legacy versions of FRI,
-batched FRI and Binary Basefold remain in the tree pending removal.
+entry says so, the specification is not claimed to be executable. The legacy version of
+Binary Basefold remains in the tree pending removal.
 
 - **Sum-check** ([`ProofSystem/Sumcheck/`](ArkLib/ProofSystem/Sumcheck/)), in the interaction
   layer: `Sumcheck.Summand.sumcheck_completeness`,
@@ -62,22 +62,24 @@ batched FRI and Binary Basefold remain in the tree pending removal.
   Sum-check and the zero-check (`Summand.checkedSumcheck`, `Summand.zeroCheck`) have the same four
   theorems. Its verifier and honest prover are computable;
   `lake exe sumcheck-runtime` runs them over `ZMod 17` with CompPoly messages and inputs.
-- **FRI** ([`ProofSystem/Fri/`](ArkLib/ProofSystem/Fri/)). In the interaction layer,
-  `Fri.fri_rbrKnowledgeSoundness` proves round-by-round knowledge soundness.
-  The legacy specification includes perfect and noisy-input completeness, soundness,
-  round-by-round soundness and knowledge soundness for a named straight-line extractor.
-  See `Fri.Spec.perfect_completeness`, `Fri.Spec.soundness` and
-  `Fri.Spec.knowledge_soundness_with`. `Fri.Spec.knowledgeSoundnessWithResources_extract`
-  ([`Fri/Spec/MeasuredKnowledgeSoundness.lean`](ArkLib/ProofSystem/Fri/Spec/MeasuredKnowledgeSoundness.lean))
-  bounds the extractor's operation counts; the
+- **FRI** ([`ProofSystem/Fri/`](ArkLib/ProofSystem/Fri/)). `Fri.fri_completeness` proves
+  perfect completeness on codewords, and `Fri.fri_closeCompleteness` proves completeness on
+  `δ`-close input words with error `Fri.completenessError s δ l`. `Fri.fri_nonAdaptiveSoundness`
+  and `Fri.fri_rbrSoundness` prove soundness and round-by-round soundness, and
+  `Fri.fri_rbrKnowledgeSoundness` proves round-by-round knowledge soundness with the computable
+  extractor `Fri.extractPolynomial`. `Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources_le`
+  ([`Fri/MeasuredKnowledgeSoundness.lean`](ArkLib/ProofSystem/Fri/MeasuredKnowledgeSoundness.lean))
+  proves straight-line knowledge soundness with that extractor and the per-kind instruction
+  budget `Fri.extractCostBound`; `lake exe fri-extractor-runtime` runs the extractor program. The
   [extractor-efficiency design](docs/design/03a-extractor-efficiency.md) states what such budgets
   do and do not certify.
-- **Batched FRI** ([`Fri/Batched/`](ArkLib/ProofSystem/Fri/Batched/)). In the interaction layer,
-  `Fri.batchedFri_rbrKnowledgeSoundness` proves round-by-round knowledge soundness for a
-  batching round followed by FRI. The [legacy version](ArkLib/ProofSystem/BatchedFri/)
-  includes `BatchedFri.Spec.batchedFRI_perfectCompleteness` and
-  `BatchedFri.Spec.batchedFRI_soundness`, with error the batching error plus the FRI error.
-  Instances cover affine-space, power and multilinear generators.
+- **Batched FRI** ([`Fri/Batched/`](ArkLib/ProofSystem/Fri/Batched/)). The block
+  `Fri.batchedFri` runs a batching round followed by FRI. `Fri.batchedFri_completeness` proves
+  perfect completeness, `Fri.batchedFri_nonAdaptiveSoundness` proves soundness with error the
+  batching error plus the FRI error, and `Fri.batchedFri_rbrKnowledgeSoundness` proves
+  round-by-round knowledge soundness. Instances in
+  [`Fri/Batched/Generators.lean`](ArkLib/ProofSystem/Fri/Batched/Generators.lean) cover
+  affine-space, power and multilinear generators.
 - **Binary Basefold**
   ([`ProofSystem/Binius/BinaryBasefold/`](ArkLib/ProofSystem/Binius/BinaryBasefold/)).
   In the interaction layer, `Binius.BinaryBasefold.basefold_rbrKnowledgeSoundness` proves

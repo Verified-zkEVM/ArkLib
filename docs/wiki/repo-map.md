@@ -329,43 +329,31 @@ home_page/            site assets and assembled website root
 
 - `ProofSystem/Fri/FoldingSoundness.lean` and `QuerySoundness.lean` contain the algebraic
   soundness arguments; `ErrorBounds.lean` instantiates existing numerical MCA bounds.
-  `Fri/Spec/Soundness.lean` proves ordinary and round-by-round soundness of the executable
-  oracle reduction; `VerifierExecution.lean` identifies its exact acceptance event and
-  `InputRelation.lean` owns the input word and strict proximity language and connects them
-  to the closed-ball input relation. It is independent of adaptive soundness; the
-  bad-event and adaptive bounds import these input definitions.
-  `Fri/Spec/Completeness.lean` proves perfect completeness and clipped noisy-input completeness
-  of the complete reduction, with an exact final witness and radius-zero output relation.
-  `HonestExecution.lean` describes the retained original word and exact subsequent polynomial
-  folds. `HonestFolding.lean` and `HonestFinalFolding.lean` prove the actual honest prover runs
-  and full output-history agreement. `LocalCompleteness.lean` connects those histories to the
-  executable query checks, where only the first block can contain input errors.
-  `QueryCompleteness.lean` counts corrupted first-fold blocks and bounds independent uniform
-  queries, including the sharper bound for the supplied word and polynomial witness.
-  `Spec/Extraction/Program.lean` owns the named straightline extractor: it scans retained arbitrary
-  words and interpolates a bounded prefix of accepting positions. Its public result erases the
-  same instruction program whose word and field operations are counted. `Spec/ExtractionCorrectness`
-  proves exact returned-witness recovery; `Spec/KnowledgeSoundness` proves all-input knowledge
-  soundness with this extractor and the existing error. `Spec/MeasuredKnowledgeSoundness` adds
-  the program's operation-count vector through `knowledgeSoundnessWithResources`.
-  `Spec/Extraction/` owns the immutable access backend, generated domain points, driver, and
-  resource proofs. `Spec/Extraction/DomainCost.lean` bounds the extractor's count of each instruction kind
-  by a polynomial of degree at most four in the initial domain size. Reusable measured polynomial operations
-  live in `ToCompPoly/Univariate/Arithmetic*.lean`. CompPoly supplies the stored coefficient bounds in
+  `Agreement.lean` and `Projection.lean` lift agreement along the query projections, and
+  `RoundConsistency.lean` defines the local fold check. `Rounds.lean` writes the fold, final-fold
+  and query rounds as `Choreo` scripts, and `Protocol.lean` composes them into the `protocol`
+  block `fri`. `Completeness.lean` proves perfect completeness on codewords.
+  `CloseCompleteness.lean` proves completeness on `δ`-close input words with error
+  `completenessError s δ l`; `QueryCompleteness.lean` counts corrupted first-fold blocks and
+  bounds independent uniform queries. `Soundness.lean` proves round-by-round soundness and
+  soundness for inputs outside the strict `δ`-neighborhood of the initial code.
+  `Knowledge.lean` proves round-by-round knowledge soundness with the computable extractor of
+  `Extraction.lean`, which interpolates the input word on the first positions at which every fold
+  check passes. `ExtractionCost.lean` gives that extractor as a measured program over the
+  arithmetic instruction set with the per-kind budget `extractCostBound`.
+  `MeasuredKnowledge.lean` names the measured knowledge state function, and
+  `MeasuredKnowledgeSoundness.lean` proves straight-line knowledge soundness with that extractor
+  and budget. Reusable measured polynomial operations live in
+  `ToCompPoly/Univariate/Arithmetic*.lean`. CompPoly supplies the stored coefficient bounds in
   `CompPoly.Univariate.Raw.Size` and `CompPoly.Univariate.Size`. Trimming can shorten a
   polynomial. These bounds count storage slots and exclude the work of computing them.
-  Compiled small cases run
-  with `lake exe fri-extractor-runtime`; classic trust checks live in
-  `ArkLibTest/ProofSystem/Fri/Extraction.lean`.
+  Compiled small cases run with `lake exe fri-extractor-runtime`; classic trust checks live in
+  `ArkLibTest/ProofSystem/Fri/`.
   `ToCompPoly/Univariate/ArithmeticNodalInterpolation.lean` supplies the nodal interpolation
   routine and per-kind budget for final witness reconstruction.
   `ToCompPoly/Univariate/ArithmeticConvolutionTrace.lean` relates CompPoly's raw multiplication
   result and the measured program's query log to the same ordered coefficient windows.
-  `RoundConsistency.lean` connects local checks to word folding. Generic persistent-event
-  state functions, adaptive accumulation, and the acceptance-to-soundness bridge live in
-  `OracleReduction/Security/{BadEvents,Accumulation,Acceptance}.lean`. These proofs use that
-  direct acceptance-to-soundness bridge rather than the general implication and composition
-  theorems; see the [FRI audit](../kb/audits/fri-soundness.md).
+  The [FRI audit](../kb/audits/fri-soundness.md) compares the soundness proofs with the papers.
 - `ProofSystem/Stir/` holds the STIR [ACFY24stir] building blocks: `Combine`, `Quotienting`,
   `OutOfDomSmpl`, `ProximityBound` and `ProximityGap`. `MainThm.lean` records the Section 5
   parameters and relations; its module docstring states the construction and soundness targets
@@ -1088,28 +1076,29 @@ home_page/            site assets and assembled website root
   such a theorem into a *numeric* error value also needs the MCA/CA capacity bounds in
   `Data/CodingTheory/ProximityGap/CapacityBounds`. Those are all proven and deliberately outside
   the toy-problem import cone. No numeric error value is proven in-tree at any production shape.
-- Batched FRI takes a proximity generator `G : S → Fin (m + 1) → F`. Its single
-  uniformly sampled seed selects the coefficients of the virtual output word. Compose
-  `BatchingRound.batchOracleReduction s d m G` directly with `Fri.Spec.reduction`, as
-  `BatchedFri.Spec.batchedFRIreduction` does. The input relation carries degree-bounded
-  polynomial witnesses agreeing with all input words on one common set of density at least
-  `1 - δ`; the output relation is definitionally FRI's input relation.
-  `BatchedFri/Security.lean` proves perfect completeness at every radius and ordinary and
-  round-by-round soundness for any `ε` bounding `caError G C δ δ`.
-  `BatchedFri/EndToEnd.lean` adds the FRI soundness error and proves composite perfect
-  completeness at radius zero. Neither generic soundness theorem restricts the radius.
-  Family corollaries instantiate these bounds:
-  - `soundness_affineSpace` / `batchedFRI_soundness_affineSpace`: independent coefficients,
-    error `errorBound`, for `0 < δ < 1 - √ρ`.
-  - `soundness_powers` / `batchedFRI_soundness_powers`: powers `(1,r,…,r^m)`, error
-    `m * errorBound`, in the same open Johnson regime.
-  - `soundness_multilinear` / `batchedFRI_soundness_multilinear`: `2^t` words with monomial
-    tensor coefficients, error `t * n / |F|`, for positive radius at most the relative
-    unique-decoding radius. Here `n` is the code length. At `t = 2` the coefficient order
-    is `[1, r₁, r₀, r₀*r₁]`. The additional `_multilinear_johnson` corollaries use
+- Batched FRI (`ProofSystem/Fri/Batched/`) takes a proximity generator
+  `G : S → Fin (m + 1) → F`. `Protocol.lean` defines the block `batchedFri`: one batching round,
+  whose uniformly sampled seed selects the coefficients of the virtual combined word, followed by
+  `fri`. `Completeness.lean` proves perfect completeness on codewords, and `CloseCompleteness.lean`
+  proves that the batching round takes words jointly `δ`-close to the code to FRI's relation on
+  close inputs, at every radius. `Soundness.lean` proves
+  round-by-round soundness and soundness for input tuples that are not jointly `δ`-close to the
+  initial code, with batching error `caError G C δ δ`, and `Knowledge.lean` proves round-by-round
+  knowledge soundness. `Generators.lean` restates the soundness theorems for any `ε` bounding
+  `caError G C δ δ` and instantiates them for three generator families. Its statements about the
+  batching round alone use the closed output language of `closeFoldRel`:
+  - `batchedFri_nonAdaptiveSoundness_affineSpace`: independent coefficients, error `errorBound`,
+    for `δ < 1 - √ρ`.
+  - `batchedFri_nonAdaptiveSoundness_powers`: powers `(1,r,…,r^m)`, error `m * errorBound`, in
+    the same regime.
+  - `batchedFri_nonAdaptiveSoundness_multilinear`: `2^t` words with monomial tensor
+    coefficients, error `t * n / |F|`, for radius at most the relative unique-decoding radius.
+    Here `n` is the code length. `batchedFri_nonAdaptiveSoundness_multilinearJohnson` uses
     `t * affineLineMcaJohnsonError` below the proved 1.5-Johnson radius
-    `δ ≤ 1 - (1 - δ_min + η)^(1/3)`, with `δ_min = minDist(C)/n` and
-    `0 < η < δ_min`. The numeric error is defined in `Multilinear.lean`.
+    `δ ≤ 1 - (1 - δ_min + η)^(1/3)`, with `δ_min = minDist(C)/n` and `0 < η < δ_min`. The
+    numeric error is defined in `Multilinear.lean`.
+  The matching `batchRound_rbrSoundness_*` theorems give the round-by-round bounds of the
+  batching round.
   `Data/CodingTheory/ProximityGap/BCIKS20/GeneratorBounds.lean` supplies the first two numeric
   bounds. `Data/CodingTheory/ProximityGenerator/MultilinearBasic.lean` defines the executable
   tensor generator; `Multilinear.lean` proves the third bound using the additive tensor MCA
@@ -1118,9 +1107,8 @@ home_page/            site assets and assembled website root
   `linear_mcaError_le_one_point_five_johnson`; neither result uses the
   Reed–Solomon Johnson bound proved via [DKT26].
   `multilinearBatchGenerator` presents the same coefficients at index `Fin ((2^t - 1) + 1)`.
-  Composite knowledge soundness remains out of scope because batching has no extractor.
-  Executable examples, concrete soundness applications, and axiom checks are in
-  `ArkLibTest/ProofSystem/BatchedFri.lean`.
+  Concrete soundness applications and axiom checks are in
+  `ArkLibTest/ProofSystem/Fri/BatchedGenerators.lean`.
 - Binary sequential composition lives in `OracleReduction/Composition/Sequential/Append/`,
   exported by `Composition/Sequential/Append.lean`:
   - `Append/Basic.lean` — the `append` operations on provers, verifiers, and reductions, their

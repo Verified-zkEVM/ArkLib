@@ -56,11 +56,11 @@ no passing position it returns `0`.
 
 ## Implementation notes
 
-* **No failure case.** The legacy extractor (`Fri.Spec.Extractor.extractHistory`) returns `none`
-  when fewer than `D` positions pass. Its knowledge theorem therefore assumes
-  `min θ δ ≤ 1 - D / 2 ^ n`, under which enough positions pass. `extractPolynomial` interpolates
-  at all passing positions in that case. The result has degree less than `D` and agrees with the
-  input word at every passing position, the two facts that the knowledge proof needs.
+* **No failure case.** An extractor that returns `none` when fewer than `D` positions pass needs
+  a knowledge theorem that assumes `min θ δ ≤ 1 - D / 2 ^ n`, under which enough positions pass.
+  `extractPolynomial` instead interpolates at all passing positions in that case. The result has
+  degree less than `D` and agrees with the input word at every passing position, the two facts
+  that the knowledge proof needs.
 * **Cost.** The extractor makes at most `2 ^ n` position checks of `k + 1` fold checks each, and
   one nodal interpolation at at most `D` nodes, of quadratic cost in `D`
   (`extractPolynomial_interpolationCost_le`). The scan holds only the kept positions, at most `D`

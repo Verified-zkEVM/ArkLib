@@ -98,39 +98,57 @@ $d$ accepting positions. No extraction running-time bound is asserted.
 \end{proof}
 
 \begin{theorem}\label{thm:fri-soundness}
-\lean{Fri.Spec.soundness,Fri.Spec.soundness_proximity,Fri.Spec.rbr_soundness}
+\lean{Fri.fri_nonAdaptiveSoundness,Fri.fri_rbrSoundness}
 \leanok
 \uses{thm:fri-folding-error,thm:fri-query-error}
-The specified FRI oracle reduction has round-by-round error equal to the
-powers-MCA error at each folding challenge and $(1-\min\{\theta,\delta\})^t$
-at its final query-vector challenge. Its ordinary soundness error is the sum of
-these errors, against every adaptive prover. More strongly, this bounds any
-acceptance when the input has distance at least $\delta$ from its initial code.
+With every challenge drawn uniformly, the FRI verifier is round-by-round sound
+for inputs whose word has relative distance at least $\delta$ from the initial
+code. The error is the powers-MCA error at each folding challenge and
+$(1-\min\{\theta,\delta\})^t$ at the final query-vector challenge. Its soundness
+error is the sum of these errors, for every prover. The output language is
+the set of all outputs, so this bounds any acceptance.
 \end{theorem}
 \begin{proof}
 \leanok
-Use the actual protocol transcript, including the retained committed words and
-the terminal polynomial. A persistent state records that the input is valid or
-a bad challenge has occurred. Prover messages cannot create this state.
-The conditional probability of each fresh bad event is bounded by the appropriate
-folding or query theorem. The executable verifier accepts exactly the final
-query event, including the terminal degree guard, so it rejects whenever the
-persistent state is false. This supplies round-by-round soundness through ArkLib's
-fixed-prefix interface. Separately, induction over the actual stateful prover
-execution accumulates the conditional errors and proves ordinary soundness.
+Each round of the protocol is round-by-round sound between two languages with
+one bad event at its challenge. At a fold the event is the folding failure of
+\Cref{def:fri-folding-failure} for the last committed word, bounded by
+\Cref{thm:fri-folding-error}. At the query vector the event is that every local
+check passes at every query. If no fold was bad and the input is $\delta$-far,
+the checks pass at a fraction at most $1-\min\{\theta,\delta\}$ of the positions,
+so \Cref{thm:fri-query-error} bounds the event. Composing the rounds gives
+round-by-round soundness, and summing the errors along a path gives soundness.
 \end{proof}
 
 \paragraph{Executable specification and scope.}
 The executable local consistency check is related to ArkLib's word fold by
 \texttt{RoundConsistency.roundConsistencyCheck\_eq\_foldValue}, for arbitrary
-oracle words. The specification retains all prior words, and checks the final
-polynomial's degree before the query phase.
-\texttt{Fri.Spec.reduction\_run} identifies the exact acceptance event of
-\texttt{Fri.Spec.reduction}; the input-language bridge uses its original
-computational-polynomial witness relation. The result concerns the interactive
-oracle protocol, not Fiat--Shamir compilation or a concrete commitment scheme.
+oracle words. The protocol retains all prior words, and the final fold checks the
+final polynomial's degree before the query phase. The result concerns the
+interactive oracle protocol, not Fiat--Shamir compilation or a concrete
+commitment scheme.
 
-\subsection{Certified straightline extraction}
+\begin{theorem}\label{thm:fri-completeness}
+\lean{Fri.fri_completeness,Fri.fri_closeCompleteness}
+\leanok
+If the input word is the evaluation of a polynomial of degree less than the
+initial degree bound, every honest run accepts, for every challenge oracle.
+More generally, if the input word has relative distance at most $\delta$ from
+such an evaluation and every challenge is drawn uniformly, the honest run with
+$t$ queries accepts except with probability at most
+$1-\bigl(1-\min\{1,2^{s_0}\delta\}\bigr)^t$.
+\end{theorem}
+\begin{proof}
+\leanok
+The fold rounds and the final fold are perfectly complete: the honest prover
+folds the polynomial, and the final polynomial passes the degree check. A query
+passes when the initial word agrees with the polynomial on the fiber it reads at
+the first fold. The first fold reads $2^{s_0}$ points, so at most a
+$\min\{1,2^{s_0}\delta\}$ fraction of the queries can fail, and $t$ independent
+queries all pass with probability at least $(1-\min\{1,2^{s_0}\delta\})^t$.
+\end{proof}
+
+\subsection{Straightline extraction}
 
 Write $N=2^n$, $b_i=2^{s_i}$, and $M=(\prod_i b_i)d$ for the initial
 polynomial dimension, where all folding exponents and $d$ are positive and
@@ -139,196 +157,174 @@ The retained history contains arbitrary committed words, the folding challenges,
 and a final computational polynomial. No intermediate honesty assumption is made.
 
 \begin{definition}\label{def:fri-measured-extractor}
-\lean{Fri.Spec.Extractor.extract,Fri.Spec.Extractor.extractProgram,
-Fri.Spec.Extractor.extractHistory,Fri.Spec.Extractor.extractHistory_eq_profile}
+\lean{Fri.extractPolynomial,Fri.extractProgram,Fri.profileArithmetic_extractProgram_fst}
 \leanok
-The named straightline extractor reads only the transcript prefix preceding the
-query-vector challenge. It first rejects if the final polynomial has degree at
-least $d$, before coefficient, domain, challenge, or word accesses. Otherwise it
-scans every initial-domain position in order and applies the actual local checks.
-It counts all accepting positions and caches the first $M$ nodes and initial-word
-values. Fewer than $M$ acceptances yield failure. Otherwise it interpolates these
-cached samples and returns the polynomial if its degree is less than $M$.
-Its public result is the literal first projection of this measured program.
+The extractor reads the committed words, the folding challenges and the final
+polynomial. It scans the initial-domain positions in order, applies the local
+checks of every fold at each position, and keeps the first $M$ positions that
+pass, stopping once it has them. It returns the interpolant of the initial word
+at the kept positions. If fewer than $M$ positions pass, it interpolates at all
+of them. The extractor never fails. It is also a named program over an
+arithmetic instruction set, whose result is the extracted polynomial.
 \end{definition}
 
 \begin{theorem}\label{thm:fri-extractor-recovery}
-\lean{Fri.Spec.Extractor.extractHistory_eq_some_of_safeHistory,
-Fri.Spec.Extractor.extractHistory_eq_some_of_density}
+\lean{Fri.extractPolynomial_spec}
 \leanok
 \uses{def:fri-measured-extractor,lem:fri-coefficient-lift}
-Fix a safe retained history at threshold $\theta$, whose final polynomial has
-degree less than $d$. Let $A$ be its accepting initial-domain positions. If
-$N(1-\theta)\leq |A|$ and $M\leq |A|$, the named extractor returns a
-polynomial of degree less than $M$ agreeing with the initial word on all of $A$.
-Consequently, if $\tau\leq\theta$, $\tau\leq 1-M/N$, and
-$N(1-\tau)\leq |A|$, the returned witness has relative distance at most $\tau$.
+Suppose no fold challenge is bad at threshold $\theta$ and the final polynomial
+has degree less than $d$. Let $A$ be the accepting initial-domain positions. If
+$N(1-\theta)\leq |A|$, the extractor returns a polynomial of degree less than
+$M$ that agrees with the initial word on all of $A$.
 \end{theorem}
 \begin{proof}
 \leanok
-Safe-history agreement lifting supplies one degree-bounded codeword agreeing on
-$A$. The first $M$ cached nodes are distinct accepting positions, so polynomial
-uniqueness identifies their measured interpolant with that codeword. The final
-degree guard therefore succeeds. Disagreements are confined to the complement
-of $A$, giving relative distance at most $1-|A|/N$.
+Agreement lifting supplies one codeword of degree less than $M$ agreeing with
+the initial word on $A$. If at least $M$ positions pass, the kept positions are
+$M$ distinct points of $A$, so polynomial uniqueness identifies the interpolant
+with that codeword. Otherwise the interpolant at all of $A$ has degree less than
+$|A|<M$ and agrees with the word on $A$ by construction.
 \end{proof}
 
 \begin{theorem}\label{thm:fri-knowledge-soundness}
-\lean{Fri.Spec.knowledge_soundness_with,Fri.Spec.knowledge_soundness}
+\lean{Fri.fri_rbrKnowledgeSoundness,Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources_le}
 \leanok
 \uses{thm:fri-folding-error,thm:fri-extractor-recovery}
-Suppose $M\leq N$, $\delta\geq0$, and
-$\min\{\theta,\delta\}\leq1-M/N$, including equality.
-For every input statement, every adaptive prover, and every query count $l$, the
-actual FRI reduction has straightline knowledge soundness with the named
+For every $\theta$ and $\delta$, every query count $l$ and every output relation,
+the FRI verifier with uniform challenges is round-by-round knowledge sound for
+the relation ``the polynomial has degree less than $M$ and relative distance less
+than $\delta$ from the input word'', with the round-by-round errors of
+\Cref{thm:fri-soundness}. It is also knowledge sound with a straightline
 extractor and error
 \[
-  \operatorname{soundnessError}
-  =\sum_i\varepsilon_i(\theta)
-    +\bigl(\max\{0,1-\min\{\theta,\delta\}\}\bigr)^l,
+  \sum_i\varepsilon_i(\theta)+\bigl(\max\{0,1-\min\{\theta,\delta\}\}\bigr)^l,
 \]
-where $\varepsilon_i(\theta)$ is the existing powers-MCA folding error.
-The failure event includes both extraction failure and a returned witness outside
-the original closed-ball input relation, when the accepted output witness is valid.
+where $\varepsilon_i(\theta)$ is the powers-MCA folding error. The extractor
+returns the run of a named guarded arithmetic program. If the final polynomial
+has more than $d$ coefficients, the program returns $0$ without running the scan
+and charges no instruction. Otherwise it runs the extractor program, and every
+execution path fits the budget of \Cref{thm:fri-extractor-resources} with $e=d$.
 \end{theorem}
 \begin{proof}
 \leanok
-Use fresh folding-failure events with the empty input language, so the adaptive
-accumulation covers all inputs. For $0\leq\min\{\theta,\delta\}$,
-conditional on a safe prefix, a failed extraction
-and a valid final polynomial imply that the accepting density is less than
-$1-\min\{\theta,\delta\}$, by \Cref{thm:fri-extractor-recovery}.
-The query-vector probability is bounded by the corresponding $l$th power.
-The logged-game bridge preserves private and shared oracle state and treats the
-optional extraction result as a value, counting failure rather than aborting it.
-If $\min\{\theta,\delta\}<0$, the query term is at least one and the bound is
-vacuous. If $l=0$, this term is one as well. Neither case needs an additional
-public assumption. Numerical estimates for the MCA terms retain their separate
-field-size, slack, and radius hypotheses.
+Each round is knowledge sound with one bad event at its challenge. The
+extractor carries the witness back unchanged except at the end of the query
+round, where it runs the extractor of \Cref{def:fri-measured-extractor}. At the
+query vector the bad event occurs when every sampled check passes, no fold was
+bad, the final polynomial has degree less than $d$, and the extracted polynomial
+is not a close witness. A bad fold or a final polynomial of degree at least $d$
+satisfies the final relation, so the event is empty in those cases. If the
+final relation holds at the extracted polynomial, the event is also empty.
+Otherwise the extracted polynomial is far, and
+\Cref{thm:fri-extractor-recovery} shows that at most a
+$1-\min\{\theta,\delta\}$ fraction of the positions pass, so all $l$ uniform
+queries pass with probability at most $(1-\min\{\theta,\delta\})^l$. The
+measured version follows from the round-by-round statement with the extractor
+program and its budget.
 \end{proof}
 
 \paragraph{Resource model.}
-The arithmetic and immutable-input instruction handlers execute the very program
-whose result defines the extractor. Field nodes are generated from at most two
-domain reads by explicit measured powers; word-read addresses carry those nodes.
-The profiles count repeated word, domain, challenge, coefficient, and cached-array
-accesses; field addition, subtraction, multiplication, equality, and inversion;
-and designated source-level control ticks. An inverse is one algebraic primitive.
-Erased certificates carry the reference-domain and polynomial identities.
-These counts exclude receipt or deserialization of retained functions, the cost
-of evaluating those functions, allocation, machine index arithmetic, and field
-bit complexity. Complete index enumeration prevents a claim of total $O(M)$
-workspace here. The algebraic interpolation theorem above remains a separate
-statement from these explicit measured programs.
+The extractor program charges the instructions of the arithmetic instruction
+set: field additions, subtractions, multiplications, inversions and equality
+tests, coefficient reads, node and value reads of the interpolation, and
+metadata ticks. It does not charge computing domain points, reading the words,
+challenges and final polynomial, index arithmetic, or field bit complexity. The
+bounds are operation counts for this instruction set, not running time.
 
 \begin{theorem}\label{thm:fri-extractor-resources}
-\lean{Fri.Spec.Extractor.profile_extractProgram_word_le,
-Fri.Spec.Extractor.profile_extractProgram_apply_le,
-Fri.Spec.Extractor.profile_extractProgram_inv_le,
-Fri.Spec.Extractor.profile_extractProgram_domainRead_le,
-Fri.Spec.Extractor.profile_extractProgram_challengeRead_le,
-Fri.Spec.Extractor.profile_extractProgram_finalPolynomialRead,
-Fri.Spec.Extractor.profile_extractProgram_add_sub_le,
-Fri.Spec.Extractor.profile_extractProgram_mul_le,
-Fri.Spec.Extractor.profile_extractProgram_eq_le}
+\lean{Fri.profileArithmetic_extractProgram_le,Fri.extractCostBound_le}
 \leanok
 \uses{def:fri-measured-extractor}
-Put $I(m)=100(m+1)^3$, $E(m)=(m+1)^2$, and
+For every retained history whose final polynomial has at most $e$
+coefficients, the extractor program fits an explicit budget for each kind of
+instruction. If $b_i\leq B$ for every fold, each field-operation count is at most
 \[
-  G=2(n+2)+\sum_i(4b_i+8)(n+1),\qquad
-  J=1+\sum_i(n-s_i).
+  N\bigl((k+1)(8B^2+B+1)+e\bigr)+8M^2.
 \]
-For every retained history with $\sum_i s_i\leq n$, including rejected
-histories, the measured extractor performs at most
-\[
-  N\left(\sum_i b_i+k\right)+M
-  \quad\text{word reads},\qquad
-  1+N\sum_i b_i(b_i-1)+M(M-1)
-  \quad\text{inversions}.
-\]
-It performs at most two original-domain reads, at most $k+1$ folding-challenge
-reads, and exactly one final-polynomial retrieval. Each of the combined
-addition/subtraction count, the multiplication count, and the field-equality
-count is bounded by
-\[
-  B=N\left[G+\sum_i\bigl(I(b_i)+E(b_i)+1\bigr)+E(d)\right]+I(M)+J.
-\]
-Every coefficient, node-cache, value-cache, and designated metadata coordinate
-also obeys the explicit whole-program profile envelope.
 \end{theorem}
 \begin{proof}
 \leanok
-Add the initialization envelope, all $N$ scan-cell envelopes, and the final
-interpolation envelope. The selected cache contributes at most $M$ extra word
-reads. Every interpolation of size $m$ uses exactly $m(m-1)$ inverse requests.
-Its combined additions/subtractions fit one $I(m)$ budget, as do its
-multiplications and equality tests separately. Power-sum evaluation fits $E(m)$.
-Only the final round evaluates the transmitted polynomial, giving one $E(d)$
-per position. Explicit squaring and binary-power bounds fit $G$; initialization
-multiplications fit $J$. All branches, including the initial degree rejection,
-are included. No safe-history, honesty, radius, or $M\leq N$ premise is used.
+Each local check interpolates a word at $b_i$ points with nodal interpolation,
+of quadratic cost, evaluates the interpolant by Horner's method, and makes one
+equality test. The last check also evaluates the final polynomial. The scan makes
+at most $N$ position checks of $k+1$ local checks each, and the final
+interpolation at at most $M$ nodes is quadratic in $M$.
 \end{proof}
 
-Under the actual reduction's $M\leq N$ constraint, these envelopes are
-polynomial in $N$, rather than in $\log N$. The unit-access model above does
-not bound bit complexity or cryptographic polynomial running time.
+For the guarded program of \Cref{thm:fri-knowledge-soundness}, take $e=d$ and
+$B=\max_i b_i$. Each field-operation count is then at most
+$N\bigl((k+1)(8B^2+B+1)+d\bigr)+8M^2$, on every execution path, including the
+guard's early return of $0$ for a final polynomial with more than $d$
+coefficients. Since $B\leq M$ and $d\leq M$, under the constraint $M\leq N$ the
+count is at most
+$N\bigl((k+1)(8N^2+N+1)+N\bigr)+8N^2$, a polynomial in $N$ rather than in
+$\log N$. Without the guard the coefficient bound $e$ of the final polynomial
+would be unrestricted, and no bound in $N$ alone would hold.
 
 \section{Batched FRI}\label{sec:batched_fri}
 
 Batched FRI tests $m+1$ words for proximity to one Reed--Solomon code by a single
 FRI run on a random linear combination. Keep the notation of the previous section:
-$\omega$ is a smooth coset FFT domain $D$ of size $2^n$ over a finite field of odd
-characteristic, $s_0,\ldots,s_k\geq 1$ are the folding exponents, $d\geq 1$ is the
-final degree bound, $l$ is the number of queries, and
-$d_0:=2^{\sum_i s_i}\,d\leq 2^n$ is the initial degree bound. Write
-$C_0=\mathrm{RS}(D,d_0)$. A generator $G:S\to\field^{m+1}$ supplies the batching
-coefficients from a seed in a sampleable type $S$.
+$\omega$ is a smooth coset FFT domain $D$ of size $2^n$ over a finite field,
+$s_0,\ldots,s_k\geq 1$ are the folding exponents, $d\geq 1$ is the final degree
+bound, $l$ is the number of queries, and $d_0:=2^{\sum_i s_i}\,d\leq 2^n$ is the
+initial degree bound. Write $C_0=\mathrm{RS}(D,d_0)$. A generator
+$G:S\to\field^{m+1}$ supplies the batching coefficients from a seed in a
+sampleable type $S$.
 
-\begin{definition}[Batched FRI relation and reduction]\label{def:batched_fri}
-\lean{BatchedFri.Spec.BatchingRound.inputRelation,
-BatchedFri.Spec.BatchingRound.batchOracleReduction,
-BatchedFri.Spec.batchedFRIreduction}
+\begin{definition}[Batched FRI language and protocol]\label{def:batched_fri}
+\lean{Fri.batchedProximityLanguage,Fri.batchRound,Fri.batchedFri}
 \leanok
 \uses{def:proximity_generator,def:reed_solomon_code}
-The input statement is $m+1$ oracle words $f_0,\ldots,f_m:D\to\field$; the witness
-is $m+1$ polynomials $p_0,\ldots,p_m$ of degree less than $d_0$. For
-$\delta\geq 0$, the input relation holds when some set $T\subseteq D$ with
-$|T|\geq(1-\delta)2^n$ satisfies $f_i(x)=p_i(x)$ for every $i$ and every
-$x\in T$. In the batching round the verifier sends one seed $c\in S$ and the
-prover sends nothing. The output is the virtual oracle
-$\sum_{i\leq m}G(c)_i f_i$, which feeds the initial FRI relation at the same
-radius. Batched FRI is the append of this round with the FRI reduction of the
-previous section.
+The input is $m+1$ oracle words $f_0,\ldots,f_m:D\to\field$. For $\delta\geq 0$,
+the input language holds when the words are jointly $\delta$-close to $C_0$: the
+interleaved word has relative distance at most $\delta$ from the interleaved
+code. In the batching round the verifier sends one seed $c\in S$ and the prover
+sends nothing. The output is the virtual oracle $\sum_{i\leq m}G(c)_i f_i$, which
+is the input word of FRI. Batched FRI is the batching round followed by FRI.
 \end{definition}
 
 \begin{theorem}[Batched FRI soundness]\label{thm:batched_fri_soundness}
-\lean{BatchedFri.Spec.batchedFRI_soundness,
-BatchedFri.Spec.BatchingRound.soundness,
-BatchedFri.Spec.BatchingRound.round_soundness}
+\lean{Fri.batchedFri_nonAdaptiveSoundness,Fri.batchedFri_nonAdaptiveSoundness_of_caError_le,
+Fri.batchRound_rbrSoundness,Fri.batchedFri_rbrSoundness}
 \leanok
 \uses{def:batched_fri,thm:fri-soundness}
 Let $\delta,\varepsilon\geq 0$ and $\theta\in\mathbb{R}$, and assume
-$\mathsf{caError}(G,C_0,\delta,\delta)\leq\varepsilon$. For every initial
-distribution of the shared oracle state and every implementation of that oracle,
-the Batched FRI verifier is sound from the language of the input relation at
-radius $\delta$ to the language of the FRI output relation at radius $\delta$,
-with error
+$\mathsf{caError}(G,C_0,\delta,\delta)\leq\varepsilon$. With every challenge drawn
+uniformly, the Batched FRI verifier accepts words that are not jointly
+$\delta$-close to $C_0$ with probability at most
 \[
   \varepsilon+\sum_i\varepsilon^{\mathrm{fold}}_i+(1-\min\{\theta,\delta\})_+^{\,l},
 \]
 where the last two terms are the FRI soundness error of
 Theorem~\ref{thm:fri-soundness}. The batching round alone is round-by-round sound
-with error $\varepsilon$.
+into the input language of FRI, with error $\mathsf{caError}(G,C_0,\delta,\delta)$.
 \end{theorem}
 
 \begin{theorem}[Batched FRI completeness]\label{thm:batched_fri_completeness}
-\lean{BatchedFri.Spec.batchedFRI_perfectCompleteness}
+\lean{Fri.batchedFri_completeness}
 \leanok
 \uses{def:batched_fri}
-For every generator, query count and shared-oracle implementation, Batched FRI is
-perfectly complete from the input relation at radius $0$ to the FRI output
-relation at radius $0$.
+For every generator and every challenge oracle, Batched FRI is perfectly
+complete on input words that are evaluations of polynomials of degree less than
+$d_0$.
 \end{theorem}
+
+\begin{theorem}[Batching round on close inputs]\label{thm:batched_fri_close_round}
+\lean{Fri.batchRound_closePerfectlyComplete}
+\leanok
+\uses{def:batched_fri}
+For every generator and every radius $\delta$, if polynomials of degree less than
+$d_0$ witness that the input words are jointly $\delta$-close to $C_0$, then for
+every seed the combined word has relative distance at most $\delta$ from the
+evaluations of the combined polynomial. This is the input relation of
+\Cref{thm:fri-completeness}.
+\end{theorem}
+\begin{proof}
+\leanok
+The combination preserves agreement on every column: where all input words agree
+with their polynomials, the combined word agrees with the combined polynomial.
+\end{proof}
 
 The generator hypothesis is discharged for four generators. Write
 $\rate$ for the rate of $C_0$, and $\varepsilon_{\mathrm{BCIKS}}(\delta)$ for the
@@ -337,26 +333,28 @@ $d_0^2/\bigl((2\min\{1-\sqrt\rate-\delta,\sqrt\rate/20\})^7|\field|\bigr)$ when
 $(1-\rate)/2<\delta<1-\sqrt\rate$, and is $0$ otherwise.
 
 \begin{theorem}[Batched FRI with concrete generators]\label{thm:batched_fri_generators}
-\lean{BatchedFri.Spec.batchedFRI_soundness_affineSpace,
-BatchedFri.Spec.batchedFRI_soundness_powers,
-BatchedFri.Spec.batchedFRI_soundness_multilinear,
-BatchedFri.Spec.batchedFRI_soundness_multilinear_johnson}
+\lean{Fri.batchedFri_nonAdaptiveSoundness_affineSpace,
+Fri.batchedFri_nonAdaptiveSoundness_powers,
+Fri.batchedFri_nonAdaptiveSoundness_multilinear,
+Fri.batchedFri_nonAdaptiveSoundness_multilinearJohnson}
 \leanok
 \uses{thm:batched_fri_soundness}
 Under the hypotheses of Theorem~\ref{thm:batched_fri_soundness} without the
 $\mathsf{caError}$ assumption, the soundness error is the FRI error plus the
-following batching error.
+following batching error. The batching round alone has the same error, into the
+closed language of words within relative distance $\delta$ of $C_0$, which bounds
+the probability of producing an exact codeword even at $\delta=0$.
 \begin{itemize}
   \item Affine space $c\mapsto(1,c_1,\ldots,c_m)$, $c\in\field^m$, with
-    $0<\delta<1-\sqrt\rate$: $\varepsilon_{\mathrm{BCIKS}}(\delta)$.
+    $\delta<1-\sqrt\rate$: $\varepsilon_{\mathrm{BCIKS}}(\delta)$.
   \item Powers $c\mapsto(1,c,\ldots,c^m)$, $c\in\field$, with
-    $0<\delta<1-\sqrt\rate$: $m\cdot\varepsilon_{\mathrm{BCIKS}}(\delta)$.
-  \item Multilinear monomials in $t$ variables, so $m+1=2^t$, with $\delta>0$
+    $\delta<1-\sqrt\rate$: $m\cdot\varepsilon_{\mathrm{BCIKS}}(\delta)$.
+  \item Multilinear monomials in $t$ variables, so $m+1=2^t$, with $\delta$
     at most the relative unique decoding radius of $C_0$:
     $t\cdot 2^n/|\field|$.
   \item The same multilinear generator, with $\delta_{\min}$ the relative minimum
     distance of $C_0$, $0<\eta<\delta_{\min}$ and
-    $0<\delta\leq 1-(1-\delta_{\min}+\eta)^{1/3}$: $t$ times the affine-line
+    $\delta\leq 1-(1-\delta_{\min}+\eta)^{1/3}$: $t$ times the affine-line
     MCA error
     \[
       \frac{1}{|\field|}\left(\frac{2^n+6}{\eta}
@@ -367,5 +365,5 @@ following batching error.
 \end{itemize}
 \end{theorem}
 
-Knowledge soundness of Batched FRI is not formalized: the batching round has no
-extractor.
+Knowledge soundness of Batched FRI is stated round by round
+(\texttt{Fri.batchedFri\_rbrKnowledgeSoundness}).
