@@ -34,6 +34,8 @@ a plain verifier. The theorems below describe each construction through `verifyW
 * `AmbientOracleVerifier.passThrough`: the same decision beside further input oracles, which become
   the output oracles.
 * `AmbientOracleVerifier.append`: the verifier of an appended protocol.
+* `AmbientOracleReduction`: an honest prover that may query `ambient`, with such a verifier.
+* `AmbientOracleReduction.runWith`: the run of the two against each other.
 
 ## Main statements
 
@@ -331,5 +333,42 @@ theorem append_verifyWith
   · exact OracleMap.simulateQ_implWithAmbient (suffixRoute V₁ stmt v) data _
 
 end AmbientOracleVerifier
+
+/-! ### Reductions -/
+
+/-- An honest oracle reduction beside an ambient oracle: an honest prover with private coins that
+may query `ambient`, and an `AmbientOracleVerifier`. It is the counterpart of `OracleReduction`,
+whose parties make no ambient query. -/
+structure AmbientOracleReduction {ι : Type} (ambient : OracleSpec.{0, 0} ι)
+    (protocol : OracleProtocolSpec) (StmtIn : Type) (inputOracles : OracleBundle) (WitIn : Type)
+    (StmtOut : Type) (outputOracles : OracleBundle) (WitOut : Type) where
+  /-- The honest prover. It reads the input statement, the data of the input oracles and the
+  witness, and it outputs a statement, the data of the output oracles and a witness. -/
+  prover : StmtIn → inputOracles.Data → WitIn →
+    OracleProverStrategy (unifSpec + ambient) protocol
+      (fun _ => OracleVerifier.Output StmtOut outputOracles × WitOut)
+  /-- The verifier. -/
+  verifier : AmbientOracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles
+
+/-- Run the honest prover against the verifier, with the challenges drawn by `draw` from private
+coins. The result contains the full transcript, the output of the prover and the verdict, where
+`none` is a rejection. The verifier decides after the interaction. The ambient queries of both
+parties remain as queries. -/
+def AmbientOracleReduction.runWith {ι : Type} {ambient : OracleSpec.{0, 0} ι}
+    {protocol : OracleProtocolSpec} {StmtIn WitIn StmtOut WitOut : Type}
+    {inputOracles outputOracles : OracleBundle}
+    (R : AmbientOracleReduction ambient protocol StmtIn inputOracles WitIn StmtOut outputOracles
+      WitOut)
+    (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
+    (stmt : StmtIn) (data : inputOracles.Data) (wit : WitIn) :
+    OracleComp (unifSpec + ambient)
+      (Outcome oracleRoles protocol (fun _ => OracleVerifier.Output StmtOut outputOracles × WitOut)
+        (OracleVerifier.Output StmtOut outputOracles)) := do
+  let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run protocol (R.prover stmt data wit)
+    (sampler oracleRoles protocol fun c => liftCompLeft (draw c))
+  let v := toView protocol tr
+  let oracles := (data, viewMessages protocol tr)
+  let verdict ← liftCompRight (R.verifier.verifyWith stmt v oracles).run
+  return ⟨tr, out, verdict.map fun t => (t, (R.verifier.outputMap stmt v).f oracles)⟩
 
 end Interactive

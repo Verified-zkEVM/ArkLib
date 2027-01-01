@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 module
 
+public import ArkLib.Interactive.BCS.General.AndThen
 public import ArkLib.Interactive.BCS.General.CommitPlan
 
 /-!
@@ -21,13 +22,14 @@ committed messages at once, for example through a random linear combination.
 
 ## Main definitions
 
-* `OpeningPhase s`: an opening protocol and its verifier for every source path, all commitments and
-  all claims of the commit plan `s`.
-* `CommitChoice.openProtocolSpec`, `CommitChoice.openVerifier`: the opening protocol and the
-  opening verifier for one oracle message. Both are trivial for a kept message.
-* `sequentialOpenings`, `sequentialOpenVerifier`: the opening protocols in source order, and their
-  verifier.
-* `sequentialOpeningPhase`: the two together as an opening phase.
+* `OpeningPhase s`: an opening protocol, its honest prover and its verifier for every source path,
+  all commitments and all claims of the commit plan `s`.
+* `CommitChoice.openProtocolSpec`, `CommitChoice.openProver`, `CommitChoice.openVerifier`: the
+  opening protocol, the opening prover and the opening verifier for one oracle message. They are
+  trivial for a kept message.
+* `sequentialOpenings`, `sequentialOpenProver`, `sequentialOpenVerifier`: the opening protocols in
+  source order, their prover and their verifier.
+* `sequentialOpeningPhase`: the three together as an opening phase.
 
 ## Implementation notes
 
@@ -59,11 +61,17 @@ open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 variable {ι : Type} {ambient : OracleSpec.{0, 0} ι} {X : Type} {I : OracleInterface X}
   {p : OracleProtocolSpec}
 
-/-- One protocol that proves all claims along a source path, with its verifier. -/
+/-- One protocol that proves all claims along a source path, with its honest prover and its
+verifier. -/
 structure OpeningPhase (s : CommitPlan ambient p) where
   /-- The opening protocol. It may depend on the public messages of the source path and of the
   commit phases, and on the claims. -/
   spec : (r : Path p) → Commitments s r → Claims s r → OracleProtocolSpec
+  /-- The honest prover of the opening protocol. It knows the source oracle messages and what the
+  committers kept. -/
+  prover : (r : Path p) → (oracleMessageBundle p r).Data → (states : CommitterStates s r) →
+    (c : Claims s r) → OracleProverStrategy (unifSpec + ambient)
+      (spec r states.toViews.toCommitments c) (fun _ => PUnit)
   /-- The verifier of the opening protocol. It reads the source path, the views of the commit phases
   and the claims, and it queries the commitment oracles as input oracles. It accepts with output
   `PUnit.unit` or rejects. -/
@@ -81,6 +89,15 @@ def openProtocolSpec : (choice : CommitChoice ambient I) → choice.Commitment �
     OracleProtocolSpec
   | .keep, _, _ => .done
   | .commit F _, commitment, c => F.openProtocolSpec commitment c
+
+/-- The honest opening prover for the claims about the oracle message `x`. It does nothing if the
+message is kept. -/
+def openProver : (choice : CommitChoice ambient I) → X → (state : choice.CommitterState) →
+    (c : choice.Claim) →
+    OracleProverStrategy (unifSpec + ambient)
+      (choice.openProtocolSpec state.toView.toCommitment c) (fun _ => PUnit)
+  | .keep, _, _, _ => pure ⟨⟩
+  | .commit F _, x, state, c => F.openProver x state.1 state.2 c
 
 /-- The opening verifier for the claims about one oracle message. It accepts at once if the message
 is kept. -/
@@ -108,6 +125,24 @@ def sequentialOpenings : {p : OracleProtocolSpec} → (s : CommitPlan ambient p)
     (s.1.openProtocolSpec commitments.1 c.1).append fun _ =>
       sequentialOpenings (p := next ()) s.2 r commitments.2 c.2
 
+/-- The honest prover of `sequentialOpenings`. It runs the opening provers in the same order, each
+with the message and the committer state of its own commit phase. -/
+def sequentialOpenProver : {p : OracleProtocolSpec} → (s : CommitPlan ambient p) → (r : Path p) →
+    (oracleMessageBundle p r).Data → (states : CommitterStates s r) → (c : Claims s r) →
+    OracleProverStrategy (unifSpec + ambient)
+      (sequentialOpenings s r states.toViews.toCommitments c) (fun _ => PUnit)
+  | .pure _, _, _, _, _, _ => pure ⟨⟩
+  | .liftBind (.message _) next, s, ⟨x, r⟩, messages, states, c =>
+    sequentialOpenProver (p := next x) (s x) r messages states c
+  | .liftBind (.challenge _) next, s, ⟨_, r⟩, messages, states, c =>
+    sequentialOpenProver (p := next ()) s r messages states c
+  | .liftBind (.oracle _ _) next, s, ⟨_, r⟩, messages, states, c =>
+    OracleProverStrategy.andThen (s.1.openProtocolSpec states.1.toView.toCommitment c.1)
+      (fun _ => sequentialOpenings (p := next ()) s.2 r
+        (CommitterStates.toViews (p := next ()) states.2).toCommitments c.2)
+      (s.1.openProver messages.1 states.1 c.1)
+      fun _ _ => sequentialOpenProver (p := next ()) s.2 r messages.2 states.2 c.2
+
 /-- The verifier of `sequentialOpenings`. It runs the opening verifiers in the same order, each on
 its part of the view and with the oracles of its own commit phase, and rejects as soon as one of
 them rejects. -/
@@ -128,6 +163,7 @@ def sequentialOpenVerifier : {p : OracleProtocolSpec} → (s : CommitPlan ambien
 of the source protocol. -/
 def sequentialOpeningPhase (s : CommitPlan ambient p) : OpeningPhase s where
   spec := sequentialOpenings s
+  prover := sequentialOpenProver s
   verifier := sequentialOpenVerifier s
 
 end Interactive.BCS.General
