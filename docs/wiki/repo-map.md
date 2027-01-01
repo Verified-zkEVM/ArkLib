@@ -356,6 +356,8 @@ home_page/            site assets and assembled website root
   `ArkLibTest/ProofSystem/Fri/Extraction.lean`.
   `ToCompPoly/Univariate/ArithmeticNodalInterpolation.lean` supplies the nodal interpolation
   routine and per-kind budget for final witness reconstruction.
+  `ToCompPoly/Univariate/ArithmeticConvolutionTrace.lean` relates CompPoly's raw multiplication
+  result and the measured program's query log to the same ordered coefficient windows.
   `RoundConsistency.lean` connects local checks to word folding. Generic persistent-event
   state functions, adaptive accumulation, and the acceptance-to-soundness bridge live in
   `OracleReduction/Security/{BadEvents,Accumulation,Acceptance}.lean`. These proofs use that
