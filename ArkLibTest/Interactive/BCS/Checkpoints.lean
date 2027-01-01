@@ -13,6 +13,7 @@ import ArkLib.Interactive.BCS.Reduction
 
 * `delegate` plays two batches and delegates the selected one to the extraction game.
 * `record` runs a compiled prover whose first commitment the source never reads.
+* `projected` runs the chooser and source prover and retains the compiled record.
 
 ## Implementation notes
 
@@ -21,7 +22,8 @@ challenger's bit separately from the prover's local draws makes a misplaced draw
 
 ## References
 
-* [ChiesaYogev2024, Lemma 24.3.2]
+* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024],
+  Lemma 24.3.2.
 
 Parts of this file were produced with Claude (Anthropic) and Codex (OpenAI).
 -/
@@ -241,6 +243,36 @@ local instance (c : ChallengeNode plainRoles (protocol layout)) :
     | .inl _ => fun _ i => i.val.elim
     | .inr (.inl _) => fun _ i => i.val.elim
     | .inr (.inr i) => nomatch i) c
+
+/-- Each extractor recognizes precisely the queries up to its own publication. -/
+private def atSend : Extractors layout
+  | .inl _ => ⟨fun _ _ log => log.map (·.1) == [0, 1]⟩
+  | .inr (.inl _) => ⟨fun _ _ log => log.map (·.1) == [0, 1, 2, 3]⟩
+  | .inr (.inr i) => nomatch i
+
+private def world : StatefulOracle unifSpec calls :=
+  ⟨Unit, pure (), ⟨fun _ st => pure (false, st)⟩⟩
+
+private def withCoins {α : Type} (p : ProbComp α) : α :=
+  simulateQ (r := Id) (⟨fun n => (0 : Fin (n + 1))⟩ : QueryImpl unifSpec Id) p
+
+/-- The world supplies two false roots. Both extracted messages should be true. -/
+private def projected (challenge : Bool) :
+    Bool × Bool × Record (Unit × OracleBundle.empty.Data) (protocol layout) (fun _ => Unit) :=
+  let (input, state) := withCoins (choose layout world (player false))
+  let ⟨a, more⟩ := withCoins (reductionProver layout world atSend (player false) input state)
+  let ⟨b, leaf⟩ := withCoins ((withCoins more) challenge)
+  (a, b, withCoins leaf)
+
+-- Check the saved input, full transcript (including claims and openings) and prover output.
+example (challenge : Bool) : projected challenge =
+    (true, true, ((), ()), ⟨⟨false, challenge, false, claims, ⟨⟩⟩, ()⟩) := rfl
+
+/-- info: (true, true, false, true, false) -/
+#guard_msgs in
+#eval show Bool × Bool × Bool × Bool × Bool from
+  let (a, b, _, ⟨⟨r, c, s, _, _⟩, _⟩) := projected true
+  (a, b, r, c, s)
 
 /-- Delegate the second commitment to the actual online game. -/
 def submitted (oversize : Bool) : List (List ℕ) × List Bool × List ℕ :=

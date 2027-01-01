@@ -39,7 +39,8 @@ Pointwise rejection of all source transcripts gives source soundness error zero.
 
 ## References
 
-* [ChiesaYogev2024, Theorem 24.3.1 and Lemma 24.3.2]
+* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024],
+  Theorem 24.3.1 and Lemma 24.3.2.
 
 Parts of this file were produced with Claude (Anthropic) and Codex (OpenAI).
 -/
