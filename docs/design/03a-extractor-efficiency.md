@@ -484,18 +484,29 @@ proved bound on host runtime.
 
 Compiled calls to CompPoly's `Raw.mulRaw` use `Raw.mulRawFast` through the `@[csimp]` lemma
 `mulRaw_eq_mulRawFast`.
-[`Arithmetic.mulRaw`](../../ArkLib/ToCompPoly/Univariate/ArithmeticPolynomial.lean)
-is written to request the same additions and multiplications as that loop, in the same order and
-from the same initial accumulator. No theorem relates the two programs. The proof certifies only
-equality of the output arrays, including padding. On five small shapes, the
-[acceptance module](../../ArkLibTest/ToCompPoly/Univariate/Arithmetic.lean) checks the sums that
-`Raw.mulRawFast` computes and the operations that `Arithmetic.mulRaw` requests against one list of
-terms per shape. It also checks that the compiler replaces
-`Raw.mulRaw` with `Raw.mulRawFast`. It does not inspect the code that the compiler generates. The
+[Two equations](../../ArkLib/ToCompPoly/Univariate/ArithmeticConvolutionTrace.lean)
+relate this loop and [the measured program](../../ArkLib/ToCompPoly/Univariate/ArithmeticPolynomial.lean)
+to the same list of coefficient windows for all input sizes. Window `k` lists the pairs
+`(i, j)` of stored indices with `i + j = k`, in increasing order of `i`. An empty left factor
+gives an empty product array. With a nonempty left factor of length `m` and an empty right
+factor, the product retains `m - 1` zero entries. Flattening the windows gives a
+permutation of all pairs of stored indices (`Convolution.flatten_windows_perm`).
+Its length supplies the product count in the profile.
+
+- `Arithmetic.mulRawFast_eq_entrySums` unfolds the loop and expresses its result by adding
+  each window's products to zero from left to right.
+- `Arithmetic.runLog_mulRaw` identifies the complete VCVio query log of `Arithmetic.mulRaw`.
+  Each term generates a tick, two indexed reads, a multiplication and an addition to the
+  partial sum, even when the product is zero. The log includes the operands and replies.
+
+The [acceptance module](../../ArkLibTest/ToCompPoly/Univariate/Arithmetic.lean) checks the
+compiler rewrite and the log for a padded example. The loop equation states an equality of
+arrays. Only the measured program has a formal operation trace. These checks give no theorem
+about instruction order in generated code. The
 [exact profile](../../ArkLib/ToCompPoly/Univariate/ArithmeticConvolutionCost.lean)
-counts the measured program's requests: one addition, one multiplication and two reads per
-pair of stored coefficients. Metadata counts a tick per term, a tick per output position and
-one terminal tick. Canonical multiplication also charges the final trim.
+counts one addition, one multiplication and two reads per pair of stored coefficients.
+Metadata counts a tick per term, a tick per output position and one terminal tick.
+Canonical multiplication also charges the final trim.
 
 CompPoly's `Raw.trim` in `CompPoly.Univariate.Raw.Core` uses `lastNonzero` (`findIdxRev?`)
 followed by a prefix `extract`. The measured

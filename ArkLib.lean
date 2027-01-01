@@ -1522,6 +1522,7 @@ public import ArkLib.ToCompPoly.Multilinear.Weight
 public import ArkLib.ToCompPoly.Multivariate.Eq
 public import ArkLib.ToCompPoly.Univariate.Arithmetic
 public import ArkLib.ToCompPoly.Univariate.ArithmeticConvolutionCost
+public import ArkLib.ToCompPoly.Univariate.ArithmeticConvolutionTrace
 public import ArkLib.ToCompPoly.Univariate.ArithmeticCost
 public import ArkLib.ToCompPoly.Univariate.ArithmeticEvaluation
 public import ArkLib.ToCompPoly.Univariate.ArithmeticEvaluationBound
