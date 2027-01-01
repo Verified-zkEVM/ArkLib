@@ -125,7 +125,8 @@ def foldCompletenessRelation (δ : ℝ≥0) :
     sw = ((α, honestHistory s d f p₀ α), honestPolynomial s d p₀ α (Fin.last (k + 1)))}
 
 omit [DecidableEq F] in
-/-- Every polynomial witness satisfies its executable natural-degree bound. -/
+/-- Every polynomial witness satisfies its executable natural-degree bound. This is the subtype
+form of `mem_witness_iff_natDegree_lt`. -/
 theorem witness_natDegree_lt (i : Fin (k + 2)) (p : Witness F s d i) :
     p.val.natDegree < foldingDegree s d i :=
   (mem_witness_iff_natDegree_lt s d i p.val).mp p.property
