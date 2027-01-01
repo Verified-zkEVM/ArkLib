@@ -9,7 +9,6 @@ public import ArkLib.ProofSystem.Fri.Spec.Extraction.Check
 public import ArkLib.ProofSystem.Fri.Spec.Extraction.Scan
 public import ArkLib.ProofSystem.Fri.Spec.VerifierExecution
 public import ArkLib.ToCompPoly.Univariate.ArithmeticNodalInterpolation
-public import ArkLib.ToCompPoly.Univariate.Size
 
 /-!
 # A measured straightline FRI extractor
@@ -46,11 +45,9 @@ def interpolateSelection (o : ∀ j, FinalOracleStatement s ω j) (α : FinalSta
       (Arithmetic.interpolateNodal state.nodes state.values (foldingDegree s d 0)) _
     let degree ← readDegree s o α p.val
     if hd : degree.val < foldingDegree s d 0 then
-      have hdegree : p.val.natDegree < foldingDegree s d 0 := by
+      have hw : p.val ∈ Witness F s d 0 := by
+        apply (mem_witness_iff_natDegree_lt s d 0 p.val).mpr
         simpa [degree.property] using hd
-      have hsize := CPolynomial.size_le_of_natDegree_lt p.val hdegree
-      have hw : p.val ∈ CPolynomial.degreeLT (foldingDegree s d 0) :=
-        CPolynomial.mem_degreeLT_iff_size_le.mpr hsize
       pure (some ⟨p.val, hw⟩)
     else
       pure none
