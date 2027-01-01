@@ -32,6 +32,9 @@ can query in place of the source oracle messages.
 * `Claims s r`: one batch of claimed answers for each committed oracle message along `r`.
 * `commitmentOracles s r commitments`: the oracles of the compiled protocol that stand for the
   source oracle messages along `r`.
+* `CommitterStates s r`: what the honest prover keeps from the commit phases along `r`.
+  `CommitterStates.toViews` and `CommitterStates.oracles` are the part of them that the verifier can
+  read and query.
 
 ## Implementation notes
 
@@ -109,6 +112,27 @@ def commitmentOracles : (choice : CommitChoice ambient I) → choice.Commitment 
   | .keep, _ => OracleBundle.of X I
   | .commit F _, commitment => oracleMessageBundle F.commitProtocolSpec commitment
 
+/-- What the honest prover keeps from the commit phase of one oracle message: the full transcript of
+the commit phase and the private state of the committer. It keeps nothing for a kept message. -/
+@[implicit_reducible]
+def CommitterState : CommitChoice ambient I → Type
+  | .keep => PUnit
+  | .commit F _ => (tr : OracleTranscript F.commitProtocolSpec) × F.Aux tr
+
+/-- What the verifier sees of the commit phase that ended in the given state of the committer. -/
+def CommitterState.toView : {choice : CommitChoice ambient I} → choice.CommitterState →
+    choice.CommitmentView
+  | .keep, _ => ⟨⟩
+  | .commit F _, state => Interactive.toView F.commitProtocolSpec state.1
+
+/-- The data of the oracles that stand for the source oracle message `x`: the message itself if it
+is kept, and the oracle messages that the committer sent if it is committed. -/
+def CommitterState.oracles : {choice : CommitChoice ambient I} → (x : X) →
+    (state : choice.CommitterState) →
+      (choice.commitmentOracles state.toView.toCommitment).Data
+  | .keep, x, _ => x
+  | .commit F _, _, state => viewMessages F.commitProtocolSpec state.1
+
 end CommitChoice
 
 /-! ### The choices for a protocol -/
@@ -174,5 +198,32 @@ def commitmentOracles : {p : OracleProtocolSpec} → (s : CommitPlan ambient p) 
     commitmentOracles (p := next ()) s r commitments
   | .liftBind (.oracle _ _) next, s, ⟨_, r⟩, commitments =>
     (s.1.commitmentOracles commitments.1).sum (commitmentOracles (p := next ()) s.2 r commitments.2)
+
+/-- What the honest prover keeps from the commit phases along the source path `r`. -/
+abbrev CommitterStates (s : CommitPlan ambient p) (r : Path p) : Type :=
+  PerOracle CommitChoice.CommitterState s r
+
+/-- What the verifier sees of the commit phases that ended in the given states of the committers. -/
+def CommitterStates.toViews : {p : OracleProtocolSpec} → {s : CommitPlan ambient p} →
+    {r : Path p} → CommitterStates s r → CommitmentViews s r
+  | .pure _, _, _, _ => ⟨⟩
+  | .liftBind (.message _) next, _, ⟨x, _⟩, states => toViews (p := next x) states
+  | .liftBind (.challenge _) next, _, ⟨_, _⟩, states => toViews (p := next ()) states
+  | .liftBind (.oracle _ _) next, _, ⟨_, _⟩, states =>
+    (states.1.toView, toViews (p := next ()) states.2)
+
+/-- The data of the commitment oracles after an honest run of the commit phases along `r`. A kept
+source message is read from `messages`, and the oracle messages of a commit phase are read from the
+state of its committer. -/
+def CommitterStates.oracles : {p : OracleProtocolSpec} → {s : CommitPlan ambient p} →
+    {r : Path p} → (messages : (oracleMessageBundle p r).Data) → (states : CommitterStates s r) →
+      (commitmentOracles s r states.toViews.toCommitments).Data
+  | .pure _, _, _, _, _ => ()
+  | .liftBind (.message _) next, _, ⟨x, _⟩, messages, states =>
+    oracles (p := next x) messages states
+  | .liftBind (.challenge _) next, _, ⟨_, _⟩, messages, states =>
+    oracles (p := next ()) messages states
+  | .liftBind (.oracle _ _) next, _, ⟨_, _⟩, messages, states =>
+    (states.1.oracles messages.1, oracles (p := next ()) messages.2 states.2)
 
 end Interactive.BCS.General
