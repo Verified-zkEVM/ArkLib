@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 
 import ArkLib.Interactive.BCS.General.InteractiveCommitment
-import ArkLib.Interactive.Choreo.Notation
+import ArkLibTest.Interactive.BCS.General.Common
 
 /-!
 # Running interactive commitments
@@ -31,6 +31,7 @@ namespace Interactive.BCS.General.InteractiveCommitmentTests
 
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 open Interactive.Choreo (OracleScript)
+open Interactive.BCS.General.Tests (specOf runWithLog)
 
 /-- The ambient oracle records the queries of the opening verifier. -/
 abbrev audit : OracleSpec ℕ := ℕ →ₒ Unit
@@ -67,11 +68,6 @@ def collect : (p : OracleProtocolSpec) → {ProverOut : OracleTranscript p → T
     let ⟨tr, out⟩ ← collect (next ()) rest
     return ⟨⟨x, tr⟩, out⟩
   | .liftBind (.challenge _) _, _, _ => none
-
-/-- Run a verifier's computation and record its ambient queries in order. -/
-def runWithLog {α : Type} (oa : OracleComp audit α) : α × List ℕ :=
-  let handler : QueryImpl audit (StateM (List ℕ)) := ⟨fun q calls => ((), calls ++ [q])⟩
-  (simulateQ handler oa).run []
 
 /-- The claims that the line `line` has the values of `claimed` at the points `queries`. -/
 def claimsFor (queries : List ℕ) (claimed : Line) : Claim lineInterface :=
@@ -140,11 +136,6 @@ def outOfDomainScript :=
     output () : OracleScript Line .empty Unit .empty _)
 
 end Script
-
-/-- The protocol spec of a script. -/
-abbrev specOf {StmtIn StmtOut WitIn WitOut : Type} {In Out : OracleBundle}
-    {spec : OracleProtocolSpec} (_ : OracleScript StmtIn In StmtOut Out spec WitIn WitOut) :
-    OracleProtocolSpec := spec
 
 /-- The commitment with an out-of-domain check. The opening protocol is empty. Its verifier queries
 the oracle message at the challenge of the commit phase, compares the answer with the value that the

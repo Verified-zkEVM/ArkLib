@@ -5,8 +5,8 @@ Authors: Quang Dao
 -/
 
 import ArkLib.Interactive.BCS.General.Legacy
-import ArkLib.Interactive.Choreo.Notation
 import ArkLibTest.Interactive.BCS.Compiler
+import ArkLibTest.Interactive.BCS.General.Common
 
 /-!
 # Running the protocol compiled by general BCS
@@ -22,12 +22,15 @@ evaluations check that it accepts the right claims, rejects a wrong one, and rou
 past the commitment.
 
 The last section runs the commit plan `CommitPlan.ofSchemes` on the source and the commitments of
-`ArkLibTest.Interactive.BCS.Compiler`. The opening verifier makes the same ambient queries in the
-same order as the verifier of `BCS.protocol`.
+`ArkLibTest.Interactive.BCS.Compiler`. On honest transcripts, the opening verifier accepts and makes
+the same ambient queries in the same order as the compiled verifier `BCS.verifier`, which replays
+the source verifier first.
 
 ## Main definitions
 
-* `sourceScript`: the source protocol, and `compiledScript`: what `clearPlan` compiles it to.
+* `sourceScript`: the source protocol.
+* `compiledScript`, `keptScript`: what `clearPlan` and the plan that keeps every oracle message
+  compile it to.
 * `openingVerdict`: parse, route and open a transcript of a compiled protocol.
 
 Parts of this file were produced with Claude (Anthropic).
@@ -38,11 +41,7 @@ namespace Interactive.BCS.General.CompilerTests
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 open Interactive.Choreo (OracleScript)
 open Interactive.BCS.CompilerTests (audit)
-
-/-- The protocol spec of a script. -/
-abbrev specOf {StmtIn StmtOut WitIn WitOut : Type} {In Out : OracleBundle}
-    {spec : OracleProtocolSpec} (_ : OracleScript StmtIn In StmtOut Out spec WitIn WitOut) :
-    OracleProtocolSpec := spec
+open Interactive.BCS.General.Tests (specOf runWithLog)
 
 /-- A table of two bits, read at one position per query. -/
 abbrev tableInterface : OracleInterface (Bool → Bool) := OracleInterface.instFunction
@@ -84,6 +83,19 @@ def compiledScript :=
     verifier checks "the claims list the read of the table" : (show List Bool from claims.1.1) = [c]
     output (table c, n) : OracleScript Unit .empty (Bool × ℕ) .empty _)
 
+/-- The protocol that the source protocol is compiled to if every oracle message is kept: the source
+protocol, followed by a claims message that contains no claim. -/
+def keptScript :=
+  (protocol
+    input _
+    prover sends oracle table : Bool → Bool using tableInterface := Bool.not
+    verifier sends challenge c : Bool
+    prover sends oracle number : ℕ using numberInterface := 7
+    prover sends _claims : PUnit × PUnit × PUnit := (⟨⟩, ⟨⟩, ⟨⟩)
+    verifier queries bit : Bool := table c
+    verifier queries n : ℕ := number ()
+    output (bit, n) : OracleScript Unit .empty (Bool × ℕ) .empty _)
+
 end Scripts
 
 /-- The spec of the source protocol. -/
@@ -105,14 +117,14 @@ abbrev oraclePlan : CommitPlan audit sourceSpec :=
 /-- The compiled spec is the spec of the protocol written by hand. -/
 example : protocolWith clearPlan (sequentialOpeningPhase clearPlan) = specOf compiledScript := rfl
 
-/-- Keeping both oracle messages adds only a claims message without content. -/
+/-- If both oracle messages are kept, the commit phases are the source protocol. -/
 example : commitPhase (CommitPlan.keepAll (ambient := audit) sourceSpec) (fun _ _ => .done) =
     sourceSpec := rfl
 
-/-- Run a computation over `audit` and record its queries in order. -/
-def runWithLog {α : Type} (oa : OracleComp audit α) : α × List (Bool × Bool) :=
-  let handler : QueryImpl audit (StateM (List (Bool × Bool))) := ⟨fun q calls => ((), calls ++ [q])⟩
-  (simulateQ handler oa).run []
+/-- If both oracle messages are kept, the complete compiled protocol still has a claims message,
+which contains no claim, and it has no opening. -/
+example : General.protocol (CommitPlan.keepAll (ambient := audit) sourceSpec) =
+    specOf keptScript := rfl
 
 /-- Parse the view of a compiled transcript, route its oracle messages, and run the opening verifier
 on the claims that the transcript contains. The result is the verdict with the ambient queries. -/
@@ -172,7 +184,7 @@ def claimsToRun : List (BCS.Claim tableInterface × PUnit × PUnit) :=
 
 /-! ### Functional commitments -/
 
-open Interactive.BCS.CompilerTests (schemes spec first second readPair)
+open Interactive.BCS.CompilerTests (schemes spec first second readPair honest check)
 
 /-- The commit plan of the schemes of `ArkLibTest.Interactive.BCS.Compiler`. -/
 abbrev functionalPlan : CommitPlan audit spec := .ofSchemes schemes
@@ -182,22 +194,31 @@ example : (protocolWith functionalPlan (sequentialOpeningPhase functionalPlan)).
     BCS.protocol schemes := toPlain_protocolWith_ofSchemes_eq_protocol schemes
 
 /-- A transcript on the branch with two oracle messages and the challenge `c`. The prover commits to
-`Bool.not` and `(true, 7)`, claims one answer of each, and opens both. The argument `opened` is the
-value sent in the first opening. -/
+`Bool.not` and `(true, 7)`. It claims the two answers that the source verifier reads, which are the
+first message at `c` and the second message at the answer `!c`, and it opens both. The argument
+`opened` is the value sent in the first opening, and the honest value is `!c`. -/
 def functionalTranscript (c opened : Bool) :
     OracleTranscript (protocolWith functionalPlan (sequentialOpeningPhase functionalPlan)) :=
   ⟨true, Bool.not, c, (true, 7),
-    (⟨[c], first.batch.answer Bool.not [c]⟩, ⟨[true], second.batch.answer (true, 7) [true]⟩, ⟨⟩),
-    opened, (7 : ℕ), ⟨⟩⟩
+    (⟨[c], first.batch.answer Bool.not [c]⟩, ⟨[!c], second.batch.answer (true, 7) [!c]⟩, ⟨⟩),
+    opened, readPair (true, 7) (!c), ⟨⟩⟩
 
 -- The first two runs open both messages in source order. In the last run the first opening is wrong
 -- and the verifier does not check the second one.
 /--
-info: [(true, [(false, false), (true, true)]), (true, [(false, true), (true, true)]),
+info: [(true, [(false, false), (true, true)]), (true, [(false, true), (true, false)]),
   (false, [(false, false)])]
 -/
 #guard_msgs (whitespace := lax) in
 #eval [functionalTranscript false true, functionalTranscript true false,
   functionalTranscript false false].map (openingVerdict functionalPlan _)
+
+-- For both challenges, the compiled verifier `BCS.verifier` accepts the honest transcript of
+-- `BCS.protocol` with the same ambient queries.
+/-- info: true -/
+#guard_msgs in
+#eval [false, true].all fun c =>
+  (honest true c false).map (fun wire => (check false true wire).map Option.isSome id) ==
+    some (openingVerdict functionalPlan _ (functionalTranscript c !c))
 
 end Interactive.BCS.General.CompilerTests

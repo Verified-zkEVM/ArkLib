@@ -12,9 +12,10 @@ public import ArkLib.Interactive.BCS.General.InteractiveCommitment
 
 The general BCS compiler decides for every oracle message of the source protocol whether the prover
 commits to it or keeps sending it as an oracle message. A `CommitChoice` is the decision for one
-oracle message, and a `CommitPlan` gives a decision to every oracle message of a protocol. Keeping
-every oracle message leaves the protocol unchanged, and committing to every oracle message with a
-functional commitment is the construction of [ChiesaYogev2024, Construction 24.1.1].
+oracle message, and a `CommitPlan` gives a decision to every oracle message of a protocol. If every
+oracle message is kept, the commit phases are the source protocol itself, and the complete compiled
+protocol adds only a claims message that contains no claim. Committing to every oracle message with
+a functional commitment is the construction of [ChiesaYogev2024, Construction 24.1.1].
 
 Along one path of the source protocol, a commit plan determines what the compiled protocol contains:
 the commitments, the claims about the committed messages, and the oracles that the compiled verifier

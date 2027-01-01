@@ -58,6 +58,8 @@ The output map makes no ambient query, so output oracles stay functions of the o
 
 `AmbientOracleVerifier.append` follows `OracleVerifier.append`. It reuses the routing maps
 `OracleVerifier.prefixRoute` and `OracleVerifier.splitPathBundle`, which depend only on the view.
+
+Parts of this file were produced with Claude (Anthropic).
 -/
 
 @[expose] public section
