@@ -1,5 +1,8 @@
 # Context lifting in the interaction layer
 
+> On 2026-12-31 ArkLib deleted the legacy bridge (`ArkLib/Interactive/Legacy/`) and the legacy
+> modules that only the bridge used. This record still cites some of them.
+
 The legacy layer lifts a reduction into a larger context with `liftContext`
 (`ArkLib/OracleReduction/LiftContext/`). The interaction layer now has the same operation in
 `ArkLib/Interactive/LiftContext.lean` and `ArkLib/Interactive/Oracle/LiftContext.lean`. This

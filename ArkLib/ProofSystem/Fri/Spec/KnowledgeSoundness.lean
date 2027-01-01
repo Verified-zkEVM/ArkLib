@@ -350,8 +350,7 @@ theorem knowledge_soundness_with
 /-- The measured prefix extractor witnesses straightline knowledge soundness.
 
 The existential statement forgets the extractor, and with it the operation-count bounds proved for
-its measured program `Extractor.extractProgram`; it has the content of relation soundness
-(`Verifier.knowledgeSoundness_iff_relationSoundness`). The extraction guarantee is
+its measured program `Extractor.extractProgram`. The extraction guarantee is
 `knowledge_soundness_with` together with those bounds, which do not charge the history
 reconstruction outside that program. -/
 theorem knowledge_soundness

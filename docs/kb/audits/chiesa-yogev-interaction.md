@@ -63,9 +63,9 @@ described before.
 Sources: [loop][sumcheck-loop], [round][sumcheck-round],
 [summands][sumcheck-summand].
 
-What remains open is the use of the generic results. No protocol under `ArkLib/ProofSystem/`
-instantiates the interaction-layer knowledge or state-restoration certificates. There is no
-interaction-layer rewinding extractor, and no Fiat–Shamir or BCS bridge from state restoration.
+The interaction layer now proves round-by-round knowledge soundness for Sum-check
+(`sumcheck_rbrKnowledgeSoundness`) and FRI (`fri_rbrKnowledgeSoundness`) directly.
+It still lacks a rewinding extractor and a BCS bridge from state restoration.
 At `ace55c3e29`, these security results did not yet exist and this paragraph named them as the
 missing layer.
 
@@ -296,7 +296,8 @@ compares it with WARP.
 > **Update, December 12, 2026.** The previous sentence predates the legacy single-salt game in
 > `ArkLib/OracleReduction/InteractiveProof/StateRestorationSoundness.lean` and the Fiat–Shamir
 > bridge from the interaction layer's state-restoration game. The interaction layer's
-> fixed-round game was also removed on that date.
+> fixed-round game was also removed on that date. ArkLib deleted the legacy single-salt game on
+> 2026-12-31, so the sentence holds again.
 
 ### 7. The compiler needs causal extraction and actual promise transport
 
@@ -354,10 +355,13 @@ records what changed on `main`.
 | Rewinding and SR operational interfaces | [SR][legacy-sr] discards actual logs in its knowledge game | Preserve intended capabilities in notes, replace deficient game contracts | ArkLib still lacks a rewinding runner. #1409 removed legacy SR |
 | BCS, slow FS and sponge security | [FS][legacy-fs] has admitted completeness and unfinished security | No proved shortcut to the book's compiler | The interaction layer proves [Fiat–Shamir completeness and security](../../wiki/fiat-shamir.md) |
 
-On `main`, the `RoundByRound.ofRelation` extractor chooses an input witness by classical choice
-and makes no time claim. It should not be used to satisfy compiler knowledge obligations. At
-`ace55c3e29`, functional commitment `extractability` also ended in a `False` placeholder; #1422
-replaced it with a real experiment (`extractabilityExperiment`).
+On 2026-12-31 ArkLib deleted `Implications.lean`, which had no admissions at deletion.
+
+Until 2026-12-31, the `RoundByRound.ofRelation` extractor on `main` chose an input witness by
+classical choice and made no time claim. It should not have been used to satisfy compiler
+knowledge obligations. ArkLib deleted it on 2026-12-31. At `ace55c3e29`, functional commitment
+`extractability` also ended in a `False` placeholder; #1422 replaced it with a real experiment
+(`extractabilityExperiment`).
 
 A promising small reuse experiment is to encode a native committed-scalar fork bundle as a
 legacy extraction tree, read leaf witnesses from actual opening messages, define a direct

@@ -34,6 +34,9 @@ author credit are recorded on the paper page.
 | End-to-end existential knowledge soundness | `Fri.Spec.knowledge_soundness` | Forgets the named extractor and its costs; equivalent to relation soundness for this game |
 | End-to-end round-by-round soundness | `Fri.Spec.rbr_soundness` | Fixed-prefix `OracleVerifier.rbrSoundness` and original input/output relations |
 
+On 2026-12-31 ArkLib deleted the general proof that existential knowledge soundness is
+equivalent to relation soundness. The FRI game and its named extractor remain unchanged.
+
 ## Parameters and conclusions
 
 The end-to-end theorems concern the computable `Fri.Spec.reduction`. For folding exponents
