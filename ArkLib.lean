@@ -916,6 +916,7 @@ public import ArkLib.Interactive.Choreo.Projection
 public import ArkLib.Interactive.Choreo.Public
 public import ArkLib.Interactive.Choreo.Repeat
 public import ArkLib.Interactive.Choreo.Soundness
+public import ArkLib.Interactive.Choreo.SpecialSoundness
 public import ArkLib.Interactive.Composition
 public import ArkLib.Interactive.Composition.Reduction
 public import ArkLib.Interactive.Execution
@@ -1109,6 +1110,9 @@ public import ArkLib.Interactive.Security.RoundByRound.ToKnowledgeTree
 public import ArkLib.Interactive.Security.RoundByRound.ToPlain
 public import ArkLib.Interactive.Security.RoundByRound.Tree
 public import ArkLib.Interactive.Security.Soundness
+public import ArkLib.Interactive.Security.SpecialSoundness.Basic
+public import ArkLib.Interactive.Security.SpecialSoundness.CommittedScalar
+public import ArkLib.Interactive.Security.SpecialSoundness.Composition
 public import ArkLib.Interactive.Security.StateRestoration.Completion
 public import ArkLib.Interactive.Security.StateRestoration.Game
 public import ArkLib.Interactive.Security.StateRestoration.Grind
@@ -1129,6 +1133,9 @@ public import ArkLib.Interactive.Signature
 public import ArkLib.Interactive.StageChain
 public import ArkLib.Interactive.StageChain.Composed
 public import ArkLib.Interactive.Transcript
+public import ArkLib.Interactive.TranscriptTree
+public import ArkLib.Interactive.TranscriptTree.NodeShape
+public import ArkLib.Interactive.TranscriptTree.TreeShape
 public import ArkLib.Interactive.Verifier
 public import ArkLib.NonInteractiveArgument.NARG
 public import ArkLib.NonInteractiveArgument.Serialization
