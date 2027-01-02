@@ -25,10 +25,6 @@ public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Sin
 
   ## Main definitions
 
-  * `quadEvalZL2SqBound` — the reduction's derived `B_z`: the `ℓ₂²` bound on the recomposed
-    `z = J ẑ` that follows from Eq. (20)'s range check on `ẑ` alone (no extra verifier check).
-  * `quadEvalBetaSq` — Lemma 8's `βSq := 4·B_z`, the bound on the extracted `c̄ⱼ •ᵥ sⱼ` fed to
-    `VerifiedBlock.scaled_short`.
   * `extractedOpening` — the subtract-and-divide weak opening assembled from a star of accepting
     branches (total, no `IsUnit`/star hypotheses; correctness lives in the lemmas below).
   * `buildWitness` — Lemma 8's three-case extraction result: divergent inner/carrier
@@ -55,6 +51,9 @@ public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Sin
     one the composed chain consumes: a *named-extractor*, escape-threaded CWSS certificate at
     `relIn`/`relOut`, whose escape disjunct is the tight, key-tied event
     `SingleRound.escEvent relOut quadEvalEscLocal`. Feeds `quadEvalPackage`'s certificate.
+
+  The norm constants `quadEvalZL2SqBound` (the derived `B_z`) and `quadEvalBetaSq`
+  (`βSq := 4·B_z`) live in the native `QuadEval/Relations.lean`.
 
   The extraction algorithm itself (`extractedOpening` / `buildWitness` / `quadEvalMkWitness`) is
   **computable**: it divides by the executable `Rq.inv` rather than `Ring.inverse`, decides its
@@ -88,26 +87,6 @@ namespace ArkLib.Lattices.Ajtai.InnerOuter
 open CompPoly ArkLib.Lattices.CyclotomicModulus
 open WeakBinding
 open OracleComp OracleSpec ProtocolSpec CoordinateWise CoordinateWise.SingleRound
-
-/-! ## The constants of Hachi's polynomial-evaluation reduction (`B_z`, `βSq`) -/
-
-/-- **The reduction's derived `B_z`** (Hachi Lemma 8) — the `ℓ₂²` bound on `z = J_{2^m}·ẑ` that
-follows from
-Eq. (20)'s range check on `ẑ` alone (no extra verifier check): `z` has `2^m·δ` entries
-(`cols = 2^m·δ`, `d = deg φ`, `τ = ⌈log_b β⌉` digits of the `J` gadget), so
-`B_z = 2^m·δ · (d · ((∑_{u<τ} bᵘ)·γ)²)`.
-
-**Honest values (paper footnote):** `γ` plays the paper's `b` — Eq. (20) checks
-`ẑ ∈ S_b` (centered coefficients in `[⌈-b/2⌉, ⌈b/2⌉-1]`, magnitude `≤ b`), which the
-symmetric model relaxes to `‖ẑ‖∞ ≤ γ` with `γ := b`. Then the entrywise `ℓ∞` bound
-`(∑_{u<τ} bᵘ)·b = b·(b^τ-1)/(b-1) ≤ 2·b^τ` recovers (up to the constant 2) the paper's
-derived `‖z⁽ʲ⁾‖∞ ≤ b^τ` (Lemma 8's `β̄ = 2b^τ` slack), and
-`B_z ≈ 2^m·δ·d·b^{2τ}` up to small constants. -/
-def quadEvalZL2SqBound (γ b τ d m δ : ℕ) : ℕ := zRecomposeL2SqBound γ b τ d (2 ^ m * δ)
-
-/-- **The reduction's `βSq`** (Hachi Lemma 8) := `subL2NormSqBound B_z = 4·B_z` — the `ℓ₂²` bound
-on the extracted `c̄ⱼ •ᵥ sⱼ = z_sib − z_central` fed to `VerifiedBlock.scaled_short`. -/
-def quadEvalBetaSq (γ b τ d m δ : ℕ) : ℕ := subL2NormSqBound (quadEvalZL2SqBound γ b τ d m δ)
 
 section Extraction
 

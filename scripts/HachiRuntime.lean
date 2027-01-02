@@ -1,23 +1,27 @@
 /-
 Copyright (c) 2024-2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Pablo Martín Vinuelas
+Authors: Pablo Martín Vinuelas, Quang Dao
 -/
-import ArkLib.Commitments.Functional.Hachi.Legacy.Params
+import ArkLib.Commitments.Functional.Hachi.Params
+import ArkLib.Commitments.Functional.Hachi.Concrete
+import ArkLib.Commitments.FunctionalCommitment.FixedChallenges
 
 /-!
 # Compiled nonrecursive-Hachi runtime checks
 
-**What this certifies.** That the nonrecursive Hachi opening chain — `commit`, the
-computable honest lifted witness, the concrete Ajtai lift commitment, the terminal
-reveal-and-check, and the whole composed reduction `hachiNonrecursiveOpening` — is *executable*,
-by running it at toy parameters against a deterministic oracle and checking that the honest run
-is accepted. No theorem is proved here; the point is precisely the thing a theorem cannot say,
-namely that every definition on the honest path compiles to code and produces an answer.
+**What this certifies.** That the nonrecursive Hachi opening — `commit`, the computable honest
+lifted witness, the concrete Ajtai lift commitment, the terminal reveal-and-check, and the whole
+composed plain script `hachiOpening` (`Commitments/Functional/Hachi/Opening.lean`) — is
+*executable*, by running it at toy parameters against a deterministic oracle. The honest run is
+accepted, and a run on a wrong evaluation claim is rejected. No theorem is proved here; the point
+is precisely the thing a theorem cannot say, namely that every definition on the honest path
+compiles to code and produces an answer.
 
-It is the executability half of the Aeneas extraction target: `hachiNonrecursiveConcrete`
+It is the executability half of the Aeneas extraction target: `hachiCommitmentConcrete`
 (`Commitments/Functional/Hachi/Concrete.lean`) is what the Rust implementation is meant to agree
-with, and an equivalence proof against something that cannot be run would be worth little.
+with, and an equivalence proof against something that cannot be run would be worth little. The
+executable imports only the native interaction-layer files, no legacy module.
 
 **Why a compiled executable rather than `#eval`.** Files under `ArkLib/` are collected into the
 generated library root, so a `#eval` there is paid on every build, and the interpreter is
@@ -25,23 +29,23 @@ far slower than compiled code on everything here. This mirrors `scripts/ToyProbl
 the repo's existing convention for compiled execution checks, and the default checks are wired
 into `./scripts/validate.sh` the same way.
 
-**Two entry points, and why.** With no argument the executable runs the checks that finish in
-milliseconds — that is what `validate.sh` gates on. `--full` adds the composed run (**it passes**:
-the verifier accepts, in about six minutes on one core), and `--timing` reports per-check timings.
+**Entry points.** With no argument the executable runs every check, including the composed
+runs: the honest run, which the verifier accepts, and the run on a wrong claim, which it rejects.
+All of them finish in milliseconds, and `validate.sh` gates on them. `--timing` reports per-check
+timings.
 
-The split is not cosmetic, and the asymmetry behind it is worth recording. The honest **sumcheck
-prover** costs, by a very wide margin, more than everything else on the path put together: the
-committer, the computable lift witness, the batching, the nested zero-check and the terminal
-check together finish in milliseconds, while the composed run — the same chain plus the
-sumcheck — takes minutes. The reason is the shape of the summand: `sumcheckPolyZero` is a
-product of `bZero` copies of an `m₀`-variate multilinear extension, so it carries up to
-`(bZero + 1)^m₀` monomials, and `computableRoundPoly` evaluates all of them at `2^(m₀ - i)`
-points in round `i`. Here `m₀ = 4`, the digit-committed table being `(μ₀ + n₀·δ)·d = 16` rows
-once the quotient block is committed as digits (`cubeCoversTable` certifies `16 ≤ 16` at compile
-time), and `bZero = 3` — and the run still takes minutes, so this is the first thing to profile if
-the honest prover is ever wanted at a realistic size. Every extra cube coordinate multiplies the
-cost several-fold: raising `α` from `0` to `1` doubles `d` and so pushes `m₀` to `5`, and the
-`τ = δ` table would have done the same.
+**Cost.** The honest **sum-check prover** is the part whose cost grows fastest with the
+parameters. The summand `sumcheckPolyZero` is the equality polynomial `eq̃(τ₀, ·)` times the range
+polynomial `P_b` applied to the `m₀`-variate multilinear extension of the table. `P_b` has degree
+`2·bZero − 1`, and the equality factor adds one more, so the summand has degree at most `2·bZero`
+in each variable (`degreeOf_sumcheckPolyZero`) and carries up to `(2·bZero + 1)^m₀` monomials.
+`computableRoundPoly` evaluates all of them at the `2^(m₀ - (i + 1))` points of the Boolean tail
+in round `i` (counting rounds from `0`). Here `m₀ = 4`, the
+digit-committed table being `(μ₀ + n₀·δ)·d = 16` rows once the quotient block is committed as digits
+(`cubeCoversTable` certifies `16 ≤ 16` at compile time), and `bZero = 3`; the composed run takes
+about 40 ms. Every extra cube coordinate multiplies the prover's cost: raising `α` from `0` to `1`
+doubles `d` and so pushes `m₀` to `5`, and the `τ = δ` table would have done the same. The legacy
+composed run, at `m₁ = 1`, took about six minutes.
 
 **The parameters.** `q = 7`, `α = 0` (so `Rq = Z₇[X]/(X+1) ≅ Z₇`, ring dimension `d = 1`),
 digit base `b = 3` (hence `δ = ⌈log₃ 7⌉ = 2`, for the message digits and — since `bZero = b` —
@@ -75,7 +79,7 @@ set_option backward.isDefEq.respectTransparency false
 
 namespace HachiRuntime
 
-open OracleSpec ProtocolSpec OracleComp CompPoly ArkLib.Lattices
+open OracleSpec OracleComp CompPoly ArkLib.Lattices Interactive
 open ArkLib.Lattices.Ajtai ArkLib.Lattices.Ajtai.InnerOuter
 open ArkLib.Lattices.CyclotomicModulus
 
@@ -104,7 +108,7 @@ abbrev DR : ℕ := 1  -- dRows
 abbrev Mm : ℕ := 0  -- m
 abbrev Rr : ℕ := 0  -- r
 abbrev MM : ℕ := 3  -- sumcheck width is M + 1 = 4; pinned by `cubeCoversTable` below
-abbrev M1 : ℕ := 1  -- the nested zero-check's second block
+abbrev M1 : ℕ := 3  -- the nested zero-check's row block; pinned by `rowsCoverRlin` below
 abbrev W : ℕ := 1   -- ℓ₁ bound on short challenges (`ω`)
 
 /-- **`τ = 1`, the folded-witness digit count — deliberately *below* `δ = 2`.** This is what makes
@@ -191,6 +195,13 @@ theorem cubeCoversTable :
   have hd : 𝓜(Q, A).φ.natDegree = 1 := by simp
   simp [Mu, Nn, rlinCols, rlinRows, rhoDigitCount, Dg, P, IR, OR, DR, hδ, hd, MM]
 
+/-- **The zero-check's row cube covers the `R^lin` rows.** The linear sum-check weighs row `i` by
+`eq̃(τ₁, i)` over `m₁` row coordinates and drops the rows `i ≥ 2^m₁` (`zcTargetAlpha`). At
+`M1 = 1` only rows `0` and `1` would be checked, and the evaluation row `2` would escape, so a
+wrong claim would be accepted. `M1 = 3` covers all `n₀ = 5` rows. -/
+theorem rowsCoverRlin : Nn ≤ 2 ^ M1 := by
+  simp [Nn, rlinRows, IR, OR, DR, M1]
+
 /-- The committed multilinear polynomial. -/
 def toyPoly : CMlPolynomial Rng (Rr + Mm) :=
   CMlPolynomial.mk _ (Vector.ofFn (fun i : Fin (2 ^ (Rr + Mm)) => rr (i.val + 1) 1))
@@ -205,7 +216,11 @@ abbrev K : LiftCom (LiftedWitness 𝓜(Q, A) Mu Nn) (liftShort 𝓜(Q, A) P.γ P
 
 theorem hdToy : 0 < 𝓜(Q, A).φ.natDegree := by simp
 
-/-! ## Deterministic challenges -/
+/-! ## Deterministic challenges
+
+`fixedChallengeImpl` answers every challenge of the opening with the `default` of its type. The
+instances it needs are `Inhabited` instances of the challenge types: the short challenges of
+`QuadEval` and the field `Fld` of the lift, the zero-check and the sum-check. -/
 
 theorem l1Norm_zero_toy : Rq.l1Norm 𝓜(Q, A) 0 = 0 := by
   simp only [Rq.l1Norm, Rq.zero_val]
@@ -215,91 +230,10 @@ theorem l1Norm_zero_toy : Rq.l1Norm 𝓜(Q, A) 0 = 0 := by
 
 instance : Inhabited (ShortChallenge 𝓜(Q, A) W) := ⟨⟨0, by rw [l1Norm_zero_toy]; omega⟩⟩
 
-instance instInhSingleRound {CarrierCom C : Type} {r : ℕ} [Inhabited C] :
-    ∀ i, Inhabited ((CoordinateWise.SingleRound.pSpec CarrierCom C r).Challenge i)
-  | ⟨0, h⟩ => nomatch h
-  | ⟨1, _⟩ => (inferInstance : Inhabited (Fin (2 ^ r) → C))
-
-instance instInhScalar {Msg C : Type} [Inhabited C] :
-    ∀ i, Inhabited ((CoordinateWise.ScalarRound.pSpecScalar Msg C).Challenge i)
-  | ⟨0, h⟩ => nomatch h
-  | ⟨1, _⟩ => (inferInstance : Inhabited C)
-
-instance instInhNestedZC {F : Type} [Inhabited F] {m₀ m₁ : ℕ} :
-    ∀ i, Inhabited ((pSpecNestedZeroCheck F m₀ m₁).Challenge i) := by
-  intro i; change Inhabited F; infer_instance
-
-instance instInhRounds {F : Type} [Field F] [Inhabited F] {b : ℕ} :
-    ∀ (count : ℕ) (i : (roundsSpec F b count).ChallengeIdx),
-      Inhabited ((roundsSpec F b count).Challenge i)
-  | 0, i => Fin.elim0 i.val
-  | count + 1, i =>
-    letI := instInhRounds (F := F) (b := b) count
-    ProtocolSpec.instInhabitedChallengeAppend
-      (pSpec₁ := roundsSpec F b count)
-      (pSpec₂ := CoordinateWise.ScalarRound.pSpecScalar (RoundMsg F b) F) i
-
-instance instInhSumcheck {F : Type} [Field F] [Inhabited F] {b m₀ : ℕ} :
-    ∀ i, Inhabited ((sumcheckSpec F b m₀).Challenge i) :=
-  ProtocolSpec.instInhabitedChallengeAppend
-    (h₁ := fun i => isEmptyElim i)
-    (h₂ := ProtocolSpec.instInhabitedChallengeAppend
-      (h₁ := instInhRounds (F := F) (b := b) m₀)
-      (h₂ := fun i => isEmptyElim i))
-
-
-/-! ### Assembling `Inhabited` through the composed spec
-
-Mirrors `completePrefixSpecSampleable` / `throughSumcheckSpecSampleable` /
-`nonrecursiveOpeningSpecSampleable` in the chain files: the generic append instance does not
-fire reliably through a `ProtocolSpec` this deeply nested, so each layer is applied by name. -/
-
-@[reducible] instance instInhPrefix :
-    ∀ i, Inhabited
-      (((!p[] : ProtocolSpec 0) ++ₚ
-        (CoordinateWise.SingleRound.pSpec
-            (CarrierCom 𝓜(Q, A) DR) (ShortChallenge 𝓜(Q, A) W) Rr ++ₚ
-          ((!p[] : ProtocolSpec 0) ++ₚ
-            (CoordinateWise.ScalarRound.pSpecScalar K.TCom Fld ++ₚ
-              ((!p[] : ProtocolSpec 0) ++ₚ
-                pSpecNestedZeroCheck Fld (MM + 1) M1))))).Challenge i) :=
-  ProtocolSpec.instInhabitedChallengeAppend
-    (h₁ := fun i => isEmptyElim i)
-    (h₂ := ProtocolSpec.instInhabitedChallengeAppend
-      (h₁ := by infer_instance)
-      (h₂ := ProtocolSpec.instInhabitedChallengeAppend
-        (h₁ := fun i => isEmptyElim i)
-        (h₂ := ProtocolSpec.instInhabitedChallengeAppend
-          (h₁ := by infer_instance)
-          (h₂ := ProtocolSpec.instInhabitedChallengeAppend
-            (h₁ := fun i => isEmptyElim i)
-            (h₂ := by infer_instance)))))
-
-@[reducible] instance instInhThroughSumcheck :
-    ∀ i, Inhabited
-      ((throughSumcheckSpec (F := Fld) (dRows := DR) (M := MM) (m₁ := M1) (ω := W) (r := Rr)
-        𝓜(Q, A) K.TCom P.bZero).Challenge i) :=
-  ProtocolSpec.instInhabitedChallengeAppend (h₁ := instInhPrefix)
-    (h₂ := instInhSumcheck (F := Fld) (b := P.bZero) (m₀ := MM + 1))
-
-@[reducible] instance instInhOpeningSpec :
-    ∀ i, Inhabited
-      ((nonrecursiveOpeningSpec (F := Fld) (innerRows := IR) (messageDigits := Dg)
-        (outerRows := OR) (innerDigits := Dg) (dRows := DR) (zDigits := Tau)
-        (m := Mm) (r := Rr) (M := MM) (m₁ := M1) (ω := W)
-        𝓜(Q, A) K.TCom P.bZero).Challenge i) :=
-  ProtocolSpec.instInhabitedChallengeAppend
-    (h₁ := instInhThroughSumcheck) (h₂ := fun i => isEmptyElim i)
-
-@[reducible] instance instInhSchemeSpec :
-    ∀ i, Inhabited
-      (((!p[] : ProtocolSpec 0) ++ₚ
-        nonrecursiveOpeningSpec (F := Fld) (innerRows := IR) (messageDigits := Dg)
-          (outerRows := OR) (innerDigits := Dg) (dRows := DR) (zDigits := Tau)
-          (m := Mm) (r := Rr) (M := MM) (m₁ := M1) (ω := W)
-          𝓜(Q, A) K.TCom P.bZero).Challenge i) :=
-  ProtocolSpec.instInhabitedChallengeAppend
-    (h₁ := fun i => isEmptyElim i) (h₂ := instInhOpeningSpec)
+/-- The field challenges are fixed to `3`, not to `ZMod`'s `default` of `0`. At `0` the
+zero-check's and the sum-check's random combinations collapse, and a run on a wrong claim is
+accepted. Completeness holds at every challenge, so the honest run is accepted either way. -/
+local instance (priority := high) instInhabitedFld : Inhabited Fld := ⟨3⟩
 
 /-! ## The honest input, and the run -/
 
@@ -310,38 +244,56 @@ and the polynomial's actual value there. -/
 def stmtIn : CommitInputStatement Q A OR Mm Rr :=
   (cd.1, ⟨query, CMlPolynomial.eval toyPoly query⟩)
 
+/-- The same commitment and query with a wrong value, `f(x) + 1`. -/
+def stmtWrong : CommitInputStatement Q A OR Mm Rr :=
+  (cd.1, ⟨query, CMlPolynomial.eval toyPoly query + 1⟩)
+
 /-- The honest input witness: the data and its decommitment. Together with `stmtIn` this is a
-member of `relCommitInput`, the relation `hachiNonrecursiveOpening_perfectCompleteness` is
-stated at. -/
+member of `relCommitInput`, the relation `hachiOpening_perfectlyComplete` is stated at. -/
 def witIn : CommitInputWitness B Q A IR Mm Rr := (toyPoly, cd.2)
 
+/-- The protocol spec of the composed opening at the toy parameters. -/
+abbrev openingSpec : ProtocolSpec :=
+  hachiOpeningProtocolSpec Fld 𝓜(Q, A) DR W Rr K.TCom MM M1 P.bZero Mu Nn
+
+open FunctionalCommitment in
+/-- The fixed challenges of `openingSpec`, assembled link by link. -/
+instance instFixedOpening : HasFixedChallenges openingSpec :=
+  letI : HasFixedChallenges (quadEvalSpec 𝓜(Q, A) DR W Rr) := inferInstance
+  letI : HasFixedChallenges (RingSwitching.Lift.liftSpec K.TCom Fld) := inferInstance
+  letI : HasFixedChallenges (nestedZeroCheckProtocolSpec Fld (MM + 1) M1) := inferInstance
+  letI : HasFixedChallenges (nestedSumcheckProtocolSpec Fld P.bZero MM) := inferInstance
+  letI hE : HasFixedChallenges (endPieceProtocolSpec (LiftedWitness 𝓜(Q, A) Mu Nn)) :=
+    inferInstance
+  HasFixedChallenges.append _ _ (h₂ := fun _ =>
+  HasFixedChallenges.append _ _ (h₂ := fun _ =>
+  HasFixedChallenges.append _ _ (h₂ := fun _ =>
+  HasFixedChallenges.append _ _ (h₂ := fun _ =>
+  HasFixedChallenges.append _ _ (h₂ := fun _ =>
+  HasFixedChallenges.append _ _ (h₂ := fun _ =>
+  HasFixedChallenges.append _ _ (h₂ := fun _ =>
+  HasFixedChallenges.append _ _ (h₂ := fun _ => hE))))))))
+
 /-- The composed nonrecursive opening at the concrete commitment. -/
-def opening :=
-  hachiNonrecursiveOpening (F := Fld) (ω := W) (M := MM) (m₁ := M1)
+def opening : Choreo.PlainScript (CommitInputStatement Q A OR Mm Rr) Unit openingSpec
+    (CommitInputWitness P.b Q A IR Mm Rr) Unit :=
+  hachiOpening (F := Fld) (ω := W) (M := MM) (m₁ := M1)
     (α := A) (innerRows := IR) (outerRows := OR) (dRows := DR) (m := Mm) (r := Rr)
     (τ := Tau) (zBound := ZB)
-    P pp hcapToy K hdToy (by decide) (RingHom.id (ZMod Q))
+    P pp hcapToy K hdToy (RingHom.id (ZMod Q))
 
 /-- Answer every uniform query with the largest index — a fixed, total oracle standing in for
 the sampling one. -/
 def unifIdImpl : QueryImpl unifSpec Id where
   toFun n := Fin.last n
 
-/-- The deterministic challenge oracle: every challenge is the `default` of its type. The
-`Id`-valued counterpart of `challengeQueryImpl`, and the reason the run is reproducible.
-Legitimate because completeness here has error `0` — the honest prover is accepted at *every*
-challenge, so a fixed one is as good as a sampled one. -/
-def defaultChallengeImpl {n : ℕ} {pSpec : ProtocolSpec n}
-    [∀ i, Inhabited (pSpec.Challenge i)] :
-    QueryImpl ([pSpec.Challenge]ₒ'challengeOracleInterface) Id where
-  toFun q := (default : pSpec.Challenge q.1)
-
-/-- **The honest run**: the verifier's verdict on the honest prover's transcript. `none` would
-mean the computation failed; `some false` would mean the verifier rejected. -/
-def honestVerdict : Unit → Option Bool := fun _ =>
-  evalWithAnswerFn
-    (QueryImpl.addLift (r := Id) unifIdImpl (@defaultChallengeImpl _ _ instInhSchemeSpec))
-    (Reduction.verdict stmtIn witIn opening).run
+/-- **A joint run of the opening** on the statement `stmt` with the honest witness, against the
+fixed oracle and the fixed challenges. The result is the verifier's verdict: `some _` if it
+accepts and `none` if it rejects. Legitimate because completeness here has error `0`: the
+honest prover is accepted at *every* challenge, so a fixed one is as good as a sampled one. -/
+def verdictOn (stmt : CommitInputStatement Q A OR Mm Rr) : Option (Unit × Unit) :=
+  (Id.run (simulateQ (unifIdImpl + FunctionalCommitment.fixedChallengeImpl openingSpec)
+    (Choreo.jointRun opening stmt () witIn))).2.2
 
 /-! ## The checks -/
 
@@ -450,7 +402,11 @@ def terminalRejectsWrongCommitment : Unit → Bool := fun _ =>
     { terminalHonest with t := K.com wToy' } wToy
 
 /-- **The composed honest run is accepted.** -/
-def openingAccepts : Unit → Bool := fun _ => honestVerdict () == some true
+def openingAccepts : Unit → Bool := fun _ => (verdictOn stmtIn).isSome
+
+/-- **The composed run on a wrong claim is rejected.** The honest prover holds the data `f`, and
+the statement claims `f(x) + 1`. -/
+def openingRejectsWrongClaim : Unit → Bool := fun _ => (verdictOn stmtWrong).isNone
 
 /-! ### The bounded (short-input) `z` decomposition, run directly
 
@@ -520,8 +476,8 @@ def timedCheck (name : String) (f : Unit → Bool) : IO Unit := do
   (← IO.getStdout).flush
   check name ok
 
-/-- The fast checks: every honest-path definition except the composed run. -/
-def runFast : IO Unit := do
+/-- Every check: the honest-path definitions one by one, then the composed runs. -/
+def runChecks : IO Unit := do
   check "balanced committer runs and reconstructs" (commitRuns ())
   check "computable honest quotient satisfies the row identity" (quotientIdentityHolds ())
   check "computable honest quotient is nonzero (non-vacuity)" (quotientNonzero ())
@@ -534,13 +490,9 @@ def runFast : IO Unit := do
     (boundedDigitsReconstructProd ())
   check "bounded z-digits lie in the balanced box S_16 = [-8,7]" (boundedDigitsInBoxProd ())
   check "bounded z-digits are not all zero (non-vacuity)" (boundedDigitsNonzeroProd ())
-  IO.println "Hachi nonrecursive runtime checks passed"
-
-/-- The composed run, behind `--full`. Separated from `runFast` because the sumcheck's honest
-prover dominates the cost by orders of magnitude: see the module docstring. -/
-def runFull : IO Unit := do
   check "composed nonrecursive opening accepts the honest run" (openingAccepts ())
-  IO.println "Hachi composed honest run accepted"
+  check "composed nonrecursive opening rejects a wrong claim" (openingRejectsWrongClaim ())
+  IO.println "Hachi nonrecursive runtime checks passed"
 
 /-- Same checks, with per-check timings, for locating the cost. -/
 def runTiming : IO Unit := do
@@ -556,10 +508,10 @@ def runTiming : IO Unit := do
   timedCheck "bounded z-digits in box S_16" boundedDigitsInBoxProd
   timedCheck "bounded z-digits non-vacuity" boundedDigitsNonzeroProd
   timedCheck "composed opening (prefix + sumcheck + terminal)" openingAccepts
+  timedCheck "composed opening rejects a wrong claim" openingRejectsWrongClaim
 
 end HachiRuntime
 
 def main (args : List String) : IO Unit :=
   if args.contains "--timing" then HachiRuntime.runTiming
-  else if args.contains "--full" then do HachiRuntime.runFast; HachiRuntime.runFull
-  else HachiRuntime.runFast
+  else HachiRuntime.runChecks

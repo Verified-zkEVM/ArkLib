@@ -17,7 +17,8 @@ polynomial. The sole message of the trace head is the latter's evaluation at the
 The verifier checks the unnormalized trace equation and forwards the same commitment and weak
 opening to `relPolyEval`. This file holds the protocol-free parts of that link: the statement, the
 check, the output map, the relations, the honest message and the lemmas relating them. The
-legacy-layer protocol is in `TraceHead/Protocol.lean`.
+legacy-layer protocol is in `Legacy/TraceHead/Protocol.lean`, and the native script in
+`TraceHead/Protocol.lean`.
 
 ## Main definitions
 
@@ -42,8 +43,9 @@ legacy-layer protocol is in `TraceHead/Protocol.lean`.
 `check` is stated with the noncomputable `traceH`, so the file is a `noncomputable section`, as
 its source was. The computable `traceHComp` agrees with `traceH` (`traceHComp_eq`).
 
-These declarations were split out of `TraceHead/Protocol.lean` and `TraceHead/Completeness.lean`
-with unchanged names and statements, so that they do not depend on the legacy protocol layer.
+These declarations were split out of the legacy `TraceHead/Protocol.lean` and
+`TraceHead/Completeness.lean` with unchanged names and statements, so that they do not depend on
+the legacy protocol layer. The native script checks the computable form `checkComp` of `check`.
 
 ## References
 

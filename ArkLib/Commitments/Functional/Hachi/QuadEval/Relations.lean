@@ -35,6 +35,8 @@ public import ArkLib.Commitments.Functional.Hachi.InnerOuter.Security
     (Eq. (20) with the exact box `S_b`), `relIn` (weak opening) and `relInMsgShort`.
   * `honestComputeV`, `honestZ`, `honestComputeResp`: the honest round-0 message `v = D ŵ`, the
     masked opening `z = Σᵢ cᵢ sᵢ` and the honest output witness.
+  * `quadEvalZL2SqBound`, `quadEvalBetaSq`: Lemma 8's derived `ℓ₂²` bound `B_z` on the
+    recomposed `z` and the extracted norm bound `βSq = 4·B_z`.
 
   ## Main statements
 
@@ -53,7 +55,10 @@ public import ArkLib.Commitments.Functional.Hachi.InnerOuter.Security
   ambiguous between `Matrix.dotProduct` and `ArkLib.Lattices.dot`); spell `dot _ _`.
 
   These declarations were split out of `QuadEval/Reduction.lean` with unchanged names and
-  statements, so that they do not depend on the legacy protocol layer.
+  statements, so that they do not depend on the legacy protocol layer. The two norm constants
+  `quadEvalZL2SqBound` and `quadEvalBetaSq` were split out of the legacy
+  `Legacy/QuadEval/Soundness.lean` the same way, so that the parameter profile (`Params.lean`)
+  can state Lemma 8's bound without the legacy layer.
 
   ## References
 
@@ -486,5 +491,25 @@ def honestComputeResp {base : ZMod q} (ddCarrier : DigitDecomposition base messa
 end HonestComputations
 
 end ZModDefs
+
+/-! ## The constants of Hachi's polynomial-evaluation reduction (`B_z`, `βSq`) -/
+
+/-- **The reduction's derived `B_z`** (Hachi Lemma 8) — the `ℓ₂²` bound on `z = J_{2^m}·ẑ` that
+follows from
+Eq. (20)'s range check on `ẑ` alone (no extra verifier check): `z` has `2^m·δ` entries
+(`cols = 2^m·δ`, `d = deg φ`, `τ = ⌈log_b β⌉` digits of the `J` gadget), so
+`B_z = 2^m·δ · (d · ((∑_{u<τ} bᵘ)·γ)²)`.
+
+**Honest values (paper footnote):** `γ` plays the paper's `b` — Eq. (20) checks
+`ẑ ∈ S_b` (centered coefficients in `[⌈-b/2⌉, ⌈b/2⌉-1]`, magnitude `≤ b`), which the
+symmetric model relaxes to `‖ẑ‖∞ ≤ γ` with `γ := b`. Then the entrywise `ℓ∞` bound
+`(∑_{u<τ} bᵘ)·b = b·(b^τ-1)/(b-1) ≤ 2·b^τ` recovers (up to the constant 2) the paper's
+derived `‖z⁽ʲ⁾‖∞ ≤ b^τ` (Lemma 8's `β̄ = 2b^τ` slack), and
+`B_z ≈ 2^m·δ·d·b^{2τ}` up to small constants. -/
+def quadEvalZL2SqBound (γ b τ d m δ : ℕ) : ℕ := zRecomposeL2SqBound γ b τ d (2 ^ m * δ)
+
+/-- **The reduction's `βSq`** (Hachi Lemma 8) := `subL2NormSqBound B_z = 4·B_z` — the `ℓ₂²` bound
+on the extracted `c̄ⱼ •ᵥ sⱼ = z_sib − z_central` fed to `VerifiedBlock.scaled_short`. -/
+def quadEvalBetaSq (γ b τ d m δ : ℕ) : ℕ := subL2NormSqBound (quadEvalZL2SqBound γ b τ d m δ)
 
 end ArkLib.Lattices.Ajtai.InnerOuter

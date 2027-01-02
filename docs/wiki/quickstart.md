@@ -372,10 +372,10 @@ Two things to get right when adding one:
   Top-level values of non-function type are evaluated at *module initialization*, so an eager
   check runs before `main` does. A slow one then hangs the executable before it can print
   anything, and per-check timings all read zero because the work already happened.
-- **Keep the gated checks fast, and put slow ones behind a flag.** `hachi-runtime` gates on its
-  millisecond checks and hides its composed protocol run behind `--full` (that run passes, but
-  takes about six minutes — the honest sumcheck prover dominates), with `--timing` for per-check
-  costs.
+- **Keep the gated checks fast, and put slow ones behind a flag.** `hachi-runtime` gates on
+  checks that finish in milliseconds, including its composed protocol runs (an honest opening
+  that the verifier accepts and a wrong claim that it rejects), with `--timing` for per-check
+  costs. A check that takes minutes belongs behind a flag.
 
 ### Interpreted checks in `ArkLibTest`
 

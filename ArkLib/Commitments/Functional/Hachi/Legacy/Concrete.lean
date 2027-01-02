@@ -6,6 +6,7 @@ Authors: Pablo Martín Vinuelas
 module
 
 public import ArkLib.Commitments.Functional.Hachi.Legacy.Correctness
+public import ArkLib.Commitments.Functional.Hachi.Concrete
 
 /-!
 # Nonrecursive Hachi at a concrete commitment
@@ -14,13 +15,14 @@ public import ArkLib.Commitments.Functional.Hachi.Legacy.Correctness
 commitment space `K.TCom` and map `K.com` are opaque, which is right for the correctness proof —
 correctness holds for any commitment — but leaves the scheme with nothing an implementation could
 compute. This file instantiates at `hachiLiftCom` (`RingSwitch/Reduction.lean`), the Ajtai product
-`D · (z ‖ ρ)`. Both declarations here are applications of the general theorems.
+`D · (z ‖ ρ)`, through `nonrecursiveLiftCom` (native `Hachi/Concrete.lean`). Both declarations
+here are applications of the general theorems.
 
 ## Main definitions
 
 * `hachiNonrecursiveConcrete` — `hachiNonrecursive` at `K := hachiLiftCom …`. A plain `def`: the
-  whole honest run is computable (see `scripts/HachiRuntime.lean` for an evaluated accepting
-  run).
+  whole honest run is computable. `scripts/HachiRuntime.lean` runs the native counterpart
+  `hachiCommitmentConcrete`'s opening.
 * `hachiNonrecursiveConcrete_perfectCorrectness` — perfect correctness, as a corollary of
   `hachiNonrecursive_perfectCorrectness`.
 
@@ -57,25 +59,6 @@ local notation "μ₀" P =>
   rlinCols innerRows (Nat.clog (HonestRangeParams.b P) q) (Nat.clog (HonestRangeParams.b P) q)
     τ m r
 local notation "n₀" => rlinRows innerRows outerRows dRows
-
-/-- The concrete lift commitment of the nonrecursive chain: `hachiLiftCom` at the chain's own
-shortness parameters (`bound = P.γ`, digit base `bDig = P.bZero`). The Ajtai key is now
-`μ₀ + n₀·δ` columns wide, `δ = clog_{bZero} q`, because the quotient block committed is its base-
-`bZero` **digits** ([NOZ26] §4.3) rather than the raw rows — which is what makes a member of
-`LiftCom.Collision` a short kernel vector of `D`. Named so the scheme and its correctness
-corollary below cannot drift apart. -/
-def nonrecursiveLiftCom (P : HonestRangeParams q)
-    (D : Simple.PublicParams 𝓜(q, α) dRows ((μ₀ P) + n₀ * rhoDigitCount q P.bZero)) :
-    LiftCom (LiftedWitness 𝓜(q, α) (μ₀ P) n₀) (liftShort 𝓜(q, α) P.γ P.bZero) :=
-  hachiLiftCom 𝓜(q, α) P.γ P.bZero D
-
-/-- `DecidableEq` on the concrete commitment space, derived from `DecidableEq (Rq Φ)` — no
-`Classical.dec`. Stated as an instance so the `[DecidableEq K.TCom]` arguments of the chain are
-discharged by synthesis at this instantiation. -/
-instance instDecidableEqNonrecursiveLiftComTCom (P : HonestRangeParams q)
-    (D : Simple.PublicParams 𝓜(q, α) dRows ((μ₀ P) + n₀ * rhoDigitCount q P.bZero)) :
-    DecidableEq (nonrecursiveLiftCom (α := α) P D).TCom :=
-  inferInstanceAs (DecidableEq (CarrierCom 𝓜(q, α) dRows))
 
 /-- **Nonrecursive Hachi at the concrete commitment.** `hachiNonrecursive` applied to
 `nonrecursiveLiftCom`; the type is left to inference precisely because it is the general

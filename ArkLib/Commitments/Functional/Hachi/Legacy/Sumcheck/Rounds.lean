@@ -6,6 +6,7 @@ Authors: Pablo Martín Vinuelas, Tobias Rothmann
 module
 
 public import ArkLib.Commitments.Functional.Hachi.Legacy.Sumcheck.Bridge
+public import ArkLib.Commitments.Functional.Hachi.Sumcheck.Rounds
 public import ArkLib.Commitments.Functional.Hachi.Sumcheck.RoundPoly
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Guarded
 public import CompPoly.Univariate.Linear
@@ -62,14 +63,6 @@ section Wire
 
 variable (F : Type) [Field F] (b : ℕ)
 
-/-- A round message: the pair of computable univariate round polynomials
-`(g_i^{(0)}, g_i^{(α)})`, of degree `≤ roundDegZero b = 2b` resp. `≤ roundDegAlpha = 2`.
-`CPolynomial.degreeLE_toPoly` connects each component to Mathlib's `Polynomial.degreeLE`
-when a proof needs the Mathlib API. -/
-@[reducible] def RoundMsg : Type :=
-  ↥(CPolynomial.degreeLE (R := F) (roundDegZero b : ℕ)) ×
-    ↥(CPolynomial.degreeLE (R := F) (roundDegAlpha : ℕ))
-
 /-- The concatenated wire format of `count` paired sumcheck rounds (each round is
 `pSpecScalar (RoundMsg F b) F`: one message pair, one scalar challenge). -/
 def roundsSpec : (count : ℕ) → ProtocolSpec (2 * count)
@@ -97,23 +90,6 @@ variable {q : ℕ} [NeZero q] [Fact (Nat.Prime q)] [BEq (ZMod q)] [LawfulBEq (ZM
 variable {n μ : ℕ} {F : Type} [Field F] [DecidableEq F] [BEq F] [LawfulBEq F]
 variable (m₀ m₁ : ℕ) (bound bDig : ℕ) (b : ℕ)
 variable {ι : Type} {oSpec : OracleSpec ι} {σ : Type}
-
-/-- The round check: both round polynomials sum to the current targets over `{0, 1}`.
-`Bool`-valued and phrased with `==` (as `finalCheck` in `Sumcheck/FinalEval.lean`), so a
-passed check unpacks with `beq_iff_eq`. -/
-def roundCheck {TCom : Type} {i : ℕ}
-    (stmt : NestedRoundStatement Φ TCom F n μ m₀ m₁ i)
-    (g : RoundMsg F b) : Bool :=
-  (g.1.val.eval 0 + g.1.val.eval 1 == stmt.target₀) &&
-    (g.2.val.eval 0 + g.2.val.eval 1 == stmt.targetα)
-
-/-- The `i`-th round's output map: extend the challenge prefix by `a_i` and replace the two
-targets by the round polynomials' values there. Named once so that the verifier, its guard
-witness, the escape event and the extractor all refer to the same map. -/
-def roundOut {TCom : Type} {i : ℕ}
-    (stmt : NestedRoundStatement Φ TCom F n μ m₀ m₁ i) (g : RoundMsg F b) (a : F) :
-    NestedRoundStatement Φ TCom F n μ m₀ m₁ (i + 1) :=
-  ⟨stmt.zc, Fin.snoc stmt.challenges a, g.1.val.eval a, g.2.val.eval a⟩
 
 /-- The `i`-th round's verifier: on a passing `roundCheck`, apply `roundOut`; otherwise
 `failure`. -/
@@ -187,7 +163,7 @@ theorem round_two_le_k : 2 ≤ max (roundDegZero b) roundDegAlpha + 1 := by
   have := Nat.le_max_right (roundDegZero b) roundDegAlpha
   unfold roundDegAlpha at *; omega
 
-/-- The per-round escape event: the tree's message pair and challenge family admit per-branch
+/-- The per-round escape event: the tree's message pair and challenge family have per-branch
 responses for the round-`(i+1)` relation, two of which are distinct short openings of the
 shared commitment `stmt.zc.t` — a `LiftCom.Collision`, and hence a Module-SIS break of the
 commitment key. Responses are taken at the branch's guard-output statement (the `…OfValid`

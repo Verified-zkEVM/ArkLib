@@ -6,6 +6,7 @@ Authors: Tobias Rothmann, Pablo Martín Vinuelas
 module
 
 public import ArkLib.Commitments.Functional.Hachi.Legacy.ZeroCheck.Batch
+public import ArkLib.Commitments.Functional.Hachi.ZeroCheck.Reduction
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Package
 
 /-!
@@ -391,13 +392,6 @@ variable {ι : Type} {oSpec : OracleSpec ι} {σ : Type}
 
 /-! ### Scalar-round protocol -/
 
-/-- Extend the lift statement by the direct evaluation points assembled from the
-scalar-round transcript. -/
-def nestedZcMapStmt {TCom : Type} (stmt : LiftStatement Φ TCom F n μ)
-    (τ₀ : Fin m₀ → F) (τα : Fin m₁ → F) :
-  NestedZeroCheckStatement Φ TCom F n μ m₀ m₁ :=
-  ⟨stmt.1, stmt.2.1, stmt.2.2, τ₀, τα⟩
-
 /-- Scalar-round verifier: read `m₀ + m₁` consecutive scalar challenges, split them into
 the direct points `τ₀` and `τα`, and append those points to the statement. -/
 def nestedZeroCheckVerifier {TCom : Type} :
@@ -444,23 +438,6 @@ def nestedZeroCheckReduction {TCom Wit : Type} :
       (pSpecNestedZeroCheck F m₀ m₁) where
   prover := nestedZeroCheckProver Φ m₀ m₁
   verifier := nestedZeroCheckVerifier Φ m₀ m₁
-
-/-- An opening of the statement's commitment satisfying `liftShort`, with both batching
-polynomials zero at the statement's evaluation points and `bound ≤ stmt.rlin.bound`.
-
-The shortness conjunct ensures that distinct valid openings of the same commitment form a
-`K.Collision`. This relation asserts evaluations at the statement's points, not zero-polynomial
-identities. -/
-def relNestedZeroCheck (K : LiftCom (LiftedWitness Φ μ n) (liftShort Φ bound bDig))
-    (φF : ZMod q →+* F) (b : ℕ) :
-    Set (NestedZeroCheckStatement Φ K.TCom F n μ m₀ m₁ × LiftedWitness Φ μ n) :=
-  {p |
-    K.com p.2 = p.1.t ∧
-    liftShort Φ bound bDig p.2 ∧
-    CMlPolynomialEval.eval (hZero Φ m₀ φF b p.2) (Vector.ofFn p.1.τ₀) = 0 ∧
-    CMlPolynomialEval.eval
-        (hAlpha Φ m₁ φF b p.1.rlin p.1.α p.2) (Vector.ofFn p.1.τα) = 0 ∧
-    bound ≤ p.1.rlin.bound}
 
 /-- The canonical all-left leaf: the extractor's output branch, and the comparison base of the
 collision case. -/

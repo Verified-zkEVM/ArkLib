@@ -88,39 +88,6 @@ variable {n μ : ℕ} {F : Type} [Field F] [BEq F] [LawfulBEq F]
 variable (m₀ m₁ : ℕ) (bound bDig : ℕ)
 variable {ι : Type} {oSpec : OracleSpec ι} {σ : Type}
 
--- `[IsCyclotomic Φ]` is needed only to synthesize the `Rq`/`wTable` instances inside the `hZero`
--- term carried by the relations, which the linter's usage analysis misses.
-omit [NeZero q] [IsCyclotomic Φ] [BEq F] [LawfulBEq F] in
-/-- **The relation-preservation step of the zero-check.** An honest witness for the batched
-identities satisfies the point relation at *every* pair of evaluation points, so no property of
-the challenges is used.
-
-This is the relation obligation of completeness, not completeness itself: it says nothing about
-executing `nestedZeroCheckReduction`, about probability, or about the prover and verifier agreeing
-on the output statement. Those are supplied by `nestedZeroCheckReduction_run_support`, and the two
-are combined in `nestedZeroCheckReduction_perfectCompleteness`.
-
-Stated for arbitrary `τ₀`, `τα` rather than for the transcript's points, so that the
-execution-level proof can instantiate it at whatever the challenges assemble. -/
-theorem mem_relNestedZeroCheck_of_relBatched
-    (K : LiftCom (LiftedWitness Φ μ n) (liftShort Φ bound bDig))
-    (φF : ZMod q →+* F) (b : ℕ)
-    (hμn : (μ + n * rhoDigitCount q b) * Φ.φ.natDegree ≤ 2 ^ m₀)
-    (hbound : b - 1 ≤ bound) (hdig : DigitBaseOk q bound bDig)
-    (X : LiftStatement Φ K.TCom F n μ) (w : LiftedWitness Φ μ n)
-    (h : (X, w) ∈ relBatched Φ m₀ m₁ bound bDig K φF b)
-    (τ₀ : Fin m₀ → F) (τα : Fin m₁ → F) :
-    (nestedZcMapStmt Φ m₀ m₁ X τ₀ τα, w)
-      ∈ relNestedZeroCheck Φ m₀ m₁ bound bDig K φF b := by
-  simp only [relBatched, Set.mem_ofPred_eq] at h
-  obtain ⟨hcom, hZeroZ, hAlphaZ, hbound'⟩ := h
-  refine ⟨hcom, ?_, ?_, ?_, hbound'⟩
-  · exact ⟨(hZero_eq_zero_imp_liftShort Φ m₀ φF b bound hμn hbound w hZeroZ).1,
-      rhoDigitsShort_of_digitBaseOk Φ hdig w.ρ⟩
-  · rw [hZeroZ, CMlPolynomialEval.eval_zero]
-  · simp only [nestedZcMapStmt]
-    rw [hAlphaZ, CMlPolynomialEval.eval_zero]
-
 /-! ## Honest execution
 
 The zero-check has no prover-message rounds, so an honest run only accumulates challenges. The
