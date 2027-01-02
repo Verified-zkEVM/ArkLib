@@ -310,7 +310,8 @@ CI tests the checker's behavior. It does not require zero findings from the guid
 - By default it runs `lake build` and `lake test`, rejects non-`sorry` warnings under `ArkLib/` and
   every warning under `ArkLibTest/`, runs the Lean-native source-policy gate and its plugin tests,
   runs the retired-API sweep, runs the compiled `toyproblem-runtime`, `hachi-runtime`,
-  `sumcheck-runtime`, `fri-extractor-runtime`, and `plonk-runtime` checks, runs the `main` of
+  `sumcheck-runtime`, `fri-extractor-runtime`, `plonk-runtime`, and `binius64-runtime` checks,
+  runs the `main` of
   every `ArkLibTest`
   file that defines one, checks generated imports, tests the build-timing report, checks
   documentation integrity, and lints knowledge-base inputs.
@@ -359,6 +360,7 @@ it gives the expected answer — are checked by compiled executables under `scri
 | `sumcheck-runtime` | `scripts/SumcheckRuntime.lean` | Nine checks of the Sumcheck chain over `ZMod 17` with CompPoly messages and inputs: Horner evaluation, the grid sum and final value of a quadratic input, the honest first message, an accepting honest run and its final claim, a run with the distinct challenges 4 and 5 that must end at q(4, 5) = 12, the rejection of a false initial claim, the verifier's decision on the honest transcript, and the rejection of a cheating first message and of a changed second message. |
 | `fri-extractor-runtime` | `scripts/FriExtractorRuntime.lean` | measured FRI extraction, input guards, raw interpolation corner cases, and exact small instruction counts |
 | `plonk-runtime` | `scripts/PlonkRuntime.lean` | Five checks of the PLONK protocol block: an honest run over `ZMod 17` with its accumulator and quotient, the sign fixture of design record D20 (quotient `2X² + 7X - 1`, batch `11` at `2`, legacy sign `9`), a rejection under a changed batching challenge, and random honest runs drawn by the uniform sampler. |
+| `binius64-runtime` | `scripts/Binius64Runtime.lean` | Replays oracle-layer captures from Binius64's FRI, single-oracle BaseFold, and lifted multi-opening suites (`scripts/binius64/smoke.jsonl` during validation). |
 
 **Put them here, not under `ArkLib/`.** A file under `ArkLib/` is picked up by the generated
 library root, so a `#eval` in one is paid on every build by everyone; and `#eval` runs in the

@@ -1242,6 +1242,40 @@ home_page/            site assets and assembled website root
   `Sumcheck/Structured/RoundLemmas.lean`, over the prefix-fixing algebra in
   `Data/MvPolynomial/RestrictDegree.lean` and the root bound
   `Probability.prob_polynomial_eval_eq_le`.
+- `ToCompPoly/Fields/Binary/AdditiveNTT/GaoMateer` owns the field-generic Gao–Mateer basis
+  construction, domain points, butterfly twiddles, and subspace-polynomial identities, staged
+  in `ToCompPoly/` alongside `NovelPolynomialBasis`. `ProofSystem/RingSwitching/PrefixHead`
+  provides the computable prefix-and-surplus ring-switching head on `ArkLib.Interactive` in
+  `protocol` notation for any finite field extension of degree `2 ^ κ` with a
+  `ComputableBasis`, sitting alongside legacy `RingSwitching/Packing/`.
+- `Data/CodingTheory/ReedSolomon/Lift` proves domain-agnostic virtual lifting for Reed–Solomon
+  codes over any finite field and any constant-fiber projection map (covering multiplicative
+  subgroups, arbitrary binary additive subspaces, and Gao–Mateer bases).
+- `ProofSystem/Binius/BinaryBasefold/Scheduled` generalizes `BinaryBasefold.Protocol` to
+  variable per-round fold widths, interleaved initial input words, general public multiplier
+  tables, and full-word terminal repetition checks; `ProofSystem/Binius/FRIBinius/Protocol`
+  composes `PrefixHead` with general-multiplier `BinaryBasefold` in `protocol` notation;
+  `ProofSystem/Binius/BinaryBasefold/LiftedMultiOpening` adds a separate generic multi-oracle
+  layer (virtual lifting, Horner relation batching, and optional 1-bit blinding masks) composing
+  directly onto `BinaryBasefold.Scheduled`.
+- `ProofSystem/Binius/Binius64/` is organized into four primitive layers and four protocol
+  layers:
+  - Primitives: `Domain` (GHASH field, Gao–Mateer basis, uniform sampler, and `TypedFold`
+    agreement with `BinaryBasefold.fold`/`iteratedFold`), `Encoding` (CompPoly additive NTT,
+    column metric, and witness recovery), `CompressedSumcheck` (Boolean-grid degree-2
+    specialization of `Sumcheck.Codec.omitCoeff 2`, with `RoundMessage.evaluate_eq_omitCoeff`),
+    and `AdditiveFri` (array folding and honest trace correctness matching Binius64).
+  - Protocols: `Opening` (direct instantiation of `BinaryBasefold.Scheduled` at GHASH, with
+    `Opening.ArrayEquiv` proving exact verifier-level iff equivalence to `Opening.Spec.verify`),
+    `RingSwitch` (`PrefixHead` at `ghashBasis` composed with `Opening.openingProtocol` in
+    `protocol` notation, `completenessWithOracle` error `0`, and `RingSwitch.ArrayEquiv`),
+    `LiftedMultiOpening` (GHASH instantiation of `BinaryBasefold.LiftedMultiOpening` with
+    virtual dimension lifting, optional 1-bit blinding masks, Horner relation batching, and
+    `LiftedMultiOpening.ArrayEquiv` proving exact verifier-level iff equivalence to
+    `LiftedMultiOpening.Spec.verify`), and `PublicEvaluation` (public-word evaluation on
+    `OracleProtocolSpec` with `rbrSoundness`, `nonAdaptiveSoundness`, and
+    `verifier_verifyWith_eq_verify`).
+  The validation smoke replay runs via `lake exe binius64-runtime scripts/binius64/smoke.jsonl`.
 - Before assuming a file is authoritative, check whether it is source or derived output. See
   [`generated-files.md`](generated-files.md).
 
