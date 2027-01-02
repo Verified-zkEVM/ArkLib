@@ -95,6 +95,22 @@ theorem foldingConsistent_succ_zero_snoc_iff {b : ℕ} (r' : Fin (ϑ * b + ϑ) �
   simp only [Fin.snoc_castSucc, Fin.val_castSucc, Fin.val_last, Fin.succ_castSucc,
     Fin.succ_last, Fin.snoc_last]
 
+/-- **The relation across a commitment for a general multiplier table `A`**. -/
+theorem roundKnowledgeRelTable_succ_zero_snoc_iff (β : ℕ → L) (A : ℕ → L) {b : ℕ}
+    (s : L) (r' : Fin (ϑ * b + ϑ) → L) (w : Fin (b + 1) → L → L) (g : L → L)
+    (t : Input L 1 (ϑ * (k + 1))) :
+    (((s, r'), Fin.snoc (α := fun _ => L → L) w g), t) ∈
+      roundKnowledgeRelTable 𝔽q β' hrate β A (b + 1) 0 ↔
+      HasFoldingBadEvent 𝔽q β' hrate b ϑ r' w ∨
+        (s = tableHonestClaim A t r' ∧ CloseToCommitment 𝔽q β' hrate β (w 0) t ∧
+          FoldingConsistent 𝔽q β' hrate b ϑ r' w ∧
+          BlockCompliant 𝔽q β' hrate b (w (Fin.last b)) g
+            (challengeSlice r' (ϑ * b) ϑ le_rfl)) := by
+  refine (mem_roundKnowledgeRelTable_iff 𝔽q β' hrate β A (b + 1) 0
+    ((s, r'), Fin.snoc (α := fun _ => L → L) w g) t).trans ?_
+  rw [hasFoldingBadEvent_succ_zero_snoc_iff, foldingConsistent_succ_zero_snoc_iff]
+  rfl
+
 /-- **The relation across a commitment.** Before block `b + 1`, on the history `w` with the new
 word `g` appended, the relation is the relation after the `ϑ` rounds of block `b` with one more
 conjunct in `Consistent`: word `b` is compliant with `g` for the challenges of block `b`. -/
@@ -107,13 +123,29 @@ theorem roundKnowledgeRel_succ_zero_snoc_iff (β : ℕ → L) (r : Fin (ϑ * (k 
         (s = honestClaim r t r' ∧ CloseToCommitment 𝔽q β' hrate β (w 0) t ∧
           FoldingConsistent 𝔽q β' hrate b ϑ r' w ∧
           BlockCompliant 𝔽q β' hrate b (w (Fin.last b)) g
-            (challengeSlice r' (ϑ * b) ϑ le_rfl)) := by
-  refine (mem_roundKnowledgeRel_iff 𝔽q β' hrate β r (b + 1) 0
-    ((s, r'), Fin.snoc (α := fun _ => L → L) w g) t).trans ?_
-  rw [hasFoldingBadEvent_succ_zero_snoc_iff, foldingConsistent_succ_zero_snoc_iff]
-  rfl
+            (challengeSlice r' (ϑ * b) ϑ le_rfl)) :=
+  roundKnowledgeRelTable_succ_zero_snoc_iff 𝔽q β' hrate β (eqTable r) s r' w g t
 
 /-! ### Round-by-round knowledge soundness of a commitment -/
+
+/-- **Round-by-round knowledge soundness of a commitment for a general multiplier table `A`**. -/
+theorem commitTailTable_rbrKnowledgeSoundness (β : ℕ → L) (A : ℕ → L) (b : ℕ) :
+    (oracleVerifier (commitTail β (ϑ := ϑ) (k := k) b))
+      |>.rbrKnowledgeSoundness (roundKnowledgeRelTable 𝔽q β' hrate β A b ϑ)
+        (roundKnowledgeRelTable 𝔽q β' hrate β A (b + 1) 0)
+        0 := by
+  refine RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _ fun x => ?_
+  obtain ⟨⟨s, r'⟩, w⟩ := x
+  refine .ofTree <| .oracle (fun _ => Input L 1 (ϑ * (k + 1)))
+    (fun g t => (((s, r'), Fin.snoc (α := fun _ => L → L) w g), t) ∈
+      roundKnowledgeRelTable 𝔽q β' hrate β A (b + 1) 0) (fun _ t => t) ?_ fun g => .done id ?_
+  · intro g t ht
+    rcases (roundKnowledgeRelTable_succ_zero_snoc_iff 𝔽q β' hrate β A s r' w g t).mp ht with
+      hbad | ⟨hs, hclose, hcons, -⟩
+    · exact .inl hbad
+    · exact .inr ⟨hs, hclose, hcons⟩
+  · intro t ht
+    exact ((oracleVerifier_validAcceptance_iff _ _ _ _ _).mp ht).2
 
 /-- **Round-by-round knowledge soundness of a commitment** (D18, section 7.4, item 2). The
 commitment at the end of block `b` is round-by-round knowledge sound from
@@ -124,20 +156,7 @@ theorem commitTail_rbrKnowledgeSoundness (β : ℕ → L) (r : Fin (ϑ * (k + 1)
     (oracleVerifier (commitTail β (ϑ := ϑ) (k := k) b))
       |>.rbrKnowledgeSoundness (roundKnowledgeRel 𝔽q β' hrate β r b ϑ)
         (roundKnowledgeRel 𝔽q β' hrate β r (b + 1) 0)
-        0 := by
-  refine RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _ fun x => ?_
-  obtain ⟨⟨s, r'⟩, w⟩ := x
-  refine .ofTree <| .oracle (fun _ => Input L 1 (ϑ * (k + 1)))
-    (fun g t => (((s, r'), Fin.snoc (α := fun _ => L → L) w g), t) ∈
-      roundKnowledgeRel 𝔽q β' hrate β r (b + 1) 0) (fun _ t => t) ?_ fun g => .done id ?_
-  · -- the relation after the commitment gives the relation before it
-    intro g t ht
-    rcases (roundKnowledgeRel_succ_zero_snoc_iff 𝔽q β' hrate β r s r' w g t).mp ht with
-      hbad | ⟨hs, hclose, hcons, -⟩
-    · exact .inl hbad
-    · exact .inr ⟨hs, hclose, hcons⟩
-  · -- an accepted transcript with a valid output gives the relation after the commitment
-    intro t ht
-    exact ((oracleVerifier_validAcceptance_iff _ _ _ _ _).mp ht).2
+        0 :=
+  commitTailTable_rbrKnowledgeSoundness 𝔽q β' hrate β (eqTable r) b
 
 end Binius.BinaryBasefold

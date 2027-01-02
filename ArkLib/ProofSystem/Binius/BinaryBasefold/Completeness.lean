@@ -136,24 +136,28 @@ theorem snoc_honestHistory {ℓ : ℕ} (t : Input L 1 ℓ) {b : ℕ} (r' : Fin (
 
 /-! ### The relations -/
 
+/-- **The relation of the Sum-check rounds for a general multiplier table `A`** in block `b`,
+after `m` challenges. The claim is `tableHonestClaim A t r'` and the words are `honestHistory`. -/
+def claimRelTable {ℓ : ℕ} (A : ℕ → L) (m b : ℕ) :
+    Set (((L × (Fin m → L)) × (Fin (b + 1) → L → L)) × Input L 1 ℓ) :=
+  {(((s, r'), w), t) | s = tableHonestClaim A t r' ∧ w = honestHistory β ϑ t r' b}
+
 /-- **The relation of the Sum-check rounds** in block `b`, after `m` challenges. The claim is the
 honest claim `sₘ` (`honestClaim`), and the `b + 1` words are the honest history
 (`honestHistory`). -/
 def claimRel {ℓ : ℕ} (r : Fin ℓ → L) (m b : ℕ) :
     Set (((L × (Fin m → L)) × (Fin (b + 1) → L → L)) × Input L 1 ℓ) :=
-  {x | x.1.1.1 = honestClaim r x.2 x.1.1.2 ∧ x.1.2 = honestHistory β ϑ x.2 x.1.1.2 b}
+  claimRelTable β ϑ (eqTable r) m b
 
 variable {β ϑ}
 
-/-- **Perfect completeness of a Sum-check round** `i` in block `b`, for `i < ℓ` and `ϑ · b ≤ i`.
-The honest round polynomial sums to the honest claim (`evaluate_honestMessage_zero_add_one`),
-and its value at the challenge is the next honest claim (`evaluate_honestMessage`). -/
-theorem sumcheckRound_perfectlyComplete {ℓ : ℕ} (r : Fin ℓ → L) {i b : ℕ} (hi : i < ℓ)
+/-- **Perfect completeness of a Sum-check round for a general multiplier table `A`**. -/
+theorem sumcheckRoundTable_perfectlyComplete {ℓ : ℕ} (A : ℕ → L) {i b : ℕ} (hi : i < ℓ)
     (hb : ϑ * b ≤ i) :
-    PerfectlyComplete (sumcheckRound r i (B := (historySlot L b).bundle))
-      (claimRel β ϑ r i b) (claimRel β ϑ r (i + 1) b) := by
+    PerfectlyComplete (sumcheckRoundTable (ℓ := ℓ) A i (B := (historySlot L b).bundle))
+      (claimRelTable β ϑ A i b) (claimRelTable β ϑ A (i + 1) b) := by
   rintro ⟨⟨s, r'⟩, w⟩ t ⟨hs, hw⟩ obs hobs
-  simp only [Choreo.jointRun, sumcheckRound, withInputOracles] at hobs
+  simp only [Choreo.jointRun, sumcheckRoundTable, withInputOracles] at hobs
   rw [Choreo.jointRunAux_send, Choreo.liftUnif_pure, pure_bind] at hobs
   dsimp only at hobs
   rw [Choreo.jointRunAux_check, Choreo.jointRunAux_challenge] at hobs
@@ -162,26 +166,33 @@ theorem sumcheckRound_perfectlyComplete {ℓ : ℕ} (r : Fin ℓ → L) {i b : �
     VerifierComp.eval_monadPure] at hobs
   obtain ⟨_, ⟨x, -, rfl⟩, rfl⟩ := hobs
   dsimp only [OracleMap.weaken, PrefixOf.map, OracleMap.comp, OracleMap.id, Function.comp_apply]
-  dsimp only at hs hw
-  simp only [evaluate_honestMessage_zero_add_one r t r' hi, ← hs, decide_true, List.all_nil,
+  simp only [evaluate_tableHonestMessage_zero_add_one A t r' hi, ← hs, decide_true, List.all_nil,
     Bool.and_true, ↓reduceIte]
-  exact ⟨trivial, evaluate_honestMessage r t r' x, by rw [hw, honestHistory_snoc β ϑ t r' x hb]⟩
+  exact ⟨trivial, evaluate_tableHonestMessage A t r' x,
+    by rw [hw, honestHistory_snoc β ϑ t r' x hb]⟩
+
+/-- **Perfect completeness of a Sum-check round** `i` in block `b`, for `i < ℓ` and `ϑ · b ≤ i`.
+The honest round polynomial sums to the honest claim (`evaluate_honestMessage_zero_add_one`),
+and its value at the challenge is the next honest claim (`evaluate_honestMessage`). -/
+theorem sumcheckRound_perfectlyComplete {ℓ : ℕ} (r : Fin ℓ → L) {i b : ℕ} (hi : i < ℓ)
+    (hb : ϑ * b ≤ i) :
+    PerfectlyComplete (sumcheckRound r i (B := (historySlot L b).bundle))
+      (claimRel β ϑ r i b) (claimRel β ϑ r (i + 1) b) :=
+  sumcheckRoundTable_perfectlyComplete (eqTable r) hi hb
 
 variable {k : ℕ}
 
-/-- **Perfect completeness of block `b` with its commitment**, for `b ≤ k`. The `ϑ` rounds keep
-the honest claim (`sumcheckRound_perfectlyComplete`), and the committed word extends the honest
-history (`snoc_honestHistory`). -/
-theorem commitBlock_perfectlyComplete (r : Fin (ϑ * (k + 1)) → L) {b : ℕ} (hb : b ≤ k) :
-    PerfectlyComplete (commitBlock β r b) (claimRel β ϑ r (ϑ * b) b)
-      (claimRel β ϑ r (ϑ * (b + 1)) (b + 1)) := by
+/-- **Perfect completeness of block `b` with its commitment for a general multiplier table `A`**. -/
+theorem commitBlockTable_perfectlyComplete (A : ℕ → L) {b : ℕ} (hb : b ≤ k) :
+    PerfectlyComplete (commitBlockTable β (ϑ := ϑ) (k := k) A b)
+      (claimRelTable β ϑ A (ϑ * b) b) (claimRelTable β ϑ A (ϑ * (b + 1)) (b + 1)) := by
   have hle : ϑ * (b + 1) ≤ ϑ * (k + 1) := Nat.mul_le_mul_left ϑ (by omega)
-  rw [commitBlock_eq_repeatUp]
+  rw [commitBlockTable_eq_repeatUp]
   refine PerfectlyComplete.repeatUp (m := .oracle) (T := fun j => L × (Fin (ϑ * b + j) → L))
     (B := fun _ => (historySlot L b).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
-    (p := fun _ => roundProtocolSpec L) ϑ (body := fun j y => sumcheckRound r (ϑ * b + j) y)
-    (fun j => claimRel β ϑ r (ϑ * b + j) b)
-    (fun j => sumcheckRound_perfectlyComplete r ?_ (Nat.le_add_right _ _)) ?_
+    (p := fun _ => roundProtocolSpec L) ϑ (body := fun j y => sumcheckRoundTable A (ϑ * b + j) y)
+    (fun j => claimRelTable β ϑ A (ϑ * b + j) b)
+    (fun j => sumcheckRoundTable_perfectlyComplete A ?_ (Nat.le_add_right _ _)) ?_
   · have := j.isLt
     rw [Nat.mul_add_one] at hle
     omega
@@ -192,11 +203,27 @@ theorem commitBlock_perfectlyComplete (r : Fin (ϑ * (k + 1)) → L) {b : ℕ} (
   simp only [Choreo.jointRunAux_finish, simulateQ_pure, support_pure, pure_bind,
     Set.mem_singleton_iff, VerifierComp.eval_monadPure] at hobs
   subst hobs
-  dsimp only at hs hw
   refine ⟨rfl, hs, ?_⟩
   change Fin.snoc (α := fun _ => L → L) w (honestWord β t r') = _
   rw [hw]
   exact snoc_honestHistory β ϑ t r'
+
+/-- **Perfect completeness of block `b` with its commitment**, for `b ≤ k`. The `ϑ` rounds keep
+the honest claim (`sumcheckRound_perfectlyComplete`), and the committed word extends the honest
+history (`snoc_honestHistory`). -/
+theorem commitBlock_perfectlyComplete (r : Fin (ϑ * (k + 1)) → L) {b : ℕ} (hb : b ≤ k) :
+    PerfectlyComplete (commitBlock β r b) (claimRel β ϑ r (ϑ * b) b)
+      (claimRel β ϑ r (ϑ * (b + 1)) (b + 1)) :=
+  commitBlockTable_perfectlyComplete (eqTable r) hb
+
+variable (β ϑ) in
+/-- **The relation after the last block for a general multiplier evaluator `evalA`**. -/
+def finalRelWith {ℓ : ℕ} (evalA : (Fin ℓ → L) → L) (k : ℕ) :
+    Set (((L × (Fin ℓ → L) × L) × (Fin (k + 1) → L → L)) × Input L 1 ℓ) :=
+  {(((s', r', c), w), t) |
+    s' = evalA r' * c ∧
+    c = foldCoeffs ℓ r' (lagrangeCoeffs t) 0 ∧
+    w = honestHistory β ϑ t r' k}
 
 variable (β ϑ) in
 /-- **The relation after the last block.** The statement is the final claim `s_ℓ`, the challenges
@@ -204,35 +231,39 @@ variable (β ϑ) in
 the challenges, and the `k + 1` words are the honest history. -/
 def finalRel {ℓ : ℕ} (r : Fin ℓ → L) (k : ℕ) :
     Set (((L × (Fin ℓ → L) × L) × (Fin (k + 1) → L → L)) × Input L 1 ℓ) :=
-  {x | x.1.1.1 = eqTilde r x.1.1.2.1 * x.1.1.2.2 ∧
-    x.1.1.2.2 = foldCoeffs ℓ x.1.1.2.1 (lagrangeCoeffs x.2) 0 ∧
-    x.1.2 = honestHistory β ϑ x.2 x.1.1.2.1 k}
+  finalRelWith β ϑ (eqTilde r) k
 
-/-- **Perfect completeness of the last block.** The `ϑ` rounds keep the honest claim
-(`sumcheckRound_perfectlyComplete`). After all `ℓ` rounds the honest claim is `eq̃(r, r') · c`
-(`honestClaim_last`) for the honest final value `c` (`honestWord_last`). -/
-theorem finalBlock_perfectlyComplete (r : Fin (ϑ * (k + 1)) → L) :
-    PerfectlyComplete (finalBlock β r) (claimRel β ϑ r (ϑ * k) k) (finalRel β ϑ r k) := by
-  rw [finalBlock_eq_repeatUp]
+/-- **Perfect completeness of the last block for a general multiplier table `A`** and any evaluator
+`evalA` agreeing with `foldCoeffs ℓ r' A 0`. -/
+theorem finalBlockTable_perfectlyComplete (A : ℕ → L) (evalA : (Fin (ϑ * (k + 1)) → L) → L)
+    (heval : ∀ r', foldCoeffs (ϑ * (k + 1)) r' A 0 = evalA r') :
+    PerfectlyComplete (finalBlockTable β (ϑ := ϑ) (k := k) A)
+      (claimRelTable β ϑ A (ϑ * k) k) (finalRelWith β ϑ evalA k) := by
+  rw [finalBlockTable_eq_repeatUp_finalTail]
   refine PerfectlyComplete.repeatUp (m := .oracle) (T := fun j => L × (Fin (ϑ * k + j) → L))
     (B := fun _ => (historySlot L k).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
-    (p := fun _ => roundProtocolSpec L) ϑ (body := fun j y => sumcheckRound r (ϑ * k + j) y)
-    (fun j => claimRel β ϑ r (ϑ * k + j) k)
-    (fun j => sumcheckRound_perfectlyComplete r ?_ (Nat.le_add_right _ _)) ?_
+    (p := fun _ => roundProtocolSpec L) ϑ (body := fun j y => sumcheckRoundTable A (ϑ * k + j) y)
+    (fun j => claimRelTable β ϑ A (ϑ * k + j) k)
+    (fun j => sumcheckRoundTable_perfectlyComplete A ?_ (Nat.le_add_right _ _)) ?_
   · have := j.isLt
     rw [Nat.mul_add_one]
     omega
   rintro ⟨⟨s, r'⟩, w⟩ t ⟨hs, hw⟩ obs hobs
-  simp only [Choreo.jointRun, withInputOracles] at hobs
+  simp only [Choreo.jointRun, finalTail, withInputOracles] at hobs
   rw [Choreo.jointRunAux_send, Choreo.liftUnif_pure, pure_bind] at hobs
   dsimp only at hobs
   simp only [Choreo.jointRunAux_finish, simulateQ_pure, support_pure, pure_bind,
     Set.mem_singleton_iff, VerifierComp.eval_monadPure] at hobs
   subst hobs
-  dsimp only at hs hw
   refine ⟨rfl, ?_, honestWord_last β t r' 0, hw⟩
-  rw [hs, honestWord_last β t r' 0]
-  exact honestClaim_last r r' t
+  rw [hs, honestWord_last β t r' 0, tableHonestClaim_last, heval]
+
+/-- **Perfect completeness of the last block.** The `ϑ` rounds keep the honest claim
+(`sumcheckRound_perfectlyComplete`). After all `ℓ` rounds the honest claim is `eq̃(r, r') · c`
+(`honestClaim_last`) for the honest final value `c` (`honestWord_last`). -/
+theorem finalBlock_perfectlyComplete (r : Fin (ϑ * (k + 1)) → L) :
+    PerfectlyComplete (finalBlock β r) (claimRel β ϑ r (ϑ * k) k) (finalRel β ϑ r k) :=
+  finalBlockTable_perfectlyComplete (eqTable r) (eqTilde r) (foldCoeffs_eqTable r)
 
 /-! ### The query phase -/
 
@@ -284,6 +315,23 @@ theorem all_queryChecks_honestHistory
     refine (honestWord_last β t (fun i : Fin (ϑ * (k + 1)) => padChallenges r' i) _).trans ?_
     rw [padChallenges_fin]
 
+/-- **Perfect completeness of the closing steps for a general multiplier evaluator `evalA`**. -/
+theorem closingWith_perfectlyComplete (hβ : ∀ j < ϑ * (k + 1), subspaceVanishing β j (β j) ≠ 0)
+    (R γ : ℕ) (evalA : (Fin (ϑ * (k + 1)) → L) → L) :
+    PerfectlyComplete (closingStepsWith β (k := k) evalA R γ)
+      (finalRelWith β ϑ evalA k) Set.univ := by
+  rintro ⟨⟨s', r', c⟩, w⟩ t ⟨hs, hc, hw⟩ obs hobs
+  simp only [Choreo.jointRun, closingStepsWith, withInputOracles, Choreo.jointRunAux_check,
+    Choreo.jointRunAux_challenge, Choreo.jointRunAux_finish, simulateQ_pure, support_bind,
+    support_pure, Set.mem_iUnion, Set.mem_singleton_iff, exists_prop] at hobs
+  obtain ⟨v, -, _, rfl, rfl⟩ := hobs
+  refine ⟨?_, trivial⟩
+  simp only [VerifierComp.eval_monadBind, eval_queryPhase, VerifierComp.eval_monadPure]
+  dsimp only [PrefixOf.map, OracleMap.id, OracleMap.comp, Function.comp_apply]
+  subst hw
+  simp only [hs, decide_true, Bool.true_and, List.append_nil, List.all_flatMap,
+    all_queryChecks_honestHistory hβ t r' hc, List.all_eq_true, implies_true, ↓reduceIte]
+
 /-- **Perfect completeness of the closing steps** of `basefold`. On the relation after the last
 block, the check `s_ℓ = eq̃(r, r') · c` passes, and so does every check of the query phase
 (`eval_queryPhase`, `all_queryChecks_honestHistory`). -/
@@ -299,23 +347,18 @@ theorem closing_perfectlyComplete (hβ : ∀ j < ϑ * (k + 1), subspaceVanishing
       OracleScript (L × (Fin (ϑ * (k + 1)) → L) × L) (historySlot L k).bundle Unit
         OracleBundle.empty (queryProtocolSpec (ϑ * (k + 1) + R) γ) (Input L 1 (ϑ * (k + 1)))
         (Input L 1 (ϑ * (k + 1)))))
-      (finalRel β ϑ r k) Set.univ := by
-  rintro ⟨⟨s', r', c⟩, w⟩ t ⟨hs, hc, hw⟩ obs hobs
-  simp only [Choreo.jointRun, withInputOracles, Choreo.jointRunAux_check,
-    Choreo.jointRunAux_challenge, Choreo.jointRunAux_finish, simulateQ_pure, support_bind,
-    support_pure, Set.mem_iUnion, Set.mem_singleton_iff, exists_prop] at hobs
-  obtain ⟨v, -, _, rfl, rfl⟩ := hobs
-  dsimp only at hs hc hw
-  refine ⟨?_, trivial⟩
-  simp only [VerifierComp.eval_monadBind, eval_queryPhase, VerifierComp.eval_monadPure]
-  dsimp only [PrefixOf.map, OracleMap.id, OracleMap.comp, Function.comp_apply]
-  subst hw
-  simp only [hs, decide_true, Bool.true_and, List.append_nil, List.all_flatMap,
-    all_queryChecks_honestHistory hβ t r' hc, List.all_eq_true, implies_true, ↓reduceIte]
+      (finalRel β ϑ r k) Set.univ :=
+  closingWith_perfectlyComplete hβ R γ (eqTilde r)
 
 /-! ### Binary Basefold -/
 
 omit [CharP L 2]
+
+variable (β) in
+/-- **The input relation of `basefoldTable`**: the claim is `tableInnerProduct ℓ A t`, and the
+input word is the commitment `encode β t` of `t`. -/
+def inputRelTable {ℓ : ℕ} : Set (((L × (ℕ → L)) × (Fin 1 → L → L)) × Input L 1 ℓ) :=
+  {(((s, A), w), t) | s = tableInnerProduct ℓ A t ∧ w 0 = encode β t}
 
 variable (β) in
 /-- **The input relation of Binary Basefold**: the claim `s = t(r)`, and the input word is the
@@ -324,6 +367,37 @@ def inputRel {ℓ : ℕ} : Set (((L × (Fin ℓ → L)) × (Fin 1 → L → L)) 
   {x | x.1.1.1 = x.2.val.eval x.1.1.2 ∧ x.1.2 0 = encode β x.2}
 
 variable [CharP L 2]
+
+/-- **Perfect completeness of `basefoldTable`**: from a true product-sum claim
+`s = tableInnerProduct ℓ A t` on the commitment `encode β t`, every honest run of `basefoldTable`
+accepts. -/
+theorem basefoldTable_perfectlyComplete (hβ : ∀ j < ϑ * (k + 1), subspaceVanishing β j (β j) ≠ 0)
+    (R γ : ℕ) :
+    PerfectlyComplete (basefoldTable β (ϑ := ϑ) (k := k) R γ) (inputRelTable β) Set.univ := by
+  rintro ⟨⟨s, A⟩, w⟩ t ⟨hs, hw⟩ obs hobs
+  have h := PerfectlyComplete.repeatUp (m := .oracle) (T := fun b => L × (Fin (ϑ * b) → L))
+    (B := fun b => (historySlot L b).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
+    (p := fun _ => blockProtocolSpec L ϑ) k (body := fun b y => commitBlockTable β A b y)
+    (fun b => claimRelTable β ϑ A (ϑ * b) b)
+    (fun b => commitBlockTable_perfectlyComplete A b.isLt.le)
+    ((finalBlockTable_perfectlyComplete A (fun r' => foldCoeffs (ϑ * (k + 1)) r' A 0)
+      (fun _ => rfl)).bind
+      (closingWith_perfectlyComplete hβ R γ (fun r' => foldCoeffs (ϑ * (k + 1)) r' A 0)))
+  refine h ((s, ![]), w) t ⟨?_, ?_⟩ obs hobs
+  · exact hs
+  · funext j
+    rw [Fin.fin_one_eq_zero j]
+    exact hw
+
+/-- **Completeness of `basefoldTable`**: for every challenge oracle, the oracle reduction of
+`basefoldTable` is complete with error `0` from `inputRelTable β`. -/
+theorem basefoldTable_completeness (hβ : ∀ j < ϑ * (k + 1), subspaceVanishing β j (β j) ≠ 0)
+    (R γ : ℕ)
+    (oracle : StatefulOracle unifSpec
+      (challengeSpec oracleRoles (basefoldProtocolSpec L ϑ k R γ))) :
+    (Choreo.oracleReduction (basefoldTable β (ϑ := ϑ) (k := k) R γ)).completenessWithOracle oracle
+      (inputRelTable β) Set.univ 0 :=
+  (basefoldTable_perfectlyComplete hβ R γ).completeness oracle
 
 /-- **Perfect completeness of Binary Basefold** ([DP24], Theorem 4.13, completeness part): from a
 true claim `s = t(r)` on the commitment `encode β t`, every honest run of `basefold` accepts. The
@@ -343,7 +417,8 @@ theorem basefold_perfectlyComplete (hβ : ∀ j < ϑ * (k + 1), subspaceVanishin
     (fun b => commitBlock_perfectlyComplete r b.isLt.le)
     ((finalBlock_perfectlyComplete r).bind (closing_perfectlyComplete hβ R γ r))
   refine h ((s, ![]), w) t ⟨?_, ?_⟩ obs hobs
-  · dsimp only at hs ⊢
+  · dsimp only at hs
+    change s = honestClaim r t ![]
     rw [hs, honestClaim_zero]
   · funext j
     rw [Fin.fin_one_eq_zero j]

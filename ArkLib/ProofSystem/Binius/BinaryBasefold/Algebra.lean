@@ -58,6 +58,9 @@ assumptions are hypotheses of the theorems that need them
 * `honestWord β t r'`: the honest prover's word `f⁽ⁱ⁾` after the challenges `r'₀, …, r'_{i-1}`.
 * `eqTable r`, `eqTilde r r'`: the values of `eq̃(r, ·)` on the cube, and `eq̃(r, r')`.
 * `quadratic c₀ c₁ c₂`: the round message `c₀ + c₁ X + c₂ X²`.
+* `tableInnerProduct ℓ A t`, `tableHonestMessage A t r'`, `tableHonestClaim A t r'`: the
+  product-sum claim, honest round polynomial, and honest claim for a general multiplier table
+  `A : ℕ → L` (specializing to `honestMessage` and `honestClaim` at `A = eqTable r`).
 * `tableMessage m A T`, `honestMessage r t r'`: the round polynomial of a product of two tables,
   and the honest prover's round polynomial `hᵢ`.
 * `honestClaim r t r'`: the honest claim `sᵢ` after the challenges `r'`.
@@ -346,20 +349,35 @@ def tableMessage (m : ℕ) (A T : ℕ → L) : Message L 2 :=
 
 variable {ℓ : ℕ}
 
+/-- **The inner product of a multiplier table `A` with the cube values of `t`**:
+`∑_{j < 2^ℓ} A_j · t(j₀, …, j_{ℓ-1})`. For `A = eqTable r` this is `t(r)`. -/
+def tableInnerProduct (ℓ : ℕ) (A : ℕ → L) (t : Input L 1 ℓ) : L :=
+  ∑ j ∈ Finset.range (2 ^ ℓ), A j * lagrangeCoeffs t j
+
+/-- **The honest round polynomial for a general multiplier table `A`**:
+`hᵢ(X) = ∑_{w ∈ B_{ℓ-i-1}} A(r'₀, …, r'_{i-1}, X, w) · t(r'₀, …, r'_{i-1}, X, w)`. -/
+def tableHonestMessage (A : ℕ → L) (t : Input L 1 ℓ) {i : ℕ} (r' : Fin i → L) : Message L 2 :=
+  tableMessage (ℓ - i - 1) (foldCoeffs i r' A) (foldCoeffs i r' (lagrangeCoeffs t))
+
+/-- **The honest claim for a general multiplier table `A`** after the challenges `r'`:
+the sum of the products of `A` and `lagrangeCoeffs t` folded by `r'`. -/
+def tableHonestClaim (A : ℕ → L) (t : Input L 1 ℓ) {i : ℕ} (r' : Fin i → L) : L :=
+  ∑ j ∈ Finset.range (2 ^ (ℓ - i)),
+    foldCoeffs i r' A j * foldCoeffs i r' (lagrangeCoeffs t) j
+
 /-- **The honest round polynomial** `hᵢ(X) = ∑_{w ∈ B_{ℓ-i-1}} h(r'₀, …, r'_{i-1}, X, w)` of
 [DP24], Construction 4.12, step 2, line 1, for `h(X) = eq̃(r, X) · t(X)`. It is the round
 polynomial (`tableMessage`) of the tables of `eq̃(r, ·)` and of `t` on the cube, folded by the
 challenges `r'` so far. -/
 def honestMessage (r : Fin ℓ → L) (t : Input L 1 ℓ) {i : ℕ} (r' : Fin i → L) : Message L 2 :=
-  tableMessage (ℓ - i - 1) (foldCoeffs i r' (eqTable r)) (foldCoeffs i r' (lagrangeCoeffs t))
+  tableHonestMessage (eqTable r) t r'
 
 /-- **The honest claim** `sᵢ = ∑_{w ∈ B_{ℓ-i}} h(r'₀, …, r'_{i-1}, w)` after the challenges `r'`,
 for `h(X) = eq̃(r, X) · t(X)`: the sum of the products of the tables of `eq̃(r, ·)` and of `t`
 folded by `r'`. It starts at `t(r)` (`honestClaim_zero`), and the honest round polynomial `hᵢ` sums
 to it on `{0, 1}` (`evaluate_honestMessage_zero_add_one`). -/
 def honestClaim (r : Fin ℓ → L) (t : Input L 1 ℓ) {i : ℕ} (r' : Fin i → L) : L :=
-  ∑ j ∈ Finset.range (2 ^ (ℓ - i)),
-    foldCoeffs i r' (eqTable r) j * foldCoeffs i r' (lagrangeCoeffs t) j
+  tableHonestClaim (eqTable r) t r'
 
 end Sumcheck
 
@@ -559,12 +577,39 @@ theorem evaluate_tableMessage_zero_add_one (m : ℕ) (A T : ℕ → L) :
 variable {ℓ : ℕ}
 
 omit [DecidableEq L] in
+/-- **The table honest claim starts at `tableInnerProduct ℓ A t`.** -/
+theorem tableHonestClaim_zero (A : ℕ → L) (t : Input L 1 ℓ) (r' : Fin 0 → L) :
+    tableHonestClaim A t r' = tableInnerProduct ℓ A t := by
+  rfl
+
+/-- **The honest round check passes for any multiplier table `A`**, for `i < ℓ`. -/
+theorem evaluate_tableHonestMessage_zero_add_one (A : ℕ → L) (t : Input L 1 ℓ) {i : ℕ}
+    (r' : Fin i → L) (hi : i < ℓ) :
+    evaluate L 2 (tableHonestMessage A t r') 0 + evaluate L 2 (tableHonestMessage A t r') 1 =
+      tableHonestClaim A t r' := by
+  rw [tableHonestMessage, evaluate_tableMessage_zero_add_one, tableHonestClaim,
+    show ℓ - i - 1 + 1 = ℓ - i by omega]
+
+/-- **The next honest claim for any multiplier table `A`**. -/
+theorem evaluate_tableHonestMessage (A : ℕ → L) (t : Input L 1 ℓ) {i : ℕ}
+    (r' : Fin i → L) (x : L) :
+    evaluate L 2 (tableHonestMessage A t r') x = tableHonestClaim A t (Fin.snoc r' x) := by
+  rw [tableHonestMessage, evaluate_tableMessage, tableHonestClaim, foldCoeffs_snoc,
+    foldCoeffs_snoc, Nat.sub_sub]
+
+omit [DecidableEq L] in
+/-- **The table honest claim after all `ℓ` rounds** is `foldCoeffs ℓ r' A 0 · c`. -/
+theorem tableHonestClaim_last (A : ℕ → L) (r' : Fin ℓ → L) (t : Input L 1 ℓ) :
+    tableHonestClaim A t r' = foldCoeffs ℓ r' A 0 * foldCoeffs ℓ r' (lagrangeCoeffs t) 0 := by
+  rw [tableHonestClaim, Nat.sub_self, pow_zero, Finset.sum_range_one]
+
+omit [DecidableEq L] in
 /-- **The honest claim starts at `t(r)`**: with no challenges, it is the value that the claim
 `t(r) = s` asserts. -/
 theorem honestClaim_zero (r : Fin ℓ → L) (t : Input L 1 ℓ) (r' : Fin 0 → L) :
     honestClaim r t r' = t.val.eval r := by
   classical
-  rw [honestClaim, Nat.sub_zero, ← foldCoeffs_lagrangeCoeffs, ← sum_eqTable_mul]
+  rw [honestClaim, tableHonestClaim, Nat.sub_zero, ← foldCoeffs_lagrangeCoeffs, ← sum_eqTable_mul]
   rfl
 
 /-- **The honest round check passes**: the honest round polynomial `hᵢ` sums to the honest claim
@@ -572,24 +617,22 @@ theorem honestClaim_zero (r : Fin ℓ → L) (t : Input L 1 ℓ) (r' : Fin 0 →
 theorem evaluate_honestMessage_zero_add_one (r : Fin ℓ → L) (t : Input L 1 ℓ) {i : ℕ}
     (r' : Fin i → L) (hi : i < ℓ) :
     evaluate L 2 (honestMessage r t r') 0 + evaluate L 2 (honestMessage r t r') 1 =
-      honestClaim r t r' := by
-  rw [honestMessage, evaluate_tableMessage_zero_add_one, honestClaim,
-    show ℓ - i - 1 + 1 = ℓ - i by omega]
+      honestClaim r t r' :=
+  evaluate_tableHonestMessage_zero_add_one (eqTable r) t r' hi
 
 /-- **The next honest claim**: the honest round polynomial `hᵢ` at the challenge `x` is the honest
 claim `s_{i+1}` after the challenges `r'` and `x`. -/
 theorem evaluate_honestMessage (r : Fin ℓ → L) (t : Input L 1 ℓ) {i : ℕ} (r' : Fin i → L)
     (x : L) :
-    evaluate L 2 (honestMessage r t r') x = honestClaim r t (Fin.snoc r' x) := by
-  rw [honestMessage, evaluate_tableMessage, honestClaim, foldCoeffs_snoc, foldCoeffs_snoc,
-    Nat.sub_sub]
+    evaluate L 2 (honestMessage r t r') x = honestClaim r t (Fin.snoc r' x) :=
+  evaluate_tableHonestMessage (eqTable r) t r' x
 
 omit [DecidableEq L] in
 /-- **The honest claim after all `ℓ` rounds** is `eq̃(r, r') · c`, where `c` is the entry `0` of
 the values of `t` folded by `r'`. -/
 theorem honestClaim_last (r r' : Fin ℓ → L) (t : Input L 1 ℓ) :
     honestClaim r t r' = eqTilde r r' * foldCoeffs ℓ r' (lagrangeCoeffs t) 0 := by
-  rw [honestClaim, Nat.sub_self, pow_zero, Finset.sum_range_one, foldCoeffs_eqTable]
+  rw [honestClaim, tableHonestClaim_last, foldCoeffs_eqTable]
 
 omit [DecidableEq L] in
 /-- **The honest word after all `ℓ` challenges** is the constant `c`, the entry `0` of the values

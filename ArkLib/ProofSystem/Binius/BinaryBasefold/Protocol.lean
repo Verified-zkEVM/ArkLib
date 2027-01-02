@@ -87,6 +87,9 @@ on the fiber to `c_{i+ϑ}`. At the end it checks `c_ℓ = c`.
   `v`, and the checks of the query phase for the point `v`, on the words themselves.
 * `closingSteps β r R γ`: the claim check, the query points and the query phase, the tail of
   `basefold` after `finalBlock`.
+* `sumcheckRoundTable A i`, `commitBlockTable β A b`, `finalBlockTable β A`,
+  `closingStepsWith β evalA R γ`, `closingStepsTable β A R γ`, `basefoldTable β R γ`: the
+  general-multiplier versions taking an arbitrary Boolean multiplier table `A : ℕ → L`.
 * `basefold β R γ`: the evaluation IOP of Construction 4.12.
 
 ## Main statements
@@ -205,6 +208,28 @@ abbrev basefoldProtocolSpec (ϑ k R γ : ℕ) : OracleProtocolSpec :=
 
 /-! ### The rounds -/
 
+/-- **Round `i` of Sum-check on a general multiplier table `A` and `t`**. The prover sends
+`tableHonestMessage A t r'`, the verifier checks `h(0) + h(1) = s`, samples `r'ᵢ`, and outputs
+`(h(r'ᵢ), Fin.snoc r' r'ᵢ)`. -/
+def sumcheckRoundTable {ℓ : ℕ} (A : ℕ → L) (i : ℕ) {B : OracleBundle} :
+    OracleScript (L × (Fin i → L)) B (L × (Fin (i + 1) → L)) B (roundProtocolSpec L)
+      (Input L 1 ℓ) (Input L 1 ℓ) :=
+  protocol
+    input (s, r'), oracles w, witness t
+    prover sends h : Message L 2 := tableHonestMessage A t r'
+    verifier checks "sum" : evaluate L 2 h 0 + evaluate L 2 h 1 = s
+    verifier sends challenge r'ᵢ : L
+    output (evaluate L 2 h r'ᵢ, Fin.snoc r' r'ᵢ), oracles w
+
+/-- Evaluation of `sumcheckRoundTable` on a transcript `(h, x)`. -/
+@[simp]
+theorem eval_sumcheckRoundTable {ℓ : ℕ} (A : ℕ → L) (i : ℕ) {B : OracleBundle} (s : L)
+    (r' : Fin i → L) (w : B.Data) (h : Message L 2) (x : L) :
+    (sumcheckRoundTable (ℓ := ℓ) A i (B := B) (s, r')).eval w ⟨h, x, ⟨⟩⟩ =
+      ([⟨"sum", decide (evaluate L 2 h 0 + evaluate L 2 h 1 = s)⟩],
+        (evaluate L 2 h x, Fin.snoc r' x), w) :=
+  rfl
+
 /-- **Round `i` of Sum-check on `h(X) = eq̃(r, X) · t(X)`** ([DP24], Construction 4.12, step 2).
 The statement is the claim `sᵢ` with the challenges `r'₀, …, r'_{i-1}`, and the witness is `t`.
 The prover sends the honest round polynomial `hᵢ` (`honestMessage`). The verifier checks
@@ -213,12 +238,7 @@ challenges. The oracles are forwarded. -/
 def sumcheckRound {ℓ : ℕ} (r : Fin ℓ → L) (i : ℕ) {B : OracleBundle} :
     OracleScript (L × (Fin i → L)) B (L × (Fin (i + 1) → L)) B (roundProtocolSpec L)
       (Input L 1 ℓ) (Input L 1 ℓ) :=
-  protocol
-    input (s, r'), oracles w, witness t
-    prover sends h : Message L 2 := honestMessage r t r'
-    verifier checks "sum" : evaluate L 2 h 0 + evaluate L 2 h 1 = s
-    verifier sends challenge r'ᵢ : L
-    output (evaluate L 2 h r'ᵢ, Fin.snoc r' r'ᵢ), oracles w
+  sumcheckRoundTable (eqTable r) i
 
 /-- On the transcript `(h, x)`, round `i` checks `h(0) + h(1) = s` and outputs the claim `h(x)`
 with `x` appended to the challenges. It forwards the oracles. -/
@@ -234,6 +254,34 @@ theorem eval_sumcheckRound {ℓ : ℕ} (r : Fin ℓ → L) (i : ℕ) {B : Oracle
 
 variable (β : ℕ → L) {ϑ k : ℕ}
 
+/-- **Block `b` with its commitment for a general multiplier table `A`**: the `ϑ` Sum-check
+rounds `ϑ · b, …, ϑ · b + ϑ - 1`, then the prover commits `f⁽ϑ⁽ᵇ⁺¹⁾⁾ = honestWord β t r'`. -/
+def commitBlockTable (A : ℕ → L) (b : ℕ) :
+    OracleScript (L × (Fin (ϑ * b) → L)) (historySlot L b).bundle
+      (L × (Fin (ϑ * (b + 1)) → L)) (historySlot L (b + 1)).bundle (blockProtocolSpec L ϑ)
+      (Input L 1 (ϑ * (k + 1))) (Input L 1 (ϑ * (k + 1))) :=
+  protocol
+    input x
+    repeat j < ϑ from x, statement (L × (Fin (ϑ * b + j) → L)), oracles (historySlot L b).bundle
+      run sumcheckRoundTable A (ϑ * b + j)
+    input (s, r'), oracles w, witness t
+    prover sends oracle g : L → L := honestWord β t r'
+    output (s, r'), oracles appendWord w g
+
+/-- **The last block for a general multiplier table `A`**: the `ϑ` Sum-check rounds
+`ϑ · k, …, ℓ - 1`, then the prover sends `c = f⁽ℓ⁾(0, …, 0)` in the clear. -/
+def finalBlockTable (A : ℕ → L) :
+    OracleScript (L × (Fin (ϑ * k) → L)) (historySlot L k).bundle
+      (L × (Fin (ϑ * (k + 1)) → L) × L) (historySlot L k).bundle (finalProtocolSpec L ϑ)
+      (Input L 1 (ϑ * (k + 1))) (Input L 1 (ϑ * (k + 1))) :=
+  protocol
+    input x
+    repeat j < ϑ from x, statement (L × (Fin (ϑ * k + j) → L)), oracles (historySlot L k).bundle
+      run sumcheckRoundTable A (ϑ * k + j)
+    input (s, r'), oracles w, witness t
+    prover sends c : L := honestWord β t r' 0
+    output (s, r', c), oracles w
+
 /-- **Block `b` with its commitment**: the `ϑ` Sum-check rounds `ϑ · b, …, ϑ · b + ϑ - 1`, then
 the prover commits the folded word `f⁽ϑ⁽ᵇ⁺¹⁾⁾ = honestWord β t r'` ([DP24], Construction 4.12,
 step 2 of the evaluation IOP, line 6, with the word folded at line 4). The history of `b + 1`
@@ -242,13 +290,7 @@ def commitBlock (r : Fin (ϑ * (k + 1)) → L) (b : ℕ) :
     OracleScript (L × (Fin (ϑ * b) → L)) (historySlot L b).bundle
       (L × (Fin (ϑ * (b + 1)) → L)) (historySlot L (b + 1)).bundle (blockProtocolSpec L ϑ)
       (Input L 1 (ϑ * (k + 1))) (Input L 1 (ϑ * (k + 1))) :=
-  protocol
-    input x
-    repeat j < ϑ from x, statement (L × (Fin (ϑ * b + j) → L)), oracles (historySlot L b).bundle
-      run sumcheckRound r (ϑ * b + j)
-    input (s, r'), oracles w, witness t
-    prover sends oracle g : L → L := honestWord β t r'
-    output (s, r'), oracles appendWord w g
+  commitBlockTable β (eqTable r) b
 
 /-- **The last block**: the `ϑ` Sum-check rounds `ϑ · k, …, ℓ - 1`, then the prover sends the
 final value `c = f⁽ℓ⁾(0, …, 0)` in the clear ([DP24], Construction 4.12, step 2, line 5). The
@@ -257,13 +299,7 @@ def finalBlock (r : Fin (ϑ * (k + 1)) → L) :
     OracleScript (L × (Fin (ϑ * k) → L)) (historySlot L k).bundle
       (L × (Fin (ϑ * (k + 1)) → L) × L) (historySlot L k).bundle (finalProtocolSpec L ϑ)
       (Input L 1 (ϑ * (k + 1))) (Input L 1 (ϑ * (k + 1))) :=
-  protocol
-    input x
-    repeat j < ϑ from x, statement (L × (Fin (ϑ * k + j) → L)), oracles (historySlot L k).bundle
-      run sumcheckRound r (ϑ * k + j)
-    input (s, r'), oracles w, witness t
-    prover sends c : L := honestWord β t r' 0
-    output (s, r', c), oracles w
+  finalBlockTable β (eqTable r)
 
 /-- **The commitment at the end of block `b`**: after the `ϑ` rounds of the block, the prover
 sends the folded word `f⁽ϑ⁽ᵇ⁺¹⁾⁾ = honestWord β t r'` as an oracle. The statement passes on, and
@@ -291,6 +327,26 @@ def finalTail :
     input (s, r'), oracles w, witness t
     prover sends c : L := honestWord β t r' 0
     output ((s, r', c) : L × (Fin (ϑ * (k + 1)) → L) × L), oracles w
+
+/-- **The expansion of a table block**: `Choreo.repeatUp` of `sumcheckRoundTable` in front of the
+commitment. -/
+theorem commitBlockTable_eq_repeatUp (A : ℕ → L) (b : ℕ) :
+    commitBlockTable β (ϑ := ϑ) (k := k) A b = fun x =>
+      Choreo.repeatUp (m := .oracle) (T := fun j => L × (Fin (ϑ * b + j) → L))
+        (B := fun _ => (historySlot L b).bundle)
+        (W := fun _ => Input L 1 (ϑ * (k + 1))) (p := fun _ => roundProtocolSpec L) ϑ
+        (fun j y => sumcheckRoundTable A (ϑ * b + j) y) (commitTail β (k := k) b) x :=
+  rfl
+
+/-- **The expansion of the last table block**: `Choreo.repeatUp` of `sumcheckRoundTable` in front
+of the final value. -/
+theorem finalBlockTable_eq_repeatUp_finalTail (A : ℕ → L) :
+    finalBlockTable β (ϑ := ϑ) (k := k) A = fun x =>
+      Choreo.repeatUp (m := .oracle) (T := fun j => L × (Fin (ϑ * k + j) → L))
+        (B := fun _ => (historySlot L k).bundle)
+        (W := fun _ => Input L 1 (ϑ * (k + 1))) (p := fun _ => roundProtocolSpec L) ϑ
+        (fun j y => sumcheckRoundTable A (ϑ * k + j) y) (finalTail β) x :=
+  rfl
 
 /-- **The expansion of a block**: `Choreo.repeatUp` of the rounds, in front of the commitment. -/
 theorem commitBlock_eq_repeatUp (r : Fin (ϑ * (k + 1)) → L) (b : ℕ) :
@@ -436,6 +492,27 @@ theorem eval_queryPhase {σ₀ σ : OracleScope} [inst : PrefixOf σ₀ σ] {n :
 
 /-! ### Binary Basefold -/
 
+/-- **The closing steps of Binary Basefold with a general multiplier evaluator `evalA`**: checks
+`s' = evalA r' * c`, sends `γ` query points, and runs `queryPhase`. -/
+def closingStepsWith (evalA : (Fin (ϑ * (k + 1)) → L) → L) (R γ : ℕ) :
+    OracleScript (L × (Fin (ϑ * (k + 1)) → L) × L) (historySlot L k).bundle Unit
+      OracleBundle.empty (queryProtocolSpec (ϑ * (k + 1) + R) γ) (Input L 1 (ϑ * (k + 1)))
+      (Input L 1 (ϑ * (k + 1))) :=
+  protocol
+    input (s', r', c), oracles w
+    verifier checks "claim" : s' = evalA r' * c
+    verifier sends challenge v : Fin γ → Fin (ϑ * (k + 1) + R) → Fin 2
+    verifier runs _ := queryPhase β w r' c v
+    output ()
+
+/-- **The closing steps for a general multiplier table `A`**, checking
+`s' = foldCoeffs ℓ r' A 0 * c` and running `queryPhase`. -/
+def closingStepsTable (A : ℕ → L) (R γ : ℕ) :
+    OracleScript (L × (Fin (ϑ * (k + 1)) → L) × L) (historySlot L k).bundle Unit
+      OracleBundle.empty (queryProtocolSpec (ϑ * (k + 1) + R) γ) (Input L 1 (ϑ * (k + 1)))
+      (Input L 1 (ϑ * (k + 1))) :=
+  closingStepsWith β (fun r' => foldCoeffs (ϑ * (k + 1)) r' A 0) R γ
+
 /-- **The closing steps of Binary Basefold**: the final claim check and the query phase. After the
 last block, the input is the final claim `s'`, all `ϑ · (k + 1)` challenges `r'` and the final
 value `c`, with the `k + 1` committed words `w`. The verifier checks `s' = eq̃(r, r') · c`, sends
@@ -445,12 +522,34 @@ def closingSteps (r : Fin (ϑ * (k + 1)) → L) (R γ : ℕ) :
     OracleScript (L × (Fin (ϑ * (k + 1)) → L) × L) (historySlot L k).bundle Unit
       OracleBundle.empty (queryProtocolSpec (ϑ * (k + 1) + R) γ) (Input L 1 (ϑ * (k + 1)))
       (Input L 1 (ϑ * (k + 1))) :=
+  closingStepsWith β (eqTilde r) R γ
+
+/-- **Binary Basefold for a general multiplier table `A : ℕ → L`**: reduces a product-sum claim
+`s = ∑_{j < 2^ℓ} A_j · t(j)` on a committed word `f⁽⁰⁾ = encode β t` via `k` commitment blocks,
+the last block, the final claim check `s_ℓ = foldCoeffs ℓ r' A 0 · c`, and `γ` query repetitions.
+Specializing `A = eqTable r` recovers [DP24], Construction 4.12; taking `A` from
+`RingSwitching.PrefixHead.multiplierTable` gives native unrolled FRI-Binius (Construction 5.1). -/
+def basefoldTable (R γ : ℕ) :
+    OracleScript (L × (ℕ → L)) (historySlot L 0).bundle Unit OracleBundle.empty
+      (basefoldProtocolSpec L ϑ k R γ) (Input L 1 (ϑ * (k + 1))) (Input L 1 (ϑ * (k + 1))) :=
   protocol
-    input (s', r', c), oracles w
-    verifier checks "claim" : s' = eqTilde r r' * c
+    input (s, A)
+    repeat b < k from (s, ![]), statement (L × (Fin (ϑ * b) → L)), oracles (historySlot L b).bundle
+      run commitBlockTable β A b
+    run (s', r', c), oracles w ← finalBlockTable β A
+    verifier checks "claim" : s' = foldCoeffs (ϑ * (k + 1)) r' A 0 * c
     verifier sends challenge v : Fin γ → Fin (ϑ * (k + 1) + R) → Fin 2
     verifier runs _ := queryPhase β w r' c v
     output ()
+
+/-- **The expansion of `basefoldTable` with `closingStepsTable`**. -/
+theorem basefoldTable_eq_repeatUp_closingSteps (R γ : ℕ) :
+    basefoldTable β (ϑ := ϑ) (k := k) R γ = fun (s, A) =>
+      Choreo.repeatUp (m := .oracle) (T := fun b => L × (Fin (ϑ * b) → L))
+        (B := fun b => (historySlot L b).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
+        (p := fun _ => blockProtocolSpec L ϑ) k (fun b y => commitBlockTable β A b y)
+        (fun y => (finalBlockTable β A y).bind (closingStepsTable β (k := k) A R γ)) (s, ![]) :=
+  rfl
 
 /-- **The evaluation IOP of Binary Basefold** ([DP24], Construction 4.12). The input is the
 claim `s` and the point `r`, with the oracle `f⁽⁰⁾`, and the witness is `t`. The `k` blocks with
@@ -499,6 +598,22 @@ theorem basefold_eq_repeatUp_closingSteps (R γ : ℕ) :
         (fun y => (finalBlock β r y).bind (closingSteps β (k := k) r R γ)) (s, ![]) :=
   rfl
 
+/-- **The checks of `closingStepsWith`**: on the query points `v`, the check `s' = evalA r' * c`,
+then `queryChecks` for each point on the words `w`. -/
+theorem eval_closingStepsWith (evalA : (Fin (ϑ * (k + 1)) → L) → L) (R γ : ℕ) (s' : L)
+    (r' : Fin (ϑ * (k + 1)) → L) (c : L) (w : (historySlot L k).bundle.Data)
+    (v : Fin γ → Fin (ϑ * (k + 1) + R) → Fin 2) :
+    ((closingStepsWith β (k := k) evalA R γ (s', r', c)).eval w ⟨v, ⟨⟩⟩).1 =
+      ⟨"claim", decide (s' = evalA r' * c)⟩ ::
+        (List.finRange γ).flatMap fun m => queryChecks β (fun j => w j) r' c (v m) := by
+  simp only [closingStepsWith, withInputOracles, Choreo.eval_check, List.cons.injEq, true_and]
+  change (VerifierComp.eval (c := OracleScope.base (historySlot L k).bundle) w
+    (queryPhase β (σ₀ := OracleScope.base (historySlot L k).bundle)
+      (OracleMap.id (historySlot L k).bundle) r' c v >>= fun _ => pure ())).1 = _
+  simp only [VerifierComp.eval_monadBind, eval_queryPhase, VerifierComp.eval_monadPure,
+    List.append_nil]
+  rfl
+
 /-- **The checks after the rounds**: on the query points `v`, the closing steps of `basefold`
 check `s_ℓ = eq̃(r, r') · c` and then make the checks of the query phase, `queryChecks` for each
 point, on the committed words `w`. -/
@@ -515,14 +630,8 @@ theorem eval_basefold_closing (R γ : ℕ) (r : Fin (ϑ * (k + 1)) → L) (s' : 
         OracleBundle.empty (queryProtocolSpec (ϑ * (k + 1) + R) γ) (Input L 1 (ϑ * (k + 1)))
         (Input L 1 (ϑ * (k + 1)))) (s', r', c)).eval w ⟨v, ⟨⟩⟩).1 =
       ⟨"claim", decide (s' = eqTilde r r' * c)⟩ ::
-        (List.finRange γ).flatMap fun m => queryChecks β (fun j => w j) r' c (v m) := by
-  simp only [withInputOracles, Choreo.eval_check, List.cons.injEq, true_and]
-  change (VerifierComp.eval (c := OracleScope.base (historySlot L k).bundle) w
-    (queryPhase β (σ₀ := OracleScope.base (historySlot L k).bundle)
-      (OracleMap.id (historySlot L k).bundle) r' c v >>= fun _ => pure ())).1 = _
-  simp only [VerifierComp.eval_monadBind, eval_queryPhase, VerifierComp.eval_monadPure,
-    List.append_nil]
-  rfl
+        (List.finRange γ).flatMap fun m => queryChecks β (fun j => w j) r' c (v m) :=
+  eval_closingStepsWith β (eqTilde r) R γ s' r' c w v
 
 /-- **The checks of the closing steps**: on the query points `v`, the check `s' = eq̃(r, r') · c`,
 then `queryChecks` for each point on the words `w`. -/
@@ -532,6 +641,6 @@ theorem eval_closingSteps (r : Fin (ϑ * (k + 1)) → L) (R γ : ℕ) (s' : L)
     ((closingSteps β (k := k) r R γ (s', r', c)).eval w ⟨v, ⟨⟩⟩).1 =
       ⟨"claim", decide (s' = eqTilde r r' * c)⟩ ::
         (List.finRange γ).flatMap fun m => queryChecks β (fun j => w j) r' c (v m) :=
-  eval_basefold_closing β R γ r s' r' c w v
+  eval_closingStepsWith β (eqTilde r) R γ s' r' c w v
 
 end Binius.BinaryBasefold

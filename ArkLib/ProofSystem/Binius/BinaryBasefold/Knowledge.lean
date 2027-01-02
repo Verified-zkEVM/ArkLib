@@ -57,6 +57,8 @@ the whole paper and allows `1 ≤ R` and `ℓ + R ≤ d` for a basis of length `
 
 ## Main statements
 
+* `basefoldTable_rbrKnowledgeSoundness`: `basefoldTable` is round-by-round knowledge sound from
+  `knowledgeRelTable` to `Set.univ.unitRelation` with the same errors `basefoldKnowledgeError`.
 * `basefold_rbrKnowledgeSoundness`: `basefold` is round-by-round knowledge sound from
   `knowledgeRel` to the output relation that holds everywhere, with the uniform sampler and the
   errors `basefoldKnowledgeError`.
@@ -183,6 +185,37 @@ variable (𝔽q : Type) [Field 𝔽q] [Fintype 𝔽q] [Fact (Fintype.card 𝔽q 
 variable {d : ℕ} [NeZero d] (β' : Fin d → L) [Fact (LinearIndependent 𝔽q β')]
 variable [Fact (β' 0 = 1)] {ϑ k R : ℕ} [NeZero ϑ] [NeZero R] (hrate : ϑ * (k + 1) + R < d)
 variable (β : ℕ → L)
+
+/-- **Round-by-round knowledge soundness of `basefoldTable`** for a general multiplier table
+`A : ℕ → L`. The verifier of `basefoldTable β R γ`, with the uniform sampler of its protocol, is
+round-by-round knowledge sound from `knowledgeRelTable` to `Set.univ.unitRelation` with the same
+errors `basefoldKnowledgeError L ϑ k R γ`. -/
+theorem basefoldTable_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j) (γ : ℕ) :
+    (oracleVerifier (basefoldTable β (ϑ := ϑ) (k := k) R γ)).rbrKnowledgeSoundness
+      (knowledgeRelTable 𝔽q β' hrate β) Set.univ.unitRelation
+      (basefoldKnowledgeError L ϑ k R γ) := by
+  have htail (A : ℕ → L) :
+      (oracleVerifier fun y => (finalBlockTable β A y).bind (closingStepsTable β (k := k) A R γ))
+        |>.rbrKnowledgeSoundness (roundKnowledgeRelTable 𝔽q β' hrate β A k 0)
+          Set.univ.unitRelation
+          (finalClosingKnowledgeError L ϑ k R γ) := by
+    rw [Choreo.rbrKnowledgeSoundness_iff_uniformDraw, uniformDraw_append]
+    exact rbrKnowledgeSoundnessUsing_bind (finalBlockTable β A) (closingStepsTable β (k := k) A R γ)
+      (finalBlockTable_rbrKnowledgeSoundness 𝔽q β' hrate β hbasis A
+        (fun r' => foldCoeffs (ϑ * (k + 1)) r' A 0) (fun _ => rfl))
+      (closingStepsWith_rbrKnowledgeSoundness 𝔽q β' hrate β hbasis
+        (fun r' => foldCoeffs (ϑ * (k + 1)) r' A 0) γ)
+  have hloop (A : ℕ → L) :=
+    repeatUp_commitBlockTable_rbrKnowledgeSoundness 𝔽q β' hrate β hbasis A _ (htail A)
+  have hfix (A : ℕ → L) := Choreo.rbrKnowledgeSoundnessUsing_comap _
+    (fun x : L × (ℕ → L) => ((x.1, ![]) : L × (Fin (ϑ * 0) → L))) (hloop A)
+  have h := Choreo.rbrKnowledgeSoundnessUsing_param _ Prod.snd hfix
+  have hin : knowledgeRelTable 𝔽q β' hrate β = initialRoundKnowledgeRelTable 𝔽q β' hrate β := by
+    apply Set.ext
+    rintro ⟨⟨⟨s, A⟩, w⟩, t⟩
+    exact (roundKnowledgeRelTable_zero_iff 𝔽q β' hrate β A s ![] w t).symm
+  rw [hin, basefoldTable_eq_repeatUp_closingSteps]
+  exact h
 
 /-- **Round-by-round knowledge soundness of Binary Basefold** (D18, section 7). The verifier of
 `basefold β R γ`, with the uniform sampler of its protocol, is round-by-round knowledge sound from

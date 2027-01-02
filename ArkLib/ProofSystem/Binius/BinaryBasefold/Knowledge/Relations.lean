@@ -285,6 +285,22 @@ section Relations
 
 variable (β : ℕ → L)
 
+/-- **The input relation of `basefoldTable`**: the claim is `tableInnerProduct ℓ A t`, and the
+input word `w 0` is close to `encode β t`. -/
+def knowledgeRelTable :
+    Set (((L × (ℕ → L)) × (Fin 1 → L → L)) × Input L 1 (ϑ * (k + 1))) :=
+  {(((s, A), w), t) |
+    s = tableInnerProduct (ϑ * (k + 1)) A t ∧ CloseToCommitment 𝔽q β' hrate β (w 0) t}
+
+omit [Fact (Fintype.card 𝔽q = 2)] [Fact (β' 0 = 1)] [NeZero R] in
+@[simp]
+theorem mem_knowledgeRelTable_iff (x : (L × (ℕ → L)) × (Fin 1 → L → L))
+    (t : Input L 1 (ϑ * (k + 1))) :
+    (x, t) ∈ knowledgeRelTable 𝔽q β' hrate β ↔
+      x.1.1 = tableInnerProduct (ϑ * (k + 1)) x.1.2 t ∧
+        CloseToCommitment 𝔽q β' hrate β (x.2 0) t :=
+  Iff.rfl
+
 /-- **The input relation of Binary Basefold** (D18, section 7.1) is the set of pairs of an
 input `((s, r), w)` and a witness `t` such that `s = t(r)` and the word `w 0` is close to the
 commitment of `t` (`CloseToCommitment`). The input relation of completeness, `inputRel β`,
@@ -301,6 +317,22 @@ theorem mem_knowledgeRel_iff (x : (L × (Fin (ϑ * (k + 1)) → L)) × (Fin 1 �
       x.1.1 = t.val.eval x.1.2 ∧ CloseToCommitment 𝔽q β' hrate β (x.2 0) t :=
   Iff.rfl
 
+/-- **The relation before round `j` of block `b` for a general multiplier table `A`**. -/
+def roundKnowledgeRelTable (A : ℕ → L) (b j : ℕ) :
+    Set (((L × (Fin (ϑ * b + j) → L)) × (Fin (b + 1) → L → L)) × Input L 1 (ϑ * (k + 1))) :=
+  {(((s, r'), w), t) | HasFoldingBadEvent 𝔽q β' hrate b j r' w ∨
+    (s = tableHonestClaim A t r' ∧ CloseToCommitment 𝔽q β' hrate β (w 0) t ∧
+      FoldingConsistent 𝔽q β' hrate b j r' w)}
+
+@[simp]
+theorem mem_roundKnowledgeRelTable_iff (A : ℕ → L) (b j : ℕ)
+    (x : (L × (Fin (ϑ * b + j) → L)) × (Fin (b + 1) → L → L)) (t : Input L 1 (ϑ * (k + 1))) :
+    (x, t) ∈ roundKnowledgeRelTable 𝔽q β' hrate β A b j ↔
+      HasFoldingBadEvent 𝔽q β' hrate b j x.1.2 x.2 ∨
+        (x.1.1 = tableHonestClaim A t x.1.2 ∧ CloseToCommitment 𝔽q β' hrate β (x.2 0) t ∧
+          FoldingConsistent 𝔽q β' hrate b j x.1.2 x.2) :=
+  Iff.rfl
+
 /-- **The relation before round `j` of block `b`** (D18, section 7.2) is the set of pairs of a
 statement `((s, r'), w)` and a witness `t` satisfying the following condition for evaluation point
 `r`, challenges `r'` and words `w = (f⁽⁰⁾, f⁽ϑ⁾, …, f⁽ϑᵇ⁾)`.
@@ -312,9 +344,7 @@ statement `((s, r'), w)` and a witness `t` satisfying the following condition fo
 (`roundKnowledgeRel_zero_iff`). -/
 def roundKnowledgeRel (r : Fin (ϑ * (k + 1)) → L) (b j : ℕ) :
     Set (((L × (Fin (ϑ * b + j) → L)) × (Fin (b + 1) → L → L)) × Input L 1 (ϑ * (k + 1))) :=
-  {q | HasFoldingBadEvent 𝔽q β' hrate b j q.1.1.2 q.1.2 ∨
-    (q.1.1.1 = honestClaim r q.2 q.1.1.2 ∧ CloseToCommitment 𝔽q β' hrate β (q.1.2 0) q.2 ∧
-      FoldingConsistent 𝔽q β' hrate b j q.1.1.2 q.1.2)}
+  roundKnowledgeRelTable 𝔽q β' hrate β (eqTable r) b j
 
 @[simp]
 theorem mem_roundKnowledgeRel_iff (r : Fin (ϑ * (k + 1)) → L) (b j : ℕ)
@@ -325,11 +355,36 @@ theorem mem_roundKnowledgeRel_iff (r : Fin (ϑ * (k + 1)) → L) (b j : ℕ)
           FoldingConsistent 𝔽q β' hrate b j x.1.2 x.2) :=
   Iff.rfl
 
+/-- The set of input pairs for `basefoldTable` at the start of block zero. -/
+def initialRoundKnowledgeRelTable :
+    Set (((L × (ℕ → L)) × (Fin 1 → L → L)) × Input L 1 (ϑ * (k + 1))) :=
+  {(((s, A), w), t) | (((s, ![]), w), t) ∈ roundKnowledgeRelTable 𝔽q β' hrate β A 0 0}
+
 /-- The set of input pairs at the start of block zero. Read the evaluation point from the input
 and keep the claim, the word and the witness, starting with an empty challenge history. -/
 def initialRoundKnowledgeRel :
     Set (((L × (Fin (ϑ * (k + 1)) → L)) × (Fin 1 → L → L)) × Input L 1 (ϑ * (k + 1))) :=
   {q | (((q.1.1.1, ![]), q.1.2), q.2) ∈ roundKnowledgeRel 𝔽q β' hrate β q.1.1.2 0 0}
+
+/-- **The language after the final value `c` for a general multiplier evaluator `evalA`**. -/
+def finalKnowledgeLanguageWith (evalA : (Fin (ϑ * (k + 1)) → L) → L) :
+    Set ((L × (Fin (ϑ * (k + 1)) → L) × L) × (Fin (k + 1) → L → L)) :=
+  {((s', r', c), w) | HasFoldingBadEvent 𝔽q β' hrate k ϑ r' w ∨
+    (s' = evalA r' * c ∧ FoldingConsistent 𝔽q β' hrate k ϑ r' w ∧
+      BlockCompliant 𝔽q β' hrate k (w (Fin.last k)) (fun _ => c)
+        (challengeSlice r' (ϑ * k) ϑ le_rfl))}
+
+/-- The set of pairs of a statement in `finalKnowledgeLanguageWith` and the unit witness. -/
+def finalKnowledgeRelWith (evalA : (Fin (ϑ * (k + 1)) → L) → L) :
+    Set (((L × (Fin (ϑ * (k + 1)) → L) × L) × (Fin (k + 1) → L → L)) × Unit) :=
+  (finalKnowledgeLanguageWith 𝔽q β' hrate evalA).unitRelation
+
+@[simp]
+theorem mem_finalKnowledgeRelWith_iff (evalA : (Fin (ϑ * (k + 1)) → L) → L)
+    (x : (L × (Fin (ϑ * (k + 1)) → L) × L) × (Fin (k + 1) → L → L)) (u : Unit) :
+    (x, u) ∈ finalKnowledgeRelWith 𝔽q β' hrate evalA ↔
+      x ∈ finalKnowledgeLanguageWith 𝔽q β' hrate evalA :=
+  Iff.rfl
 
 /-- **The language after the final value `c`** (D18, section 7.2) consists of the final claims
 `s'`, challenges `r'` of length `ℓ = ϑ(k + 1)`, values `c` and words `w = (f⁽⁰⁾, …, f⁽ϑᵏ⁾)`
@@ -342,10 +397,7 @@ the compliance of block `k` with the constant word `c`. Together the last two ar
 `FinalSumcheckOracleConsistent`. -/
 def finalKnowledgeLanguage (r : Fin (ϑ * (k + 1)) → L) :
     Set ((L × (Fin (ϑ * (k + 1)) → L) × L) × (Fin (k + 1) → L → L)) :=
-  {x | HasFoldingBadEvent 𝔽q β' hrate k ϑ x.1.2.1 x.2 ∨
-    (x.1.1 = eqTilde r x.1.2.1 * x.1.2.2 ∧ FoldingConsistent 𝔽q β' hrate k ϑ x.1.2.1 x.2 ∧
-      BlockCompliant 𝔽q β' hrate k (x.2 (Fin.last k)) (fun _ => x.1.2.2)
-        (challengeSlice x.1.2.1 (ϑ * k) ϑ le_rfl))}
+  finalKnowledgeLanguageWith 𝔽q β' hrate (eqTilde r)
 
 /-- The set of pairs of a statement in `finalKnowledgeLanguage` and the unit witness. -/
 def finalKnowledgeRel (r : Fin (ϑ * (k + 1)) → L) :
@@ -357,6 +409,16 @@ theorem mem_finalKnowledgeRel_iff (r : Fin (ϑ * (k + 1)) → L)
     (x : (L × (Fin (ϑ * (k + 1)) → L) × L) × (Fin (k + 1) → L → L)) (u : Unit) :
     (x, u) ∈ finalKnowledgeRel 𝔽q β' hrate r ↔ x ∈ finalKnowledgeLanguage 𝔽q β' hrate r :=
   Iff.rfl
+
+/-- **The table relation before round `0` of block `0` is `knowledgeRelTable`**. -/
+theorem roundKnowledgeRelTable_zero_iff (A : ℕ → L) (s : L) (r' : Fin 0 → L)
+    (w : Fin 1 → L → L) (t : Input L 1 (ϑ * (k + 1))) :
+    (((s, r'), w), t) ∈ roundKnowledgeRelTable 𝔽q β' hrate β A 0 0 ↔
+      (((s, A), w), t) ∈ knowledgeRelTable 𝔽q β' hrate β := by
+  refine (mem_roundKnowledgeRelTable_iff 𝔽q β' hrate β A 0 0 ((s, r'), w) t).trans ?_
+  simp only [mem_knowledgeRelTable_iff, HasFoldingBadEvent, FoldingConsistent,
+    IsEmpty.exists_iff, IsEmpty.forall_iff, false_or, and_true, tableHonestClaim_zero]
+  exact or_iff_right (not_blockBadEvent_zero 𝔽q β' hrate _ _ _)
 
 /-- **The relation before round `0` of block `0` is `knowledgeRel`** (D18, section 7.2). No
 challenge has been drawn: no block has a bad event (`not_blockBadEvent_zero`), no block is
