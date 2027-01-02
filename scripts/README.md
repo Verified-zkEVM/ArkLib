@@ -41,7 +41,10 @@ This directory contains various utility scripts for the ArkLib project.
   for KoalaBear sextic arithmetic, executable interleaved-RS extraction, and the C6.9 virtual
   output-oracle and exact-extractor paths
 - **`FriExtractorRuntime.lean`** (`lake exe fri-extractor-runtime`) - Compiled checks of the
-  measured FRI extractor, immutable-input guards, and exact arithmetic and word-read counts.
+  measured FRI extractor `Fri.extractProgram` on honest, corrupted and rejected words over
+  `ZMod 17`: its result, its exact counts for each arithmetic instruction kind against the budget
+  `Fri.extractCostBound`, and the guarded straight-line program, which returns `0` without
+  charges for an oversized final polynomial. Word reads are not charged.
 - **`PlonkRuntime.lean`** (`lake exe plonk-runtime`) - Compiled checks of the PLONK protocol
   block `Plonk.plonk` over `ZMod 17` and `ZMod 13`. The honest prover runs against the oracle
   verifier, and the uniform sampler draws the challenges, from fixed numbers or from `IO.rand`. It
@@ -226,7 +229,7 @@ uv run --no-project --python 3.12 python ./scripts/kb/extract_lean_citations.py
 uv run --no-project --python 3.12 python ./scripts/kb/regenerate.py
 uv run --no-project --python 3.12 python ./scripts/kb/check_generated.py
 uv run --no-project --python 3.12 python ./scripts/kb/lint.py
-uv run --no-project --python 3.12 python ./scripts/kb/review_context.py --files ArkLib/ProofSystem/Fri/Spec/SingleRound.lean
+uv run --no-project --python 3.12 python ./scripts/kb/review_context.py --files ArkLib/ProofSystem/Fri/Rounds.lean
 ```
 
 ### Axiom Sweep

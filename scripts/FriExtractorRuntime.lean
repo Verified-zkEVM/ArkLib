@@ -1,146 +1,44 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Alexander Hicks
+Authors: Alexander Hicks, Quang Dao
 -/
-import ArkLib.ProofSystem.Fri.Spec.Extraction.FullCost
-import ArkLib.ProofSystem.Fri.Spec.Extraction.Program
-import ArkLib.ToCompPoly.Univariate.ArithmeticPolynomial
+import ArkLib.Interactive.Choreo.Projection
+import ArkLib.ProofSystem.Fri.ExtractionCost
+import ArkLib.ProofSystem.Fri.MeasuredKnowledgeSoundness
 import ArkLib.ToCompPoly.Univariate.ArithmeticEvaluation
+import ArkLib.ToCompPoly.Univariate.ArithmeticNodalInterpolation
+import ArkLib.ToCompPoly.Univariate.ArithmeticPolynomial
 import Mathlib.Algebra.Field.ZMod
 
 /-!
 # Compiled FRI extractor checks
 
-Small immutable histories exercise the named measured extractor and its exact instruction counts.
-Arithmetic corner cases protect the pinned raw-array interpolation semantics.
+This executable runs the FRI extractor of `ArkLib.ProofSystem.Fri.Extraction` as compiled code
+and checks its results and its instruction counts on concrete inputs.
+
+* **Arithmetic.** Corner cases of the measured arithmetic of `ArkLib.ToCompPoly`: raw
+  convolution, evaluation, Lagrange and nodal interpolation, and trimming, with their exact
+  instruction counts.
+* **The extractor.** FRI over `ZMod 17` on the eight-point coset `3 * ⟨2⟩`, with two binary
+  folds, final degree bound `1`, the input polynomial `p₀ = X ^ 3 + 2 * X + 5` and the fold
+  challenges `5, 7`. The honest prover computes the words. The checks run the extractor program
+  `extractProgram` on the honest words and on words with changed positions, compare its result
+  with `extractPolynomial`, and check that its charge fits the budget `extractCostBound` at every
+  kind of instruction. They also run the packaged program `extractBudgetedProgram` and the
+  straight-line extractor `friStraightLineProgram` of the knowledge soundness theorem
+  `fri_nonAdaptiveKnowledgeSoundnessWithResources_le`.
+
+The executable prints one line per check, and the charges and the budget of the extractor runs.
 -/
 
 namespace FriExtractorRuntime
 
-open Domain CompPoly Fri.Spec Fri.Spec.Extractor OracleComp OracleSpec
+open Interactive Interactive.Choreo Interaction Domain CompPoly OracleComp Fri
 
 abbrev F := ZMod 17
 
 instance : Fact (Nat.Prime 17) := ⟨by decide⟩
-instance : NonBinaryField F where
-  char_neq_2 := by decide
-
-/-- A shifted eight-point domain, with ratio `9` of order eight. -/
-def domain8 : SmoothCosetFftDomain 3 F where
-  subgroupDomain := {
-    toFun := fun i ↦ Units.mk0 (9 ^ i.toAdd.val) (pow_ne_zero _ (by decide))
-    map_one' := by decide
-    map_mul' := by decide }
-  subgroupDomain_inj := by decide
-  cosetGenerator := Units.mk0 3 (by decide)
-
-/-- The smallest domain supporting one binary fold. -/
-def domain2 : SmoothCosetFftDomain 1 F where
-  subgroupDomain := {
-    toFun := fun i ↦ Units.mk0 ((-1 : F) ^ i.toAdd.val) (pow_ne_zero _ (by decide))
-    map_one' := by decide
-    map_mul' := by decide }
-  subgroupDomain_inj := by decide
-  cosetGenerator := Units.mk0 3 (by decide)
-
-/-- A shifted full multiplicative group, with ratio `3` of order sixteen. -/
-def domain16 : SmoothCosetFftDomain 4 F where
-  subgroupDomain := {
-    toFun := fun i ↦ Units.mk0 (3 ^ i.toAdd.val) (pow_ne_zero _ (by decide))
-    map_one' := by decide
-    map_mul' := by decide }
-  subgroupDomain_inj := by decide
-  cosetGenerator := Units.mk0 5 (by decide)
-
-/-- A singleton domain with nontrivial shift. -/
-def domain1 : SmoothCosetFftDomain 0 F where
-  subgroupDomain := 1
-  subgroupDomain_inj := by decide
-  cosetGenerator := Units.mk0 3 (by decide)
-
-/-- One binary folding round. -/
-def schedule : Fin 1 → ℕ+ := fun _ ↦ 1
-
-/-- Retain one arbitrary word followed by a transmitted final polynomial. -/
-def history {n : ℕ} (ω : SmoothCosetFftDomain n F) (f : F → F)
-    (p : CPolynomial F) : ∀ j, FinalOracleStatement schedule ω j := by
-  intro j
-  unfold FinalOracleStatement
-  split
-  · exact p
-  · exact fun x ↦ f x.val
-
-/-- The single folding challenge is zero. -/
-def challenges : FinalStatement F 0 := fun _ ↦ 0
-
-/-- Run the actual extraction program and retain its complete instruction profile. -/
-def measured (d : ℕ+) (f : F → F) (p : CPolynomial F) :=
-  profile schedule (history domain8 f p) challenges
-    (extractProgram schedule d (by decide) (history domain8 f p) challenges)
-
-/-- Inspect the actual scan before interpolation, including its bounded ordered sample cache. -/
-def scanSnapshot (d : ℕ+) (f : F → F) : Option (ℕ × List ℕ × Array F × Array F) :=
-  (profile schedule (history domain8 f 0) challenges (do
-    let input? ← prepareInputs schedule (history domain8 f 0) challenges d
-    match input? with
-    | none => pure none
-    | some input =>
-      let state ← scan schedule (history domain8 f 0) challenges (by decide) input.generator
-        (checkPosition schedule (history domain8 f 0) challenges (by decide) input)
-        (Fri.foldingDegree schedule d 0)
-      pure (some (state.val.count, state.val.selected.map Fin.val,
-        state.val.nodes, state.val.values)))).1
-
-/-- Two binary folding rounds. -/
-def scheduleTwo : Fin 2 → ℕ+ := ![1, 1]
-/-- A binary fold followed by a fold of factor four. -/
-def scheduleHeterogeneous : Fin 2 → ℕ+ := ![1, 2]
-
-/-- Retain two arbitrary words followed by a transmitted final polynomial. -/
-def historyTwo {n : ℕ} (ω : SmoothCosetFftDomain n F) (s : Fin 2 → ℕ+)
-    (f g : F → F) (p : CPolynomial F) : ∀ j, FinalOracleStatement s ω j := by
-  intro j
-  unfold FinalOracleStatement
-  split
-  · exact p
-  · exact fun x ↦ if j.val = 0 then f x.val else g x.val
-
-/-- Both folding challenges are zero. -/
-def challengesTwo : FinalStatement F 1 := fun _ ↦ 0
-
-/-- A final challenge and zero polynomial, before query sampling. -/
-def finalTranscript : (FinalFoldPhase.pSpec F).FullTranscript
-  | ⟨0, _⟩ => (0 : F)
-  | ⟨1, _⟩ => (0 : CPolynomial F)
-
-/-- Full transcripts differing only in their sampled query vector. -/
-def transcript (queries : Fin 3 → (domain8.subdomain 0).toFinset) :
-    (pSpec 0 (ω := domain8) schedule 3).FullTranscript :=
-  ProtocolSpec.FullTranscript.append
-    (ProtocolSpec.FullTranscript.append
-      (pSpec₁ := pSpecFold 0 (ω := domain8) schedule) (fun i ↦ Fin.elim0 i)
-      finalTranscript)
-    (fun | ⟨0, _⟩ => queries)
-
-/-- A zero polynomial output witness. -/
-def zeroOutput : Witness F schedule 1 (Fin.last 1) :=
-  ⟨0, CPolynomial.mem_degreeLT_iff_size_le.mpr (by change 0 ≤ _; omega)⟩
-
-/-- A different well-typed output witness, independent of the retained transcript. -/
-def oneOutput : Witness F schedule 1 (Fin.last 1) :=
-  ⟨CPolynomial.C 1, CPolynomial.mem_degreeLT_iff_size_le.mpr (by
-    apply (CPolynomial.size_C_le (1 : F)).trans
-    apply Nat.succ_le_iff.mpr
-    positivity)⟩
-
-/-- Observe the public straightline wrapper through the empty ambient oracle. -/
-def extracted (queries : Fin 3 → (domain8.subdomain 0).toFinset)
-    (w : Witness F schedule 1 (Fin.last 1)) : Option (Array F) :=
-  ((simulateQ (r := Id) ⟨fun i ↦ PEmpty.elim i⟩
-      ((extract schedule 1 (by decide) 3
-        ⟨Fin.elim0, fun _ _ ↦ 0⟩ w (transcript queries) [] []).run)) :
-      Option (Witness F schedule 1 0)).map (fun p ↦ p.val.val)
 
 /-- Fail the executable when a delayed assertion is false. -/
 def check (label : String) (ok : Unit → Bool) : IO Unit := do
@@ -159,6 +57,8 @@ def arithmeticCounts (cost : ArithmeticCost) : List ℕ :=
 /-- Every coordinate of `cost` is at most the matching coordinate of `bound`. -/
 def withinArithmeticBound (cost bound : ArithmeticCost) : Bool :=
   arithmeticKinds.all fun kind ↦ cost kind ≤ bound kind
+
+/-! ### Arithmetic -/
 
 /-- Check raw convolution charges, interpolation, and data-dependent trimming. -/
 def arithmeticChecks : IO Unit := do
@@ -212,74 +112,152 @@ def arithmeticChecks : IO Unit := do
     arithmeticCounts zeros.2 == [0, 0, 0, 0, 3, 3, 0, 0, 4] &&
     arithmeticCounts stop.2 == [0, 0, 0, 0, 1, 1, 0, 0, 1]
 
-/-- Exercise retained histories, guard ordering, sample caches, and exact small profiles. -/
+/-! ### The FRI fixture -/
+
+/-- A generator of the eight-element subgroup of `(ZMod 17)ˣ`. -/
+def root : (ZMod 17)ˣ := ⟨2, 9, by decide, by decide⟩
+
+/-- The eight-point coset `3 * {2 ^ i}` of `ZMod 17`. -/
+def domain : SmoothCosetFftDomain 3 F where
+  subgroupDomain :=
+    { toFun := fun i ↦ root ^ i.toAdd.val
+      map_one' := by decide
+      map_mul' := by decide }
+  subgroupDomain_inj := by decide
+  cosetGenerator := ⟨3, 6, by decide, by decide⟩
+
+/-- Two binary folds: one fold round and the final fold. -/
+def schedule : Fin 2 → ℕ+ := fun _ ↦ 1
+
+/-- The two folds fit in the eight-point domain. -/
+theorem scheduleFits : ∑ j, (schedule j : ℕ) ≤ 3 := by decide
+
+/-- The honest input polynomial, of degree `3 < 2 ^ 2 * 1`. -/
+def p₀ : CPolynomial F :=
+  CPolynomial.X ^ 3 + CPolynomial.C 2 * CPolynomial.X + CPolynomial.C 5
+
+/-- The input word: the evaluations of `p₀`. -/
+def word₀ : Fin 1 → F → F := fun _ x ↦ p₀.eval x
+
+/-- The private coins of the honest prover. The FRI provers flip none. -/
+def noCoins : QueryImpl unifSpec Id where
+  toFun n := pure ⟨0, Nat.succ_pos n⟩
+
+/-- The challenge `β` of a fold round. -/
+def foldChallenge (β : F) : QueryImpl (challengeSpec oracleRoles (foldProtocolSpec F)) Id where
+  toFun
+  | ⟨.inl _, _⟩ => pure β
+  | ⟨.inr ⟨_, .inl _⟩, h⟩ => nomatch h
+  | ⟨.inr ⟨_, .inr ⟨_, c⟩⟩, _⟩ => nomatch c
+
+/-- The challenge `β` of the final fold. -/
+def finalChallenge (β : F) : QueryImpl (challengeSpec oracleRoles (finalProtocolSpec F)) Id where
+  toFun
+  | ⟨.inl _, _⟩ => pure β
+  | ⟨.inr ⟨_, .inl _⟩, h⟩ => nomatch h
+  | ⟨.inr ⟨_, .inr ⟨_, c⟩⟩, _⟩ => nomatch c
+
+/-- The honest run of fold round `0` with challenge `5`. -/
+def foldRun :=
+  Id.run (simulateQ (noCoins + foldChallenge 5)
+    ((Choreo.oracleReduction (foldRound schedule (0 : Fin 1))).runOutcome Fin.elim0 word₀ p₀))
+
+/-- The honest run of the final fold with challenge `7`, from the output of `foldRun`. -/
+def finalRun :=
+  Id.run (simulateQ (noCoins + finalChallenge 7)
+    ((Choreo.oracleReduction (finalFold schedule 1)).runOutcome foldRun.2.1.1.1
+      foldRun.2.1.1.2 foldRun.2.1.2))
+
+/-- The honest statement after the final fold: the challenges `5, 7` and the final polynomial. -/
+def finalStmt : FinalStatement F 1 := finalRun.2.1.1.1
+
+/-- The honest words after the final fold. -/
+def finalWords : Fin 2 → F → F := finalRun.2.1.1.2
+
+/-- The honest words with the input word changed by `1` at the points `domain i` for `i ∈ S`. -/
+def changedAt (S : List (Fin (2 ^ 3))) : Fin 2 → F → F := fun j x ↦
+  if j = 0 ∧ S.any (fun i ↦ x == domain i) then finalWords j x + 1 else finalWords j x
+
+/-- The honest words with the folded word changed by `1` everywhere: every fold check at level
+`0` fails. -/
+def foldedShifted : Fin 2 → F → F := fun j x ↦
+  if j = 1 then finalWords j x + 1 else finalWords j x
+
+/-- The selected positions, from the words `w`. -/
+def selected (w : Fin 2 → F → F) : List ℕ :=
+  (selectedPositions domain schedule scheduleFits 1 w finalStmt.1 finalStmt.2).map Fin.val
+
+/-- The extracted polynomial, from the words `w`. -/
+def extract (w : Fin 2 → F → F) : CPolynomial F :=
+  extractPolynomial domain schedule scheduleFits 1 w finalStmt.1 finalStmt.2
+
+/-- The extractor program on the words `w`: its result and its charge. -/
+def extractRun (w : Fin 2 → F → F) : CPolynomial F × ArithmeticCost :=
+  let r := profileArithmetic
+    (extractProgram domain schedule scheduleFits 1 w finalStmt.1 finalStmt.2)
+  (r.1.val, r.2)
+
+/-- The budget: `extractCostBound` for a final polynomial of at most one coefficient. -/
+def budget : ArithmeticCost := extractCostBound 3 schedule 1 1
+
+/-- The charge of a measured program on the input `i`: the charge of the path its answers pick. -/
+def runCharge {I R : Type} (M : PFunctor.FreeM.MeasuredProgram I R ArithmeticCost) (i : I) :
+    ArithmeticCost :=
+  PFunctor.FreeM.Path.charge M.cost (M.program (M.view i))
+    (PFunctor.FreeM.Path.ofHandler (M.answer (M.view i)) _)
+
+/-- A transcript of `fri` with two queries: the challenges `5, 7`, the folded word `g`, the final
+polynomial `q` and the query positions `zs`. -/
+def friTranscript (g : F → F) (q : CPolynomial F) (zs : Fin 2 → Fin (2 ^ 3)) :
+    OracleTranscript (friProtocolSpec F 3 1 2) :=
+  ⟨(5 : F), ⟨g, ⟨(7 : F), ⟨q, ⟨zs, ⟨⟩⟩⟩⟩⟩⟩
+
+/-- The input of `fri` with the input word `v`. -/
+def friInput (v : F → F) : (Fin 0 → F) × (historySlot F 0).bundle.Data :=
+  (Fin.elim0, fun _ => v)
+
+/-- The program of the straight-line extractor of `fri` with two queries, at the input word `v`
+and the transcript `tr`. -/
+def straightLine (v : F → F) (tr : OracleTranscript (friProtocolSpec F 3 1 2)) :=
+  friStraightLineProgram domain schedule scheduleFits 1 2 0 0 (DecodedWit := Unit)
+    (friInput v) tr
+
+/-- Run the extractor on the fixture and check its results and charges. -/
 def extractorChecks : IO Unit := do
-  let zero := measured 1 (fun _ ↦ 0) 0
-  check "all eight accepting positions recover zero on a shifted domain" fun _ ↦
-    scanSnapshot 1 (fun _ ↦ 0) == some (8, [0, 1], #[3, 10], #[0, 0]) &&
-    (zero.1.map fun w ↦ w.val.val) == some #[] &&
-    zero.2 (.inr .wordRead) == 18 && zero.2 (.inl .inv) == 19 &&
-    zero.2 (.inr .domainRead) == 2 && zero.2 (.inr .challengeRead) == 1
-  let constant := measured 1 (fun _ ↦ 7) (CPolynomial.C 7)
-  check "constant retained word recovers its canonical constant" fun _ ↦
-    (constant.1.map fun w ↦ w.val.val) == some #[7]
-  let largePolynomial := CPolynomial.monomial 4096 (1 : F)
-  let oversized := measured 1 (fun _ ↦ 0) largePolynomial
-  check "large final polynomial rejects before other input accesses" fun _ ↦
-    largePolynomial.val.size == 4097 && largePolynomial.natDegree == 4096 &&
-    oversized.1.isNone && oversized.2 (.inr .finalPolynomialRead) == 1 &&
-    oversized.2 (.inl .metadata) == 1 &&
-    oversized.2 (.inr .wordRead) == 0 && oversized.2 (.inr .domainRead) == 0 &&
-    oversized.2 (.inr .challengeRead) == 0 && oversized.2 (.inl .coefficientRead) == 0 &&
-    oversized.2 (.inl .add) == 0 && oversized.2 (.inl .sub) == 0 &&
-    oversized.2 (.inl .mul) == 0 && oversized.2 (.inl .inv) == 0 &&
-    oversized.2 (.inl .eq) == 0 && oversized.2 (.inl .nodeRead) == 0 &&
-    oversized.2 (.inl .valueRead) == 0
-  let exact := measured 1 (fun x ↦ if x = 3 ∨ x = -3 then 0 else 1) 0
-  check "exactly two accepting positions fill the recovery cache" fun _ ↦
-    scanSnapshot 1 (fun x ↦ if x = 3 ∨ x = -3 then 0 else 1) ==
-      some (2, [0, 4], #[3, 14], #[0, 0]) &&
-    (exact.1.map fun w ↦ w.val.val) == some #[] && exact.2 (.inr .wordRead) == 18
-  let fewer := measured 2 (fun x ↦ if x = 3 ∨ x = -3 then 0 else 1) 0
-  check "nonempty acceptance below the required degree rejects" fun _ ↦
-    scanSnapshot 2 (fun x ↦ if x = 3 ∨ x = -3 then 0 else 1) ==
-      some (2, [0, 4], #[3, 14], #[0, 0]) &&
-    fewer.1.isNone && fewer.2 (.inr .wordRead) == 18
-  let excessiveDimension := measured 5 (fun _ ↦ 0) 0
-  check "degree dimension beyond domain size remains total and rejects" fun _ ↦
-    excessiveDimension.1.isNone && excessiveDimension.2 (.inr .wordRead) == 24 &&
-    excessiveDimension.2 (.inl .inv) == 17 &&
-    excessiveDimension.2 (.inr .finalPolynomialRead) == 1
-  let small := profile schedule (history domain2 (fun _ ↦ 0) 0) challenges
-    (extractProgram schedule 1 (by decide) _ challenges)
-  check "smallest binary domain recovers at the full-rate boundary" fun _ ↦
-    (small.1.map fun w ↦ w.val.val) == some #[] &&
-    small.2 (.inr .wordRead) == 6 && small.2 (.inl .inv) == 7
-  let malicious := profile scheduleTwo
-    (historyTwo domain8 scheduleTwo (fun _ ↦ 0) (fun _ ↦ 1) 0) challengesTwo
-    (extractProgram scheduleTwo 1 (by decide) _ challengesTwo)
-  check "arbitrary inconsistent intermediate word short-circuits each position" fun _ ↦
-    malicious.1.isNone && malicious.2 (.inr .wordRead) == 24 &&
-    malicious.2 (.inl .inv) == 17
-  let heterogeneous := profile scheduleHeterogeneous
-    (historyTwo domain16 scheduleHeterogeneous (fun x ↦ x + 5) (fun _ ↦ 5)
-      (CPolynomial.C 5)) challengesTwo
-    (extractProgram scheduleHeterogeneous 1 (by decide) _ challengesTwo)
-  check "heterogeneous folds preserve shifted-domain order and exact read counts" fun _ ↦
-    (heterogeneous.1.map fun w ↦ w.val.val) == some #[5, 1] &&
-    heterogeneous.2 (.inr .wordRead) == 120 &&
-    heterogeneous.2 (.inl .inv) ≤
-      extractorNodalProfileBound 4 scheduleHeterogeneous 1 (.inl .inv) &&
-    heterogeneous.2 (.inr .domainRead) == 2 && heterogeneous.2 (.inr .challengeRead) == 2
-  check "public wrapper ignores repeated queries and the output witness" fun _ ↦
-    extracted (fun _ ↦ initialQuery (ω := domain8) 0) zeroOutput == some #[] &&
-    extracted (fun i ↦ initialQuery (ω := domain8) ⟨i.val + 1, by omega⟩) oneOutput == some #[]
-  let single := profile schedule (history domain1 (fun _ ↦ 0) 0) challenges
-    (initGenerator schedule _ challenges)
-  check "singleton generic generator reads one shifted point without arithmetic" fun _ ↦
-    single.1.point0 == 3 && single.1.ratio == 1 &&
-    single.2 (.inr .domainRead) == 1 && single.2 (.inl .inv) == 0 &&
-    single.2 (.inl .mul) == 0
+  IO.println s!"budget extractCostBound 3 schedule 1 1: {arithmeticCounts budget}"
+  check "the honest final polynomial has one coefficient" fun _ ↦ finalStmt.2.val.size == 1
+  check "honest words: the extractor keeps positions 0, 1, 2, 3 and returns p₀" fun _ ↦
+    selected finalWords == [0, 1, 2, 3] && extract finalWords == p₀
+  check "input word changed at domain 1: the extractor keeps 0, 2, 3, 4 and returns p₀" fun _ ↦
+    selected (changedAt [1]) == [0, 2, 3, 4] && extract (changedAt [1]) == p₀
+  let few := changedAt [0, 1, 3]
+  check "input word changed at domain 0, 1, 3: the extractor interpolates at 2 and 6" fun _ ↦
+    selected few == [2, 6] && (extract few).natDegree == 1 &&
+      [2, 6].all fun i : Fin (2 ^ 3) ↦ (extract few).eval (domain i) == few 0 (domain i)
+  check "folded word shifted: no position passes and the extractor returns 0" fun _ ↦
+    selected foldedShifted == [] && extract foldedShifted == 0
+  for (label, w) in [("honest words", finalWords), ("changed at domain 1", changedAt [1]),
+      ("changed at domain 0, 1, 3", few), ("folded word shifted", foldedShifted)] do
+    let r := extractRun w
+    IO.println s!"extractProgram charge, {label}: {arithmeticCounts r.2}"
+    check s!"extractProgram returns extractPolynomial within extractCostBound, {label}" fun _ ↦
+      r.1 == extract w && withinArithmeticBound r.2 budget
+  check "extractBudgetedProgram returns extractPolynomial on (w, α, q)" fun _ ↦
+    (extractBudgetedProgram domain schedule scheduleFits 1 finalStmt.2.val.size).program.run
+      ⟨(changedAt [1], finalStmt.1, finalStmt.2), le_rfl⟩ == extract (changedAt [1])
+  let honestTr := friTranscript (finalWords 1) finalStmt.2 ![0, 5]
+  for (label, v, w) in [("honest input", word₀ 0, finalWords),
+      ("input changed at domain 1", changedAt [1] 0, changedAt [1])] do
+    let P := straightLine v honestTr
+    IO.println s!"friStraightLineProgram charge, {label}: {arithmeticCounts (runCharge P ())}"
+    check s!"friStraightLineProgram returns some p₀ with the charge of extractProgram, {label}"
+      fun _ ↦ P.run () == some p₀ &&
+        arithmeticCounts (runCharge P ()) == arithmeticCounts (extractRun w).2 &&
+        withinArithmeticBound (runCharge P ()) budget
+  let guardFail := straightLine (word₀ 0) (friTranscript (finalWords 1) CPolynomial.X ![0, 5])
+  check "friStraightLineProgram with final polynomial X: guard fails, some 0, no instruction"
+    fun _ ↦ guardFail.run () == some 0 &&
+      arithmeticCounts (runCharge guardFail ()) == [0, 0, 0, 0, 0, 0, 0, 0, 0]
 
 end FriExtractorRuntime
 

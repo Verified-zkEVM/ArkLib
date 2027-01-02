@@ -12,13 +12,11 @@ related_modules:
   - ArkLib/ProofSystem/Fri/ErrorBounds.lean
   - ArkLib/ProofSystem/Fri/QuerySoundness.lean
   - ArkLib/ProofSystem/Fri/RoundConsistency.lean
-  - ArkLib/ProofSystem/Fri/Spec/Soundness.lean
-  - ArkLib/ProofSystem/Fri/Spec/KnowledgeSoundness.lean
-  - ArkLib/ProofSystem/Fri/Spec/Extraction/Program.lean
-  - ArkLib/ProofSystem/Fri/Spec/Extraction/FullCost.lean
-  - ArkLib/ProofSystem/Fri/Spec/Extraction/ClosedCost.lean
+  - ArkLib/ProofSystem/Fri/Soundness.lean
   - ArkLib/ProofSystem/Fri/Extraction.lean
+  - ArkLib/ProofSystem/Fri/ExtractionCost.lean
   - ArkLib/ProofSystem/Fri/Knowledge.lean
+  - ArkLib/ProofSystem/Fri/MeasuredKnowledgeSoundness.lean
 ---
 
 # GMW25
@@ -42,41 +40,43 @@ query positions. ArkLib follows the March 27, 2026 revision of ePrint 2025/1993.
 `Fri.foldingAgreementFailure_prob_le_powers` uses `CoreDefinitions.mcaError` and the existing
 `univariatePowersGenerator`. `Fri.FoldTrace.query_soundness_distance` states the conditional
 query error at `Code.relDistFromCode`. The trace is an algebraic view of a commitment
-transcript; the executable protocol remains in `Fri/Spec`. `Fri.Spec.soundness` and
-`Fri.Spec.rbr_soundness` establish its end-to-end adaptive security with the existing
-input/output relations. `Fri.Spec.soundness_proximity` gives the stronger rejection bound
-for every input at distance at least `δ`.
+transcript. The executable protocol is the block `Fri.fri`
+([`Fri/Protocol.lean`](../../../ArkLib/ProofSystem/Fri/Protocol.lean)).
+`Fri.fri_rbrSoundness` proves its round-by-round soundness, with error `foldingError i` at fold
+`i` and `ENNReal.ofReal (1 - min θ δ) ^ l` at the query vector. `Fri.fri_nonAdaptiveSoundness`
+bounds acceptance by the sum of these errors for every input at distance at least `δ` from the
+initial code
+([`Fri/Soundness.lean`](../../../ArkLib/ProofSystem/Fri/Soundness.lean)).
 
 `Fri.FoldTrace.exists_codeword_of_query_probability` packages proximity, binding,
 interpolation, and erasure detection for a safe trace with positive degree bound and query
 count. The rate constraint is on `δ`, not `θ`. Positive acceptance supplies the final
 code-membership premise; it need not be assumed separately.
 
-`Fri.Spec.Extractor.extract` implements the corollary's interpolation construction on the
-actual retained history before query sampling. It scans the accepting positions and
-interpolates the first `D` samples, where `D` is ArkLib's initial degree dimension (the
-paper's `d`). `Fri.Spec.knowledge_soundness_with` lifts deterministic recovery to the
-logged knowledge game for every input and malicious prover, using the existing relations
-and `soundnessError`. This game-level result also handles extraction failure explicitly.
-
-The named extractor is the result projection of its measured instruction program.
-`Extraction/FullCost.lean` bounds all thirteen instruction coordinates, including retained-word
-reads and inversions; `Extraction/ClosedCost.lean` gives closed field-operation bounds.
-These bounds cover arbitrary histories and early rejection. They count unit-cost field
-operations and immutable accesses, not machine runtime, field bit complexity, or total
-workspace. See the [proof and specification audit](../audits/fri-soundness.md) for the
-formulas and exact cost model.
-
-On the interaction layer, `Fri.extractPolynomial`
-([`Fri/Extraction.lean`](../../../ArkLib/ProofSystem/Fri/Extraction.lean)) follows
-the same construction: it scans the positions at which every fold check passes and interpolates
-the input word at the first `D` of them, or at all of them if fewer pass. Its recovery lemma
-`Fri.extractPolynomial_spec` follows the recovery argument of Corollary 5.6, and
+`Fri.extractPolynomial`
+([`Fri/Extraction.lean`](../../../ArkLib/ProofSystem/Fri/Extraction.lean)) implements the
+corollary's interpolation construction on the committed words: it scans the positions at which
+every fold check passes and interpolates the input word at the first `D` of them, or at all of
+them if fewer pass. Here `D` is ArkLib's initial degree dimension (the paper's `d`). Its
+recovery lemma `Fri.extractPolynomial_spec` follows the recovery argument of Corollary 5.6, and
 `Fri.fri_rbrKnowledgeSoundness`
 ([`Fri/Knowledge.lean`](../../../ArkLib/ProofSystem/Fri/Knowledge.lean)) uses it
 for round-by-round knowledge soundness with the query error `ENNReal.ofReal (1 - min θ δ) ^ l`,
 which clips `1 - min θ δ` at zero before taking the power. See the
 [FRI design record, section 8.3](../../design/interaction-rebuild/D17-fri.md#83-errors).
+
+`Fri.extractProgram`
+([`Fri/ExtractionCost.lean`](../../../ArkLib/ProofSystem/Fri/ExtractionCost.lean)) is the same
+extractor as a named program over the arithmetic instruction set.
+`Fri.profileArithmetic_extractProgram_fst` proves that it returns `extractPolynomial`, and
+`Fri.profileArithmetic_extractProgram_le` bounds its instructions of each kind by
+`extractCostBound`, with the closed form `Fri.extractCostBound_le`. These bounds cover arbitrary
+committed words. They count unit-cost field operations and reads, not machine runtime, field bit
+complexity, or total workspace. `Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources_le`
+([`Fri/MeasuredKnowledgeSoundness.lean`](../../../ArkLib/ProofSystem/Fri/MeasuredKnowledgeSoundness.lean))
+proves straight-line knowledge soundness with this extractor, the budget
+`extractCostBound n s d d` and the error of `Fri.fri_nonAdaptiveSoundness`. See the
+[proof and specification audit](../audits/fri-soundness.md) for the cost model.
 
 ## Version Notes
 
@@ -94,8 +94,8 @@ the generalized-Johnson specialization using ArkLib's existing powers-MCA theore
 ## Known Divergences From ArkLib
 
 ArkLib's existing domains support folding factors that are powers of two. The paper allows more
-general multiplicative subgroups. ArkLib certifies the extractor's retained-input access and
-algebraic instruction bounds without a machine-level polynomial-time adequacy theorem. Zero query
+general multiplicative subgroups. ArkLib certifies the extractor's algebraic instruction
+bounds without a machine-level polynomial-time adequacy theorem. Zero query
 repetitions are allowed, making the query-error term one and the total bound vacuous; the paper's
 probability-to-binding deduction assumes a positive repetition count.
 
@@ -106,16 +106,16 @@ agrees with the input word at every passing position. It states no binding or un
 hypothesis allows fewer than `D` passing positions for large `θ`, including none: with honest
 committed words, `d = 1`, `θ = 1` and the final constant changed by one, no position passes and
 the extractor returns `0`. Several polynomials then agree with the word on the passing positions.
-The knowledge proof needs only degree and agreement. Unlike the legacy extractor,
-`extractPolynomial` has no failure case, and `fri_rbrKnowledgeSoundness` has no hypothesis
-relating `θ`, `δ` and the rate.
+The knowledge proof needs only degree and agreement. `extractPolynomial` has no failure case,
+and `fri_rbrKnowledgeSoundness` has no hypothesis relating `θ`, `δ` and the rate.
 
 ## Open Formalization Gaps
 
-Ordinary soundness, round-by-round soundness, and straightline knowledge soundness for a named
-extractor of the specified interactive oracle reduction are proved, together with deterministic
-extraction and explicit retained-input access and field-operation bounds. Fiat–Shamir compilation,
-concrete commitment security, and a machine/bit-runtime or total-workspace theorem remain separate
+Soundness, round-by-round soundness, round-by-round knowledge soundness, and straight-line
+knowledge soundness with a measured extractor are proved for the protocol block `Fri.fri`,
+together with the extractor's recovery lemma and per-kind instruction bounds. A
+state-restoration knowledge theorem with this extractor, Fiat–Shamir compilation, concrete
+commitment security, and a machine/bit-runtime or total-workspace theorem remain separate
 obligations.
 
 ## Source Access

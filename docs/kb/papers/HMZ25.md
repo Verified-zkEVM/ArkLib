@@ -15,8 +15,8 @@ related_modules:
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/CommittedScalar.lean
   - ArkLib/Data/Lattices/CyclotomicRing/QuotientLift.lean
   - ArkLib/Commitments/Functional/Hachi/RingSwitch/Basic.lean
-  - ArkLib/Commitments/Functional/Hachi/RingSwitch/Reduction.lean
-  - ArkLib/Commitments/Functional/Hachi/RingSwitch/Rlin.lean
+  - ArkLib/Commitments/Functional/Hachi/Legacy/RingSwitch/Reduction.lean
+  - ArkLib/Commitments/Functional/Hachi/Legacy/RingSwitch/Rlin.lean
 ---
 
 # HMZ25
@@ -45,7 +45,7 @@ statement into field arithmetic, where sumcheck-style protocols run efficiently.
   `ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/CommittedScalar.lean`;
   Hachi's presentation instance, norms, local predicate, interpolation recovery, and `liftPackage`
   (whose CWSS certificate is its `isCWSS` field) are in
-  `ArkLib/Commitments/Functional/Hachi/RingSwitch/Reduction.lean`.
+  `ArkLib/Commitments/Functional/Hachi/Legacy/RingSwitch/Reduction.lean`.
 
 ## Main ArkLib Touchpoints
 
@@ -60,9 +60,9 @@ statement into field arithmetic, where sumcheck-style protocols run efficiently.
   — the quotient-witness correspondence and interpolation kernel.
 - [`ArkLib/Commitments/Functional/Hachi/RingSwitch/Basic.lean`](../../../ArkLib/Commitments/Functional/Hachi/RingSwitch/Basic.lean)
   — umbrella module; overview of the lift and the folder structure.
-- [`ArkLib/Commitments/Functional/Hachi/RingSwitch/Reduction.lean`](../../../ArkLib/Commitments/Functional/Hachi/RingSwitch/Reduction.lean)
+- [`ArkLib/Commitments/Functional/Hachi/Legacy/RingSwitch/Reduction.lean`](../../../ArkLib/Commitments/Functional/Hachi/Legacy/RingSwitch/Reduction.lean)
   — the Hachi instance and Lemma 9 certificate (row 4 of the opening chain).
-- [`ArkLib/Commitments/Functional/Hachi/RingSwitch/Rlin.lean`](../../../ArkLib/Commitments/Functional/Hachi/RingSwitch/Rlin.lean)
+- [`ArkLib/Commitments/Functional/Hachi/Legacy/RingSwitch/Rlin.lean`](../../../ArkLib/Commitments/Functional/Hachi/Legacy/RingSwitch/Rlin.lean)
   — the zero-round entry adapter reshaping Hachi's Eq. (20) output into the unstructured linear
   relation `R^lin` the lift addresses.
 - Concept page: [`../concepts/ring-switching.md`](../concepts/ring-switching.md)

@@ -1,6 +1,6 @@
 # Current status
 
-**Last reviewed:** 2026-12-31 for [legacy protocol coverage](#legacy-oracle-reduction-layer)
+**Last reviewed:** 2027-01-01 for [legacy protocol coverage](#legacy-oracle-reduction-layer)
 and [measured extraction for FRI and WHIR](#interaction-layer-security), 2026-11-04 for the
 rest of this page.
 
@@ -204,15 +204,18 @@ strict `δ`-neighborhood of the initial code, with uniform challenges. Each roun
 secure on its own, and the proofs compose them as the block composes the rounds. The round-by-round
 error is `foldingError i` at the challenge of fold `i` and `ENNReal.ofReal (1 - min θ δ) ^ l` at
 the query vector. The soundness error of a whole run is
-`∑ i, foldingError i + ENNReal.ofReal (1 - min θ δ) ^ l`. Neither theorem uses the legacy FRI
-specification. `fri_rbrKnowledgeSoundness` proves round-by-round knowledge soundness with the same
+`∑ i, foldingError i + ENNReal.ofReal (1 - min θ δ) ^ l`. `fri_closeCompleteness` proves
+completeness for input words that are `δ`-close to a polynomial of degree less than
+`2 ^ (∑ j, s j) * d`, with error `completenessError s δ l = 1 - (1 - min 1 (2 ^ s 0 * δ)) ^ l`:
+each of the `l` query positions hits a corrupted fiber of the first fold with probability at most
+`2 ^ s 0 * δ`. `fri_rbrKnowledgeSoundness` proves round-by-round knowledge soundness with the same
 errors
 ([D17, section 8](interaction-rebuild/D17-fri.md#8-round-by-round-knowledge-soundness)). Its
 input relation holds at a polynomial of degree less than `2 ^ (∑ j, s j) * d` whose evaluation is
 `δ`-close to the input word. Its computable extractor, `extractPolynomial`, interpolates the input
 word on the first positions at which every fold check passes, following the recovery argument of
 GMW25, Corollary 5.6. Its recovery lemma states agreement on the passing positions, without the
-corollary's binding. The proof does not use the legacy FRI specification either. The extractor,
+corollary's binding. The extractor,
 scan and interpolation together, is also a measured program over the arithmetic instruction set
 with a per-kind instruction budget (`Fri.extractBudgetedProgram`,
 [D17, section 8.6](interaction-rebuild/D17-fri.md#86-what-is-not-proved)). The measured state
@@ -239,13 +242,20 @@ perfect completeness for input words that are evaluations of polynomials of degr
 soundness and soundness for input tuples that are not jointly `δ`-close to the initial code `C`.
 The soundness error is
 `caError G C δ δ + ∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`.
+`batchedFri_nonAdaptiveSoundness_of_caError_le` replaces `caError G C δ δ` with any upper bound.
+`batchRound_closePerfectlyComplete` proves that the batching round takes input words jointly
+`δ`-close to the code to FRI's relation on close inputs, at every radius. The round theorems of
+`Fri/Batched/Generators.lean` bound the probability that the combined word lands within relative
+distance `δ` of the code (the closed language of `closeFoldRel`), and the file instantiates them
+and the whole-protocol theorem for the affine-space, powers and multilinear generators, with the correlated-agreement bounds of BCIKS20 and the multilinear bounds in the
+unique-decoding and Johnson regimes.
 `batchedFri_rbrKnowledgeSoundness` proves round-by-round knowledge soundness with the same errors
 ([D17, section 9.4](interaction-rebuild/D17-fri.md#94-knowledge-soundness)). Its input relation
 `batchedProximityRelation` holds at polynomials of degree less than `2 ^ (∑ j, s j) * d` whose
 evaluations are jointly `δ`-close to the input words, and its language is the soundness language.
 At the batching round the extractor ignores the polynomial that FRI's extractor returns for the
-combined word and decodes the input words with `Classical.epsilon`. A computable decoder for the input words is intended, not existing. No
-theorem uses legacy batched FRI.
+combined word and decodes the input words with `Classical.epsilon`. A computable decoder for
+the input words is intended, not existing.
 
 Binary Basefold on the interaction layer is in `ArkLib/ProofSystem/Binius/BinaryBasefold/`
 ([D18](interaction-rebuild/D18-binary-basefold.md)). The block `basefold` runs `k` blocks of `ϑ`
@@ -566,9 +576,10 @@ only, an upstream limit of VCVio's `ProbComp` that the module docstring of
 
 ## Legacy oracle-reduction layer
 
-`ArkLib/OracleReduction/` uses `ProtocolSpec n`. FRI, batched FRI and the Binary Basefold block
-have both legacy and interaction-layer versions. FRI-Binius, ring switching and Hachi still
-use the legacy layer. The public [roadmap](../../ROADMAP.md) lists the security results for
+`ArkLib/OracleReduction/` uses `ProtocolSpec n`. The Binary Basefold block has both legacy and
+interaction-layer versions. FRI-Binius, ring switching and Hachi still use the legacy layer.
+ArkLib has deleted the legacy FRI and batched FRI specifications. FRI and batched FRI exist only
+on the interaction layer. The public [roadmap](../../ROADMAP.md) lists the security results for
 each protocol. The following legacy results matter for interaction-layer design.
 
 - **One round-by-round notion.** `Verifier.rbrSoundness` and `Verifier.rbrKnowledgeSoundness`
@@ -578,9 +589,8 @@ each protocol. The following legacy results matter for interaction-layer design.
   non-adaptive straight-line knowledge soundness coincides with relation soundness for plain
   and oracle verifiers (`Interactive/Security/UnboundedExtraction.lean`). The proof does not
   cover the adaptive notion. In the legacy layer, `Security/Resources.lean` adds
-  `Verifier.knowledgeSoundnessWithResources`, and FRI's
-  `knowledgeSoundnessWithResources_extract` certifies operation counts for its named extractor
-  (#1370).
+  `Verifier.knowledgeSoundnessWithResources`. The interaction layer certifies operation counts
+  for FRI's named extractor (`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources_le`).
 - **Guarded composition and bridges.** `Append/Security.lean` proves ordinary soundness and
   knowledge soundness under a guarded first verifier and suffix bounds valid from every
   deterministic shared oracle state, with pure extractors for knowledge soundness.

@@ -6,7 +6,7 @@ Authors: Alexander Hicks
 
 import ArkLib.Commitments.Functional.Hachi.TraceHead.Basic
 import ArkLib.Commitments.Functional.Hachi.TraceHead.Conformance
-import ArkLibTest.Commitments.Functional.Hachi.TraceHead.Protocol
+import ArkLibTest.Commitments.Functional.Hachi.Legacy.TraceHead.Protocol
 
 /-!
 # Hachi §3.1 conformance to the shared packing layer

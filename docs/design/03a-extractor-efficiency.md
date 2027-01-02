@@ -202,7 +202,7 @@ A budget allowed to depend freely on each input or view can be defined as the pr
 worst-case cost there whenever that cost is finite. Such a bound can be vacuous as an independent
 complexity guarantee. The legacy budget is one value per parameter set covering every view; a
 parameter-indexed budget defined as the program's supremum cost there likewise proves only
-finiteness. FRI's bound has content because `extractorProfileBound` is an explicit closed form.
+finiteness. FRI's bound has content because `extractCostBound` is an explicit closed form.
 Native statement-indexed budgets remain legitimate
 operation-count bounds. To derive a size-based efficiency claim, specify the input-size measure
 and budget envelope independently of the program's measured cost and prove the required growth
@@ -227,10 +227,11 @@ remain possible.
 Use VCVio's existing `WorstCaseCostBound` or `AddWriterT.PathwiseCostAtMost` after the actual
 interpreter. Prefer the former when the structural instruction specification captures all allowed
 responses; use the latter when an interpreted environment is essential, with an explicit bridge.
-Do not introduce a third cost-bound predicate. An adapter from FRI's deterministic `profile`
-should prove equality to the chosen VCVio instrumentation before transporting its bounds.
+Do not introduce a third cost-bound predicate. An adapter from FRI's deterministic
+`profileArithmetic` should prove equality to the chosen VCVio instrumentation before transporting
+its bounds.
 
-Retain finite coordinate vectors such as FRI's `CostKind → ℕ`; VCVio's charge functions
+Retain finite coordinate vectors such as FRI's `ArithmeticCostKind → ℕ`; VCVio's charge functions
 `spec.Domain → ω` already support them, since `ω` may be a vector type. `ResourceProfile ℕ Capability` is useful when separating intrinsic work from calls to
 external capabilities. It need not replace every existing vector. If capabilities are substituted,
 use `ResourceProfile.instantiate` and prove the bound for the actual handler programs. Its
@@ -258,7 +259,8 @@ merely because the security game mentions it.
 
 | Certificate | Proven connection and bound | Additional exclusions beyond the common E2 boundary |
 |---|---|---|
-| Legacy `knowledgeSoundnessWithResources`, instantiated by FRI | The named game extractor equals the deterministic measured run, with its finite natural-vector budget | Retained-history/challenge reconstruction from the statement/transcript, and other input preparation performed in the view |
+| Legacy `knowledgeSoundnessWithResources` | The named game extractor equals the deterministic measured run, with its finite natural-vector budget. No protocol instantiates it since the legacy FRI specification was deleted | Retained-history/challenge reconstruction from the statement/transcript, and other input preparation performed in the view |
+| Native FRI straight-line extraction (`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources`) | The straight-line extractor returns the run of the guarded program `friStraightLineProgram`. When the final polynomial has at most `d` coefficients the program runs `extractBudgetedProgram` with budget `extractCostBound n s d d` for each arithmetic instruction kind; otherwise it returns `0` and charges nothing | The arithmetic instruction set charges field operations, coefficient, node and value reads and metadata ticks only. Reads of the committed words, domain points, challenges and final polynomial, the guard's size read, the squarings that compute projected query points, and setup and cache operations are uncharged |
 | Native measured stages and `programAlong` | see the note below the table | see there |
 | Former state-restoration resource theorem | historical; see the contract below | see there |
 | Native straight-line extraction | Stage bounds for the actual transcript | See below |
@@ -294,7 +296,7 @@ contract in the [execution chapter](03b-extractor-execution.md#the-complete-exec
 It accounts for all implementing work in that model's declared units. Bit-machine and physical
 claims still require evidence at those layers.
 
-FRI's theorem in `ArkLib/ProofSystem/Fri/Spec/MeasuredKnowledgeSoundness.lean` combines the named
+FRI's theorem in `ArkLib/ProofSystem/Fri/MeasuredKnowledgeSoundness.lean` combines the named
 extractor's knowledge game with concrete operation counts under the boundary above. This result
 is independent of the proposed execution backend and family-level claims.
 
@@ -465,7 +467,7 @@ for that layer's extractor shape. PolyFun owns the game-independent programs in
 `PolyFun.PFunctor.Free.Cost.Measured`. VCVio supplies the oracle-cost lemmas in
 `VCVio.OracleComp.QueryTracking.MeasuredProgram`. The legacy game conjunctions and erasure lemmas
 live in `ArkLib/OracleReduction/Security/Resources.lean`. The FRI
-certificate lives in `ArkLib/ProofSystem/Fri/Spec/MeasuredKnowledgeSoundness.lean`; the Toy decoding
+certificate lives in `ArkLib/ProofSystem/Fri/MeasuredKnowledgeSoundness.lean`; the Toy decoding
 certificate remains proposed. Interaction-layer games consume the same measured programs through
 their own adapter: `ArkLib/Interactive/Security/RoundByRound/MeasuredExtraction.lean` defines
 `KnowledgeStateFunction.MeasuredStages` and `MeasuredKnowledgeStateFunction`. The
@@ -525,9 +527,10 @@ dispatch compiled evaluation to the Horner `Array.foldr` in
 `CompPoly.Univariate.Raw.Ops`.
 ArkLib's measured [`Arithmetic.evalRaw`](../../ArkLib/ToCompPoly/Univariate/ArithmeticEvaluation.lean)
 uses repeated [`Arithmetic.power`](../../ArkLib/ToCompPoly/Univariate/Arithmetic.lean) instead.
-FRI's `Extraction/Check.lean` invokes this charged evaluator, and `extractHistory` is the result
-projection of its measured `extractProgram`. No compiler rewrite has been shown to replace that
-instruction program with Horner. Its profile therefore certifies that power-sum algorithm. Ordinary
+No compiler rewrite has been shown to replace that instruction program with Horner. Its profile
+therefore certifies that power-sum algorithm. FRI's measured
+[`extractProgram`](../../ArkLib/ProofSystem/Fri/ExtractionCost.lean) does not use it: it charges
+its own Horner evaluation, and `extractPolynomial` is the result projection of that program. Ordinary
 compiled CompPoly evaluation follows the separate Horner dispatch; equality of values does not
 transfer either cost profile. Compiled fixtures exercise outputs and recorded counters, not a
 proved bound on host runtime.
@@ -568,15 +571,17 @@ audits concern the named definitions, with no whole-library machine-time or perf
 
 ## FRI integration
 
-Preserve [`knowledge_soundness_with`](../../ArkLib/ProofSystem/Fri/Spec/KnowledgeSoundness.lean)
-and its named `Extractor.extract`. The
-[program](../../ArkLib/ProofSystem/Fri/Spec/Extraction/Program.lean) already defines
-`extractHistory` as the result projection of its measured execution. Its
-[full profile](../../ArkLib/ProofSystem/Fri/Spec/Extraction/FullCost.lean) and
-[field-operation envelopes](../../ArkLib/ProofSystem/Fri/Spec/Extraction/ClosedCost.lean)
-apply to every retained history, including early rejection.
-`ArkLib/ProofSystem/Fri/Spec/MeasuredKnowledgeSoundness.lean` packages these theorems without
-changing the extraction algorithm or its soundness error.
+The FRI extractor [`extractPolynomial`](../../ArkLib/ProofSystem/Fri/Extraction.lean) scans the
+`N = 2^n` positions of the initial domain, keeps the first `D = 2^(∑ j, s j) d` positions at
+which every fold check passes, and interpolates the input word on them.
+[`extractProgram`](../../ArkLib/ProofSystem/Fri/ExtractionCost.lean) is the same computation as a
+measured program over the arithmetic instruction set, and `profileArithmetic_extractProgram_fst`
+states that its result is `extractPolynomial`. `profileArithmetic_extractProgram_le` bounds its
+charge of each instruction kind by `extractCostBound n s d e` when the final polynomial has at
+most `e` coefficients, including runs in which every check fails.
+[`fri_nonAdaptiveKnowledgeSoundnessWithResources_le`](../../ArkLib/ProofSystem/Fri/MeasuredKnowledgeSoundness.lean)
+packages this program and budget into straight-line knowledge soundness of the verifier of
+`fri`, with an error at most that of `fri_nonAdaptiveSoundness`.
 
 Final witness reconstruction runs the
 [`interpolateNodal` routine](../../ArkLib/ToCompPoly/Univariate/ArithmeticNodalInterpolation.lean).
@@ -585,44 +590,27 @@ the quotient at that node by Horner's method. Below four nodes it calls the Lagr
 `interpolate`, which is cheaper there. Both branches return the same value, and its budget
 `nodalInterpolationProfileBound` is at most `interpolationProfileBound` in every coordinate.
 
-The
-[`extractorNodalProfileBound` budget](../../ArkLib/ProofSystem/Fri/Spec/Extraction/FullCost.lean)
-charges final interpolation by the nodal method, quadratically in the number of final nodes.
-`extractorProfileBound` charges it at the cubic Lagrange-basis cost. The two budgets share their
-initialization and scan terms, and `extractorNodalProfileBound` is at most `extractorProfileBound`
-in every coordinate. Take eight binary folds, terminal degree bound one and a domain of size
-`2^9`. Then `D = 256`, the rate is `1/2`, and the addition budgets are:
-
-| Stage | Lagrange-basis budget | Nodal budget |
-| --- | ---: | ---: |
-| Final interpolation | 17,169,152 | 327,936 |
-| Complete extractor | 17,267,968 | 426,752 |
-
-The FRI acceptance tests check these four values.
-
-Write `N = 2^n`, `r = k+1`, `b_i = 2^(s_i)`, and `D = (∏ b_i)d`. Existing bounds include
+Write `b_j = 2^(s_j)` and let `M` bound every `b_j`. `extractCostBound_le` shows that the budget
+allows at most
 
 ```text
-word reads ≤ N (Σ_i b_i + k) + D
-inversions ≤ 1 + N Σ_i b_i(b_i − 1) + D(D − 1)
-add/sub, mul, eq ≤ fieldBudget n s d                  each listed category.
+N ((k + 1)(8 M^2 + M + 1) + e) + 8 D^2
 ```
 
-The `extractorProfileBound` vector also covers metadata ticks and reads of coefficients and
-caches. Under `D ≤ N`, the
-[domain-size envelope](../../ArkLib/ProofSystem/Fri/Spec/Extraction/DomainCost.lean) theorem
-`extractorProfileBound_le_domainEnvelope` bounds each coordinate of that vector by an explicit
-polynomial in `N` of degree at most four. The same polynomials bound `extractorNodalProfileBound`.
-The degree-four terms come from the scan. Each of its `N` positions may interpolate over a
-folding block of up to `N` nodes at cubic cost. The polynomials cover every schedule at once,
-so for a fixed schedule they can be far from tight. In the example above with `N = 2^9`, the
-addition envelope is 688,402,989,056, against 17,267,968 for `extractorProfileBound`.
+additions, and as many subtractions, multiplications, inversions and equality tests. The bound
+charges every position all `k + 1` fold checks and the evaluation of the final polynomial, while
+the scan stops at a position's first failing check and after `D` kept positions. Each fold check
+is charged `8 M^2` for the interpolation, `M` for the evaluation of the interpolant and one
+equality test. The term `8 D^2` budgets the final interpolation by the nodal method. The factor
+`8` comes from `nodalInterpolationProfileBound_le_eight_mul_sq`. For a fixed schedule the bound
+is therefore linear in `N` and quadratic in `D`. `lake exe fri-extractor-runtime` prints the
+budget and the measured charges on small instances.
 
 The budget charges only the declared instructions. View construction, handler work beyond each
 instruction's price, and local computation stay outside the budget. Retained domain and word
 functions therefore need their own implementation costs. The
 [accounting boundary](#proof-and-accounting-boundary) and the
-[FRI audit](../kb/audits/fri-soundness.md#extraction-correctness-and-operation-profile) give the
+[FRI audit](../kb/audits/fri-soundness.md) give the
 full scope.
 
 ## Toy IOP integration

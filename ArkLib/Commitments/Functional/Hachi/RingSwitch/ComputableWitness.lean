@@ -5,7 +5,7 @@ Authors: Pablo Martín Vinuelas
 -/
 module
 
-public import ArkLib.Commitments.Functional.Hachi.RingSwitch.Reduction
+public import ArkLib.Commitments.Functional.Hachi.RingSwitch.LiftRelations
 public import CompPoly.Univariate.DivisionCorrectness
 -- `toPoly`/`toPolyLinearEquiv` are unfolded below; their bodies are not exposed by default.
 import all CompPoly.Univariate.ToPoly.Core

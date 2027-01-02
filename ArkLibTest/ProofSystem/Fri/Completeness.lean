@@ -1,135 +1,35 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Alexander Hicks
+Authors: Alexander Hicks, Quang Dao
 -/
 
-import ArkLib.ProofSystem.Fri.Spec.Completeness
+import ArkLib.Interactive.Choreo.Projection
+import ArkLib.ProofSystem.Fri.CloseCompleteness
 import Mathlib.Algebra.Field.ZMod
 
 /-!
-# FRI completeness acceptance tests
+# Tests for the completeness of FRI
 
-These clients check the complete reduction contract, including radius-zero output,
-arbitrary initial oracle state, and the single-fold and empty-query boundaries. Numeric
-examples check clipping before repetition, and kernel guards inspect the main proof bodies.
+1. The completeness error `completenessError s δ l = 1 - (1 - min 1 (2 ^ s 0 * δ)) ^ l`. A binary
+   first fold doubles the radius `1 / 8` to `1 / 4` before the two-query repetition, and the error
+   is `7 / 16`. Radii of at least `1 / 2` clip to the error `1`. With no queries, or at radius `0`,
+   the error is `0`.
+2. At radius `0` the close relations are the exact ones (`closeFoldRel_zero_radius`,
+   `closeFinalRel_zero_radius`), and `fri_closeCompleteness` gives completeness with error `0`
+   into `finalRel`.
+3. A fold check with a single point in its fiber passes even when the point is `0`.
+4. The fixture of `ArkLibTest/ProofSystem/Fri/Protocol.lean`: FRI over `ZMod 17` on the
+   eight-point coset `3 * ⟨2⟩`, with two binary folds and final degree bound `1`. The input word
+   of `p₀ = X ^ 3 + 2 * X + 5` changed at `domain 1` is at relative distance `1 / 8` from `p₀`.
+   It is in `closeFoldRel` at radius `1 / 8` and not at radius `0`. `fri_closeCompleteness`
+   instantiates on the fixture with two queries and radius `1 / 8`, with error `7 / 16`.
+5. The completeness theorems depend only on the standard axioms.
 -/
 
-open Domain OracleSpec OracleComp
-open scoped NNReal
+open scoped NNReal ENNReal
 
-/--
-info: 'Fri.Spec.reduction_completeness' depends on axioms:
-[propext, Classical.choice, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Fri.Spec.reduction_completeness
-
-/--
-info: 'Fri.Spec.perfect_completeness' depends on axioms:
-[propext, Classical.choice, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Fri.Spec.perfect_completeness
-
-/--
-info: 'Fri.card_cleanFirstQueries_add' depends on axioms:
-[propext, Classical.choice, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Fri.card_cleanFirstQueries_add
-
-/--
-info: 'Fri.Spec.reduction_completeness_blocks' depends on axioms:
-[propext, Classical.choice, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Fri.Spec.reduction_completeness_blocks
-
-/--
-info: 'Fri.Spec.QueryRound.mem_queryBlock_iff_pow_eq' depends on axioms:
-[propext, Classical.choice, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Fri.Spec.QueryRound.mem_queryBlock_iff_pow_eq
-
-section FullContract
-
-variable {F : Type} [NonBinaryField F] [Fintype F] [DecidableEq F]
-variable {n k : ℕ} {ω : SmoothCosetFftDomain n F}
-variable (s : Fin (k + 1) → ℕ+) (d : ℕ+)
-variable (hdom : 2 ^ (∑ i, (s i).val) * d.val ≤ 2 ^ n)
-variable {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp))
-
-example (l : ℕ) (δ : ℝ≥0) :
-    (Fri.Spec.reduction (ω := ω) k s d hdom l).completeness init impl
-      (Fri.Spec.inputRelation k s d δ) (Fri.Spec.outputRelation k s d 0)
-      (Fri.completenessError s δ l) :=
-  Fri.Spec.reduction_completeness s d hdom l δ init impl
-
-example (l : ℕ) :
-    (Fri.Spec.reduction (ω := ω) k s d hdom l).perfectCompleteness init impl
-      (Fri.Spec.inputRelation k s d 0) (Fri.Spec.outputRelation k s d 0) :=
-  Fri.Spec.perfect_completeness s d hdom l init impl
-
--- The sharper contract keeps the supplied word and witness fixed without a proximity premise.
-example (l : ℕ) (f : Fri.Spec.OracleStatement s ω (0 : Fin (k + 1)) 0)
-    (p₀ : Fri.Spec.Witness F s d 0) :
-    (Fri.Spec.reduction (ω := ω) k s d hdom l).completeness init impl
-      (Fri.Spec.honestFoldRelation s d f p₀ 0) (Fri.Spec.outputRelation k s d 0)
-      (1 - (((Fri.cleanFirstQueries ω (s 0).val
-        (fun z ↦ f (Fri.Spec.initialQuery z))
-        (fun z ↦ p₀.val.eval (ω z))).card : ℝ≥0) / 2 ^ n) ^ l) :=
-  Fri.Spec.reduction_completeness_blocks s d hdom l f p₀ init impl
-
--- With no queries, even a noisy input has completeness error zero.
-example (δ : ℝ≥0) :
-    (Fri.Spec.reduction (ω := ω) k s d hdom 0).perfectCompleteness init impl
-      (Fri.Spec.inputRelation k s d δ) (Fri.Spec.outputRelation k s d 0) :=
-  Fri.Spec.perfect_completeness_zero_queries s d hdom δ init impl
-
-end FullContract
-
-section SingleFold
-
-variable {F : Type} [NonBinaryField F] [Fintype F] [DecidableEq F]
-variable {n : ℕ} {ω : SmoothCosetFftDomain n F}
-variable (s : Fin 1 → ℕ+) (d : ℕ+)
-variable (hdom : 2 ^ (∑ i, (s i).val) * d.val ≤ 2 ^ n)
-variable {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp))
-
--- Zero non-final folds still includes the final fold and its first-block error amplification.
-example (l : ℕ) (δ : ℝ≥0) :
-    (Fri.Spec.reduction (ω := ω) 0 s d hdom l).completeness init impl
-      (Fri.Spec.inputRelation 0 s d δ) (Fri.Spec.outputRelation 0 s d 0)
-      (Fri.completenessError s δ l) :=
-  Fri.Spec.reduction_completeness s d hdom l δ init impl
-
--- Full-rate folding with d = 1 and a singleton final domain is allowed.
-example (hs : ∑ i, (s i).val = n) (l : ℕ) :
-    (Fri.Spec.reduction (ω := ω) 0 s 1
-      (((Nat.mul_one _).trans (congrArg (fun m : ℕ ↦ 2 ^ m) hs)).le) l).perfectCompleteness
-      init impl
-      (Fri.Spec.inputRelation 0 s 1 0)
-      (Fri.Spec.outputRelation 0 s 1 0) :=
-  Fri.Spec.perfect_completeness s 1 (by
-    exact ((Nat.mul_one _).trans (congrArg (fun m : ℕ ↦ 2 ^ m) hs)).le) l init impl
-
--- The zero polynomial passes the natural-degree guard, including at d = 1.
-example :
-    (0 : CompPoly.CPolynomial F).natDegree <
-      Fri.foldingDegree s 1 (Fin.last 1) := by
-  exact Fri.Spec.witness_natDegree_lt s 1 _ ⟨0, CompPoly.CPolynomial.zero_mem_degreeLT _⟩
-
--- The linear polynomial is exactly at the cutoff and fails the strict guard.
-example : CompPoly.CPolynomial.X ∉ Fri.Spec.Witness F s 1 (Fin.last 1) := by
-  simp only [Fri.Spec.mem_witness_iff_natDegree_lt, Fri.foldingDegree_last s 1,
-    CompPoly.CPolynomial.natDegree_X]
-  exact Nat.lt_irrefl 1
-
-end SingleFold
-
-section Clipping
+/-! ### The completeness error -/
 
 -- A binary first fold amplifies radius 1/8 to 1/4 before the two-query repetition.
 example : Fri.completenessError (fun _ : Fin 1 ↦ 1) (1 / 8) 2 = 7 / 16 := by
@@ -158,7 +58,25 @@ example {k : ℕ} (s : Fin (k + 1) → ℕ+) (l : ℕ) :
     Fri.completenessError s 0 l = 0 := by
   simp
 
-end Clipping
+/-! ### Radius zero -/
+
+section RadiusZero
+
+open Interactive Interactive.Choreo Domain CompPoly
+
+variable {F : Type} [Field F] [DecidableEq F] [SampleableType F] {n k : ℕ}
+  (ω : SmoothCosetFftDomain n F) (s : Fin (k + 1) → ℕ+) (hs : ∑ j, (s j : ℕ) ≤ n) (d : ℕ+)
+  (l : ℕ)
+
+-- At radius `0`, completeness on close inputs is perfect completeness into `finalRel`.
+example :
+    (Choreo.oracleReduction (Fri.fri ω s hs d l)).completeness (Fri.foldRel ω s d 0)
+      (Fri.finalRel ω s d) 0 := by
+  have h := Fri.fri_closeCompleteness ω s hs d 0 l
+  rwa [Fri.closeFoldRel_zero_radius, Fri.closeFinalRel_zero_radius, Fri.completenessError_zero,
+    ENNReal.coe_zero] at h
+
+end RadiusZero
 
 -- A singleton folding block may be centered at zero; no nonzero-center premise is needed.
 example {F : Type} [Field F] [DecidableEq F] (q : CompPoly.CPolynomial F) (γ : F) :
@@ -170,21 +88,22 @@ example {F : Type} [Field F] [DecidableEq F] (q : CompPoly.CPolynomial F) (γ : 
     RoundConsistency.roundConsistencyCheck_eq_true_of_pow_eq points q 0 γ
       (by intro j; rfl)
 
-namespace Fri.Spec.CompletenessTest
+/-! ### The fixture -/
 
-/-- Primality of the fixture's field modulus. -/
+namespace Fri.CompletenessTest
+
+open Interactive Interactive.Choreo Domain CompPoly
+
 private instance : Fact (Nat.Prime 17) := ⟨by decide⟩
 
-/-- The fixture field has characteristic different from two. -/
-private instance : NonBinaryField (ZMod 17) where
-  toField := inferInstance
-  char_neq_2 := by decide
+/-- Uniform challenges in `ZMod 17 = Fin 17`. -/
+private instance : SampleableType (ZMod 17) := inferInstanceAs (SampleableType (Fin 17))
 
-/-- A generator of the four-element subgroup of the fixture field. -/
-private def root : (ZMod 17)ˣ := ⟨4, 13, by decide, by decide⟩
+/-- A generator of the eight-element subgroup of `(ZMod 17)ˣ`. -/
+private def root : (ZMod 17)ˣ := ⟨2, 9, by decide, by decide⟩
 
-/-- The four-point coset `3 * {1, 4, 16, 13}`, distinct from its underlying subgroup. -/
-private def domain : SmoothCosetFftDomain 2 (ZMod 17) where
+/-- The eight-point coset `3 * {2 ^ i}` of `ZMod 17`. -/
+private def domain : SmoothCosetFftDomain 3 (ZMod 17) where
   subgroupDomain :=
     { toFun := fun i ↦ root ^ i.toAdd.val
       map_one' := by decide
@@ -192,55 +111,99 @@ private def domain : SmoothCosetFftDomain 2 (ZMod 17) where
   subgroupDomain_inj := by decide
   cosetGenerator := ⟨3, 6, by decide, by decide⟩
 
-/-- One binary folding stage. -/
-private def schedule : Fin 1 → ℕ+ := fun _ ↦ 1
+/-- Two binary folds: one fold round and the final fold. -/
+private def schedule : Fin 2 → ℕ+ := fun _ ↦ 1
 
--- The actual query enumeration uses the complete two-point fiber in the shifted coset.
+/-- The two folds fit in the eight-point domain. -/
+private theorem scheduleFits : ∑ j, (schedule j : ℕ) ≤ 3 := by decide
+
+/-- The honest input polynomial, of degree `3 < 2 ^ 2 * 1`. -/
+private def p₀ : CPolynomial (ZMod 17) :=
+  CPolynomial.X ^ 3 + CPolynomial.C 2 * CPolynomial.X + CPolynomial.C 5
+
+/-- The input word of `p₀` with its value at `domain 1` changed by `1`. -/
+private def oneChange : Fin 1 → ZMod 17 → ZMod 17 := fun _ x ↦
+  if x = domain 1 then p₀.eval x + 1 else p₀.eval x
+
+/-- One changed position out of eight: the distance from the cubic `p₀` is `1 / 8`. -/
+private theorem relHammingDist_oneChange :
+    Code.relHammingDist (fun z ↦ oneChange 0 (domain z)) (fun z ↦ p₀.eval (domain z)) =
+      1 / 8 := by
+  have h : hammingDist (fun z ↦ oneChange 0 (domain z)) (fun z ↦ p₀.eval (domain z)) = 1 := by
+    rw [hammingDist, Finset.card_eq_one]
+    refine ⟨1, Finset.ext fun z ↦ ?_⟩
+    simp only [oneChange, Finset.mem_singleton]
+    by_cases hz : z = 1
+    · subst hz
+      simp
+    · have hne : domain z ≠ domain 1 := fun h ↦ hz (CosetFftDomainClass.injective domain h)
+      simp [hne, hz]
+  rw [Code.relHammingDist, h, Fintype.card_fin]
+  norm_num
+
+/-- The degree of `p₀` is `3 < foldingDegree schedule 1 0 = 4`. -/
+private theorem natDegree_p₀ : p₀.natDegree < foldingDegree schedule 1 0 := by
+  have h : p₀.toPoly = Polynomial.X ^ 3 + Polynomial.C 2 * Polynomial.X + Polynomial.C 5 := by
+    simp [p₀, CPolynomial.toPoly_add, CPolynomial.toPoly_mul, CPolynomial.toPoly_pow,
+      CPolynomial.C_toPoly, CPolynomial.X_toPoly]
+  rw [CPolynomial.natDegree_toPoly, h]
+  have : (Polynomial.X ^ 3 + Polynomial.C 2 * Polynomial.X + Polynomial.C 5 :
+      Polynomial (ZMod 17)).natDegree ≤ 3 := by compute_degree
+  exact this.trans_lt (by simp [foldingDegree, schedule])
+
+/-- At radius `1 / 8`, the changed word with the witness `p₀` is a close input. -/
+example : ((Fin.elim0, oneChange), p₀) ∈ closeFoldRel domain schedule 1 (1 / 8) 0 := by
+  rw [mem_closeFoldRel_zero]
+  refine ⟨?_, natDegree_p₀⟩
+  rw [relHammingDist_oneChange]
+  norm_num
+
+/-- At radius `0` the changed word is not an input: radius `0` asks for an exact codeword. -/
+example : ((Fin.elim0, oneChange), p₀) ∉ closeFoldRel domain schedule 1 0 0 := by
+  rw [mem_closeFoldRel_zero, relHammingDist_oneChange]
+  norm_num
+
+/-- The completeness error of the fixture at radius `1 / 8` with two queries is `7 / 16`. -/
+private theorem completenessError_fixture : completenessError schedule (1 / 8) 2 = 7 / 16 := by
+  apply NNReal.coe_injective
+  simp only [completenessError, schedule, NNReal.coe_sub_def, NNReal.coe_pow, NNReal.coe_min,
+    NNReal.coe_one, NNReal.coe_mul, NNReal.coe_div, NNReal.coe_ofNat]
+  norm_num [min_def, max_def]
+
+/-- Completeness of FRI on the fixture with two queries, for inputs within `1 / 8` of the code,
+with error `7 / 16`. -/
 example :
-    ((QueryRound.queryBlock (ω := domain) schedule (by decide) 0
-      (initialQuery 0)).map Subtype.val).toFinset = {3, 14} := by
-  decide +kernel
+    (Choreo.oracleReduction (fri domain schedule scheduleFits 1 2)).completeness
+      (closeFoldRel domain schedule 1 (1 / 8) 0) (closeFinalRel domain schedule 1 (1 / 8))
+      ((7 / 16 : ℝ≥0) : ℝ≥0∞) := by
+  rw [← completenessError_fixture]
+  exact fri_closeCompleteness domain schedule scheduleFits 1 (1 / 8) 2
 
-example :
-    ((QueryRound.queryBlock (ω := domain) (fun _ : Fin 1 ↦ 2) (by decide) 0
-      (initialQuery 0)).map Subtype.val).toFinset = {3, 12, 14, 5} := by
-  decide +kernel
+end Fri.CompletenessTest
 
--- Two errors in one folding block leave one of the two blocks clean.
-example :
-    (firstErrorBlocks domain 1
-      (fun z ↦ if z = 0 ∨ z = 2 then 1 else 0) (fun _ ↦ 0)).card = 1 := by
-  decide
+/-! ### Axioms -/
 
--- The same number of errors, in distinct folding blocks, touches every block.
-example :
-    (firstErrorBlocks domain 1
-      (fun z ↦ if z = 0 ∨ z = 1 then 1 else 0) (fun _ ↦ 0)).card = 2 := by
-  decide
+/--
+info: 'Fri.fri_closeCompleteness' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.fri_closeCompleteness
 
-/-- The zero polynomial with the fixture's initial degree bound. -/
-private def zeroWitness : Witness (ZMod 17) schedule 1 0 :=
-  ⟨0, CompPoly.CPolynomial.zero_mem_degreeLT _⟩
+/--
+info: 'Fri.fri_closeCompleteOutside' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.fri_closeCompleteOutside
 
-/-- The honest history of the zero polynomial with folding challenge zero. -/
-private def zeroHistory : ∀ j, FinalOracleStatement schedule domain j :=
-  honestHistory schedule 1
-    (fun y : (domain.subdomain 0).toFinset ↦ zeroWitness.val.eval y.val)
-    zeroWitness (fun _ ↦ 0)
+/--
+info: 'Fri.closeQueryBadEvents_bounded' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.closeQueryBadEvents_bounded
 
-example :
-    simulateQ (OracleInterface.simOracle0 (FinalOracleStatement schedule domain) zeroHistory)
-      (QueryRound.checkRound schedule (by decide) (finalPolynomial schedule zeroHistory)
-        0 0 (initialQuery 0)) = true :=
-  QueryRound.eval_checkRound_honestHistory schedule 1 (by decide) zeroWitness (fun _ ↦ 0)
-    0 (initialQuery 0)
-
--- Repeated query positions remain valid, including with zero folding challenge.
-example :
-    (simulateQ (OracleInterface.simOracle0 (FinalOracleStatement schedule domain) zeroHistory)
-      (QueryRound.verifyQueries schedule (by decide) 2 (fun _ ↦ 0)
-        (fun _ ↦ initialQuery 0)).run).run = some (fun _ ↦ 0) :=
-  QueryRound.eval_verifyQueries_honestHistory schedule 1 (by decide) zeroWitness
-    (fun _ ↦ 0) (fun _ ↦ initialQuery 0)
-
-end Fri.Spec.CompletenessTest
+/--
+info: 'Fri.fri_completeness' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.fri_completeness

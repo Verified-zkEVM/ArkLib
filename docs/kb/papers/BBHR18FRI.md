@@ -34,7 +34,6 @@ before the next word is committed. Every consistency read happens after the fina
 - `ArkLib/ProofSystem/Fri/` and design record D17
   (`docs/design/interaction-rebuild/D17-fri.md`): FRI as one `protocol` block over `Choreo`
   round scripts, with completeness, round-by-round soundness and soundness.
-- The legacy specification `ArkLib/ProofSystem/Fri/Spec/` follows the same parameters.
 
 ## Version Notes
 

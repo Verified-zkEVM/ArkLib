@@ -184,7 +184,8 @@ home_page/            site assets and assembled website root
   `ArkLib/Commitments/Functional/Basic.lean` and the concrete schemes).
 - Using functional commitments from the interaction layer: start in
   `ArkLib/Commitments/FunctionalCommitment/` (`Basic` for the interface, `Security` for the
-  correctness and binding games, `OneMessage` for one-message openings). The instances are
+  correctness and binding games, `OneMessage` for one-message openings, `PlainScript` for
+  openings written as plain Choreo scripts). The instances are
   `FunctionalCommitment/Merkle` and `Functional/KZG/FunctionalCommitment`, with the KZG group
   model bounds in `Functional/KZG/FunctionalCommitmentBounds`.
 - Working on legacy functional commitments, such as Hachi: start in
@@ -329,43 +330,31 @@ home_page/            site assets and assembled website root
 
 - `ProofSystem/Fri/FoldingSoundness.lean` and `QuerySoundness.lean` contain the algebraic
   soundness arguments; `ErrorBounds.lean` instantiates existing numerical MCA bounds.
-  `Fri/Spec/Soundness.lean` proves ordinary and round-by-round soundness of the executable
-  oracle reduction; `VerifierExecution.lean` identifies its exact acceptance event and
-  `InputRelation.lean` owns the input word and strict proximity language and connects them
-  to the closed-ball input relation. It is independent of adaptive soundness; the
-  bad-event and adaptive bounds import these input definitions.
-  `Fri/Spec/Completeness.lean` proves perfect completeness and clipped noisy-input completeness
-  of the complete reduction, with an exact final witness and radius-zero output relation.
-  `HonestExecution.lean` describes the retained original word and exact subsequent polynomial
-  folds. `HonestFolding.lean` and `HonestFinalFolding.lean` prove the actual honest prover runs
-  and full output-history agreement. `LocalCompleteness.lean` connects those histories to the
-  executable query checks, where only the first block can contain input errors.
-  `QueryCompleteness.lean` counts corrupted first-fold blocks and bounds independent uniform
-  queries, including the sharper bound for the supplied word and polynomial witness.
-  `Spec/Extraction/Program.lean` owns the named straightline extractor: it scans retained arbitrary
-  words and interpolates a bounded prefix of accepting positions. Its public result erases the
-  same instruction program whose word and field operations are counted. `Spec/ExtractionCorrectness`
-  proves exact returned-witness recovery; `Spec/KnowledgeSoundness` proves all-input knowledge
-  soundness with this extractor and the existing error. `Spec/MeasuredKnowledgeSoundness` adds
-  the program's operation-count vector through `knowledgeSoundnessWithResources`.
-  `Spec/Extraction/` owns the immutable access backend, generated domain points, driver, and
-  resource proofs. `Spec/Extraction/DomainCost.lean` bounds the extractor's count of each instruction kind
-  by a polynomial of degree at most four in the initial domain size. Reusable measured polynomial operations
-  live in `ToCompPoly/Univariate/Arithmetic*.lean`. CompPoly supplies the stored coefficient bounds in
+  `Agreement.lean` and `Projection.lean` lift agreement along the query projections, and
+  `RoundConsistency.lean` defines the local fold check. `Rounds.lean` writes the fold, final-fold
+  and query rounds as `Choreo` scripts, and `Protocol.lean` composes them into the `protocol`
+  block `fri`. `Completeness.lean` proves perfect completeness on codewords.
+  `CloseCompleteness.lean` proves completeness on `δ`-close input words with error
+  `completenessError s δ l`; `QueryCompleteness.lean` counts corrupted first-fold blocks and
+  bounds independent uniform queries. `Soundness.lean` proves round-by-round soundness and
+  soundness for inputs outside the strict `δ`-neighborhood of the initial code.
+  `Knowledge.lean` proves round-by-round knowledge soundness with the computable extractor of
+  `Extraction.lean`, which interpolates the input word on the first positions at which every fold
+  check passes. `ExtractionCost.lean` gives that extractor as a measured program over the
+  arithmetic instruction set with the per-kind budget `extractCostBound`.
+  `MeasuredKnowledge.lean` names the measured knowledge state function, and
+  `MeasuredKnowledgeSoundness.lean` proves straight-line knowledge soundness with that extractor
+  and budget. Reusable measured polynomial operations live in
+  `ToCompPoly/Univariate/Arithmetic*.lean`. CompPoly supplies the stored coefficient bounds in
   `CompPoly.Univariate.Raw.Size` and `CompPoly.Univariate.Size`. Trimming can shorten a
   polynomial. These bounds count storage slots and exclude the work of computing them.
-  Compiled small cases run
-  with `lake exe fri-extractor-runtime`; classic trust checks live in
-  `ArkLibTest/ProofSystem/Fri/Extraction.lean`.
+  Compiled small cases run with `lake exe fri-extractor-runtime`; classic trust checks live in
+  `ArkLibTest/ProofSystem/Fri/`.
   `ToCompPoly/Univariate/ArithmeticNodalInterpolation.lean` supplies the nodal interpolation
   routine and per-kind budget for final witness reconstruction.
   `ToCompPoly/Univariate/ArithmeticConvolutionTrace.lean` relates CompPoly's raw multiplication
   result and the measured program's query log to the same ordered coefficient windows.
-  `RoundConsistency.lean` connects local checks to word folding. Generic persistent-event
-  state functions, adaptive accumulation, and the acceptance-to-soundness bridge live in
-  `OracleReduction/Security/{BadEvents,Accumulation,Acceptance}.lean`. These proofs use that
-  direct acceptance-to-soundness bridge rather than the general implication and composition
-  theorems; see the [FRI audit](../kb/audits/fri-soundness.md).
+  The [FRI audit](../kb/audits/fri-soundness.md) compares the soundness proofs with the papers.
 - `ProofSystem/Stir/` holds the STIR [ACFY24stir] building blocks: `Combine`, `Quotienting`,
   `OutOfDomSmpl`, `ProximityBound` and `ProximityGap`. `MainThm.lean` records the Section 5
   parameters and relations; its module docstring states the construction and soundness targets
@@ -409,7 +398,8 @@ home_page/            site assets and assembled website root
     the interface `FunctionalCommitment`, whose openings are interaction-layer protocols over a
     shared oracle. `Security` defines adaptive correctness and fixed-claim binding as executable
     games. `OneMessage` builds a scheme with a single-proof opening and reduces its binding game to
-    a plain game. `Merkle` presents VCVio's inductive Merkle tree as an instance in the random
+    a plain game. `PlainScript` builds a scheme whose openings are plain Choreo scripts and derives
+    its correctness from the scripts' perfect completeness. `Merkle` presents VCVio's inductive Merkle tree as an instance in the random
     oracle model, and `MerkleBinding` bounds its fixed-claim binding advantage by a birthday bound
     on the hash queries of the game. The KZG instance lives in `Functional/KZG/`. New clients of the
     interaction layer use this interface. `Commitment.Scheme` remains for legacy clients such as
@@ -475,7 +465,9 @@ home_page/            site assets and assembled website root
     identifies the packing, through `CMlPolynomial.equivMvPolynomialDeg1`, with the shared
     `PackingData.packedMLE` of a monomial-coefficient `ClaimLayout`
     (`traceHeadLayout`, one opening coordinate); `Coordinates` indexes `psi` by the monomials
-    and turns the trace check into a coefficient inner product, `Protocol` is the aborting verifier
+    and turns the trace check into a coefficient inner product, `Relations` holds the statement,
+    the trace check and the relations (no legacy-layer dependency), `Protocol` is the aborting
+    verifier
     with its `CheckedObservation` read-back and coordinate-wise special soundness into
     `relPolyEval`, `Completeness` proves perfect completeness (also at the message-bounded
     relations), and `Commitment` covers the honest committer. The fixed subring is used as a ring;
@@ -505,7 +497,12 @@ home_page/            site assets and assembled website root
     its types, plain `relOut` (Eq. (20) + range balls), plain `relIn` (eval-consistent weak
     opening), and the `QuadEvalSISBreak`/`quadEvalSISSet` **break vocabulary** for MSIS(B/D)
     outcomes — key-tied: breaks are validated against the fixed key parameter `pp`, which (like
-    the relations' key) is never statement data.
+    the relations' key) is never statement data. The types, relations, break vocabulary and
+    honest computations themselves live in `QuadEval/Relations`, the honest-response lemmas
+    (`honestRows_of_relIn`, `relInBox`, `mem_paperRelOut_of_relIn`) in `QuadEval/HonestResponse`,
+    and the polynomial-level `PolyEvalStatement`, `toQuadEvalStatement` and `relPolyEval` in
+    `QuadEval/PolyEval`. These three files do not depend on the legacy oracle-reduction layer;
+    `Reduction`, `Completeness` and `Bridge` import them and add the protocol objects.
     `QuadEval/Soundness` is the subtract-and-divide extraction `buildWitness`, split into the plain
     assembler `quadEvalMkWitness` and the **escape event** `quadEvalEscLocal`, and **Lemma 8**
     (coordinate-wise special soundness) as the single
@@ -518,7 +515,8 @@ home_page/            site assets and assembled website root
     the extraction divides by is `Data/Lattices/CyclotomicRing/Inverse`). `QuadEval/Bridge` is the
     **polynomial-level bridge**: a zero-round `ReduceClaim` head (`bridgeVerifier`) reinterpreting a
     `CMlPolynomial`-level `PolyEvalStatement` as a `QuadEvalStatement` via the monomial tensor bases
-    (`toQuadEvalStatement`), the pulled-back input relation `relPolyEval`, and its CWSS
+    (`toQuadEvalStatement`, from `QuadEval/PolyEval`), the pulled-back input relation
+    `relPolyEval`, and its CWSS
     `bridge_coordinateWiseSpecialSoundWith`. That link is proved in **both** directions too: the
     computable protocol object `bridgeReduction` (verifier `= bridgeVerifier` by
     `bridgeReduction_verifier`), the converse relation step `mem_relIn_of_relPolyEval` — which makes
@@ -557,7 +555,11 @@ home_page/            site assets and assembled website root
     generic `checkAt`, and the generic interpolation/descent engine, assembled through the
     committed-scalar shell (`k = 2d`, abstract `w̃`-commitment `LiftCom` with its short-collision
     set `LiftCom.Collision`; the weak-binding escape event is `CommittedScalar.escEvent`, so this
-    link is an `EscapeCWSSPackage`; **proven** Lemma 9 CWSS). `RingSwitch/Completeness` is the
+    link is an `EscapeCWSSPackage`; **proven** Lemma 9 CWSS). The layer-free halves of these two
+    files are `RingSwitch/RlinRelations` (`RlinStatement`, `relRlin`, `rlinStmt`, the block-row
+    equivalence and `relRlinImage`) and `RingSwitch/LiftRelations` (the presentation, the
+    shortness predicates, `LiftCom`, `hachiLiftCom`, `liftCheckAt` and `relLift`); `Rlin` and
+    `Reduction` keep only the packages. `RingSwitch/Completeness` is the
     honest direction of **both** links, proven and axiom-clean and now **unconditional**:
     `rlinReduction_perfectCompleteness_image` lands in the *image* seam `relRlinImage` (the pairs
     that came from the adapter: `p = (rlinStmt X, stack w)` with `(X, w) ∈ relOut`), and
@@ -657,7 +659,8 @@ home_page/            site assets and assembled website root
     is `iteration ▷ endPiece` — the complete opening argument, with no sorried factor left.
     Escape events compose along the chain by `ChallengeTree.EscapeEvent.append`, so only relation
     seams have to match.
-  - `Commitment.lean` — **Hachi as a `Commitment.Scheme`**: the eval `OracleInterface`, honest
+  - `Commitment.lean` — **the commitment side of Hachi**, with no legacy-layer dependency: the
+    eval `OracleInterface`, honest
     `keygen`/`commit` (the paper's **balanced** base-`b` gadget decomposition at width
     `δ = ⌈log_b q⌉`, digits in Eq. (20)'s box `S_b` — `[-8, 7]` at `b = 16`), used by
     `hachiNonrecursive`; the unsigned `zmodDigitDecomposition` survives only
@@ -693,8 +696,8 @@ home_page/            site assets and assembled website root
     `relWEvalClaim` predicate on it by returning `endPieceCheck` — the very check the guarded
     `EndPiece/` verifier guards on, with reflection lemma `endPieceCheck_eq_true_iff`, both
     axiom-clean — as its Boolean verdict (`terminalVerifier_verify_eq_endPieceCheck`). A zero-round
-    **input adapter** (`commitInputReduction`, honest lemma
-    `mem_relPolyEvalMsgShort_of_relCommitInput`, with `mem_relPolyEval_of_relCommitInput` as its
+    **input adapter** (`commitInputReduction`; its maps, `relCommitInput` and the honest lemma
+    `mem_relPolyEvalMsgShort_of_relCommitInput` are in the layer-free `CommitInput.lean`, with `mem_relPolyEval_of_relCommitInput` as its
     forgetful corollary) converts the commitment API's claim into `relPolyEvalMsgShort` for the
     balanced committer — `relPolyEval` plus the `ℓ∞` bound `⌊b/2⌋` on the committer's message
     decomposition, the one extra invariant the honest-`z` shortness bound consumes. Adapter ▷
@@ -866,11 +869,11 @@ home_page/            site assets and assembled website root
   `OptionT.prEvent_mk_simulateQ_run'_eq_one_of_support`, which handles the sampled initial state and
   the oracle implementation uniformly). It applies to any reduction, of any length, over any
   `oSpec` — no determinism or single-round hypotheses. The worked example is Hachi's zero-check
-  (`Commitments/Functional/Hachi/ZeroCheck/Completeness.lean`), where the per-link work reduces to
+  (`Commitments/Functional/Hachi/Legacy/ZeroCheck/Completeness.lean`), where the per-link work reduces to
   a prover-state induction, an output lemma, a run-support lemma, and the relation lemma. Before
   hand-peeling `OptionT`/`liftM`/`simulateQ` layers for a new protocol, check whether this covers
   it.
-  The second worked example is `QuadEval` (`.../Hachi/QuadEval/Completeness.lean`), which adds the
+  The second worked example is `QuadEval` (`.../Hachi/Legacy/QuadEval/Completeness.lean`), which adds the
   message-round case: there the run-support half is a closed-form computation of `Prover.run`
   (`prover_runToRound_last` / `prover_run_eq`) rather than an induction.
 - **For a zero-round `ReduceClaim` link, do not use `perfectCompleteness_of_run_support` at all.**
@@ -1009,6 +1012,9 @@ home_page/            site assets and assembled website root
   [sr-resources]: ../design/03a-extractor-efficiency.md#state-restoration-resource-contract
 - `ArkLib/Security/CoordinateWise/Combinatorics.lean` defines the `SS(S, ℓ, k)` combinatorics
   (`CoordEq`, `IsSpecialSoundFamily`) for coordinate-wise special soundness ([FMN24]/[NOZ26]).
+  `Star.lean` finds star centers and siblings of special-sound families, and
+  `BindingCommitment.lean` defines the norm-conditioned `BindingCommitment` and the committed-scalar
+  statement and relation; both are protocol-free.
   In `Security/CoordinateWiseSpecialSoundness/`, `Homogeneous` defines `CWSSStructure` and
   `CWSSStructure.toShape`, and `Basic` defines both forms of the soundness notion, stated for
   `BlockCWSSStructure` (a layout per round; a homogeneous structure enters as
@@ -1032,7 +1038,8 @@ home_page/            site assets and assembled website root
   exposes an actual end-to-end extractor (`chain.extractor`). `BlockCWSSStructure.ofIsEmpty`, in
   `BlockStructure`, is the concrete challenge-free structure used as the left factor when appending a zero-round `ReduceClaim` head
   (e.g. Hachi's `bridgeVerifier`). `SingleRound` is the generic single-challenge-round navigation
-  layer (tree shape recovery `tree_shape`, the star-center machinery, the tree extractor
+  layer (tree shape recovery `tree_shape`, the star-center machinery from
+  `Security/CoordinateWise/Star.lean`, the tree extractor
   `treeExtractor`, and the assemblies `coordinateWiseSpecialSoundWith_of_mkWitness` and its escape
   twin at the induced event `escEvent`) used by Hachi's polynomial-evaluation reduction `QuadEval`
   (Lemma 8). `ScalarRound` is its **proven** `(ℓ = 1, k)` scalar-challenge twin (`pSpecScalar`,
@@ -1041,8 +1048,9 @@ home_page/            site assets and assembled website root
   `coordinateWiseSpecialSoundWith(Escape)_of_mkWitness_scalar`) for Hachi's Lemmas 9/11-shaped
   rounds and the DP24 batching wire format. `CommittedScalar` is the **proven** commit-then-
   scalar-challenge shell on top of `ScalarRound`: `BindingCommitment` (a commitment indexed by the
-  shortness regime its binding is restricted to, with its short-collision set `Collision`), the
-  anchored relation/verifier/prover, the plain assembler `mkWitness`, the binding-break escape
+  shortness regime its binding is restricted to, with its short-collision set `Collision`) and
+  the anchored statement and relation, both from `Security/CoordinateWise/BindingCommitment.lean`,
+  the verifier/prover, the plain assembler `mkWitness`, the binding-break escape
   event `escEvent`, the named `treeExtractor`, and its generic certificate + `EscapeCWSSPackage`;
   instantiated by the generic HMZ25 lift (`ProofSystem/RingSwitching/Lift/`) and through it by
   Hachi's ring switch. `Escape` is the **package lattice**: the escape-aware packages
@@ -1092,28 +1100,29 @@ home_page/            site assets and assembled website root
   such a theorem into a *numeric* error value also needs the MCA/CA capacity bounds in
   `Data/CodingTheory/ProximityGap/CapacityBounds`. Those are all proven and deliberately outside
   the toy-problem import cone. No numeric error value is proven in-tree at any production shape.
-- Batched FRI takes a proximity generator `G : S → Fin (m + 1) → F`. Its single
-  uniformly sampled seed selects the coefficients of the virtual output word. Compose
-  `BatchingRound.batchOracleReduction s d m G` directly with `Fri.Spec.reduction`, as
-  `BatchedFri.Spec.batchedFRIreduction` does. The input relation carries degree-bounded
-  polynomial witnesses agreeing with all input words on one common set of density at least
-  `1 - δ`; the output relation is definitionally FRI's input relation.
-  `BatchedFri/Security.lean` proves perfect completeness at every radius and ordinary and
-  round-by-round soundness for any `ε` bounding `caError G C δ δ`.
-  `BatchedFri/EndToEnd.lean` adds the FRI soundness error and proves composite perfect
-  completeness at radius zero. Neither generic soundness theorem restricts the radius.
-  Family corollaries instantiate these bounds:
-  - `soundness_affineSpace` / `batchedFRI_soundness_affineSpace`: independent coefficients,
-    error `errorBound`, for `0 < δ < 1 - √ρ`.
-  - `soundness_powers` / `batchedFRI_soundness_powers`: powers `(1,r,…,r^m)`, error
-    `m * errorBound`, in the same open Johnson regime.
-  - `soundness_multilinear` / `batchedFRI_soundness_multilinear`: `2^t` words with monomial
-    tensor coefficients, error `t * n / |F|`, for positive radius at most the relative
-    unique-decoding radius. Here `n` is the code length. At `t = 2` the coefficient order
-    is `[1, r₁, r₀, r₀*r₁]`. The additional `_multilinear_johnson` corollaries use
+- Batched FRI (`ProofSystem/Fri/Batched/`) takes a proximity generator
+  `G : S → Fin (m + 1) → F`. `Protocol.lean` defines the block `batchedFri`: one batching round,
+  whose uniformly sampled seed selects the coefficients of the virtual combined word, followed by
+  `fri`. `Completeness.lean` proves perfect completeness on codewords, and `CloseCompleteness.lean`
+  proves that the batching round takes words jointly `δ`-close to the code to FRI's relation on
+  close inputs, at every radius. `Soundness.lean` proves
+  round-by-round soundness and soundness for input tuples that are not jointly `δ`-close to the
+  initial code, with batching error `caError G C δ δ`, and `Knowledge.lean` proves round-by-round
+  knowledge soundness. `Generators.lean` restates the soundness theorems for any `ε` bounding
+  `caError G C δ δ` and instantiates them for three generator families. Its statements about the
+  batching round alone use the closed output language of `closeFoldRel`:
+  - `batchedFri_nonAdaptiveSoundness_affineSpace`: independent coefficients, error `errorBound`,
+    for `δ < 1 - √ρ`.
+  - `batchedFri_nonAdaptiveSoundness_powers`: powers `(1,r,…,r^m)`, error `m * errorBound`, in
+    the same regime.
+  - `batchedFri_nonAdaptiveSoundness_multilinear`: `2^t` words with monomial tensor
+    coefficients, error `t * n / |F|`, for radius at most the relative unique-decoding radius.
+    Here `n` is the code length. `batchedFri_nonAdaptiveSoundness_multilinearJohnson` uses
     `t * affineLineMcaJohnsonError` below the proved 1.5-Johnson radius
-    `δ ≤ 1 - (1 - δ_min + η)^(1/3)`, with `δ_min = minDist(C)/n` and
-    `0 < η < δ_min`. The numeric error is defined in `Multilinear.lean`.
+    `δ ≤ 1 - (1 - δ_min + η)^(1/3)`, with `δ_min = minDist(C)/n` and `0 < η < δ_min`. The
+    numeric error is defined in `Multilinear.lean`.
+  The matching `batchRound_rbrSoundness_*` theorems give the round-by-round bounds of the
+  batching round.
   `Data/CodingTheory/ProximityGap/BCIKS20/GeneratorBounds.lean` supplies the first two numeric
   bounds. `Data/CodingTheory/ProximityGenerator/MultilinearBasic.lean` defines the executable
   tensor generator; `Multilinear.lean` proves the third bound using the additive tensor MCA
@@ -1122,9 +1131,8 @@ home_page/            site assets and assembled website root
   `linear_mcaError_le_one_point_five_johnson`; neither result uses the
   Reed–Solomon Johnson bound proved via [DKT26].
   `multilinearBatchGenerator` presents the same coefficients at index `Fin ((2^t - 1) + 1)`.
-  Composite knowledge soundness remains out of scope because batching has no extractor.
-  Executable examples, concrete soundness applications, and axiom checks are in
-  `ArkLibTest/ProofSystem/BatchedFri.lean`.
+  Concrete soundness applications and axiom checks are in
+  `ArkLibTest/ProofSystem/Fri/BatchedGenerators.lean`.
 - Binary sequential composition lives in `OracleReduction/Composition/Sequential/Append/`,
   exported by `Composition/Sequential/Append.lean`:
   - `Append/Basic.lean` — the `append` operations on provers, verifiers, and reductions, their
@@ -1229,7 +1237,9 @@ home_page/            site assets and assembled website root
   `Lift/` is the **generic HMZ25 lift** (large quotient ring →
   field, CWSS at `k = 2d`): `Presentation.lean` is its data layer (proof-free
   `Presentation R S` + `IsPresentation` laws over any monic modulus — not cyclotomic-specific
-  — with the full lift algebra and interpolation engine proven over the laws), and
+  — with the full lift algebra and interpolation engine proven over the laws), `Relations.lean`
+  holds the lifted witness, `relLin`, `checkAt`, `relOut`, `honestWitness` and the generic
+  recovery theorem `recover` with no legacy-layer dependency, and
   `Reduction.lean` is the protocol layer over the committed-scalar shell
   (`OracleReduction/Security/CoordinateWiseSpecialSoundness/CommittedScalar.lean`), with the
   recovery obligation proven generically. Hachi's `Commitments/Functional/Hachi/RingSwitch/`

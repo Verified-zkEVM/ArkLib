@@ -5,8 +5,10 @@ Authors: Quang Dao
 -/
 
 import ArkLib.Commitments.FunctionalCommitment.Merkle
+import ArkLib.Commitments.FunctionalCommitment.PlainScript
 import ArkLib.Commitments.Functional.KZG.FunctionalCommitment
 import ArkLib.Commitments.Functional.KZG.FunctionalCommitmentBounds
+import ArkLib.Interactive.Choreo.Notation
 import Mathlib.Algebra.Field.ZMod
 import Mathlib.Tactic.NormNum.Prime
 import VCVio.OracleComp.RunIO
@@ -37,6 +39,13 @@ give different decisions, and under one chooser the two samplers do. The checks 
 experiment skips the chooser or its continuation and uses default values, passes the wrong
 commitment to the continuation, or ignores the supplied sampler. They do not test the order of
 effects.
+
+The final section builds a scheme with `FunctionalCommitment.ofPlainScript`. The data is a pair of
+naturals, the commitment is the data itself, and the opening is a plain script in the `protocol`
+notation: the prover sends the data, and the verifier checks that it equals the commitment and
+answers the query with the claimed value. The script is perfectly complete, so
+`fixedOracleCorrectness_ofPlainScript_of_perfectlyComplete` gives the scheme's correctness. A run
+of setup, commit and the opening accepts an honest claim and rejects a wrong one.
 -/
 
 open OracleComp OracleSpec Interactive Interaction FunctionalCommitment BinaryTree
@@ -289,5 +298,96 @@ example : bitRun true false = pure false := by rfl
 
 /-- With the data `false` and the challenge `false`, the verifier accepts. -/
 example : bitRun false false = pure true := by rfl
+
+/-! ### An opening given by a plain script -/
+
+/-- The pair interface: the data is a pair of naturals, a query picks a coordinate, and the
+answer is that coordinate. -/
+private abbrev pairInterface : OracleInterface (Fin 2 → ℕ) where
+  Query := Fin 2
+  spec := Fin 2 →ₒ ℕ
+  answer d i := d i
+
+/-- The opening protocol spec: the prover sends one pair. -/
+private abbrev sendPairSpec : ProtocolSpec :=
+  ProtocolSpec.message (Fin 2 → ℕ) fun _ => ProtocolSpec.done
+
+open scoped Interactive.Choreo.ProtocolNotation in
+/-- The opening script at the query `i`. The statement is `(pp, cm, r)` and the prover holds the
+data and the committer's state. The prover sends the data `d`, and the verifier checks
+`d = cm` and `d i = r`. -/
+private def sendPairScript (i : Fin 2) :
+    Choreo.PlainScript (Unit × (Fin 2 → ℕ) × ℕ) ℕ sendPairSpec ((Fin 2 → ℕ) × Unit)
+      ((Fin 2 → ℕ) × Unit) :=
+  protocol
+    input (_pp, cm, r), witness w
+    prover sends d : Fin 2 → ℕ := w.1
+    verifier checks "opens" : d = cm ∧ d i = r
+    output r
+
+/-- The commitment publishes the pair, and the opening for each query is `sendPairScript`. -/
+private abbrev pairFC : FunctionalCommitment emptySpec0 (Fin 2 → ℕ) pairInterface :=
+  ofPlainScript (pure ()) (fun _ d => pure (d, ())) (fun _ => sendPairSpec) sendPairScript
+
+/-- The input relation of the opening at `i`: the prover's data is the commitment, and its
+coordinate `i` is the claimed answer. -/
+private def pairRel (i : Fin 2) :
+    Set (((Unit × (Fin 2 → ℕ) × ℕ) × Unit) × ((Fin 2 → ℕ) × Unit)) :=
+  {x | x.2.1 = x.1.1.2.1 ∧ x.2.1 i = x.1.1.2.2}
+
+/-- The opening script is perfectly complete from `pairRel i`. -/
+private theorem sendPairScript_perfectlyComplete (i : Fin 2) :
+    Choreo.PerfectlyComplete (sendPairScript i) (pairRel i) Set.univ := by
+  rintro ⟨⟨pp, cm, r⟩, u⟩ w ⟨hcm, hr⟩ obs hobs
+  refine ⟨?_, Set.mem_univ _⟩
+  simp only at hcm hr
+  subst hcm hr
+  simp only [Choreo.jointRun, sendPairScript, Choreo.jointRunAux, Choreo.liftUnif] at hobs
+  rw [mem_support_bind_iff] at hobs
+  obtain ⟨x, hx, hobs⟩ := hobs
+  rw [mem_support_bind_iff] at hobs
+  obtain ⟨res, hres, hobs⟩ := hobs
+  replace hx := support_simulateQ_subset _ _ hx
+  replace hres := support_simulateQ_subset _ _ hres
+  rw [mem_support_pure_iff] at hx hres hobs
+  subst hx hres hobs
+  simp
+
+/-- Honest commitment puts every opening claim into `pairRel`, so the scheme is correct under
+every fixed answer table and every challenge sampler. -/
+private theorem pairFC_fixedOracleCorrectness (chal : pairFC.ChallengeSampler) :
+    pairFC.FixedOracleCorrectness chal :=
+  fixedOracleCorrectness_ofPlainScript_of_perfectlyComplete pairRel
+    (fun _ _ _ data committed hcommitted _ => by
+      change committed ∈ support (pure (data, ()) : ProbComp ((Fin 2 → ℕ) × Unit)) at hcommitted
+      rw [mem_support_pure_iff] at hcommitted
+      subst hcommitted
+      exact ⟨rfl, rfl⟩)
+    sendPairScript_perfectlyComplete chal
+
+/-- The opening has no challenges, so the sampler eliminates every challenge node: the root is a
+prover move, and `ProtocolSpec.done` has no nodes. -/
+private def noPairChallenge : pairFC.ChallengeSampler :=
+  fun _ => ⟨fun
+    | ⟨.inl ⟨⟩, h⟩ => nomatch h
+    | ⟨.inr ⟨_, n⟩, _⟩ => n.elim⟩
+
+/-- Run setup, commit to `d`, and open the commitment at `i` to the claimed value `r` with the
+honest prover. The run returns the verifier's decision. -/
+private def pairOpening (d : Fin 2 → ℕ) (i : Fin 2) (r : ℕ) : ProbComp Bool :=
+  simulateQ coinsImpl do
+    let pp ← pairFC.setup
+    let (cm, aux) ← pairFC.commit pp d
+    let decision ← pairFC.interact noPairChallenge i (pp, cm, r)
+      (pairFC.prover i pp cm r d aux)
+    decision
+
+-- The coordinate `1` of `(3, 5)` opens to `5`, and the claim `4` is rejected.
+/-- info: (true, false) -/
+#guard_msgs in
+#eval do
+  let honest ← OracleComp.runIO (pairOpening ![3, 5] 1 5)
+  let wrong ← OracleComp.runIO (pairOpening ![3, 5] 1 4)
+  return (honest, wrong)
 
 end FunctionalCommitmentTest

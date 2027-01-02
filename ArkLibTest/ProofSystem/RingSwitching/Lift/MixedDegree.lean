@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Nico Arqueros
 -/
 import ArkLib.ProofSystem.RingSwitching.Lift.MixedDegree
-import ArkLib.Commitments.Functional.Hachi.RingSwitch.Reduction
+import ArkLib.Commitments.Functional.Hachi.Legacy.RingSwitch.Reduction
 
 /-!
 # Mixed quadratic and quartic quotient lifts over the field of order 17

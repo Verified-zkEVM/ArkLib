@@ -8,6 +8,7 @@ module
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.ScalarRound
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Escape
 public import VCVio.OracleComp.QueryTracking.ProgrammingOracle
+public import ArkLib.Security.CoordinateWise.BindingCommitment
 
 /-!
   # Committed scalar phase (generic commit-then-challenge CWSS shell)
@@ -47,10 +48,11 @@ public import VCVio.OracleComp.QueryTracking.ProgrammingOracle
 
   * `BindingCommitment W Short` — a deterministic commitment together with the shortness regime its
     binding guarantee is restricted to, plus its **short-collision set**
-    `BindingCommitment.Collision` (the hardness target the escape event points at).
+    `BindingCommitment.Collision` (the hardness target the escape event points at). Imported from
+    the layer-free `ArkLib/Security/CoordinateWise/BindingCommitment.lean`.
   * `CommittedScalar.Statement`, `CommittedScalar.rel` — the output statement
     `Stmt × TCom × Challenge` and the anchored relation (commitment consistency + `checkAt` +
-    `Short`).
+    `Short`), from the same layer-free file.
   * `CommittedScalar.verifier` / `CommittedScalar.prover` — the pure statement-extending verifier
     and the honest prover shell (the commitment is derived from the output opening by construction).
   * `CommittedScalar.mkWitness` / `CommittedScalar.escLocal` — the plain per-family assembler and
@@ -82,56 +84,11 @@ public import VCVio.OracleComp.QueryTracking.ProgrammingOracle
 
 namespace CoordinateWise
 
-/-- A deterministic commitment together with the shortness regime `Short` its binding guarantee is
-restricted to.
-
-Lemma-9-style extraction needs nothing but the commitment map itself: weak binding enters as the
-*escape event* `CommittedScalar.escLocal`, whose hardness target is the short-collision set
-`Collision` below. Exact binding is the degenerate case where `Collision` is empty. -/
-structure BindingCommitment (W : Type) (Short : W → Prop) where
-  /-- The commitment space (the wire type of the round-0 prover message). -/
-  TCom : Type
-  /-- The (deterministic) commitment map. -/
-  com : W → TCom
-
-namespace BindingCommitment
-
-variable {W : Type} {Short : W → Prop}
-
-/-- The **short-collision set** of the commitment: pairs of distinct `Short` openings that collide.
-
-For an Ajtai-style commitment an element of this set is a Module-SIS solution for the fixed key
-([NOZ26] Lemma 7), so it is the hardness target a committed scalar phase's escape event points at.
-Taking `Short` from the structure's own index keeps an event from being stated at a mismatched
-shortness regime. Note this set is nonempty for every compressing commitment, which is exactly why
-exhibiting a member has to be an *event on the transcript tree* rather than an extractor output. -/
-def Collision (K : BindingCommitment W Short) : Set (W × W) :=
-  {p | p.1 ≠ p.2 ∧ K.com p.1 = K.com p.2 ∧ Short p.1 ∧ Short p.2}
-
-/-- Membership in the short-collision set, unfolded. -/
-theorem mem_Collision (K : BindingCommitment W Short) (w w' : W) :
-    (w, w') ∈ K.Collision ↔
-      w ≠ w' ∧ K.com w = K.com w' ∧ Short w ∧ Short w' := Iff.rfl
-
-end BindingCommitment
-
 namespace CommittedScalar
 
 open OracleComp OracleSpec ProtocolSpec ScalarRound
 
 variable {Stmt W Challenge WitIn : Type} {Short : W → Prop}
-
-/-- Output statement of a committed scalar phase: input statement, commitment, challenge. -/
-abbrev Statement (Stmt TCom Challenge : Type) : Type := Stmt × TCom × Challenge
-
-/-- The anchored output relation for a committed scalar phase.
-
-The framework fixes commitment consistency and admissibility (`Short`); an instantiation supplies
-only its challenge-local predicate `checkAt`. Soundness additionally requires a recovery theorem
-from `k` distinct challenges, so `checkAt` cannot by itself certify a vacuous instance. -/
-def rel (K : BindingCommitment W Short) (checkAt : Stmt → Challenge → W → Prop) :
-    Set (Statement Stmt K.TCom Challenge × W) :=
-  {p | K.com p.2 = p.1.2.1 ∧ checkAt p.1.1 p.1.2.2 p.2 ∧ Short p.2}
 
 /-- Pure statement-extending verifier shared by committed scalar phases. -/
 def verifier {ι : Type} {oSpec : OracleSpec ι} (K : BindingCommitment W Short) :

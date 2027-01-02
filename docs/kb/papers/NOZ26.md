@@ -14,9 +14,9 @@ related_modules:
   - ArkLib/Commitments/Functional/Hachi/Gadget/Core.lean
   - ArkLib/Commitments/Functional/Hachi/InnerOuter/Scheme.lean
   - ArkLib/Commitments/Functional/Hachi/InnerOuter/Security.lean
-  - ArkLib/Commitments/Functional/Hachi/ZeroCheck/Reduction.lean
+  - ArkLib/Commitments/Functional/Hachi/Legacy/ZeroCheck/Reduction.lean
   - ArkLib/Commitments/Functional/Hachi/TraceHead/Coefficients.lean
-  - ArkLib/Commitments/Functional/Hachi/TraceHead/Protocol.lean
+  - ArkLib/Commitments/Functional/Hachi/Legacy/TraceHead/Protocol.lean
 ---
 
 # NOZ26
@@ -59,7 +59,7 @@ Ring-switching layer:
 - The **cyclotomic-ring → extension-field lift** (§4.3, Figure 4 / **Lemma 9**, following
   [`HMZ25`](HMZ25.md)): the *simplified* Figure 4 extraction kernel is **formalized and proven** as
   `liftPackage` in Hachi's
-  `Commitments/Functional/Hachi/RingSwitch/Reduction.lean` — the CWSS certificate is the
+  `Commitments/Functional/Hachi/Legacy/RingSwitch/Reduction.lean` — the CWSS certificate is the
   `liftPackage.isCWSS` field, and the generic theorem underneath it is
   `RingSwitching.Lift.coordinateWiseSpecialSoundWithEscape` — the cyclotomic instance of the
   generic `Lift` construction `ProofSystem/RingSwitching/Lift/` (over the
@@ -67,7 +67,7 @@ Ring-switching layer:
   `OracleReduction/Security/CoordinateWiseSpecialSoundness/CommittedScalar.lean`), with the
   presentation law-discharge lemmas in
   `Data/Lattices/CyclotomicRing/QuotientLift.lean`. It is consumed at row 4 of the Hachi opening
-  chain (composed in `Hachi/Composition.lean`).
+  chain (composed in `Hachi/Legacy/Composition.lean`).
   Design decisions recorded there: the never-sent `(z, r)` is the output-relation witness;
   the `w̃`-commitment is the abstract, norm-conditioned weak-binding `LiftCom`
   (Remark 2 / Lemma 7), and its binding break is carried by an **escape event** on the transcript
@@ -77,7 +77,7 @@ Ring-switching layer:
   (the paper's `Z_q^{<d}`); the extraction target is `R^lin` over `R_q`, equivalent to the
   paper's `Z_q[X]` identity by the quotient-witness correspondence.
   **Scope** (matching the "Paper-model boundary — closed" note in
-  `Hachi/RingSwitch/Reduction.lean`): the generic Figure 4 / Lemma 9 kernel is the simplified
+  `Hachi/Legacy/RingSwitch/Reduction.lean`): the generic Figure 4 / Lemma 9 kernel is the simplified
   raw-`(z, r)` one, but the **Hachi instance now commits the digits**. The paper's p. 18 honest
   protocol commits `(z, r₁, …, r_log_b(q))` with per-digit norm bounds — "there is a hidden gadget
   decomposition of `r`" — and that encoding *is* formalized, at the Hachi boundary:
@@ -217,7 +217,7 @@ Ring-switching layer:
   certificate (`hachi_iteration_coordinateWiseSpecialSoundWithEscape`) is `sorry`-free. The
   nonrecursive completeness chain uses proved pure/guarded composition with state-uniform suffix
   correctness. Its composed completeness and perfect-correctness theorems
-  (`Hachi/Correctness.lean`) have only standard axiom dependencies.
+  (`Hachi/Legacy/Correctness.lean`) have only standard axiom dependencies.
 - Lemma 6's packing norm growth is complete. The separate Micciancio product-norm and
   Lyubashevsky–Seiler short-invertibility inputs used by the commitment security layer are also
   proved in their respective modules.

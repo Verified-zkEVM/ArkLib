@@ -5,7 +5,7 @@ Authors: Tobias Rothmann, Pablo Martín Vinuelas
 -/
 module
 
-public import ArkLib.Commitments.Functional.Hachi.RingSwitch.Reduction
+public import ArkLib.Commitments.Functional.Hachi.RingSwitch.LiftRelations
 public import ArkLib.Data.MvPolynomial.Hypercube
 public import ArkLib.ToCompPoly.Multilinear.NestedEvaluationTree
 public import CompPoly.Multivariate.Eval
@@ -79,7 +79,7 @@ namespace ArkLib.Lattices.Ajtai.InnerOuter
 
 open CompPoly CPoly ArkLib.Lattices.CyclotomicModulus
 open RingSwitching RingSwitching.Lift
-open OracleComp OracleSpec ProtocolSpec CoordinateWise
+open CoordinateWise
 open MvPolynomial
 
 variable {q : ℕ} [NeZero q] [Fact (Nat.Prime q)] [BEq (ZMod q)] [LawfulBEq (ZMod q)]

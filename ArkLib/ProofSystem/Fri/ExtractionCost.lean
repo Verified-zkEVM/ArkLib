@@ -58,10 +58,9 @@ node and value reads of `interpolateNodal`, the coefficient reads of Horner eval
 * the bit complexity of field elements.
 
 The bounds are therefore operation counts for the stated instruction set, not running time. The
-legacy extractor (`ArkLib/ProofSystem/Fri/Spec/Extraction/`) charges more: reads of the retained
-words, domain points, challenges and final polynomial, a request for the degree of the final
-polynomial, setup and cache operations, and point arithmetic such as the squarings that compute
-projected query points. The count of this module is narrower in those respects.
+count leaves out reads of the retained words, domain points, challenges and final polynomial, a
+request for the degree of the final polynomial, setup and cache operations, and point arithmetic
+such as the squarings that compute projected query points.
 
 ## Main definitions
 

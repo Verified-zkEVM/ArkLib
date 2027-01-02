@@ -48,7 +48,7 @@ program `programAlong` computes `extractAlong`. Only a **named** program with a 
 instruction set says anything: `BudgetedProgram.ofFun f` realizes any `f` with budget zero because
 it requests no instruction. A statement that merely asserts some budgeted program exists adds
 nothing. When you make an extractor computable for a measured theorem, pair it with a named
-program and state its budget, as `Fri.Spec.knowledgeSoundnessWithResources_extract` does. Public
+program and state its budget, as `Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources` does. Public
 count contracts use finite resource kinds and ordinary natural vectors. The
 [accounting-boundary table](../design/03a-extractor-efficiency.md#proof-and-accounting-boundary)
 states the work these contracts exclude. A compiler substitution can preserve returned values

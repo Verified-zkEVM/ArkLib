@@ -7,7 +7,7 @@ module
 
 public import ArkLib.Commitments.Functional.Hachi.Gadget.Norms
 public import ArkLib.Commitments.Functional.Hachi.InnerOuter.Scheme
-public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Basic
+public import ArkLib.Security.CoordinateWise.Combinatorics
 
 /-!
   # Hachi polynomial-evaluation reduction — gadget algebra (Hachi §4.2, Figure 3)

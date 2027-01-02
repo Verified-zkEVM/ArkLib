@@ -14,8 +14,8 @@ public import ArkLib.ToMathlib.Finset.Basic
 
 FRI records all domains relative to the original domain, rather than as nested subdomains. This
 file defines the folding schedule (`foldingPrefix`, `foldingDegree`) and lifts an agreement
-certificate backwards along it (`exists_polynomial_agree_on_schedule`). The legacy specification
-`Fri.Spec` and the `Choreo` scripts of `Fri` both use it.
+certificate backwards along it (`exists_polynomial_agree_on_schedule`). The `Choreo` scripts of
+`Fri` use it.
 -/
 
 @[expose] public section

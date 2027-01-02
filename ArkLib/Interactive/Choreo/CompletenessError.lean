@@ -6,6 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.Interactive.Choreo.BindLaws
+public import ArkLib.Interactive.Choreo.Draw
 public import ArkLib.Interactive.Security.Implications.RoundByRound
 public import ArkLib.Interactive.Security.RoundByRound.BadEvents
 
@@ -39,6 +40,8 @@ and a transcript-only family that covers every state can have a much larger erro
   computes on the transcript `tr`.
 * `Choreo.CompleteOutside s relIn relOut bad`: every possible outcome of the joint run whose
   transcript avoids the bad events accepts and lands in the output relation.
+* `Choreo.repeatUpBadEvents`: the bad events of a loop of rounds with none, followed by the
+  events of its tail.
 
 ## Main statements
 
@@ -55,6 +58,11 @@ and a transcript-only family that covers every state can have a much larger erro
   (`BadEventTree.append`).
 * `Choreo.CompleteOutside.precompose`: a deterministic prover update before the script keeps
   completeness outside the same bad events.
+* `Choreo.completeOutside_repeatUp`: a loop `Choreo.repeatUp` of perfectly complete rounds
+  followed by a tail complete outside bad events is complete outside the events
+  `Choreo.repeatUpBadEvents`.
+* `Choreo.repeatUpBadEvents_bounded`: those events are bounded by the errors of the tail, with
+  error `0` at the challenges of the rounds.
 
 ## Implementation notes
 
@@ -282,5 +290,72 @@ theorem precompose {P' : Type} {p : OracleProtocolSpec}
   exact h stmt (step stmt w) (hstep stmt w hrel) obs hobs hclean
 
 end CompleteOutside
+
+/-! ### Loops of perfectly complete rounds -/
+
+section repeatUp
+
+variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : ℕ → OracleProtocolSpec}
+  {Out : OracleBundle} {R StmtOut : Type}
+
+/-- **The bad events of a loop of rounds with none.** The loop `Choreo.repeatUp n body tail` runs
+the rounds `body 0, …, body (n - 1)` and then `tail`. The rounds have no bad events
+(`BadEventTree.none`). After the last round, the tree continues with the events `badTail` of the
+tail at the claim that `Choreo.evalClaim` recovers from the transcript of that round. The recursion
+follows that of `Choreo.repeatUp`, which puts the last round in front of the tail. -/
+def repeatUpBadEvents : (n : ℕ) → {q : OracleProtocolSpec} →
+    ((i : Fin n) → T i →
+      Choreo .oracle (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i)) →
+    (T n × (B n).Data → BadEventTree oracleRoles q) →
+    T 0 × (B 0).Data → BadEventTree oracleRoles (repeatProtocolSpec p n q)
+  | 0, _, _, badTail => badTail
+  | n + 1, q, body, badTail =>
+      repeatUpBadEvents n (q := FreeM.append (p n) fun _ => q) (fun i => body i.castSucc)
+        fun x => (BadEventTree.none (p n)).append (p₂ := fun _ => q) fun tr =>
+          badTail (evalClaim (body (Fin.last n) x.1) x.2 tr)
+
+/-- **Completeness outside bad events of a loop.** Let round `i` be perfectly complete from the
+relation `rels i` to `rels (i + 1)`, for every `i < n`, and let the tail be complete outside the
+bad events `badTail` from `rels n` to `relOut`. Then the loop is complete from `rels 0` to
+`relOut` outside the bad events `repeatUpBadEvents n body badTail`. Each step is
+`Choreo.CompleteOutside.bind` of a perfectly complete round (`BadEventTree.none`) and the rest. -/
+theorem completeOutside_repeatUp (n : ℕ) {q : OracleProtocolSpec}
+    {body : (i : Fin n) → T i →
+      Choreo .oracle (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i)}
+    {tail : T n → Choreo .oracle (.base (B n)) Out (W n) R StmtOut q}
+    {badTail : T n × (B n).Data → BadEventTree oracleRoles q}
+    (rels : (i : ℕ) → Set ((T i × (B i).Data) × W i)) {relOut : Set ((StmtOut × Out.Data) × R)}
+    (hbody : ∀ i : Fin n, PerfectlyComplete (body i) (rels i) (rels (i + 1)))
+    (htail : CompleteOutside tail (rels n) relOut badTail) :
+    CompleteOutside (Choreo.repeatUp n body tail) (rels 0) relOut
+      (repeatUpBadEvents n body badTail) := by
+  induction n generalizing q with
+  | zero => exact htail
+  | succ n ih =>
+    exact ih (fun i => hbody i.castSucc) ((hbody (Fin.last n)).completeOutside.bind htail)
+
+/-- **Bounds of the bad events of a loop.** Suppose the events `badTail` of the tail are bounded by
+`εTail` under the sampler `drawTail`, at every claim. Then the events of the loop are bounded under
+the sampler `repeatNodes n q draw drawTail`, for any samplers `draw i` of the rounds. The errors
+are `0` at the challenges of the rounds and `εTail` at those of the tail. Each step is
+`BadEventTree.bounded_append` of the empty events of a round (`BadEventTree.bounded_none`) and the
+rest. -/
+theorem repeatUpBadEvents_bounded (n : ℕ) {q : OracleProtocolSpec}
+    {body : (i : Fin n) → T i →
+      Choreo .oracle (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i)}
+    {badTail : T n × (B n).Data → BadEventTree oracleRoles q}
+    {draw : (i : Fin n) → Draw (p i)} {drawTail : Draw q}
+    {εTail : ChallengeNode oracleRoles q → ℝ≥0∞}
+    (h : ∀ x, (badTail x).Bounded ⟨drawTail⟩ εTail) (x : T 0 × (B 0).Data) :
+    (repeatUpBadEvents n body badTail x).Bounded ⟨repeatNodes n q draw drawTail⟩
+      (repeatNodes (M := fun _ => ℝ≥0∞) n q (fun _ _ => 0) εTail) := by
+  induction n generalizing q with
+  | zero => exact h x
+  | succ n ih =>
+    refine ih fun y => ?_
+    exact BadEventTree.bounded_append _ _ ⟨draw (Fin.last n)⟩ (fun _ => ⟨drawTail⟩)
+      (fun _ => 0) (fun _ => εTail) (BadEventTree.bounded_none _) fun _ _ => h _
+
+end repeatUp
 
 end Interactive.Choreo

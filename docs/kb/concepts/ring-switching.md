@@ -160,7 +160,7 @@ For implementation steps and a worked example, see
   cyclotomic-specific), with CWSS at `k = 2·deg φ` proven once from the presentation laws,
   on top of the committed-scalar shell
   (`OracleReduction/Security/CoordinateWiseSpecialSoundness/CommittedScalar.lean`).
-  Hachi's link 4 (`Commitments/Functional/Hachi/RingSwitch/Reduction.lean`) is the proven
+  Hachi's link 4 (`Commitments/Functional/Hachi/Legacy/RingSwitch/Reduction.lean`) is the proven
   cyclotomic instance (`cyclotomicPresentation`). It does **not** instantiate
   `RingSwitchingProfile`; what it shares with DP24 is the `pSpecScalar` wire shape and the
   top-level layer of `ProofSystem/RingSwitching/` (round-shape verifiers, embed-and-evaluate
