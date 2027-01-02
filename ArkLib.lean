@@ -1295,6 +1295,7 @@ public import ArkLib.ProofSystem.Plonk.Residuals
 public import ArkLib.ProofSystem.Plonk.Security
 public import ArkLib.ProofSystem.RingSwitching.Basic
 public import ArkLib.ProofSystem.RingSwitching.Lift
+public import ArkLib.ProofSystem.RingSwitching.Lift.Batching
 public import ArkLib.ProofSystem.RingSwitching.Lift.MixedDegree
 public import ArkLib.ProofSystem.RingSwitching.Lift.Presentation
 public import ArkLib.ProofSystem.RingSwitching.Lift.Reduction
@@ -1403,6 +1404,7 @@ public import ArkLib.ProofSystem.ToyProblem.SoundnessBounds
 public import ArkLib.ProofSystem.VanishingCheck.DigitRange
 public import ArkLib.ProofSystem.VanishingCheck.DigitRangeFrontier
 public import ArkLib.ProofSystem.VanishingCheck.DigitRangeFusion
+public import ArkLib.ProofSystem.VanishingCheck.DigitRangeLift
 public import ArkLib.ProofSystem.VanishingCheck.DigitRangeReduction
 public import ArkLib.ProofSystem.VanishingCheck.DigitRangeStage
 public import ArkLib.ProofSystem.VanishingCheck.Univariate.GeneratorBatch
