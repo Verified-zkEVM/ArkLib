@@ -172,6 +172,23 @@ variable {d : ℕ} [NeZero d] (β' : Fin d → L) [Fact (LinearIndependent 𝔽q
 variable [Fact (β' 0 = 1)] {ϑ k R : ℕ} [NeZero R] (hrate : ϑ * (k + 1) + R < d)
 variable (β : ℕ → L)
 
+/-- **Round-by-round knowledge soundness of block `b` for a general multiplier table `A`**. -/
+theorem commitBlockTable_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j)
+    (A : ℕ → L) {b : ℕ} (hb : b ≤ k) :
+    (oracleVerifier (commitBlockTable β (ϑ := ϑ) (k := k) A b))
+      |>.rbrKnowledgeSoundness (roundKnowledgeRelTable 𝔽q β' hrate β A b 0)
+        (roundKnowledgeRelTable 𝔽q β' hrate β A (b + 1) 0)
+        (blockKnowledgeError L (ϑ * (k + 1)) R ϑ b) := by
+  rw [commitBlockTable_eq_repeatUp]
+  exact rbrKnowledgeSoundness_repeatUp (T := fun j => L × (Fin (ϑ * b + j) → L))
+    (B := fun _ => (historySlot L b).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
+    (p := fun _ => roundProtocolSpec L) (Wit := fun _ => Input L 1 (ϑ * (k + 1))) ϑ
+    (fun j y => sumcheckRoundTable A (ϑ * b + j) y) (commitTail β b)
+    (roundKnowledgeRelTable 𝔽q β' hrate β A b)
+    (fun _ => roundKnowledgeError L (ϑ * (k + 1)) R ϑ b)
+    (fun j => sumcheckRoundTable_rbrKnowledgeSoundness 𝔽q β' hrate β hbasis A hb j.isLt)
+    (commitTailTable_rbrKnowledgeSoundness 𝔽q β' hrate β A b)
+
 /-- **Round-by-round knowledge soundness of block `b`** (D18, section 7.4). For `b ≤ k`, the block
 `commitBlock β r b` takes the relation before its first round, `roundKnowledgeRel β r b 0`, to the
 relation before the first round of block `b + 1`, `roundKnowledgeRel β r (b + 1) 0`. Its sampler
@@ -187,16 +204,27 @@ theorem commitBlock_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j)
     (oracleVerifier (commitBlock β r b))
       |>.rbrKnowledgeSoundness (roundKnowledgeRel 𝔽q β' hrate β r b 0)
         (roundKnowledgeRel 𝔽q β' hrate β r (b + 1) 0)
-        (blockKnowledgeError L (ϑ * (k + 1)) R ϑ b) := by
-  rw [commitBlock_eq_repeatUp]
-  exact rbrKnowledgeSoundness_repeatUp (T := fun j => L × (Fin (ϑ * b + j) → L))
-    (B := fun _ => (historySlot L b).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
+        (blockKnowledgeError L (ϑ * (k + 1)) R ϑ b) :=
+  commitBlockTable_rbrKnowledgeSoundness 𝔽q β' hrate β hbasis (eqTable r) hb
+
+/-- **Round-by-round knowledge soundness of the last block for a general multiplier table `A`**
+and evaluator `evalA` agreeing with `foldCoeffs ℓ r' A 0`. -/
+theorem finalBlockTable_rbrKnowledgeSoundness [NeZero ϑ] (hbasis : ∀ j : Fin d, β j = β' j)
+    (A : ℕ → L) (evalA : (Fin (ϑ * (k + 1)) → L) → L)
+    (heval : ∀ r', foldCoeffs (ϑ * (k + 1)) r' A 0 = evalA r') :
+    (oracleVerifier (finalBlockTable β (ϑ := ϑ) (k := k) A))
+      |>.rbrKnowledgeSoundness (roundKnowledgeRelTable 𝔽q β' hrate β A k 0)
+        (finalKnowledgeRelWith 𝔽q β' hrate evalA)
+        (finalBlockKnowledgeError L (ϑ * (k + 1)) R ϑ k) := by
+  rw [finalBlockTable_eq_repeatUp_finalTail]
+  exact rbrKnowledgeSoundness_repeatUp (T := fun j => L × (Fin (ϑ * k + j) → L))
+    (B := fun _ => (historySlot L k).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
     (p := fun _ => roundProtocolSpec L) (Wit := fun _ => Input L 1 (ϑ * (k + 1))) ϑ
-    (fun j y => sumcheckRound r (ϑ * b + j) y) (commitTail β b)
-    (roundKnowledgeRel 𝔽q β' hrate β r b)
-    (fun _ => roundKnowledgeError L (ϑ * (k + 1)) R ϑ b)
-    (fun j => sumcheckRound_rbrKnowledgeSoundness 𝔽q β' hrate β hbasis r hb j.isLt)
-    (commitTail_rbrKnowledgeSoundness 𝔽q β' hrate β r b)
+    (fun j y => sumcheckRoundTable A (ϑ * k + j) y) (finalTail β)
+    (roundKnowledgeRelTable 𝔽q β' hrate β A k)
+    (fun _ => roundKnowledgeError L (ϑ * (k + 1)) R ϑ k)
+    (fun j => sumcheckRoundTable_rbrKnowledgeSoundness 𝔽q β' hrate β hbasis A le_rfl j.isLt)
+    (finalTailTable_rbrKnowledgeSoundness 𝔽q β' hrate β hbasis A evalA heval)
 
 /-- **Round-by-round knowledge soundness of the last block** (D18, section 7.4). The block
 `finalBlock β r` takes the relation before its first round, `roundKnowledgeRel β r k 0`, to the
@@ -214,16 +242,34 @@ theorem finalBlock_rbrKnowledgeSoundness [NeZero ϑ] (hbasis : ∀ j : Fin d, β
     (oracleVerifier (finalBlock β r))
       |>.rbrKnowledgeSoundness (roundKnowledgeRel 𝔽q β' hrate β r k 0)
         (finalKnowledgeRel 𝔽q β' hrate r)
-        (finalBlockKnowledgeError L (ϑ * (k + 1)) R ϑ k) := by
-  rw [finalBlock_eq_repeatUp_finalTail]
-  exact rbrKnowledgeSoundness_repeatUp (T := fun j => L × (Fin (ϑ * k + j) → L))
-    (B := fun _ => (historySlot L k).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
-    (p := fun _ => roundProtocolSpec L) (Wit := fun _ => Input L 1 (ϑ * (k + 1))) ϑ
-    (fun j y => sumcheckRound r (ϑ * k + j) y) (finalTail β)
-    (roundKnowledgeRel 𝔽q β' hrate β r k)
-    (fun _ => roundKnowledgeError L (ϑ * (k + 1)) R ϑ k)
-    (fun j => sumcheckRound_rbrKnowledgeSoundness 𝔽q β' hrate β hbasis r le_rfl j.isLt)
-    (finalTail_rbrKnowledgeSoundness 𝔽q β' hrate β hbasis r)
+        (finalBlockKnowledgeError L (ϑ * (k + 1)) R ϑ k) :=
+  finalBlockTable_rbrKnowledgeSoundness 𝔽q β' hrate β hbasis (eqTable r) (eqTilde r)
+    (foldCoeffs_eqTable r)
+
+/-- **Round-by-round knowledge soundness of the `k` commitment blocks for a general multiplier
+table `A`**, in front of a tail. -/
+theorem repeatUp_commitBlockTable_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j)
+    (A : ℕ → L) {q : OracleProtocolSpec} [HasUniformChallenges q]
+    {Out : OracleBundle} {Q StmtOut WitOut : Type}
+    {relOut : Set (OracleVerifier.Output StmtOut Out × WitOut)}
+    (tail : L × (Fin (ϑ * k) → L) →
+      Choreo .oracle (.base (historySlot L k).bundle) Out (Input L 1 (ϑ * (k + 1))) Q StmtOut q)
+    {εTail : ChallengeNode oracleRoles q → ℝ≥0∞}
+    (htail : (oracleVerifier tail).rbrKnowledgeSoundness
+      (roundKnowledgeRelTable 𝔽q β' hrate β A k 0) relOut εTail) :
+    (oracleVerifier (Choreo.repeatUp (m := .oracle) (T := fun b => L × (Fin (ϑ * b) → L))
+        (B := fun b => (historySlot L b).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
+        (p := fun _ => blockProtocolSpec L ϑ) k (fun b y => commitBlockTable β A b y) tail))
+      |>.rbrKnowledgeSoundness (roundKnowledgeRelTable 𝔽q β' hrate β A 0 0) relOut
+        (repeatNodes (M := fun _ => ℝ≥0∞) k q
+          (fun b => blockKnowledgeError L (ϑ * (k + 1)) R ϑ b) εTail) :=
+  rbrKnowledgeSoundness_repeatUp (T := fun b => L × (Fin (ϑ * b) → L))
+    (B := fun b => (historySlot L b).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
+    (p := fun _ => blockProtocolSpec L ϑ) (Wit := fun _ => Input L 1 (ϑ * (k + 1))) k
+    (fun b y => commitBlockTable β A b y) tail
+    (fun b => roundKnowledgeRelTable 𝔽q β' hrate β A b 0)
+    (fun b => blockKnowledgeError L (ϑ * (k + 1)) R ϑ b)
+    (fun b => commitBlockTable_rbrKnowledgeSoundness 𝔽q β' hrate β hbasis A b.isLt.le) htail
 
 /-- **Round-by-round knowledge soundness of the `k` commitment blocks**, in front of a tail (D18,
 section 7.4). This is the loop `repeat b < k` of `basefold` (`basefold_eq_repeatUp`) for a fixed
@@ -251,12 +297,6 @@ theorem repeatUp_commitBlock_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j
       |>.rbrKnowledgeSoundness (roundKnowledgeRel 𝔽q β' hrate β r 0 0) relOut
         (repeatNodes (M := fun _ => ℝ≥0∞) k q
           (fun b => blockKnowledgeError L (ϑ * (k + 1)) R ϑ b) εTail) :=
-  rbrKnowledgeSoundness_repeatUp (T := fun b => L × (Fin (ϑ * b) → L))
-    (B := fun b => (historySlot L b).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
-    (p := fun _ => blockProtocolSpec L ϑ) (Wit := fun _ => Input L 1 (ϑ * (k + 1))) k
-    (fun b y => commitBlock β r b y) tail
-    (fun b => roundKnowledgeRel 𝔽q β' hrate β r b 0)
-    (fun b => blockKnowledgeError L (ϑ * (k + 1)) R ϑ b)
-    (fun b => commitBlock_rbrKnowledgeSoundness 𝔽q β' hrate β hbasis r b.isLt.le) htail
+  repeatUp_commitBlockTable_rbrKnowledgeSoundness 𝔽q β' hrate β hbasis (eqTable r) tail htail
 
 end Binius.BinaryBasefold

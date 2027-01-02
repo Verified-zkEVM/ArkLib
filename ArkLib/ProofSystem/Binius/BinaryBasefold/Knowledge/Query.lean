@@ -189,20 +189,64 @@ theorem coe_queryRbrKnowledgeErrorSingleRepetition :
   push_cast
   rfl
 
+/-- **The bad event of the query challenge for a general multiplier evaluator `evalA`**: the claim
+check `s' = evalA r' * c` passes and every query check passes at every point `v m`. -/
+def ClosingBadEventWith (evalA : (Fin (ϑ * (k + 1)) → L) → L) (R γ : ℕ)
+    (x : (L × (Fin (ϑ * (k + 1)) → L) × L) × (historySlot L k).bundle.Data)
+    (v : Fin γ → Fin (ϑ * (k + 1) + R) → Fin 2) : Prop :=
+  x.1.1 = evalA x.1.2.1 * x.1.2.2 ∧
+    ∀ m, (queryChecks β (fun j => x.2 j) x.1.2.1 x.1.2.2 (v m)).all VerifierCheck.holds = true
+
+/-- **The bad-event tree of `closingStepsWith`**: one event, `ClosingBadEventWith`, at the query
+challenge. -/
+def closingBadEventsWith (evalA : (Fin (ϑ * (k + 1)) → L) → L) (R γ : ℕ)
+    (x : (L × (Fin (ϑ * (k + 1)) → L) × L) × (historySlot L k).bundle.Data) :
+    BadEventTree oracleRoles (queryProtocolSpec (ϑ * (k + 1) + R) γ) :=
+  .oracleChallenge (ClosingBadEventWith β evalA R γ x) fun _ => .done
+
 /-- **The bad event of the query challenge**: the claim check passes, and every check of the
 query phase passes at every point `v m`. -/
 def ClosingBadEvent (r : Fin (ϑ * (k + 1)) → L) (R γ : ℕ)
     (x : (L × (Fin (ϑ * (k + 1)) → L) × L) × (historySlot L k).bundle.Data)
     (v : Fin γ → Fin (ϑ * (k + 1) + R) → Fin 2) : Prop :=
-  x.1.1 = eqTilde r x.1.2.1 * x.1.2.2 ∧
-    ∀ m, (queryChecks β (fun j => x.2 j) x.1.2.1 x.1.2.2 (v m)).all VerifierCheck.holds = true
+  ClosingBadEventWith β (eqTilde r) R γ x v
 
 /-- **The bad-event tree of the closing steps**: one event, `ClosingBadEvent`, at the query
 challenge. -/
 def closingBadEvents (r : Fin (ϑ * (k + 1)) → L) (R γ : ℕ)
     (x : (L × (Fin (ϑ * (k + 1)) → L) × L) × (historySlot L k).bundle.Data) :
     BadEventTree oracleRoles (queryProtocolSpec (ϑ * (k + 1) + R) γ) :=
-  .oracleChallenge (ClosingBadEvent β r R γ x) fun _ => .done
+  closingBadEventsWith β (eqTilde r) R γ x
+
+/-- **The bound on the query challenge for a general multiplier evaluator `evalA`**. -/
+theorem prob_closingBadEventWith_le (hbasis : ∀ j : Fin d, β j = β' j)
+    (evalA : (Fin (ϑ * (k + 1)) → L) → L) (γ : ℕ)
+    (x : (L × (Fin (ϑ * (k + 1)) → L) × L) × (Fin (k + 1) → L → L))
+    (hx : (x, ()) ∉ finalKnowledgeRelWith 𝔽q β' hrate evalA) :
+    Pr{let v ← $ᵗ (Fin γ → Fin (ϑ * (k + 1) + R) → Fin 2)}[ClosingBadEventWith β evalA R γ x v] ≤
+      closingError R γ := by
+  classical
+  obtain ⟨⟨s, r', c⟩, w⟩ := x
+  by_cases hs : s = evalA r' * c
+  · have hnbad : ¬ HasFoldingBadEvent 𝔽q β' hrate k ϑ r' w := fun h => hx (.inl h)
+    have hone := prob_all_queryChecks_le 𝔽q hbasis hrate w r' s c
+      (fun h => hx (.inr ⟨hs, (finalSumcheckOracleConsistent_iff 𝔽q β' hrate w _ (fun _ _ => rfl)
+        (legacyFinalStatement r' s c) r' rfl).mp h⟩))
+      (fun h => hnbad ((hasIncrementalBadEvent_legacyOracles_iff 𝔽q β' hrate w r').mp
+        ((blockBadEventExists_iff_incrementalBadEventExists_last 𝔽q β' _ _).mp h)))
+    let A := Finset.univ.filter fun v : Fin (ϑ * (k + 1) + R) → Fin 2 =>
+      (queryChecks β w r' c v).all VerifierCheck.holds = true
+    rw [prEvent_congr _ _ (fun vs => ∀ m, vs m ∈ A) fun vs => by
+      simp only [ClosingBadEventWith, hs, true_and, A, Finset.mem_filter, Finset.mem_univ]]
+    rw [Probability.prob_uniform_pi_mem_finset_eq, closingError,
+      ← coe_queryRbrKnowledgeErrorSingleRepetition]
+    refine pow_le_pow_left ?_ γ
+    rw [← SampleableType.prEvent_uniformSample]
+    exact hone
+  · rw [prEvent_congr _ _ (fun _ => False) fun _ => by
+        simp only [ClosingBadEventWith, hs, false_and],
+      prEvent_const_of_not _ not_false]
+    exact zero_le
 
 /-- **The bound on the query challenge** (D18, section 7.4, item 4).
 If `(x, ()) ∉ finalKnowledgeRel r`, the bad event of the query challenge has probability at most
@@ -215,28 +259,37 @@ theorem prob_closingBadEvent_le (hbasis : ∀ j : Fin d, β j = β' j) (r : Fin 
     (γ : ℕ) (x : (L × (Fin (ϑ * (k + 1)) → L) × L) × (Fin (k + 1) → L → L))
     (hx : (x, ()) ∉ finalKnowledgeRel 𝔽q β' hrate r) :
     Pr{let v ← $ᵗ (Fin γ → Fin (ϑ * (k + 1) + R) → Fin 2)}[ClosingBadEvent β r R γ x v] ≤
-      closingError R γ := by
-  classical
+      closingError R γ :=
+  prob_closingBadEventWith_le 𝔽q β' hrate β hbasis (eqTilde r) γ x hx
+
+/-- **Round-by-round soundness of `closingStepsWith`** for a general multiplier evaluator
+`evalA`. -/
+theorem closingStepsWith_rbrSoundness (hbasis : ∀ j : Fin d, β j = β' j)
+    (evalA : (Fin (ϑ * (k + 1)) → L) → L) (γ : ℕ) :
+    (oracleVerifier (closingStepsWith β (k := k) evalA R γ)).rbrSoundness
+      (finalKnowledgeLanguageWith 𝔽q β' hrate evalA) Set.univ
+      (fun _ => closingError R γ) := by
+  refine oracleVerifier_rbrSoundnessUsing_of_badEvents _ _ _ _ _ (closingBadEventsWith β evalA R γ)
+    (fun x hx => ⟨prob_closingBadEventWith_le 𝔽q β' hrate β hbasis evalA γ x hx,
+      fun _ _ => trivial⟩)
+    fun x _ tr hchecks _ => ?_
   obtain ⟨⟨s, r', c⟩, w⟩ := x
-  by_cases hs : s = eqTilde r r' * c
-  · have hnbad : ¬ HasFoldingBadEvent 𝔽q β' hrate k ϑ r' w := fun h => hx (.inl h)
-    have hone := prob_all_queryChecks_le 𝔽q hbasis hrate w r' s c
-      (fun h => hx (.inr ⟨hs, (finalSumcheckOracleConsistent_iff 𝔽q β' hrate w _ (fun _ _ => rfl)
-        (legacyFinalStatement r' s c) r' rfl).mp h⟩))
-      (fun h => hnbad ((hasIncrementalBadEvent_legacyOracles_iff 𝔽q β' hrate w r').mp
-        ((blockBadEventExists_iff_incrementalBadEventExists_last 𝔽q β' _ _).mp h)))
-    let A := Finset.univ.filter fun v : Fin (ϑ * (k + 1) + R) → Fin 2 =>
-      (queryChecks β w r' c v).all VerifierCheck.holds = true
-    rw [prEvent_congr _ _ (fun vs => ∀ m, vs m ∈ A) fun vs => by
-      simp only [ClosingBadEvent, hs, true_and, A, Finset.mem_filter, Finset.mem_univ]]
-    rw [Probability.prob_uniform_pi_mem_finset_eq, closingError,
-      ← coe_queryRbrKnowledgeErrorSingleRepetition]
-    refine pow_le_pow_left ?_ γ
-    rw [← SampleableType.prEvent_uniformSample]
-    exact hone
-  · rw [prEvent_congr _ _ (fun _ => False) fun _ => by simp only [ClosingBadEvent, hs, false_and],
-      prEvent_const_of_not _ not_false]
-    exact zero_le
+  obtain ⟨v, ⟨⟩⟩ := tr
+  rw [eval_closingStepsWith] at hchecks
+  refine Or.inl ⟨of_decide_eq_true (hchecks _ List.mem_cons_self), fun m => ?_⟩
+  rw [List.all_eq_true]
+  exact fun chk hchk => hchecks _ (List.mem_cons_of_mem _
+    (List.mem_flatMap.mpr ⟨m, List.mem_finRange m, hchk⟩))
+
+/-- **Round-by-round knowledge soundness of `closingStepsWith`** for a general multiplier evaluator
+`evalA`. -/
+theorem closingStepsWith_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j)
+    (evalA : (Fin (ϑ * (k + 1)) → L) → L) (γ : ℕ) :
+    (oracleVerifier (closingStepsWith β (k := k) evalA R γ)).rbrKnowledgeSoundness
+      (finalKnowledgeRelWith 𝔽q β' hrate evalA) Set.univ.unitRelation
+      (fun _ => closingError R γ) :=
+  Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing
+    (closingStepsWith_rbrSoundness 𝔽q β' hrate β hbasis evalA γ)
 
 /-- **Round-by-round soundness of the closing steps**, from `finalKnowledgeLanguage r` to
 `Set.univ`, with the uniform sampler and error `(1/2 + 1/(2 · 2^R))^γ` at the query challenge.
@@ -247,17 +300,8 @@ theorem closingSteps_rbrSoundness (hbasis : ∀ j : Fin d, β j = β' j) (r : Fi
     (γ : ℕ) :
     (oracleVerifier (closingSteps β (k := k) r R γ)).rbrSoundness
       (finalKnowledgeLanguage 𝔽q β' hrate r) Set.univ
-      (fun _ => closingError R γ) := by
-  refine oracleVerifier_rbrSoundnessUsing_of_badEvents _ _ _ _ _ (closingBadEvents β r R γ)
-    (fun x hx => ⟨prob_closingBadEvent_le 𝔽q β' hrate β hbasis r γ x hx, fun _ _ => trivial⟩)
-    fun x _ tr hchecks _ => ?_
-  obtain ⟨⟨s, r', c⟩, w⟩ := x
-  obtain ⟨v, ⟨⟩⟩ := tr
-  rw [eval_closingSteps] at hchecks
-  refine Or.inl ⟨of_decide_eq_true (hchecks _ List.mem_cons_self), fun m => ?_⟩
-  rw [List.all_eq_true]
-  exact fun chk hchk => hchecks _ (List.mem_cons_of_mem _
-    (List.mem_flatMap.mpr ⟨m, List.mem_finRange m, hchk⟩))
+      (fun _ => closingError R γ) :=
+  closingStepsWith_rbrSoundness 𝔽q β' hrate β hbasis (eqTilde r) γ
 
 /-- **Round-by-round knowledge soundness of the closing steps** (D18, section 7.4, item 4). The
 closing steps are round-by-round knowledge sound from `finalKnowledgeRel r`, whose witness is
@@ -269,8 +313,7 @@ theorem closingSteps_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j
     (oracleVerifier (closingSteps β (k := k) r R γ)).rbrKnowledgeSoundness
       (finalKnowledgeRel 𝔽q β' hrate r) Set.univ.unitRelation
       (fun _ => closingError R γ) :=
-  Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing
-    (closingSteps_rbrSoundness 𝔽q β' hrate β hbasis r γ)
+  closingStepsWith_rbrKnowledgeSoundness 𝔽q β' hrate β hbasis (eqTilde r) γ
 
 end Closing
 

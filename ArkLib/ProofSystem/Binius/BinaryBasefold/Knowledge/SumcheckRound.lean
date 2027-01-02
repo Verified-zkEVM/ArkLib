@@ -157,6 +157,22 @@ theorem prob_freshBlockBadEvent_le {b j : ℕ} (hb : b ≤ k) (hj : j < ϑ)
 
 variable (β : ℕ → L)
 
+/-- **The state after the message `h`** for a general multiplier table `A`. -/
+def roundStateAfterMessageTable (A : ℕ → L) (b j : ℕ)
+    (x : (L × (Fin (ϑ * b + j) → L)) × (Fin (b + 1) → L → L)) (h : Message L 2)
+    (t : Input L 1 (ϑ * (k + 1))) : Prop :=
+  HasFoldingBadEvent 𝔽q β' hrate b j x.1.2 x.2 ∨
+    (evaluate L 2 h 0 + evaluate L 2 h 1 = x.1.1 ∧ h = tableHonestMessage A t x.1.2 ∧
+      CloseToCommitment 𝔽q β' hrate β (x.2 0) t ∧ FoldingConsistent 𝔽q β' hrate b j x.1.2 x.2)
+
+/-- **The state after the challenge `y`** for a general multiplier table `A`. -/
+def roundStateAfterChallengeTable (A : ℕ → L) (b j : ℕ)
+    (x : (L × (Fin (ϑ * b + j) → L)) × (Fin (b + 1) → L → L)) (h : Message L 2) (y : L)
+    (t : Input L 1 (ϑ * (k + 1))) : Prop :=
+  evaluate L 2 h 0 + evaluate L 2 h 1 = x.1.1 ∧
+    (((evaluate L 2 h y, Fin.snoc x.1.2 y), x.2), t) ∈
+      roundKnowledgeRelTable 𝔽q β' hrate β A b (j + 1)
+
 /-- **The state after the message `h`** of round `j` of block `b`, on the statement
 `x = ((s, r'), w)` and the witness `t`. Either a folding bad event has happened, or four facts
 hold: `h` passes the check, `h` is the honest round polynomial `hᵢ` of `t`, `f⁽⁰⁾` is close to the
@@ -164,9 +180,7 @@ commitment of `t`, and the completed blocks are compliant. -/
 def roundStateAfterMessage (r : Fin (ϑ * (k + 1)) → L) (b j : ℕ)
     (x : (L × (Fin (ϑ * b + j) → L)) × (Fin (b + 1) → L → L)) (h : Message L 2)
     (t : Input L 1 (ϑ * (k + 1))) : Prop :=
-  HasFoldingBadEvent 𝔽q β' hrate b j x.1.2 x.2 ∨
-    (evaluate L 2 h 0 + evaluate L 2 h 1 = x.1.1 ∧ h = honestMessage r t x.1.2 ∧
-      CloseToCommitment 𝔽q β' hrate β (x.2 0) t ∧ FoldingConsistent 𝔽q β' hrate b j x.1.2 x.2)
+  roundStateAfterMessageTable 𝔽q β' hrate β (eqTable r) b j x h t
 
 /-- **The state after the challenge `y`** of round `j` of block `b`: the message `h` passes the
 check `h(0) + h(1) = s`, and the output `((h(y), (r', y)), w)` with the witness `t` is in the
@@ -174,8 +188,31 @@ relation after the round. -/
 def roundStateAfterChallenge (r : Fin (ϑ * (k + 1)) → L) (b j : ℕ)
     (x : (L × (Fin (ϑ * b + j) → L)) × (Fin (b + 1) → L → L)) (h : Message L 2) (y : L)
     (t : Input L 1 (ϑ * (k + 1))) : Prop :=
-  evaluate L 2 h 0 + evaluate L 2 h 1 = x.1.1 ∧
-    (((evaluate L 2 h y, Fin.snoc x.1.2 y), x.2), t) ∈ roundKnowledgeRel 𝔽q β' hrate β r b (j + 1)
+  roundStateAfterChallengeTable 𝔽q β' hrate β (eqTable r) b j x h y t
+
+omit [SampleableType L] in
+/-- **A bad challenge outside the fresh folding bad event for a general multiplier table `A`**. -/
+theorem closeToCommitment_of_badChallengeTable (A : ℕ → L) {b j : ℕ}
+    (x : (L × (Fin (ϑ * b + j) → L)) × (Fin (b + 1) → L → L)) (h : Message L 2) (y : L)
+    (t : Input L 1 (ϑ * (k + 1)))
+    (hbefore : ¬ roundStateAfterMessageTable 𝔽q β' hrate β A b j x h t)
+    (hafter : roundStateAfterChallengeTable 𝔽q β' hrate β A b j x h y t)
+    (hfresh : ¬ FreshBlockBadEvent 𝔽q β' hrate b j x.1.2 x.2 y) :
+    CloseToCommitment 𝔽q β' hrate β (x.2 0) t ∧ h ≠ tableHonestMessage A t x.1.2 ∧
+      evaluate L 2 h y = evaluate L 2 (tableHonestMessage A t x.1.2) y := by
+  obtain ⟨⟨s, r'⟩, w⟩ := x
+  obtain ⟨hsum, hrel⟩ := hafter
+  simp only [roundStateAfterMessageTable, not_or] at hbefore
+  obtain ⟨hnotBad, hnotHonest⟩ := hbefore
+  rcases hrel with hbad | ⟨hy, hclose, hcons⟩
+  · exfalso
+    rcases (hasFoldingBadEvent_snoc_iff 𝔽q β' hrate r' y w).mp hbad with hpast | hcur
+    · exact hnotBad (.inl hpast)
+    · exact hfresh ⟨fun h => hnotBad (.inr h), hcur⟩
+  · refine ⟨hclose, fun heq => hnotHonest ⟨hsum, heq, hclose,
+      (foldingConsistent_snoc_iff 𝔽q β' hrate r' y w).mp hcons⟩, ?_⟩
+    rw [evaluate_tableHonestMessage]
+    exact hy
 
 omit [SampleableType L] in
 /-- **A bad challenge outside the fresh folding bad event.** Suppose the witness `t` gives the
@@ -189,22 +226,58 @@ theorem closeToCommitment_of_badChallenge (r : Fin (ϑ * (k + 1)) → L) {b j : 
     (hafter : roundStateAfterChallenge 𝔽q β' hrate β r b j x h y t)
     (hfresh : ¬ FreshBlockBadEvent 𝔽q β' hrate b j x.1.2 x.2 y) :
     CloseToCommitment 𝔽q β' hrate β (x.2 0) t ∧ h ≠ honestMessage r t x.1.2 ∧
-      evaluate L 2 h y = evaluate L 2 (honestMessage r t x.1.2) y := by
-  obtain ⟨⟨s, r'⟩, w⟩ := x
-  obtain ⟨hsum, hrel⟩ := hafter
-  simp only [roundStateAfterMessage, not_or] at hbefore
-  obtain ⟨hnotBad, hnotHonest⟩ := hbefore
-  rcases hrel with hbad | ⟨hy, hclose, hcons⟩
-  · exfalso
-    rcases (hasFoldingBadEvent_snoc_iff 𝔽q β' hrate r' y w).mp hbad with hpast | hcur
-    · exact hnotBad (.inl hpast)
-    · exact hfresh ⟨fun h => hnotBad (.inr h), hcur⟩
-  · refine ⟨hclose, fun heq => hnotHonest ⟨hsum, heq, hclose,
-      (foldingConsistent_snoc_iff 𝔽q β' hrate r' y w).mp hcons⟩, ?_⟩
-    rw [evaluate_honestMessage]
-    exact hy
+      evaluate L 2 h y = evaluate L 2 (honestMessage r t x.1.2) y :=
+  closeToCommitment_of_badChallengeTable 𝔽q β' hrate β (eqTable r) x h y t hbefore hafter hfresh
 
 /-! ### Round-by-round knowledge soundness of a round -/
+
+/-- **Round-by-round knowledge soundness of a Sum-check round for a general multiplier table
+`A`**. -/
+theorem sumcheckRoundTable_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j)
+    (A : ℕ → L) {b j : ℕ} (hb : b ≤ k) (hj : j < ϑ) :
+    (oracleVerifier (sumcheckRoundTable (ℓ := ϑ * (k + 1)) A (ϑ * b + j)
+        (B := (historySlot L b).bundle)))
+      |>.rbrKnowledgeSoundness (roundKnowledgeRelTable 𝔽q β' hrate β A b j)
+        (roundKnowledgeRelTable 𝔽q β' hrate β A b (j + 1))
+        (roundKnowledgeError L (ϑ * (k + 1)) R ϑ b) := by
+  have hi : ϑ * b + j < ϑ * (k + 1) := by have := blockEnd_le (ϑ := ϑ) hb; omega
+  refine RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _ fun x => ?_
+  obtain ⟨⟨s, r'⟩, w⟩ := x
+  refine .ofTree <| .message (fun _ => Input L 1 (ϑ * (k + 1)))
+    (roundStateAfterMessageTable 𝔽q β' hrate β A b j ((s, r'), w)) (fun _ t => t) ?_ fun h =>
+      .oracleChallenge (fun _ => Input L 1 (ϑ * (k + 1)))
+        (roundStateAfterChallengeTable 𝔽q β' hrate β A b j ((s, r'), w) h) (fun _ t => t) ?_
+        fun y => .done id ?_
+  · rintro h t (hbad | ⟨hsum, rfl, hclose, hcons⟩)
+    · exact .inl hbad
+    · exact .inr ⟨hsum.symm.trans (evaluate_tableHonestMessage_zero_add_one A t r' hi),
+        hclose, hcons⟩
+  · change Pr{let y ← $ᵗ L}[∃ t,
+      ¬ roundStateAfterMessageTable 𝔽q β' hrate β A b j ((s, r'), w) h t ∧
+      roundStateAfterChallengeTable 𝔽q β' hrate β A b j ((s, r'), w) h y t] ≤
+        roundKnowledgeError L (ϑ * (k + 1)) R ϑ b _
+    have hbad := closeToCommitment_of_badChallengeTable 𝔽q β' hrate β A ((s, r'), w) h
+    refine (prEvent_le_prEvent_add_prEvent_of_imp ($ᵗ L)
+      (q := FreshBlockBadEvent 𝔽q β' hrate b j r' w)
+      (r := fun y => ∃ t, CloseToCommitment 𝔽q β' hrate β (w 0) t ∧
+        (¬ FreshBlockBadEvent 𝔽q β' hrate b j r' w y ∧
+          (¬ roundStateAfterMessageTable 𝔽q β' hrate β A b j ((s, r'), w) h t ∧
+            roundStateAfterChallengeTable 𝔽q β' hrate β A b j ((s, r'), w) h y t)))
+      fun y ⟨t, ht⟩ hr => by_contra fun hf => hr ⟨t, (hbad y t ht.1 ht.2 hf).1, hf, ht⟩).trans
+      ((add_le_add le_rfl (prEvent_exists_and_le_of_subsingleton ($ᵗ L)
+        (CloseToCommitment 𝔽q β' hrate β (w 0)) _ (ε := 2 / Fintype.card L) (fun t₀ _ => ?_)
+        fun _ h₁ _ h₂ => closeToCommitment_unique 𝔽q β' hrate hbasis (by omega) h₁ h₂)).trans ?_)
+    · by_cases hne : h = tableHonestMessage A t₀ r'
+      · exact (prEvent_eq_zero_of_forall_not _ _ fun y hy =>
+          (hbad y t₀ hy.2.1 hy.2.2 hy.1).2.1 hne).trans_le bot_le
+      · exact (prEvent_mono _ _ _ fun y hy => (hbad y t₀ hy.2.1 hy.2.2 hy.1).2.2).trans
+          (prob_evaluate_eq_le hne)
+    · exact (add_comm _ _).trans_le
+        (add_le_add le_rfl (prob_freshBlockBadEvent_le 𝔽q β' hrate hb hj r' w))
+  · intro t ht
+    have ht := (oracleVerifier_validAcceptance_iff _ _ _ _ _).mp ht
+    rw [eval_sumcheckRoundTable] at ht
+    exact ⟨of_decide_eq_true (ht.1 _ List.mem_cons_self), ht.2⟩
 
 /-- **Round-by-round knowledge soundness of a Sum-check round** (D18, section 7.4, item 1). For
 `b ≤ k` and `j < ϑ`, round `j` of block `b` is round-by-round knowledge sound from
@@ -216,46 +289,7 @@ theorem sumcheckRound_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' 
     (oracleVerifier (sumcheckRound r (ϑ * b + j) (B := (historySlot L b).bundle)))
       |>.rbrKnowledgeSoundness (roundKnowledgeRel 𝔽q β' hrate β r b j)
         (roundKnowledgeRel 𝔽q β' hrate β r b (j + 1))
-        (roundKnowledgeError L (ϑ * (k + 1)) R ϑ b) := by
-  have hi : ϑ * b + j < ϑ * (k + 1) := by have := blockEnd_le (ϑ := ϑ) hb; omega
-  refine RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _ fun x => ?_
-  obtain ⟨⟨s, r'⟩, w⟩ := x
-  refine .ofTree <| .message (fun _ => Input L 1 (ϑ * (k + 1)))
-    (roundStateAfterMessage 𝔽q β' hrate β r b j ((s, r'), w)) (fun _ t => t) ?_ fun h =>
-      .oracleChallenge (fun _ => Input L 1 (ϑ * (k + 1)))
-        (roundStateAfterChallenge 𝔽q β' hrate β r b j ((s, r'), w) h) (fun _ t => t) ?_ fun y =>
-          .done id ?_
-  · -- the state after the message gives the state before it
-    rintro h t (hbad | ⟨hsum, rfl, hclose, hcons⟩)
-    · exact .inl hbad
-    · exact .inr ⟨hsum.symm.trans (evaluate_honestMessage_zero_add_one r t r' hi), hclose, hcons⟩
-  · -- the bound at the challenge
-    change Pr{let y ← $ᵗ L}[∃ t, ¬ roundStateAfterMessage 𝔽q β' hrate β r b j ((s, r'), w) h t ∧
-      roundStateAfterChallenge 𝔽q β' hrate β r b j ((s, r'), w) h y t] ≤
-        roundKnowledgeError L (ϑ * (k + 1)) R ϑ b _
-    have hbad := closeToCommitment_of_badChallenge 𝔽q β' hrate β r ((s, r'), w) h
-    -- outside the fresh bad event, a bad witness is the unique `t` close to `f⁽⁰⁾`
-    refine (prEvent_le_prEvent_add_prEvent_of_imp ($ᵗ L)
-      (q := FreshBlockBadEvent 𝔽q β' hrate b j r' w)
-      (r := fun y => ∃ t, CloseToCommitment 𝔽q β' hrate β (w 0) t ∧
-        (¬ FreshBlockBadEvent 𝔽q β' hrate b j r' w y ∧
-          (¬ roundStateAfterMessage 𝔽q β' hrate β r b j ((s, r'), w) h t ∧
-            roundStateAfterChallenge 𝔽q β' hrate β r b j ((s, r'), w) h y t)))
-      fun y ⟨t, ht⟩ hr => by_contra fun hf => hr ⟨t, (hbad y t ht.1 ht.2 hf).1, hf, ht⟩).trans
-      ((add_le_add le_rfl (prEvent_exists_and_le_of_subsingleton ($ᵗ L)
-        (CloseToCommitment 𝔽q β' hrate β (w 0)) _ (ε := 2 / Fintype.card L) (fun t₀ _ => ?_)
-        fun _ h₁ _ h₂ => closeToCommitment_unique 𝔽q β' hrate hbasis (by omega) h₁ h₂)).trans ?_)
-    · by_cases hne : h = honestMessage r t₀ r'
-      · exact (prEvent_eq_zero_of_forall_not _ _ fun y hy =>
-          (hbad y t₀ hy.2.1 hy.2.2 hy.1).2.1 hne).trans_le bot_le
-      · exact (prEvent_mono _ _ _ fun y hy => (hbad y t₀ hy.2.1 hy.2.2 hy.1).2.2).trans
-          (prob_evaluate_eq_le hne)
-    · exact (add_comm _ _).trans_le
-        (add_le_add le_rfl (prob_freshBlockBadEvent_le 𝔽q β' hrate hb hj r' w))
-  · -- an accepted transcript with a valid output gives the state after the challenge
-    intro t ht
-    have ht := (oracleVerifier_validAcceptance_iff _ _ _ _ _).mp ht
-    rw [eval_sumcheckRound] at ht
-    exact ⟨of_decide_eq_true (ht.1 _ List.mem_cons_self), ht.2⟩
+        (roundKnowledgeError L (ϑ * (k + 1)) R ϑ b) :=
+  sumcheckRoundTable_rbrKnowledgeSoundness 𝔽q β' hrate β hbasis (eqTable r) hb hj
 
 end Binius.BinaryBasefold

@@ -292,6 +292,43 @@ section FinalValue
 
 variable [NeZero ϑ] (β : ℕ → L)
 
+/-- **The relation after the final value gives the relation before it for a general multiplier
+table `A`** and evaluator `evalA` agreeing with `foldCoeffs ℓ r' A 0`. -/
+theorem roundKnowledgeRelTable_decodeCommitment_of_finalKnowledgeRelWith
+    (hbasis : ∀ j : Fin d, β j = β' j) (A : ℕ → L) (evalA : (Fin (ϑ * (k + 1)) → L) → L)
+    (heval : ∀ r', foldCoeffs (ϑ * (k + 1)) r' A 0 = evalA r')
+    (s : L) (r' : Fin (ϑ * k + ϑ) → L) (c : L) (w : Fin (k + 1) → L → L)
+    (h : (((s, r', c), w), ()) ∈ finalKnowledgeRelWith 𝔽q β' hrate evalA) :
+    (((s, r'), w), decodeCommitment 𝔽q β' hrate β (w 0)) ∈
+      roundKnowledgeRelTable 𝔽q β' hrate β A k ϑ := by
+  rcases h with hbad | ⟨hs, hcons, hlast⟩
+  · exact .inl hbad
+  · obtain ⟨t, hclose, hc⟩ :=
+      exists_closeToCommitment_of_finalConsistent 𝔽q β' hrate β hbasis r' w c hcons hlast
+    rw [decodeCommitment_eq 𝔽q β' hrate β hbasis hclose]
+    refine .inr ⟨?_, hclose, hcons⟩
+    rw [tableHonestClaim_last, heval, foldCoeffs_lagrangeCoeffs, ← hc]
+    exact hs
+
+/-- **Round-by-round knowledge soundness of the final value for a general multiplier table
+`A`**. -/
+theorem finalTailTable_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j)
+    (A : ℕ → L) (evalA : (Fin (ϑ * (k + 1)) → L) → L)
+    (heval : ∀ r', foldCoeffs (ϑ * (k + 1)) r' A 0 = evalA r') :
+    (oracleVerifier (finalTail β (ϑ := ϑ) (k := k)))
+      |>.rbrKnowledgeSoundness (roundKnowledgeRelTable 𝔽q β' hrate β A k ϑ)
+        (finalKnowledgeRelWith 𝔽q β' hrate evalA) 0 := by
+  refine RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _ fun x => ?_
+  obtain ⟨⟨s, r'⟩, w⟩ := x
+  refine .ofTree <| .message (fun _ => Unit)
+    (fun c u => (((s, r', c), w), u) ∈ finalKnowledgeRelWith 𝔽q β' hrate evalA)
+    (fun _ _ => decodeCommitment 𝔽q β' hrate β (w 0)) ?_ fun c => .done id ?_
+  · intro c _ h
+    exact roundKnowledgeRelTable_decodeCommitment_of_finalKnowledgeRelWith
+      𝔽q β' hrate β hbasis A evalA heval s r' c w h
+  · intro u hu
+    exact ((oracleVerifier_validAcceptance_iff _ _ _ _ _).mp hu).2
+
 /-- **The relation after the final value gives the relation before it**, with the decoded witness
 (D18, section 7.4, item 3). If some block has a folding bad event, the relation before holds for
 every witness. Otherwise the completed blocks are compliant, word `k` is compliant with `c`, and
@@ -303,16 +340,9 @@ theorem roundKnowledgeRel_decodeCommitment_of_finalKnowledgeRel
     (r' : Fin (ϑ * k + ϑ) → L) (c : L) (w : Fin (k + 1) → L → L)
     (h : (((s, r', c), w), ()) ∈ finalKnowledgeRel 𝔽q β' hrate r) :
     (((s, r'), w), decodeCommitment 𝔽q β' hrate β (w 0)) ∈
-      roundKnowledgeRel 𝔽q β' hrate β r k ϑ := by
-  rcases h with hbad | ⟨hs, hcons, hlast⟩
-  · exact .inl hbad
-  · obtain ⟨t, hclose, hc⟩ :=
-      exists_closeToCommitment_of_finalConsistent 𝔽q β' hrate β hbasis r' w c hcons hlast
-    rw [decodeCommitment_eq 𝔽q β' hrate β hbasis hclose]
-    refine .inr ⟨?_, hclose, hcons⟩
-    change s = honestClaim (ℓ := ϑ * (k + 1)) r t r'
-    rw [honestClaim_last, foldCoeffs_lagrangeCoeffs, ← hc]
-    exact hs
+      roundKnowledgeRel 𝔽q β' hrate β r k ϑ :=
+  roundKnowledgeRelTable_decodeCommitment_of_finalKnowledgeRelWith 𝔽q β' hrate β hbasis
+    (eqTable r) (eqTilde r) (foldCoeffs_eqTable r) s r' c w h
 
 /-- **Round-by-round knowledge soundness of the final value** (D18, section 7.4, item 3). The
 final value `c` is round-by-round knowledge sound from `roundKnowledgeRel β r k ϑ`, after the
@@ -322,18 +352,9 @@ theorem finalTail_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j)
     (r : Fin (ϑ * (k + 1)) → L) :
     (oracleVerifier (finalTail β (ϑ := ϑ) (k := k)))
       |>.rbrKnowledgeSoundness (roundKnowledgeRel 𝔽q β' hrate β r k ϑ)
-        (finalKnowledgeRel 𝔽q β' hrate r) 0 := by
-  refine RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _ fun x => ?_
-  obtain ⟨⟨s, r'⟩, w⟩ := x
-  refine .ofTree <| .message (fun _ => Unit)
-    (fun c u => (((s, r', c), w), u) ∈ finalKnowledgeRel 𝔽q β' hrate r)
-    (fun _ _ => decodeCommitment 𝔽q β' hrate β (w 0)) ?_ fun c => .done id ?_
-  · -- the relation after the final value gives the relation before it, with the decoded witness
-    intro c _ h
-    exact roundKnowledgeRel_decodeCommitment_of_finalKnowledgeRel 𝔽q β' hrate β hbasis r s r' c w h
-  · -- an accepted transcript with a valid output gives the relation after the final value
-    intro u hu
-    exact ((oracleVerifier_validAcceptance_iff _ _ _ _ _).mp hu).2
+        (finalKnowledgeRel 𝔽q β' hrate r) 0 :=
+  finalTailTable_rbrKnowledgeSoundness 𝔽q β' hrate β hbasis (eqTable r) (eqTilde r)
+    (foldCoeffs_eqTable r)
 
 end FinalValue
 
