@@ -79,11 +79,14 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 - **Evaluation trace for one opening group (65)–(66) and (95)–(98).**
   [PackedTrace](../../../ArkLib/Commitments/Functional/Akita/PackedTrace.lean)
   derives the position, block and packing weights from the split point.
-  `PackedPoint.traceDot_eq` identifies the normalized trace with a dot product
-  against the inverse of ψ. Pairing with unit vectors decodes stored coordinates.
-  Absent blocks contribute zeros. `PackedPoint.trace_eq_iff` clears the invertible
+  `PackedShape.traceDot_eq` identifies the normalized trace with a dot product
+  against the inverse of ψ. `PackedShape.decode` pairs with unit vectors to recover
+  the stored coordinates, independently of the query. Absent blocks contribute
+  zeros. `PackedPoint.trace_eq_iff` clears the invertible
   denominator d_A/k in (97). `PackedPoint.row_eq_eval` proves that the left side
   of (98) on the partials equals the multilinear evaluation of the decoded table.
+  `PackedPoint.evalRow` computes that value directly on the packed grid.
+  `evalRow_eq_eval` proves agreement with the decoded evaluation.
 - **Corollary 10.11 (heterogeneous-coordinate CWSS accounting).** A round samples a tuple over
   sets `X_{i,u}` and needs `k_{i,u}` distinct values at coordinate `u`. ArkLib renders the star
   condition as `CoordinateWise.IsBlockSpecialSoundFamily`, one star with an alphabet and a
@@ -367,10 +370,15 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   `IsBlockSpecialSoundFamily` for the same reason.
 - The evaluation trace starts at a common point after tensor reduction. CompPoly
   reads low bits first, so the vector lists packing, position and block coordinates.
-  Each stored block has exactly 2^posBits positions. Only the block axis has padding.
-  The proof works in the fixed subring for an odd prime q and 2k dividing d_A, without
-  a field instance on that subring. It does not authenticate the table, expand the
-  digit weights (99), or prove the public batching check (101).
+  Each stored block has exactly 2^posBits positions. The caller supplies any zeros
+  within the final stored block in (41). The decoder pads only absent blocks.
+  The paper chooses the smallest block cube. Lean allows extra block bits and
+  even zero stored blocks.
+  The trace identity works for any odd prime q with 2k dividing d_A. It does
+  not require the paper's identification of the fixed subring with an extension
+  field in the case q ≡ 5 mod 8.
+  The single row (98) has no tensor accumulator or claim padding factor. The
+  result does not authenticate the grid, expand (99) or batch claims as in (101).
 - A threshold `k u` of `0` or `1` asks for no sibling at that coordinate. The paper requires
   `k ≥ 2`. `Block.Admissible` states `1 ≤ k u ≤ |X u|`, the range in which a star can exist.
 - `Block.error` and `BlockCWSSStructure.knowledgeError` are sums. They are the failure probability
