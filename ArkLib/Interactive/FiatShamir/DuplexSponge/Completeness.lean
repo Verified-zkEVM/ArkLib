@@ -26,9 +26,9 @@ ambient state.
   of a source reduction under fresh uniform verifier messages.
 * `Reduction.duplexSpongeFiatShamir_perfectCompleteness` preserves perfect completeness when
   the compiled reduction runs against `randomSpongeOracle`.
-
-The completeness error of the compiled reduction against `randomSpongeOracle` for a source
-reduction with error ε > 0 is not proved here.
+* `Reduction.duplexSpongeFiatShamir_completeness` (in `Completeness.Quantitative`) bounds the
+  completeness error against `randomSpongeOracle` when the source reduction has error `ε ≥ 0`,
+  by `ε + min 1 (T² / |U|^C) + bias.total` with `T = rateBlocks U δ + H`.
 
 Parts of this file were produced with Codex. Parts of the random-sponge section were produced
 with Claude Code.

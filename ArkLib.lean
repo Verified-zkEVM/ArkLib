@@ -897,6 +897,8 @@ public import ArkLib.Interactive.FiatShamir.Completeness
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Codec
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Compiler
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Completeness
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.Completeness.Quantitative
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.Completeness.QuantitativeHelpers
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Completeness.Replay
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.DecoderBias
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.KeyLemma
