@@ -9,6 +9,9 @@ source_metadata: ../sources/DBKVBGLZT26/metadata.yml
 status: seeded
 related_modules:
   - ArkLib/Data/Probability/SharedPool.lean
+  - ArkLib/Commitments/Functional/Akita/TraceFold.lean
+  - ArkLib/Commitments/Functional/Akita/TraceLift.lean
+  - ArkLib/Commitments/Functional/Akita/TraceWitness.lean
   - ArkLib/Security/CoordinateWise/Layout.lean
   - ArkLib/Data/Lattices/CyclotomicRing/SetupView.lean
   - ArkLib/Data/Lattices/CyclotomicRing/SharedSetup.lean
@@ -19,6 +22,8 @@ related_modules:
   - ArkLib/ProofSystem/VanishingCheck/DigitRangeStage.lean
   - ArkLib/ProofSystem/VanishingCheck/DigitRangeFrontier.lean
   - ArkLib/ProofSystem/VanishingCheck/DigitRangeReduction.lean
+  - ArkLib/ProofSystem/RingSwitching/Lift/Batching.lean
+  - ArkLib/ProofSystem/VanishingCheck/DigitRangeLift.lean
   - ArkLib/ProofSystem/VanishingCheck/DigitRangeFusion.lean
   - ArkLib/Security/CoordinateWise/LayoutBlockFinder.lean
   - ArkLib/ProofSystem/RingSwitching/Residue/Kernel.lean
@@ -128,7 +133,7 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   uniform sampler. No theorem builds the table from the rows in (110). ArkLib has no
   quotient-free reduction and no proof of `dmax`-special soundness in `α`.
   `card_le_of_vanishes` proves the counting step. Constructing the witness layout
-  in (121) and deriving the row for (125) remain open.
+  in (121) and deriving the quotient-free row in (124) remain open.
 - **Lemma C.1 (residue kernel recurrence).**
   [`kernelTable`](../../../ArkLib/ProofSystem/RingSwitching/Residue/Recurrence.lean)
   evaluates the multiplier by Horner's method, then computes each successive weight
@@ -154,8 +159,18 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   proves the product formula in part (3). A width of `2^n` uses the first `n` powers
   in the ladder `α, α², α⁴, …`. Connecting those weights to (116) remains open.
   ArkLib does not yet formalize the mixed-degree reduction or its coordinate-wise special
-  soundness. The caller still supplies the commitment, shared witness addresses and
-  batching protocol.
+  soundness. The caller still supplies the commitment and shared witness addresses.
+- **Equation (123) and the interpolation step of Theorem 10.36.** The
+  [quotient-lift batch](../../../ArkLib/ProofSystem/RingSwitching/Lift/Batching.lean)
+  uses public linear reads of one table for witness and quotient coefficients.
+  `readRq` constructs the cyclotomic witness for each column. For a general
+  presentation, `Encodes` requires the witness representatives to agree with the reads.
+  If each equation holds and the table supplies the honest quotients, every challenge
+  pair gives a true row. A false ring row in a fixed slot costs at most
+  `(2d − 1 + s) / |F|` for its own degree `d` and `s` batching coordinates.
+  A false scalar row costs at most `s / |F|`. At each of `2d` distinct evaluation
+  points, a nested binary tree of true batch equations with distinct siblings
+  suffices to recover the ring equation. The tree may vary with the point.
 - **Equations (79)–(80) and Lemma 10.37(i).**
   [Digit range](../../../ArkLib/ProofSystem/VanishingCheck/DigitRange.lean) pairs the
   roots of the balanced alphabet in (79) and multiplies the factors at each Boolean
@@ -176,6 +191,36 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 
 - [`ArkLib/Data/Probability/SharedPool.lean`](../../../ArkLib/Data/Probability/SharedPool.lean)
   counts failing tapes, reads and ordered output tuples for a scan of independent uniform blocks.
+- [Evaluation-trace fold](../../../ArkLib/Commitments/Functional/Akita/TraceFold.lean)
+  constructs the four ring families (103)–(106) and the scalar row (101) of Figure 5.
+  It covers one group and one claim. The caller supplies the matrices, weights,
+  trace functional and scaled target. The rows alone cannot authenticate these
+  inputs. For instance, zero basis values and a zero target make (101) hold on
+  every table.
+  The response, partial and inner-image digits share the prefix (75). The opening
+  and outer matrices read consecutive blocks of those digits in their own dimensions.
+  Each block belongs to exactly one outer slice. Every native column fits within
+  the ceiling width, and shorter slices end with zero columns as in (43)–(44).
+  With a nonzero scale and the matching scaled target, the scalar row gives (98).
+- [Lifted fold](../../../ArkLib/Commitments/Functional/Akita/TraceLift.lean)
+  assigns the quotient segments in row order and appends the scalar check without
+  a quotient. The inner discrepancy in (114) subtracts the challenge sum from A·z.
+  The fold in (115) subtracts the recomposed response from the challenge sum.
+  For a false fold on a fixed table, `Plan.prEvent_batch_le` bounds the probability of
+  a true batch by `(2d_A − 1 + s) / |E|`. A false scalar equation alone gives
+  `s / |E|` by `Plan.prEvent_batch_le_of_scalar`. Here `s` counts batching coordinates.
+  `Plan.nonAdaptiveSoundness` adds the range and fusion errors for acceptance
+  with a true final evaluation by the verifier in `Fusion.lifted`. Its input
+  language on embedded tables is exactly the fold relation (`Plan.mem_foldInput_iff`).
+  The verifier sends (α, τ₁) before τ₀. Figure 6 (p. 59) and Figure 4, step 4
+  draw α, τ₀, τ₁. The order leaves this bound unchanged because the table is
+  fixed, the draws are independent and uniform, and no prover message intervenes.
+  `Plan.holds_of_trees` recovers the fold from full binary trees with distinct
+  sibling labels at `2d_A` distinct evaluation points.
+- [Quotient extension](../../../ArkLib/Commitments/Functional/Akita/TraceWitness.lean)
+  proves that changing the suffix preserves the native equations and scalar row.
+  `Plan.exists_complete` extends a true prefix to a field table with honest quotients
+  that passes every row challenge.
 - [`ArkLib/Security/CoordinateWise/Layout.lean`](../../../ArkLib/Security/CoordinateWise/Layout.lean)
   defines blocks and layouts, with the special layouts and their arities.
 - [`SetupView.split`](../../../ArkLib/Data/Lattices/CyclotomicRing/SetupView.lean) implements
@@ -275,6 +320,23 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   last range point. If a selected digit is nonbinary, the masked paired table
   vanishes there with probability at most `k / |F|`. Splitting on the fixed
   table keeps this cost within the range bound.
+- [Quotient lift and digit checks](../../../ArkLib/ProofSystem/VanishingCheck/DigitRangeLift.lean)
+  connects (123) to (125). The verifier in `lifted` sends (α, τ₁) before
+  `combined` draws the range point τ₀. Figure 6 (p. 59) and Figure 4, step 4
+  draw α, τ₀, τ₁. The table is fixed, all three draws are independent and
+  uniform, and no prover message intervenes. This suffices for the same
+  fixed-table bound. The test proves equality in distribution for a fixed
+  continuation after the draws. A full verifier must preserve or justify
+  the transcript order.
+  The range tree produces a paired evaluation claim. Only the fused Sum-check
+  reads the public row and checks it with that claim against the same table.
+  `lifted_nonAdaptiveSoundness` adds the batch error to the range and fusion
+  errors for any prover of the entire script. `ring_nonAdaptiveSoundness`
+  charges at most `(2d − 1 + s) / |F|` for the batch when the fixed layout
+  decodes a false ring equation in the designated slot. On tables encoding a
+  witness under the injective coefficient map, `mem_ringInput_iff` identifies
+  the input language with the original ring equation. The proof leaves
+  the existence of a decoding and the final opening to the caller.
 - [`ArkLib/Security/CoordinateWise/LayoutBlockFinder.lean`](../../../ArkLib/Security/CoordinateWise/LayoutBlockFinder.lean)
   relates a block to VCVio's block finder: a family of `1 + ∑ u, (k u - 1)` points is a star
   exactly when its image is a block star (`isBlockSpecialSoundFamily_iff_isBlockSpecialSound`),
@@ -330,6 +392,8 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   `ArkLibTest/Data/MvPolynomial/VecTreeInterpolation.lean`,
   `ArkLibTest/ProofSystem/RingSwitching/Lift/MixedDegree.lean`,
   `ArkLibTest/Data/MvPolynomial/PowerLadder.lean`,
+  `ArkLibTest/Commitments/Functional/Akita/TraceLift.lean`,
+  `ArkLibTest/ProofSystem/VanishingCheck/DigitRangeLift.lean`,
   `ArkLibTest/ProofSystem/VanishingCheck/DigitRange.lean`.
 
 ## Version Notes
@@ -346,6 +410,20 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 
 ## Known Divergences From ArkLib
 
+- `Akita.TraceFold` takes one group and one claim with batching weight one,
+  evaluation trace, no compression and no offloading. It takes the matrices,
+  payloads, challenges, position and block weights, trace basis values, scale
+  and fused target as inputs. It does not derive them from the preceding protocol.
+  The algebra allows more general weights and dimensions than an admitted schedule.
+  A radix can vanish modulo the prime. The table and row cubes may have spare
+  cells. The rows ignore unused table cells.
+  The extension in `Plan.exists_honest` places each field coefficient in digit zero.
+  This witnesses the layout over the field, with no guarantee of balanced digits.
+- The lift accepts a public linear layout on any finite index type. Figure 6 uses
+  a Boolean table with quotient slices appended before the challenges. The caller
+  supplies the layout, any scalar rows and padding. Overlapping reads need not admit
+  an encoding of every honest witness. The verifier uses dense weights and direct
+  powers instead of sharing the ladder of Lemma 7.1(3).
 - Lemma 10.1 gives each coordinate its own draw limit. The implementation's
   [sparse challenge stream](https://github.com/LayerZero-Labs/akita/blob/b5cd0fb1736bcbfc7ce39d4f96d4a19095471f96/specs/sparse-challenge-stream.md#L181-L251)
   uses one pool per fold group when filtering by operator norm. `Probability.SharedPool`
@@ -379,10 +457,11 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 ## Open Formalization Gaps
 
 - The fused Sum-check leaves one evaluation claim to check against the
-  committed witness. Deriving the public row and target from (123) or
-  (124) and proving the batching bound for the Figure 5 layout, evaluating
-  the weights succinctly, norm fusion and the interactive knowledge bound of
-  Lemma 10.37 remain open. Equation (187) adds one per coordinate of each
+  committed witness. Figure 5 still needs multiple claims and groups, coefficient
+  packing and compression. Other open work includes proving scheduled bounds on
+  quotient digits, deriving (124), evaluating weights succinctly, fusing norm checks,
+  backward extraction and the knowledge bound of Lemma 10.37.
+  Equation (187) adds one per coordinate of each
   Sum-check to that stage’s ordinary soundness numerator. It excludes the
   initial range point `τ₀`. Equation (189) charges `k / |F|` for `τ₀` separately.
   `Reduction.numerator` already includes the `k` for this draw.
