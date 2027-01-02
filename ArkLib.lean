@@ -1,5 +1,6 @@
 module
 
+public import ArkLib.Commitments.Functional.Akita.PackedTrace
 public import ArkLib.Commitments.Functional.Basic
 public import ArkLib.Commitments.Functional.BitZ.Bitification
 public import ArkLib.Commitments.Functional.BitZ.BitifiedClaim

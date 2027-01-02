@@ -32,6 +32,7 @@ related_modules:
   - ArkLib/Security/CoordinateWise/LayoutTreeFinder.lean
   - ArkLib/Data/MvPolynomial/NestedEvaluationTree.lean
   - ArkLib/Data/Lattices/CyclotomicRing/SubringEmbedding.lean
+  - ArkLib/Commitments/Functional/Akita/PackedTrace.lean
   - ArkLib/Data/MvPolynomial/VecTreeInterpolation.lean
   - ArkLib/ProofSystem/RingSwitching/Lift/MixedDegree.lean
   - ArkLib/Data/MvPolynomial/PowerLadder.lean
@@ -75,6 +76,17 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   `Rq.mulOpNorm c`. The proof reindexes the positions of the larger ring by their residue modulo
   `2^{α-β}` (`strideIndexEquiv`). This turns `rot(ι(c))`, with `ι` the map (38), into the
   block-diagonal matrix with `2^{α-β}` copies of `rot(c)` (`Rq.negacyclicMatrix_subringEmbedding`).
+- **Evaluation trace for one opening group (65)–(66) and (95)–(98).**
+  [PackedTrace](../../../ArkLib/Commitments/Functional/Akita/PackedTrace.lean)
+  derives the position, block and packing weights from the split point.
+  `PackedShape.traceDot_eq` identifies the normalized trace with a dot product
+  against the inverse of ψ. `PackedShape.decode` pairs with unit vectors to recover
+  the stored coordinates, independently of the query. Absent blocks contribute
+  zeros. `PackedPoint.trace_eq_iff` clears the invertible
+  denominator d_A/k in (97). `PackedPoint.row_eq_eval` proves that the left side
+  of (98) on the partials equals the multilinear evaluation of the decoded table.
+  `PackedPoint.evalRow` computes that value directly on the packed grid.
+  `evalRow_eq_eval` proves agreement with the decoded evaluation.
 - **Corollary 10.11 (heterogeneous-coordinate CWSS accounting).** A round samples a tuple over
   sets `X_{i,u}` and needs `k_{i,u}` distinct values at coordinate `u`. ArkLib renders the star
   condition as `CoordinateWise.IsBlockSpecialSoundFamily`, one star with an alphabet and a
@@ -356,6 +368,17 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   of the latter move over. Then it takes the name `CWSSStructure`, and today's structure becomes
   `HomogeneousCWSSStructure`. The star family carries the temporary name
   `IsBlockSpecialSoundFamily` for the same reason.
+- The evaluation trace starts at a common point after tensor reduction. CompPoly
+  reads low bits first, so the vector lists packing, position and block coordinates.
+  Each stored block has exactly 2^posBits positions. The caller supplies any zeros
+  within the final stored block in (41). The decoder pads only absent blocks.
+  The paper chooses the smallest block cube. Lean allows extra block bits and
+  even zero stored blocks.
+  The trace identity works for any odd prime q with 2k dividing d_A. It does
+  not require the paper's identification of the fixed subring with an extension
+  field in the case q ≡ 5 mod 8.
+  The single row (98) has no tensor accumulator or claim padding factor. The
+  result does not authenticate the grid, expand (99) or batch claims as in (101).
 - A threshold `k u` of `0` or `1` asks for no sibling at that coordinate. The paper requires
   `k ≥ 2`. `Block.Admissible` states `1 ≤ k u ≤ |X u|`, the range in which a star can exist.
 - `Block.error` and `BlockCWSSStructure.knowledgeError` are sums. They are the failure probability
