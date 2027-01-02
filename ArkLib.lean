@@ -348,6 +348,7 @@ public import ArkLib.Data.CodingTheory.ProximityGap.BCIKS20.WeightedAgreement.Bo
 public import ArkLib.Data.CodingTheory.ProximityGap.BCIKS20.WeightedAgreement.Exact
 public import ArkLib.Data.CodingTheory.ProximityGap.Basic
 public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds
+public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.DomainGuards
 public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.Entropy
 public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.Entropy.Counting
 public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.Frs
@@ -360,11 +361,13 @@ public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.JohnsonMca
 public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.NearCapacity
 public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.Powers
 public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.Powers.Incidence
+public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.RandomDomain
 public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.Sampling
 public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.Subfield
 public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.Subfield.Algebra
 public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.Subfield.Moments
 public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.SubspaceDesign
+public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.UniformDomain
 public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.UniqueDecoding
 public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.UniqueDecoding.Internal
 public import ArkLib.Data.CodingTheory.ProximityGap.CurveDecoding
