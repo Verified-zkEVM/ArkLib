@@ -34,6 +34,14 @@ a plain verifier. The theorems below describe each construction through `verifyW
 * `AmbientOracleVerifier.passThrough`: the same decision beside further input oracles, which become
   the output oracles.
 * `AmbientOracleVerifier.append`: the verifier of an appended protocol.
+* `AmbientOracleVerifier.keepInputs`: a verifier without output oracles, changed to output its
+  input oracles, so that a later verifier can read them.
+* `AmbientOracleVerifier.acceptMessage`: the verifier of one public message that accepts it.
+* `AmbientOracleVerifier.toOracleVerifier`: an ambient oracle verifier for the empty ambient
+  oracle, read as an oracle verifier.
+* `OracleVerifier.appendUnitCompatibility`: the output compatibility of two oracle verifiers whose
+  second verifier has no output oracles: there is nothing to compute.
+* `ofViewMessages`: the full transcript with a given view and given oracle messages.
 * `AmbientOracleReduction`: an honest prover that may query `ambient`, with such a verifier.
 * `AmbientOracleReduction.runWith`: the run of the two against each other.
 
@@ -49,6 +57,12 @@ a plain verifier. The theorems below describe each construction through `verifyW
   decision.
 * `AmbientOracleVerifier.append_verifyWith`: with its oracle queries answered, the appended decision
   is the first decision and, if that accepts, the second decision on the routed data.
+* `AmbientOracleVerifier.toOracleVerifier_verifyWith`,
+  `AmbientOracleVerifier.toOracleVerifier_verifyWith_eq`: the decision of the oracle verifier is the
+  ambient decision with no ambient query left.
+* `AmbientOracleVerifier.toOracleVerifier_append_verifyWith`: without an ambient oracle, the
+  appended ambient verifier decides as the appended oracle verifier.
+* `ofViewMessages_toView`: a full transcript is determined by its view and its oracle messages.
 
 ## Implementation notes
 
@@ -333,6 +347,165 @@ theorem append_verifyWith
   · exact OracleMap.simulateQ_implWithAmbient (suffixRoute V₁ stmt v) data _
 
 end AmbientOracleVerifier
+
+/-! ### Verifiers that keep their input oracles -/
+
+namespace AmbientOracleVerifier
+
+variable {q : OracleProtocolSpec} {S T : Type} {In : OracleBundle}
+
+/-- The verifier `V`, which has no output oracles, changed to output its input oracles. Its
+decision is that of `V`. A verifier appended after it reads the same input oracles as `V`. -/
+def keepInputs (V : AmbientOracleVerifier ambient q S T In OracleBundle.empty) :
+    AmbientOracleVerifier ambient q S T In In where
+  verify := V.verify
+  outputMap _ v := OracleMap.fst In (oracleMessageBundle q v.path)
+
+/-- Keeping the input oracles does not change the decision. -/
+theorem keepInputs_verifyWith (V : AmbientOracleVerifier ambient q S T In OracleBundle.empty)
+    (stmt : S) (v : ViewTranscript q) (data : (pathBundle In q v.path).Data) :
+    V.keepInputs.verifyWith stmt v data = V.verifyWith stmt v data :=
+  rfl
+
+variable (ambient) in
+/-- The verifier of a protocol with one public message of type `A`: it accepts every message. -/
+def acceptMessage (A : Type) (In : OracleBundle) :
+    AmbientOracleVerifier ambient (OracleProtocolSpec.message A fun _ => OracleProtocolSpec.done)
+      PUnit PUnit In OracleBundle.empty where
+  verify _ _ := pure ⟨⟩
+  outputMap _ _ := OracleMap.toEmpty _
+
+/-- The verifier `acceptMessage` accepts. -/
+theorem acceptMessage_verifyWith (A : Type) (stmt : PUnit)
+    (v : ViewTranscript (OracleProtocolSpec.message A fun _ => OracleProtocolSpec.done))
+    (data : (pathBundle In (OracleProtocolSpec.message A fun _ => OracleProtocolSpec.done)
+      v.path).Data) :
+    (acceptMessage ambient A In).verifyWith stmt v data = pure ⟨⟩ :=
+  congrArg OptionT.mk (simulateQ_pure _ _)
+
+end AmbientOracleVerifier
+
+/-! ### Ambient verifiers without an ambient oracle -/
+
+namespace AmbientOracleVerifier
+
+variable {protocol : OracleProtocolSpec} {S T : Type} {In Out : OracleBundle}
+
+/-- An ambient oracle verifier for the empty ambient oracle, read as an oracle verifier. It has no
+ambient query to make. -/
+def toOracleVerifier (V : AmbientOracleVerifier []ₒ protocol S T In Out) :
+    OracleVerifier protocol S T In Out where
+  verify stmt v := OptionT.mk (simulateQ
+    (QueryImpl.empty (m := OracleComp (pathBundle In protocol v.path).spec) +
+      QueryImpl.id' (pathBundle In protocol v.path).spec) (V.verify stmt v).run)
+  outputMap := V.outputMap
+
+/-- The decision of `V.toOracleVerifier` on given oracle data is the decision of `V` on the same
+data, in which no ambient query remains. -/
+theorem toOracleVerifier_verifyWith (V : AmbientOracleVerifier []ₒ protocol S T In Out) (stmt : S)
+    (v : ViewTranscript protocol) (data : (pathBundle In protocol v.path).Data) :
+    V.toOracleVerifier.verifyWith stmt v data =
+      (simulateQ QueryImpl.empty (V.verifyWith stmt v data).run : Id (Option T)) := by
+  unfold OracleVerifier.verifyWith toOracleVerifier verifyWith
+  rw [OptionT.run_mk, OptionT.run_mk,
+    QueryImpl.simulateQ_simulateQ_eq_of_apply
+      (impl := QueryImpl.empty (m := Id) + (pathBundle In protocol v.path).answer data),
+    QueryImpl.simulateQ_simulateQ_eq_of_apply
+      (impl := QueryImpl.empty (m := Id) + (pathBundle In protocol v.path).answer data)]
+  · rintro (q | q)
+    · exact q.elim
+    · simp [OracleBundle.answerWithAmbient]
+      rfl
+  · rintro (q | q)
+    · exact q.elim
+    · simp
+
+/-- Without an ambient oracle, the decision of `V.toOracleVerifier` on given data runs the decision
+of `V` with each query to the input oracles and the oracle messages answered from the data. -/
+theorem toOracleVerifier_verifyWith_eq (V : AmbientOracleVerifier []ₒ protocol S T In Out)
+    (stmt : S) (v : ViewTranscript protocol) (data : (pathBundle In protocol v.path).Data) :
+    V.toOracleVerifier.verifyWith stmt v data =
+      (simulateQ (QueryImpl.empty (m := Id) + (pathBundle In protocol v.path).answer data)
+        (V.verify stmt v).run : Id (Option T)) := by
+  rw [toOracleVerifier_verifyWith]
+  unfold verifyWith
+  rw [OptionT.run_mk, QueryImpl.simulateQ_simulateQ_eq_of_apply
+    (impl := QueryImpl.empty (m := Id) + (pathBundle In protocol v.path).answer data)]
+  rintro (q | q)
+  · exact q.elim
+  · simp [OracleBundle.answerWithAmbient]
+    rfl
+
+end AmbientOracleVerifier
+
+namespace OracleVerifier
+
+variable {protocol : OracleProtocolSpec} {S T : Type} {In Out : OracleBundle}
+  {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec}
+  {M : Type} {Mid : OracleBundle}
+
+/-- The output compatibility of two oracle verifiers whose second verifier has no output oracles:
+there is nothing to compute. -/
+def appendUnitCompatibility (V₁ : OracleVerifier protocol₁ S M In Mid)
+    (V₂ : (path : Path protocol₁) → OracleVerifier (protocol₂ path) M T Mid OracleBundle.empty) :
+    OutputCompatibility V₁ V₂ where
+  outputMap _ _ := OracleMap.toEmpty _
+  agrees _ _ _ _ _ := rfl
+
+end OracleVerifier
+
+namespace AmbientOracleVerifier
+
+variable {S T M : Type} {In Mid Out : OracleBundle}
+  {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec}
+
+/-- Without an ambient oracle, the appended ambient verifier, read as an oracle verifier, makes the
+decision of the appended oracle verifier. -/
+theorem toOracleVerifier_append_verifyWith
+    (V₁ : AmbientOracleVerifier []ₒ protocol₁ S M In Mid)
+    (V₂ : (path : Path protocol₁) →
+      AmbientOracleVerifier []ₒ (protocol₂ path) M T Mid OracleBundle.empty)
+    (stmt : S) (v : ViewTranscript (protocol₁.append protocol₂))
+    (data : (pathBundle In (protocol₁.append protocol₂) v.path).Data) :
+    (V₁.append V₂ (.ofEmpty V₁ V₂)).toOracleVerifier.verifyWith stmt v data =
+      (V₁.toOracleVerifier.append (fun path => (V₂ path).toOracleVerifier)
+        (OracleVerifier.appendUnitCompatibility _ _)).verifyWith stmt v data := by
+  rw [OracleVerifier.append_verifyWith, toOracleVerifier_verifyWith, append_verifyWith,
+    toOracleVerifier_verifyWith]
+  simp only [OptionT.run_bind, Option.elimM, simulateQ_bind, toOracleVerifier_verifyWith]
+  generalize (simulateQ (r := Id) QueryImpl.empty
+    (V₁.verifyWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
+      ((OracleVerifier.prefixRoute (inputOracles := In) v).f data)).run : Option M) = result
+  rcases result with _ | mid
+  · rfl
+  · rfl
+
+end AmbientOracleVerifier
+
+/-! ### Transcripts from views and oracle messages -/
+
+/-- The full transcript with the view `v` and the oracle messages `messages` on its path. -/
+def ofViewMessages : (q : OracleProtocolSpec) → (v : ViewTranscript q) →
+    (oracleMessageBundle q v.path).Data → OracleTranscript q
+  | .pure _, _, _ => ⟨⟩
+  | .liftBind (.message _) next, ⟨x, v⟩, messages => ⟨x, ofViewMessages (next x) v messages⟩
+  | .liftBind (.challenge _) next, ⟨c, v⟩, messages => ⟨c, ofViewMessages (next ()) v messages⟩
+  | .liftBind (.oracle _ _) next, ⟨_, v⟩, messages =>
+    ⟨messages.1, ofViewMessages (next ()) v messages.2⟩
+
+/-- A full transcript is determined by its view and its oracle messages. -/
+theorem ofViewMessages_toView : (q : OracleProtocolSpec) → (tr : OracleTranscript q) →
+    ofViewMessages q (toView q tr) (viewMessages q tr) = tr
+  | .pure _, ⟨⟩ => rfl
+  | .liftBind (.message _) next, ⟨x, tr⟩ =>
+    congrArg (fun rest => (⟨x, rest⟩ : OracleTranscript (.liftBind (.message _) next)))
+      (ofViewMessages_toView (next x) tr)
+  | .liftBind (.challenge _) next, ⟨c, tr⟩ =>
+    congrArg (fun rest => (⟨c, rest⟩ : OracleTranscript (.liftBind (.challenge _) next)))
+      (ofViewMessages_toView (next ()) tr)
+  | .liftBind (.oracle _ _) next, ⟨x, tr⟩ =>
+    congrArg (fun rest => (⟨x, rest⟩ : OracleTranscript (.liftBind (.oracle _ _) next)))
+      (ofViewMessages_toView (next ()) tr)
 
 /-! ### Reductions -/
 

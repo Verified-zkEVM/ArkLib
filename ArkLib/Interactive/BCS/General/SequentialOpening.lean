@@ -5,7 +5,8 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.BCS.General.KnowledgeTreeSteps
+public import ArkLib.Interactive.BCS.General.CommitmentRelation
+public import ArkLib.Interactive.Security.RoundByRound.AmbientVerifier
 
 /-!
 # Round-by-round soundness of the sequential opening phase
@@ -21,23 +22,9 @@ opening error of each commitment at the challenges of its own opening protocol.
   its commitment, or nothing for a kept message.
 * `sequentialOpeningError`: the errors of the sequential opening protocol, one opening after the
   other.
-* `OracleVerifier.appendUnitCompatibility`: the output compatibility of two oracle verifiers without
-  output oracles.
-* `OracleVerifier.acceptsOfPUnit`: a verifier whose output statement is `PUnit` accepts one
-  statement.
 
 ## Main statements
 
-* `OracleVerifier.rbrKnowledgeSoundnessUsing_congr`: round-by-round knowledge soundness depends only
-  on the decision and the output map.
-* `OracleVerifier.rbrKnowledgeSoundnessUsing_weakenInput`: round-by-round knowledge soundness from
-  an input relation gives it from every larger input relation.
-* `OracleVerifier.rbrKnowledgeSoundnessUsing_of_done`: every verifier of the empty protocol is
-  round-by-round knowledge sound if one witness works for every statement.
-* `AmbientOracleVerifier.toOracleVerifier_append_verifyWith`: without an ambient oracle, the
-  appended ambient verifier decides as the appended oracle verifier.
-* `AmbientOracleVerifier.passThrough_rbrKnowledgeSoundnessUsing`: the further input oracles of a
-  pass-through verifier carry a relation on them, and a witness for it, through the protocol.
 * `CommitChoice.RbrSecure.openVerifier_rbrKnowledgeSoundnessUsing`: the opening of one oracle
   message is round-by-round knowledge sound from its promise relation.
 * `sequentialOpenVerifier_rbrKnowledgeSoundnessUsing`, `sequentialOpeningPhase_rbrSound`:
@@ -74,155 +61,6 @@ namespace Interactive
 
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 open scoped ENNReal
-
-/-! ### Oracle verifiers -/
-
-namespace OracleVerifier
-
-variable {protocol : OracleProtocolSpec} {S T : Type} {In Out : OracleBundle}
-
-/-- Round-by-round knowledge soundness depends only on the decision, the output map and the draw:
-it transfers to a verifier with the same decision on all data and the same output map, and to an
-equal draw. -/
-theorem rbrKnowledgeSoundnessUsing_congr {WitIn WitOut : Type}
-    {V V' : OracleVerifier protocol S T In Out}
-    (hverify : ∀ stmt v data, V.verifyWith stmt v data = V'.verifyWith stmt v data)
-    (houtput : ∀ stmt v, V.outputMap stmt v = V'.outputMap stmt v)
-    {draw draw' : QueryImpl (challengeSpec oracleRoles protocol) ProbComp} (hdraw : draw = draw')
-    {relIn : Set ((S × In.Data) × WitIn)} {relOut : Set (OracleVerifier.Output T Out × WitOut)}
-    {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞}
-    (h : V.rbrKnowledgeSoundnessUsing draw relIn relOut ε) :
-    V'.rbrKnowledgeSoundnessUsing draw' relIn relOut ε := by
-  subst hdraw
-  have hvalid : V.validAcceptance = V'.validAcceptance := by
-    funext stmt tr L
-    unfold validAcceptance decisionOn
-    rw [hverify, houtput]
-  rw [rbrKnowledgeSoundnessUsing_iff] at h ⊢
-  rwa [← hvalid]
-
-/-- **Weakening the input relation.** Round-by-round knowledge soundness from `relIn` gives
-round-by-round knowledge soundness from every larger relation `relIn'`, with the same errors. The
-knowledge state function stays the same. -/
-theorem rbrKnowledgeSoundnessUsing_weakenInput {WitIn WitOut : Type}
-    {V : OracleVerifier protocol S T In Out} {relIn relIn' : Set ((S × In.Data) × WitIn)}
-    {relOut : Set (OracleVerifier.Output T Out × WitOut)}
-    {draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp}
-    {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞} (hin : relIn ⊆ relIn')
-    (h : V.rbrKnowledgeSoundnessUsing draw relIn relOut ε) :
-    V.rbrKnowledgeSoundnessUsing draw relIn' relOut ε := by
-  rw [rbrKnowledgeSoundnessUsing_iff] at h ⊢
-  obtain ⟨F, hF⟩ := h
-  exact ⟨F.weakenInput fun _ _ hw => hin hw, fun stmt =>
-    Interactive.KnowledgeStateFunction.BoundedAt.weakenInput (hF stmt)⟩
-
-/-- A verifier of the empty protocol is round-by-round knowledge sound if the single witness `w₀`
-satisfies the input relation at every statement. There is no challenge, so the error does not
-matter. -/
-theorem rbrKnowledgeSoundnessUsing_of_done {WitIn WitOut : Type}
-    (V : OracleVerifier OracleProtocolSpec.done S T In Out)
-    {relIn : Set ((S × In.Data) × WitIn)} (relOut : Set (OracleVerifier.Output T Out × WitOut))
-    (draw : QueryImpl (challengeSpec oracleRoles OracleProtocolSpec.done) ProbComp)
-    (ε : ChallengeNode oracleRoles OracleProtocolSpec.done → ℝ≥0∞)
-    (w₀ : WitIn) (h : ∀ stmt, (stmt, w₀) ∈ relIn) :
-    V.rbrKnowledgeSoundnessUsing draw relIn relOut ε :=
-  RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _ fun stmt =>
-    { WitRoot := PUnit
-      goodRoot := fun _ => True
-      extractRoot := fun _ => some w₀
-      extractRoot_valid := fun _ _ => ⟨w₀, rfl, h stmt⟩
-      tree := .done (fun _ => ⟨⟩) fun _ _ => trivial }
-
-variable {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec}
-  {M : Type} {Mid : OracleBundle}
-
-/-- The output compatibility of two oracle verifiers whose second verifier has no output oracles:
-there is nothing to compute. -/
-def appendUnitCompatibility (V₁ : OracleVerifier protocol₁ S M In Mid)
-    (V₂ : (path : Path protocol₁) → OracleVerifier (protocol₂ path) M T Mid OracleBundle.empty) :
-    OutputCompatibility V₁ V₂ where
-  outputMap _ _ := OracleMap.toEmpty _
-  agrees _ _ _ _ _ := rfl
-
-/-- A verifier whose output statement is `PUnit` accepts at most the statement `PUnit.unit`. -/
-def acceptsOfPUnit (V : OracleVerifier protocol S PUnit In Out) : V.Accepts where
-  out _ _ _ := ⟨⟩
-  outQ _ _ := pure ⟨⟩
-  simulateQ_outQ _ _ _ := rfl
-  accepted _ _ _ _ _ := rfl
-
-end OracleVerifier
-
-/-! ### Ambient verifiers without an ambient oracle -/
-
-namespace AmbientOracleVerifier
-
-variable {S T M : Type} {In Mid Out : OracleBundle}
-
-section Append
-
-variable {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec}
-
-/-- Without an ambient oracle, the appended ambient verifier, read as an oracle verifier, makes the
-decision of the appended oracle verifier. -/
-theorem toOracleVerifier_append_verifyWith
-    (V₁ : AmbientOracleVerifier []ₒ protocol₁ S M In Mid)
-    (V₂ : (path : Path protocol₁) →
-      AmbientOracleVerifier []ₒ (protocol₂ path) M T Mid OracleBundle.empty)
-    (stmt : S) (v : ViewTranscript (protocol₁.append protocol₂))
-    (data : (pathBundle In (protocol₁.append protocol₂) v.path).Data) :
-    (V₁.append V₂ (.ofEmpty V₁ V₂)).toOracleVerifier.verifyWith stmt v data =
-      (V₁.toOracleVerifier.append (fun path => (V₂ path).toOracleVerifier)
-        (OracleVerifier.appendUnitCompatibility _ _)).verifyWith stmt v data := by
-  rw [OracleVerifier.append_verifyWith, toOracleVerifier_verifyWith, append_verifyWith,
-    toOracleVerifier_verifyWith]
-  simp only [OptionT.run_bind, Option.elimM, simulateQ_bind, toOracleVerifier_verifyWith]
-  generalize (simulateQ (r := Id) QueryImpl.empty
-    (V₁.verifyWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
-      ((OracleVerifier.prefixRoute (inputOracles := In) v).f data)).run : Option M) = result
-  rcases result with _ | mid
-  · rfl
-  · rfl
-
-end Append
-
-variable {q : OracleProtocolSpec}
-
-/-- **Pass-through keeps a relation on the further oracles.** Let `V` be round-by-round knowledge
-sound from `relIn` to the trivial relation. Then `V.passThrough others` is round-by-round knowledge
-sound with the same errors, from the relation that asks `relIn` of the first part of the statement
-and the witness and `Q` of the further oracle data and the rest of the witness, to the relation `Q`
-on its output oracles, which are the further oracles. -/
-theorem passThrough_rbrKnowledgeSoundnessUsing {X WO : Type}
-    (V : AmbientOracleVerifier []ₒ q S PUnit In OracleBundle.empty) (others : OracleBundle)
-    {relIn : Set ((S × In.Data) × X)} (Q : others.Data → WO → Prop)
-    {draw : QueryImpl (challengeSpec oracleRoles q) ProbComp}
-    {ε : ChallengeNode oracleRoles q → ℝ≥0∞}
-    (h : V.toOracleVerifier.rbrKnowledgeSoundnessUsing draw relIn
-      (Set.univ : Set (OracleVerifier.Output PUnit OracleBundle.empty × PUnit)) ε) :
-    (V.passThrough others).toOracleVerifier.rbrKnowledgeSoundnessUsing draw
-      {z : (S × (In.sum others).Data) × (X × WO) |
-        ((z.1.1, z.1.2.1), z.2.1) ∈ relIn ∧ Q z.1.2.2 z.2.2}
-      {z : OracleVerifier.Output PUnit others × WO | Q z.1.2 z.2} ε := by
-  obtain ⟨F, hF⟩ := (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded
-    _ _ _ _ _).mp h
-  refine RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _
-    fun (stmt : S × (In.sum others).Data) =>
-    { WitRoot := WO × F.Witness (stmt.1, stmt.2.1) (.root q) ()
-      goodRoot := fun z => Q stmt.2.2 z.1 ∧ F.toFun (stmt.1, stmt.2.1) (.root q) () z.2
-      extractRoot := fun z => (F.extractRoot (stmt.1, stmt.2.1) z.2).map fun x => (x, z.1)
-      extractRoot_valid := fun z hz => ?_
-      tree := RBRKnowledgeTree.pairWith (Q stmt.2.2) (fun _ => ⟨⟩) (fun tr w hw => ?_)
-        (F.toKnowledgeTree (stmt.1, stmt.2.1) (hF _)) }
-  · obtain ⟨x, hx, hrel⟩ := F.emptyTranscript _ _ hz.2
-    exact ⟨(x, z.1), by rw [hx]; rfl, hrel, hz.1⟩
-  · obtain ⟨out, hv, hQ⟩ := (OracleVerifier.validAcceptance_iff_verifyWith _ _ _ _).mp hw
-    rw [toOracleVerifier_verifyWith, passThrough_verifyWith] at hv
-    refine ⟨hQ, (OracleVerifier.validAcceptance_iff_verifyWith _ _ _ _).mpr ⟨out, ?_, trivial⟩⟩
-    rw [toOracleVerifier_verifyWith]
-    exact hv
-
-end AmbientOracleVerifier
 
 namespace BCS.General
 

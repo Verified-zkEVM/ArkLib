@@ -29,8 +29,6 @@ and binding never fails.
 * `CommitmentRelation.ofMessage_isBinding`: the relation of a map is binding.
 * `InteractiveCommitment.rbrBinding_of_not_bindingBroken`: a commitment relation whose binding never
   fails is round-by-round binding with zero errors.
-* `OracleVerifier.rbrKnowledgeSoundnessUsing_of_done_of_accepts`: on the empty protocol, a verifier
-  whose acceptance proves a fact about the input oracles is round-by-round knowledge sound.
 * `InteractiveCommitment.id_rbrSecure`, `InteractiveCommitment.clear_rbrSecure`: round-by-round
   security with zero errors.
 
@@ -54,60 +52,6 @@ namespace Interactive
 
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 open scoped ENNReal
-
-/-! ### Ambient verifiers without an ambient oracle -/
-
-namespace AmbientOracleVerifier
-
-variable {protocol : OracleProtocolSpec} {S T : Type} {In Out : OracleBundle}
-
-/-- Without an ambient oracle, the decision of `V.toOracleVerifier` on given data runs the decision
-of `V` with each query to the input oracles and the oracle messages answered from the data. -/
-theorem toOracleVerifier_verifyWith_eq (V : AmbientOracleVerifier []ₒ protocol S T In Out)
-    (stmt : S) (v : ViewTranscript protocol) (data : (pathBundle In protocol v.path).Data) :
-    V.toOracleVerifier.verifyWith stmt v data =
-      (simulateQ (QueryImpl.empty (m := Id) + (pathBundle In protocol v.path).answer data)
-        (V.verify stmt v).run : Id (Option T)) := by
-  rw [toOracleVerifier_verifyWith]
-  unfold verifyWith
-  rw [OptionT.run_mk, QueryImpl.simulateQ_simulateQ_eq_of_apply
-    (impl := QueryImpl.empty (m := Id) + (pathBundle In protocol v.path).answer data)]
-  rintro (q | q)
-  · exact q.elim
-  · simp [OracleBundle.answerWithAmbient]
-    rfl
-
-end AmbientOracleVerifier
-
-/-! ### A verifier of the empty protocol -/
-
-namespace OracleVerifier
-
-variable {S T : Type} {In Out : OracleBundle}
-
-/-- **Knowledge soundness on the empty protocol from acceptance.** Let every acceptance of `V` show
-the fact `good` about the input oracle data, and let `good data` make `wit data` a witness of the
-statement with the input oracle data `data`. Then `V` is round-by-round knowledge sound from
-`relIn` to the trivial relation, with any errors. The extractor returns `wit data`. -/
-theorem rbrKnowledgeSoundnessUsing_of_done_of_accepts {WitIn WitOut : Type}
-    (V : OracleVerifier OracleProtocolSpec.done S T In Out)
-    {relIn : Set ((S × In.Data) × WitIn)} (wit : In.Data → WitIn) (good : In.Data → Prop)
-    (haccept : ∀ stmt v data t, V.verifyWith stmt v data = some t → good data.1)
-    (hrel : ∀ stmt, good stmt.2 → (stmt, wit stmt.2) ∈ relIn)
-    (draw : QueryImpl (challengeSpec oracleRoles OracleProtocolSpec.done) ProbComp)
-    (ε : ChallengeNode oracleRoles OracleProtocolSpec.done → ℝ≥0∞) :
-    V.rbrKnowledgeSoundnessUsing draw relIn (Set.univ : Set (OracleVerifier.Output T Out × WitOut))
-      ε :=
-  RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _ fun stmt =>
-    { WitRoot := PUnit
-      goodRoot := fun _ => good stmt.2
-      extractRoot := fun _ => some (wit stmt.2)
-      extractRoot_valid := fun _ h => ⟨wit stmt.2, rfl, hrel stmt h⟩
-      tree := .done (fun _ => ⟨⟩) fun _ hw => by
-        obtain ⟨t, hv, -⟩ := (validAcceptance_iff_verifyWith _ _ _ _).mp hw
-        exact haccept _ _ _ t hv }
-
-end OracleVerifier
 
 namespace BCS.General
 

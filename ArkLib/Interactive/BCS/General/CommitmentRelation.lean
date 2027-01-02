@@ -54,9 +54,6 @@ relation `R•^NO` of [BFRW25], and `bindingBroken` is its failure language `L×
 
 ## Main definitions
 
-* `AmbientOracleVerifier.toOracleVerifier`: an ambient oracle verifier for the empty ambient
-  oracle, read as an oracle verifier.
-* `ofViewMessages`: the full transcript with a given view and given oracle messages.
 * `InteractiveCommitment.Checkpoint`, `CommitmentRelation`, `CommitmentRelation.IsBinding`.
 * `InteractiveCommitment.oracleCheckpoint`: the checkpoint of a commit view and its oracle messages.
 * `InteractiveCommitment.RbrBinding`, `InteractiveCommitment.promiseRelation`,
@@ -69,13 +66,8 @@ relation `R•^NO` of [BFRW25], and `bindingBroken` is its failure language `L×
 
 ## Main statements
 
-* `AmbientOracleVerifier.toOracleVerifier_verifyWith`: the decision of the oracle verifier is the
-  ambient decision with no ambient query left.
-* `ofViewMessages_toView`: a full transcript is determined by its view and its oracle messages.
 * `CommitPlan.EachPromise.groupPromise`: the promise relation of each committed message implies
   the group promise relation.
-* `OracleVerifier.rbrKnowledgeSoundnessUsing_of_evalDistEq`, `rbrSoundnessUsing_of_evalDistEq`:
-  round-by-round bounds depend only on the distributions of the challenge draws.
 * `InteractiveCommitment.rbrBinding_of_rbrSoundness`: round-by-round soundness of the commit phase
   at the uniform draw gives round-by-round binding.
 
@@ -108,143 +100,6 @@ namespace Interactive
 
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 open scoped ENNReal
-
-universe uA
-
-/-! ### Ambient verifiers without an ambient oracle -/
-
-namespace AmbientOracleVerifier
-
-variable {protocol : OracleProtocolSpec} {S T : Type} {In Out : OracleBundle}
-
-/-- An ambient oracle verifier for the empty ambient oracle, read as an oracle verifier. It has no
-ambient query to make. -/
-def toOracleVerifier (V : AmbientOracleVerifier []ₒ protocol S T In Out) :
-    OracleVerifier protocol S T In Out where
-  verify stmt v := OptionT.mk (simulateQ
-    (QueryImpl.empty (m := OracleComp (pathBundle In protocol v.path).spec) +
-      QueryImpl.id' (pathBundle In protocol v.path).spec) (V.verify stmt v).run)
-  outputMap := V.outputMap
-
-/-- The decision of `V.toOracleVerifier` on given oracle data is the decision of `V` on the same
-data, in which no ambient query remains. -/
-theorem toOracleVerifier_verifyWith (V : AmbientOracleVerifier []ₒ protocol S T In Out) (stmt : S)
-    (v : ViewTranscript protocol) (data : (pathBundle In protocol v.path).Data) :
-    V.toOracleVerifier.verifyWith stmt v data =
-      (simulateQ QueryImpl.empty (V.verifyWith stmt v data).run : Id (Option T)) := by
-  unfold OracleVerifier.verifyWith toOracleVerifier verifyWith
-  rw [OptionT.run_mk, OptionT.run_mk,
-    QueryImpl.simulateQ_simulateQ_eq_of_apply
-      (impl := QueryImpl.empty (m := Id) + (pathBundle In protocol v.path).answer data),
-    QueryImpl.simulateQ_simulateQ_eq_of_apply
-      (impl := QueryImpl.empty (m := Id) + (pathBundle In protocol v.path).answer data)]
-  · rintro (q | q)
-    · exact q.elim
-    · simp [OracleBundle.answerWithAmbient]
-      rfl
-  · rintro (q | q)
-    · exact q.elim
-    · simp
-
-end AmbientOracleVerifier
-
-/-! ### Transcripts from views and oracle messages -/
-
-/-- The full transcript with the view `v` and the oracle messages `messages` on its path. -/
-def ofViewMessages : (q : OracleProtocolSpec) → (v : ViewTranscript q) →
-    (oracleMessageBundle q v.path).Data → OracleTranscript q
-  | .pure _, _, _ => ⟨⟩
-  | .liftBind (.message _) next, ⟨x, v⟩, messages => ⟨x, ofViewMessages (next x) v messages⟩
-  | .liftBind (.challenge _) next, ⟨c, v⟩, messages => ⟨c, ofViewMessages (next ()) v messages⟩
-  | .liftBind (.oracle _ _) next, ⟨_, v⟩, messages =>
-    ⟨messages.1, ofViewMessages (next ()) v messages.2⟩
-
-/-- A full transcript is determined by its view and its oracle messages. -/
-theorem ofViewMessages_toView : (q : OracleProtocolSpec) → (tr : OracleTranscript q) →
-    ofViewMessages q (toView q tr) (viewMessages q tr) = tr
-  | .pure _, ⟨⟩ => rfl
-  | .liftBind (.message _) next, ⟨x, tr⟩ =>
-    congrArg (fun rest => (⟨x, rest⟩ : OracleTranscript (.liftBind (.message _) next)))
-      (ofViewMessages_toView (next x) tr)
-  | .liftBind (.challenge _) next, ⟨c, tr⟩ =>
-    congrArg (fun rest => (⟨c, rest⟩ : OracleTranscript (.liftBind (.challenge _) next)))
-      (ofViewMessages_toView (next ()) tr)
-  | .liftBind (.oracle _ _) next, ⟨x, tr⟩ =>
-    congrArg (fun rest => (⟨x, rest⟩ : OracleTranscript (.liftBind (.oracle _ _) next)))
-      (ofViewMessages_toView (next ()) tr)
-
-/-! ### Round-by-round bounds depend only on the distributions of the draws -/
-
-/-- Events have the same probability under computations with the same distribution. -/
-theorem prEvent_eq_of_evalDistEq {α : Type} {mx my : ProbComp α} (h : mx =ᵈ my) (E : α → Prop) :
-    Pr{let x ← mx}[E x] = Pr{let x ← my}[E x] := by
-  simpa only [bind_pure_comp] using h.prEvent_eq E
-
-/-- The challenge at a cursor has the same distribution under two draws with the same
-distributions. -/
-theorem sampleAt_evalDistEq {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
-    {protocol : FreeM P Unit} {draw draw' : QueryImpl (challengeSpec roles protocol) ProbComp}
-    (hdraw : ∀ c, draw c =ᵈ draw' c) {a : P.A} {next : P.B a → FreeM P Unit}
-    (pathPrefix : Cursor.Spine protocol (.liftBind a next)) (h : owner roles a = .receiver) :
-    sampleAt roles draw pathPrefix h =ᵈ sampleAt roles draw' pathPrefix h := by
-  unfold sampleAt
-  exact (hdraw (spineChallenge roles pathPrefix h)).map
-    (fun x => Eq.mp (congrArg (Move roles) (spineNode_position pathPrefix)) x)
-
-/-- Round-by-round soundness depends only on the distribution of the challenge at each node. -/
-theorem rbrSoundnessUsing_of_evalDistEq {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
-    {StmtIn : Type} {protocol : FreeM P Unit} {language : Set StmtIn}
-    {accepts : StmtIn → Generic.Transcript roles protocol → Prop}
-    {draw draw' : QueryImpl (challengeSpec roles protocol) ProbComp}
-    {ε : ChallengeNode roles protocol → ℝ≥0∞} (hdraw : ∀ c, draw c =ᵈ draw' c)
-    (h : rbrSoundnessUsing roles protocol language accepts draw ε) :
-    rbrSoundnessUsing roles protocol language accepts draw' ε := by
-  obtain ⟨F, hF⟩ := h
-  refine ⟨F, fun stmt hstmt a next pathPrefix hrec history => ?_⟩
-  rw [← prEvent_eq_of_evalDistEq (sampleAt_evalDistEq hdraw pathPrefix hrec)]
-  exact hF stmt hstmt a next pathPrefix hrec history
-
-/-- Round-by-round knowledge soundness of an oracle verifier depends only on the distribution of
-the challenge at each node. -/
-theorem OracleVerifier.rbrKnowledgeSoundnessUsing_of_evalDistEq {protocol : OracleProtocolSpec}
-    {StmtIn StmtOut : Type} {In Out : OracleBundle} {WitIn WitOut : Type}
-    {V : OracleVerifier protocol StmtIn StmtOut In Out}
-    {inputRelation : Set ((StmtIn × In.Data) × WitIn)}
-    {outputRelation : Set (OracleVerifier.Output StmtOut Out × WitOut)}
-    {draw draw' : QueryImpl (challengeSpec oracleRoles protocol) ProbComp}
-    {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞} (hdraw : ∀ c, draw c =ᵈ draw' c)
-    (h : V.rbrKnowledgeSoundnessUsing draw inputRelation outputRelation ε) :
-    V.rbrKnowledgeSoundnessUsing draw' inputRelation outputRelation ε := by
-  rw [OracleVerifier.rbrKnowledgeSoundnessUsing_iff] at h ⊢
-  obtain ⟨F, hF⟩ := h
-  refine ⟨F, fun stmt a next pathPrefix hrec history => ?_⟩
-  rw [← prEvent_eq_of_evalDistEq (sampleAt_evalDistEq hdraw pathPrefix hrec)]
-  exact hF stmt a next pathPrefix hrec history
-
-namespace BCS.General
-
-/-- The draw `challengeQueryImpl` of the `SampleableType` instances draws uniform challenges. -/
-theorem challengeQueryImpl_isUniform {q : OracleProtocolSpec}
-    [inst : ∀ c, SampleableType (challengeSpec oracleRoles q c)] :
-    ChallengeDraw.IsUniform (challengeQueryImpl oracleRoles q) :=
-  fun c => ⟨inst c, rfl⟩
-
-end BCS.General
-
-/-- Round-by-round knowledge soundness with the `SampleableType` instances holds at every draw of
-uniform challenges. -/
-theorem OracleVerifier.rbrKnowledgeSoundnessUsing_of_uniform {protocol : OracleProtocolSpec}
-    [∀ c, SampleableType (challengeSpec oracleRoles protocol c)]
-    {StmtIn StmtOut : Type} {In Out : OracleBundle} {WitIn WitOut : Type}
-    {V : OracleVerifier protocol StmtIn StmtOut In Out}
-    {inputRelation : Set ((StmtIn × In.Data) × WitIn)}
-    {outputRelation : Set (OracleVerifier.Output StmtOut Out × WitOut)}
-    {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞}
-    (h : V.rbrKnowledgeSoundness inputRelation outputRelation ε)
-    {draw : BCS.General.ChallengeDraw protocol} (hdraw : draw.IsUniform) :
-    V.rbrKnowledgeSoundnessUsing draw inputRelation outputRelation ε :=
-  rbrKnowledgeSoundnessUsing_of_evalDistEq
-    ((BCS.General.challengeQueryImpl_isUniform (q := protocol)).evalDistEq hdraw) h
 
 namespace BCS.General
 

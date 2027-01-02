@@ -22,6 +22,9 @@ state a condition at every point of a run. In the papers that point is a partial
   `pathPrefix`, oracle messages included. `snoc` adds one move, and `complete` turns a partial
   transcript at a leaf into a `Transcript`.
 * **Challenges.** `sampleAt` draws the challenge at a receiver cursor from a node-indexed draw.
+  Two draws with the same distribution at every node give the same distribution at every cursor
+  (`sampleAt_evalDistEq`), so every event has the same probability under them
+  (`prEvent_eq_of_evalDistEq`).
 
 ## Universes
 
@@ -110,5 +113,23 @@ def sampleAt {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
       ProbComp (Move roles a) :=
   (fun x => Eq.mp (congrArg (Move roles) (spineNode_position pathPrefix)) x) <$>
     draw (spineChallenge roles pathPrefix h)
+
+/-! ### Draws with the same distributions -/
+
+/-- Events have the same probability under computations with the same distribution. -/
+theorem prEvent_eq_of_evalDistEq {α : Type} {mx my : ProbComp α} (h : mx =ᵈ my) (E : α → Prop) :
+    Pr{let x ← mx}[E x] = Pr{let x ← my}[E x] := by
+  simpa only [bind_pure_comp] using h.prEvent_eq E
+
+/-- The challenge at a cursor has the same distribution under two draws with the same
+distributions. -/
+theorem sampleAt_evalDistEq {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
+    {protocol : FreeM P Unit} {draw draw' : QueryImpl (challengeSpec roles protocol) ProbComp}
+    (hdraw : ∀ c, draw c =ᵈ draw' c) {a : P.A} {next : P.B a → FreeM P Unit}
+    (pathPrefix : Cursor.Spine protocol (.liftBind a next)) (h : owner roles a = .receiver) :
+    sampleAt roles draw pathPrefix h =ᵈ sampleAt roles draw' pathPrefix h := by
+  unfold sampleAt
+  exact (hdraw (spineChallenge roles pathPrefix h)).map
+    (fun x => Eq.mp (congrArg (Move roles) (spineNode_position pathPrefix)) x)
 
 end Interactive

@@ -36,6 +36,9 @@ conclude with the certificate. The insertion of prover messages
 * `RBRKnowledgeCert.locallyBounded_toKnowledgeStateFunction`: that knowledge state function
   meets the local bounds of the trees.
 * `KnowledgeStateFunction.extractAlong_toKnowledgeTree`: the tree of `F` extracts as `F` does.
+* `OracleVerifier.rbrKnowledgeSoundnessUsing_mapWitness`: round-by-round knowledge soundness
+  carries over along a map of input witnesses. The proof rebuilds the certificate from the tree of
+  a locally bounded knowledge state function.
 -/
 
 @[expose] public section
@@ -303,5 +306,37 @@ theorem extractAlong_toKnowledgeTree : {p : FreeM P Unit} → {S : Type} →
         (congrArg (F.extractStep s (.root _) () x) hc.symm)
 
 end KnowledgeStateFunction
+
+/-! ### Changing the input witness -/
+
+namespace OracleVerifier
+
+variable {protocol : OracleProtocolSpec} {S T : Type} {In Out : OracleBundle}
+
+/-- **Changing the input witness.** If `V` is round-by-round knowledge sound from `relIn`, it is
+round-by-round knowledge sound from `relIn'` with the same errors, provided that `f` maps every
+witness in `relIn` to a witness in `relIn'` at the same statement. The extractor applies `f` to
+the witness that the old extractor finds. -/
+theorem rbrKnowledgeSoundnessUsing_mapWitness {WitIn WitIn' WitOut : Type}
+    {V : OracleVerifier protocol S T In Out} {relIn : Set ((S × In.Data) × WitIn)}
+    {relIn' : Set ((S × In.Data) × WitIn')}
+    {relOut : Set (OracleVerifier.Output T Out × WitOut)}
+    {draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp}
+    {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞} (f : WitIn → WitIn')
+    (hf : ∀ stmt w, (stmt, w) ∈ relIn → (stmt, f w) ∈ relIn')
+    (h : V.rbrKnowledgeSoundnessUsing draw relIn relOut ε) :
+    V.rbrKnowledgeSoundnessUsing draw relIn' relOut ε := by
+  obtain ⟨F, hF⟩ := (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded
+    _ _ _ _ _).mp h
+  refine RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _ fun stmt =>
+    { WitRoot := F.Witness stmt (.root protocol) ()
+      goodRoot := F.toFun stmt (.root protocol) ()
+      extractRoot := fun w => (F.extractRoot stmt w).map f
+      extractRoot_valid := fun w hw => ?_
+      tree := F.toKnowledgeTree stmt (hF _) }
+  obtain ⟨x, hx, hrel⟩ := F.emptyTranscript _ _ hw
+  exact ⟨f x, by rw [hx]; rfl, hf _ _ hrel⟩
+
+end OracleVerifier
 
 end Interactive

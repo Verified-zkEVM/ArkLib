@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.BCS.General.CommitmentRelation
+public import ArkLib.Interactive.Security.RoundByRound.KnowledgeTree
 
 /-!
 # Steps of round-by-round knowledge trees
