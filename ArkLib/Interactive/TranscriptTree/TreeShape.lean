@@ -45,6 +45,8 @@ which a receiver move selects a branch, a shape may depend on that earlier chall
 ## Main statements
 
 * `TreeShape.at_comp`: the shape below a composite cursor.
+* `TreeShape.hasLeaf_append`: an appended shape has leaves when its parts do.
+* `TreeShape.eq_path_of_isEmpty`: a protocol without challenge nodes has only the path shape.
 * `TreeShape.at_ofNodes_rootShape`: the shape of `ofNodes f` at a challenge cursor `sp` is
   `f (spineChallenge roles sp h)`, transported along the type of the challenge.
 
@@ -113,6 +115,11 @@ theorem good_of_sender : {r : TwoParty.Role} → (γ : MoveShape r C) → r = .s
     (c : γ.toNodeShape.Index → C) → γ.toNodeShape.good c
   | .sender, _, _, _ => trivial
   | .receiver, _, h, _ => nomatch h
+
+/-- A prover move has only one move shape. -/
+theorem eq_of_sender : {r : TwoParty.Role} → r = .sender → (γ γ' : MoveShape r C) → γ = γ'
+  | .sender, _, _, _ => rfl
+  | .receiver, h, _, _ => nomatch h
 
 /-- A move shape built from `single` accepts every family. -/
 theorem good_ofReceiver_single : (r : TwoParty.Role) →
@@ -355,6 +362,31 @@ theorem hasLeaf_threshold : {protocol : FreeM P Unit} → (k : ChallengeNode rol
             ⟨0, hk _⟩⟩,
         fun x => hasLeaf_threshold (fun n => k (ChallengeNode.child (roles.toFunB a x) n))
           fun _ => hk _⟩
+
+/-- **An appended shape has leaves** when the prefix shape and every suffix shape have leaves. -/
+theorem hasLeaf_append : {protocol₁ : FreeM P Unit} → {protocol₂ : Path protocol₁ → FreeM P Unit} →
+    {S₁ : TreeShape roles protocol₁} →
+    {S₂ : (path : Path protocol₁) → TreeShape roles (protocol₂ path)} → S₁.HasLeaf →
+    (∀ path, (S₂ path).HasLeaf) → (S₁.append S₂).HasLeaf
+  | .pure _, _, _, _, _, h₂ => h₂ ⟨⟩
+  | .liftBind a _, protocol₂, _, S₂, h₁, h₂ =>
+      ⟨h₁.1, fun x => hasLeaf_append (protocol₂ := fun path => protocol₂ ⟨roles.toFunB a x, path⟩)
+        (S₂ := fun path => S₂ ⟨roles.toFunB a x, path⟩) (h₁.2 x) fun _ => h₂ _⟩
+
+/-! ### Protocols without challenges -/
+
+/-- **A protocol without challenge nodes has one tree shape**, the path shape: every move of such a
+protocol is a prover move, whose move shape is `PUnit`. -/
+theorem eq_path_of_isEmpty : {protocol : FreeM P Unit} → IsEmpty (ChallengeNode roles protocol) →
+    (S : TreeShape roles protocol) → S = path
+  | .pure _, _, _ => rfl
+  | .liftBind a next, h, S => by
+      have hr : owner roles a = .sender := by
+        cases hr : owner roles a with
+        | sender => rfl
+        | receiver => exact (h.false ⟨.inl ⟨⟩, hr⟩).elim
+      refine Prod.ext (MoveShape.eq_of_sender hr _ _) (funext fun b => ?_)
+      exact eq_path_of_isEmpty ⟨fun n => h.false (ChallengeNode.child b n)⟩ (S.2 b)
 
 /-! ### Shapes of protocol specs -/
 
