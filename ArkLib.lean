@@ -874,6 +874,13 @@ public import ArkLib.Data.Probability.MaxEventProbability
 public import ArkLib.Data.Probability.SharedPool
 public import ArkLib.Data.Probability.SubsetAgreement
 public import ArkLib.Data.Probability.Uniform
+public import ArkLib.Interactive.BCS.BatchCorrectness
+public import ArkLib.Interactive.BCS.Compiler
+public import ArkLib.Interactive.BCS.Completeness
+public import ArkLib.Interactive.BCS.Execution
+public import ArkLib.Interactive.BCS.Interleaving
+public import ArkLib.Interactive.BCS.OpeningCorrectness
+public import ArkLib.Interactive.BCS.Schemes
 public import ArkLib.Interactive.Choreo.AttachWitness
 public import ArkLib.Interactive.Choreo.Basic
 public import ArkLib.Interactive.Choreo.BindLaws
@@ -1090,6 +1097,7 @@ public import ArkLib.Interactive.Security.RoundByRound.SoundnessOfKnowledge
 public import ArkLib.Interactive.Security.RoundByRound.ToKnowledgeTree
 public import ArkLib.Interactive.Security.RoundByRound.ToPlain
 public import ArkLib.Interactive.Security.RoundByRound.Tree
+public import ArkLib.Interactive.Security.RunPrivateDraws
 public import ArkLib.Interactive.Security.Soundness
 public import ArkLib.Interactive.Security.StateRestoration.Completion
 public import ArkLib.Interactive.Security.StateRestoration.Game
@@ -1703,7 +1711,9 @@ public import ArkLib.ToMathlib.RingTheory.Radical.Representative
 public import ArkLib.ToMathlib.Set.Finite
 public import ArkLib.ToVCVio.PairingDLog
 public import ArkLib.ToVCVio.QueryBound
+public import ArkLib.ToVCVio.RandomOracleLowerBound
 public import ArkLib.ToVCVio.Replay
+public import ArkLib.ToVCVio.UniformDraws
 
 -- Like `Mathlib.lean`, this umbrella imports every module and has no length limit.
 set_option linter.style.longFile 0
