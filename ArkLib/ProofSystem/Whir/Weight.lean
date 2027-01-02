@@ -98,7 +98,7 @@ theorem tableEval_bitsOf (T : Fin (2 ^ n) → F) (j : Fin (2 ^ n)) :
   rw [MvPolynomial.MLE_eval_zeroOne, Function.comp_apply, Equiv.apply_symm_apply]
 
 /-- Prepending a bit doubles the index and adds the new bit. -/
-private theorem index_cons (b : Fin 2) (x : Fin n → Fin 2) :
+theorem index_cons (b : Fin 2) (x : Fin n → Fin 2) :
     finFunctionFinEquiv (Fin.cons b x : Fin (n + 1) → Fin 2) =
       ⟨2 * (finFunctionFinEquiv x).val + b.val, by
         have := (finFunctionFinEquiv x).isLt
