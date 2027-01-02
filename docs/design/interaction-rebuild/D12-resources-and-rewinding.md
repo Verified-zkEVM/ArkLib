@@ -603,7 +603,9 @@ Questions for the maintainer, mostly about rewinding:
    challenge set per round. In the interaction layer a message can change the rest of the protocol,
    and the challenge nodes and their types then depend on the path. Either the tree extractor is
    stated for protocols with a fixed spec first, or the finder is generalized to
-   `ChallengeNode`-indexed trees.
+   `ChallengeNode`-indexed trees. Transcript trees are now indexed by protocol nodes, with a node
+   shape at each challenge node (`ArkLib/Interactive/TranscriptTree.lean`); the finder question
+   stays open.
 2. **Root restart.** Whether a root restart operation is wanted for worlds that are not frozen,
    and which worlds those would be.
 3. **A computable harness.** The harness compares nodes with classical decidable equality.
@@ -628,7 +630,9 @@ Questions for the maintainer, mostly about rewinding:
    (`VCVio/CryptoFoundations/CoordinateFork/BlockFinder.lean:48`).
    `ArkLib/Security/CoordinateWise/LayoutBlockFinder.lean` relates it to layouts.
    Whether a future sparse-tree or layout-level composition of such finders belongs in VCVio
-   beside `IsTreeFinder`, or in ArkLib.
+   beside `IsTreeFinder`, or in ArkLib. Transcript trees are now indexed by protocol nodes, with a
+   node shape at each challenge node, such as the star shape of coordinate-wise special soundness
+   (`ArkLib/Interactive/TranscriptTree.lean`); the finder question stays open.
 9. **Las Vegas or capped.** Whether the primary statement is the expected-cost (Las Vegas)
    extractor with truncation as a corollary, or the capped extractor with its own error.
 10. **Resources elsewhere.** Whether the round-by-round notions, which take no adversary model,

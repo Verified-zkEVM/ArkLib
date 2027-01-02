@@ -188,6 +188,7 @@ core counterpart or records why it was retired.
 | Mode-indexed choreographies, projections, erasure, and sequential composition | `Choreo/Context`, `Choreo/Basic`, `Choreo/Projection`, `Choreo/Erase`, `Choreo/Composition` | #1716, #1717 |
 | Stage-chain RBR soundness and knowledge composition | `Security/Composition/RoundByRoundSoundness` (`StageChain.RbrSoundnessStages`, `StageChain.RbrKnowledgeStages`) | #1718 |
 | Bad events at challenge lines ([D16](interaction-rebuild/D16-security-alongside-scripts.md)) | `Security/RoundByRound/BadEvents`, `Security/Implications/BadEvents` | #1735 |
+| Transcript trees over native protocol specs, with children indexed by the node shape of each challenge node; node shapes (`single`, `threshold`, `star`, `nest`) and the error of a node shape; tree shapes, tree extractors and special soundness | `TranscriptTree`, `TranscriptTree/NodeShape`, `TranscriptTree/TreeShape`, `Security/SpecialSoundness/Basic` | #1934 |
 
 For run laws, see [context lifting along lenses](interaction-layer/lift-context.md).
 

@@ -1091,6 +1091,7 @@ public import ArkLib.Interactive.Security.RoundByRound.ToKnowledgeTree
 public import ArkLib.Interactive.Security.RoundByRound.ToPlain
 public import ArkLib.Interactive.Security.RoundByRound.Tree
 public import ArkLib.Interactive.Security.Soundness
+public import ArkLib.Interactive.Security.SpecialSoundness.Basic
 public import ArkLib.Interactive.Security.StateRestoration.Completion
 public import ArkLib.Interactive.Security.StateRestoration.Game
 public import ArkLib.Interactive.Security.StateRestoration.Grind
@@ -1111,6 +1112,9 @@ public import ArkLib.Interactive.Signature
 public import ArkLib.Interactive.StageChain
 public import ArkLib.Interactive.StageChain.Composed
 public import ArkLib.Interactive.Transcript
+public import ArkLib.Interactive.TranscriptTree
+public import ArkLib.Interactive.TranscriptTree.NodeShape
+public import ArkLib.Interactive.TranscriptTree.TreeShape
 public import ArkLib.Interactive.Verifier
 public import ArkLib.NonInteractiveArgument.NARG
 public import ArkLib.NonInteractiveArgument.Serialization
