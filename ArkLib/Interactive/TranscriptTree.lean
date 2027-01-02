@@ -39,6 +39,7 @@ the separate predicate `TranscriptTree.Conforms`.
 * `TranscriptTree.leaves`, `TranscriptTree.leafCount`: the leaves with their transcripts, in index
   order, and their number.
 * `TranscriptTree.map`: map the leaf values.
+* `TranscriptTree.pmap`: map the leaf values with a function that uses a property of every leaf.
 * `TranscriptTree.ofTranscript`: the tree whose every child repeats one transcript.
 * `TranscriptTree.pathEquiv`: a tree of the path shape is one transcript with its leaf value.
 * `TranscriptTree.appendEquiv`: a tree of `protocol₁.append protocol₂` of shape `S₁.append S₂` is
@@ -48,6 +49,7 @@ the separate predicate `TranscriptTree.Conforms`.
 
 * `TranscriptTree.allLeaves_iff_forall_mem_leaves`: `AllLeaves` is a statement about `leaves`.
 * `TranscriptTree.conforms_map`, `TranscriptTree.allLeaves_map`: mapping the leaf values.
+* `TranscriptTree.conforms_pmap`, `TranscriptTree.allLeaves_pmap`: the same for `pmap`.
 * `TranscriptTree.conforms_ofTranscript_path`, `TranscriptTree.allLeaves_ofTranscript_path`.
 * `TranscriptTree.conforms_appendEquiv_iff`, `TranscriptTree.allLeaves_appendEquiv_iff`: a tree of
   an appended protocol conforms, or has every leaf satisfying a predicate, exactly when the prefix
@@ -203,6 +205,21 @@ def map : {protocol : FreeM P Unit} → {S : TreeShape roles protocol} →
   | .pure _, _, _, _, f, t => f ⟨⟩ t
   | .liftBind _ _, _, _, _, f, t => node t.moves fun i => map (fun tr w => f ⟨t.moves i, tr⟩ w)
       (t.child i)
+
+/-- **Map the leaf values with a function that uses a property of every leaf.** When every leaf
+value `w` at the transcript `tr` satisfies `p tr w` (`h`), `pmap f tree h` replaces it with
+`f tr w hw`. It is `List.pmap` for trees: the extractor with breaks uses it to read the left value
+of every leaf once it knows that no leaf holds a break. -/
+def pmap : {protocol : FreeM P Unit} → {S : TreeShape roles protocol} →
+    {Leaf Leaf' : Generic.Transcript roles protocol → Type} →
+    {p : (tr : Generic.Transcript roles protocol) → Leaf tr → Prop} →
+    (f : (tr : Generic.Transcript roles protocol) → (w : Leaf tr) → p tr w → Leaf' tr) →
+    (tree : TranscriptTree roles protocol S Leaf) → tree.AllLeaves p →
+    TranscriptTree roles protocol S Leaf'
+  | .pure _, _, _, _, _, f, t, h => f ⟨⟩ t h
+  | .liftBind _ _, _, _, _, p, f, t, h => node t.moves fun i =>
+      pmap (p := fun tr w => p ⟨t.moves i, tr⟩ w) (fun tr w hw => f ⟨t.moves i, tr⟩ w hw)
+        (t.child i) (h i)
 
 /-- **The tree of one transcript**: every child of every node repeats the move of `tr`, and every
 leaf holds `w`. For the path shape it is the tree with the single leaf `tr`
@@ -377,6 +394,33 @@ theorem allLeaves_map : {protocol : FreeM P Unit} → {S : TreeShape roles proto
   | .liftBind _ _, _, _, _, f, p, t =>
       forall_congr' fun i => allLeaves_map (fun tr w => f ⟨t.moves i, tr⟩ w)
         (fun tr w => p ⟨t.moves i, tr⟩ w) (t.child i)
+
+/-- `pmap` keeps the moves, so it keeps `Conforms`. -/
+theorem conforms_pmap : {protocol : FreeM P Unit} → {S : TreeShape roles protocol} →
+    {Leaf Leaf' : Generic.Transcript roles protocol → Type} →
+    {p : (tr : Generic.Transcript roles protocol) → Leaf tr → Prop} →
+    (f : (tr : Generic.Transcript roles protocol) → (w : Leaf tr) → p tr w → Leaf' tr) →
+    (tree : TranscriptTree roles protocol S Leaf) → (h : tree.AllLeaves p) →
+    ((tree.pmap f h).Conforms ↔ tree.Conforms)
+  | .pure _, _, _, _, _, _, _, _ => Iff.rfl
+  | .liftBind _ _, _, _, _, p, f, t, h =>
+      and_congr Iff.rfl (forall_congr' fun i =>
+        conforms_pmap (p := fun tr w => p ⟨t.moves i, tr⟩ w)
+          (fun tr w hw => f ⟨t.moves i, tr⟩ w hw) (t.child i) (h i))
+
+/-- Every leaf of `tree.pmap f h` satisfies `q` exactly when every leaf value `w` of `tree` at the
+transcript `tr` satisfies `q tr (f tr w hw)` for every proof `hw` of `p tr w`. -/
+theorem allLeaves_pmap : {protocol : FreeM P Unit} → {S : TreeShape roles protocol} →
+    {Leaf Leaf' : Generic.Transcript roles protocol → Type} →
+    {p : (tr : Generic.Transcript roles protocol) → Leaf tr → Prop} →
+    (f : (tr : Generic.Transcript roles protocol) → (w : Leaf tr) → p tr w → Leaf' tr) →
+    (q : (tr : Generic.Transcript roles protocol) → Leaf' tr → Prop) →
+    (tree : TranscriptTree roles protocol S Leaf) → (h : tree.AllLeaves p) →
+    ((tree.pmap f h).AllLeaves q ↔ tree.AllLeaves fun tr w => ∀ hw : p tr w, q tr (f tr w hw))
+  | .pure _, _, _, _, _, _, _, _, h => ⟨fun hq _ => hq, fun hq => hq h⟩
+  | .liftBind _ _, _, _, _, p, f, q, t, h =>
+      forall_congr' fun i => allLeaves_pmap (p := fun tr w => p ⟨t.moves i, tr⟩ w)
+        (fun tr w hw => f ⟨t.moves i, tr⟩ w hw) (fun tr w => q ⟨t.moves i, tr⟩ w) (t.child i) (h i)
 
 /-! ### Trees of the path shape -/
 
