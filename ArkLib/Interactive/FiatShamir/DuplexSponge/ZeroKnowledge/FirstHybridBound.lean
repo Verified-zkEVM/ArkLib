@@ -417,6 +417,57 @@ private theorem prover_bad_le (world : StatefulOracle unifSpec ambient)
       rw [uniformSalt_card] at hflag
       exact_mod_cast hflag
 
+omit [FinEnum U] in
+/-- The honest phase from an empty chooser history leaves a bad table with probability at most
+`H^2 / |U|^C` for **any** salt distribution (including nonuniform private-coin samplers). -/
+theorem prover_bad_le_empty_chooser (world : StatefulOracle unifSpec ambient)
+    (hash : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id) {δ : Nat}
+    (protocol : ProtocolSpec) (codec : Codec protocol U) (stmt : StmtIn)
+    {Out : Type}
+    (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ))
+    (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out))
+    (H : Nat)
+    (hH : (TaggedProver.runProverFromStartTagged codec sampleSalt stmt prover).IsQueryBoundP
+      (fun q => q.isRight = true) H)
+    (s : world.State) (st : LazyTable.State (CanonicalSpongeState U))
+    (hprog : st.2 = []) (hlen : st.1.edges = []) :
+    Pr{let z ← (simulateQ (LazyTable.logImpl (FixedWorld.auxImpl world))
+        ((simulateQ (FixedWorld.route hash)
+          (simulateQ ProgrammingRoute.route
+            (TaggedProver.runProverFromStartTagged codec sampleSalt stmt prover))).run s)).run st}[
+        ¬KilledMass.Good (EagerTable.tables
+          (CapacityMonitor.toHistory z.2.1 z.2.2))] ≤
+      ((H * H : ℕ) : ℝ≥0∞) / (Fintype.card U : ℝ≥0∞) ^ (SpongeSize.C U) := by
+  let T := TaggedProver.runProverFromStartTagged codec sampleSalt stmt prover
+  let auxH := FixedWorld.fixedWorldHandler world hash (Equiv.refl (CanonicalSpongeState U))
+  let h1 := CapacityMonitor.toHistory st.1 st.2
+  have hrel := MonitoredHonestPhase.lazy_eq_handler world hash T
+    (MonitoredHonestPhase.fromStart_clean codec sampleSalt stmt prover) s st
+  have hforget := CapacityMonitor.monitor_forget auxH HonestTraversal.capacity T s h1 false
+  have hmap := prEvent_map ((simulateQ (LazyTable.logImpl
+      (FixedWorld.auxImpl world)) ((simulateQ (FixedWorld.route hash)
+        (simulateQ ProgrammingRoute.route T)).run s)).run st)
+    (fun z => (z.1.1, z.1.2, CapacityMonitor.toHistory z.2.1 z.2.2))
+    (fun y => ¬KilledMass.Good (EagerTable.tables y.2.2))
+  rw [hrel, ← hforget, prEvent_map] at hmap
+  refine hmap.symm.le.trans ?_
+  refine (prEvent_mono_of_support _ _ (fun z => z.2.2.2 = true) ?_).trans ?_
+  · intro z hz hbad
+    rcases HonestTraversal.fromStart_final auxH h1 codec sampleSalt stmt prover s hprog hz
+      with ⟨e, he, _⟩ | hfin
+    · simp [h1, CapacityMonitor.toHistory, hlen] at he
+    · rcases hfin with hf | hh | ⟨current, hinv⟩
+      · exact hf
+      · exact absurd (hh ▸ good_of_programmed_nil h1 hprog) hbad
+      · exact absurd (EagerTable.good_of_invariant _ _ _ hinv) hbad
+  · have hflag := CapacityMonitor.honestPhase_hit_le HonestTraversal.stateSplit auxH T s
+      h1 0 H (by simp [h1, CapacityMonitor.History.edges, CapacityMonitor.toHistory,
+        hprog, hlen]) hH
+    rw [uniformSalt_card] at hflag
+    simpa only [mul_zero, zero_add] using (show _ ≤
+      ((H * (2 * 0 + H) : ℕ) : ℝ≥0∞) / (Fintype.card U : ℝ≥0∞) ^ (SpongeSize.C U) by
+        exact_mod_cast hflag)
+
 /-- **First-hybrid bad-table bound.** With a uniform salt, a chooser making at most `Q` public
 permutation calls, and a tagged honest prover making at most `H` permutation calls, the first
 hybrid endpoint leaves a bad dual table with probability at most
