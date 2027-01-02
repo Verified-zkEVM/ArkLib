@@ -24,8 +24,8 @@ Concrete native-layer (`ArkLib.Interactive.Oracle.*`, zero legacy `OracleReducti
 formalization of STIR Construction 5.2 for arbitrary depth `M` (including `M = 0`), together with:
 
 * `stirSpec` / `stirVerifier`: the exact `OracleProtocolSpec` and `OracleVerifier` enforcing the
-  round challenge order `gᵢ → r_out → βᵢ → r_comb → r_shift → ansᵢ → r_fold` (matching Construction 5.2 order);
-* `virtualWord` & `empty_quotient`: handling empty interpolation domains cleanly (handling the empty-domain case cleanly);
+  round challenge order `gᵢ → r_out → βᵢ → r_comb → r_shift → ansᵢ → r_fold`;
+* `virtualWord` & `empty_quotient`: handling empty interpolation domains cleanly;
 * `incidence_bound` & `separate_draws_card`: exact double-counting bound for separate `r_comb`
   and `r_shift` challenges (for separate random draws);
 * `stirVerifier_input_cost` & `stirVerifier_proof_cost`: `VCVio.WorstCaseCostBound` on completed
@@ -41,7 +41,6 @@ formalization of STIR Construction 5.2 for arbitrary depth `M` (including `M = 0
 noncomputable section
 
 open Finset Interactive OracleComp OracleSpec
-open scoped Classical
 
 namespace StirNative
 
@@ -55,7 +54,7 @@ structure Row (F : Type) where
   a : F
   ω : F
 
-variable {F : Type} [Field F]
+variable {F : Type} [Field F] [DecidableEq F]
 
 def point (r : Row F) (i : Fin (2 ^ r.n)) : F :=
   r.a * r.ω ^ i.val
@@ -81,7 +80,9 @@ def interp (S : Finset F) (f : F → F) (x : F) : F :=
   ∑ z ∈ S, f z * ∏ y ∈ S.erase z, (x - y) / (z - y)
 
 def value (R : Finset (F × F)) (x : F) : F :=
-  if h : ∃ y : F, (x, y) ∈ R then Classical.choose h else 0
+  by
+    classical
+    exact if h : ∃ y : F, (x, y) ∈ R then Classical.choose h else 0
 
 def consistent (R : Finset (F × F)) : Prop :=
   ∀ p ∈ R, value R p.1 = p.2
@@ -113,7 +114,7 @@ def isCode (r : Row F) (f : Fin (2 ^ r.n) → F) : Prop :=
 /-! ### Double-counting bound for separate `r_comb` and `r_shift` challenges (double-counting) -/
 
 /-- Incidence counting with a common exceptional set of columns `A`. -/
-theorem incidence_bound {X Y : Type} [Fintype X] [Fintype Y]
+theorem incidence_bound {X Y : Type} [Fintype X] [Fintype Y] [DecidableEq Y]
     (R : X → Y → Prop) [∀ x y, Decidable (R x y)]
     (U : Finset X) (A : Finset Y) (L b : ℕ)
     (hrow : ∀ x ∈ U, L + 1 ≤ (univ.filter (R x)).card)
@@ -165,8 +166,8 @@ theorem incidence_bound {X Y : Type} [Fintype X] [Fintype Y]
       rw [sum_const, smul_eq_mul, hb]
 
 /-- Separate `r_comb` and `r_shift` failure count bound via `incidence_bound`. -/
-theorem separate_draws_card {C Y : Type} [Fintype C] [Fintype Y]
-    (bad : C → Y → Prop) (A : Finset Y) (L b : ℕ)
+theorem separate_draws_card {C Y : Type} [Fintype C] [Fintype Y] [DecidableEq Y]
+    (bad : C → Y → Prop) [∀ c y, Decidable (bad c y)] (A : Finset Y) (L b : ℕ)
     (ha : A.card ≤ L)
     (hc : ∀ y ∉ A, (univ.filter (fun c => bad c y)).card ≤ b) :
     (univ.filter (fun c : C => L < (univ.filter (fun y : Y => bad c y)).card)).card ≤
@@ -189,7 +190,7 @@ def readFin {ι : Type} {spec : OracleSpec.{0, 0} ι} {W : ℕ}
     let y ← read1 j
     readFin read1 rest (Function.update acc j y)
 
-omit [Field F] in
+omit [Field F] [DecidableEq F] in
 /-- Worst-case cost of `readFin` equals `js.length * c` when each coordinate query costs `≤ c`. -/
 theorem readFin_worstCaseCostBound {ι : Type} {spec : OracleSpec.{0, 0} ι} {W : ℕ}
     {cm : spec.Domain → ℕ} {c : ℕ} {read1 : Fin W → OracleComp spec F}
@@ -203,6 +204,7 @@ theorem readFin_worstCaseCostBound {ι : Type} {spec : OracleSpec.{0, 0} ι} {W 
     rw [show rest.length * c + c = c + rest.length * c by omega]
     exact (h1 j).bind (fun y => readFin_worstCaseCostBound h1 rest (Function.update acc j y))
 
+omit [DecidableEq F] in
 /-- Executing `readFin` over `liftBind` queries followed by a pure leaf produces a
 completed path whose exact query charge equals `js.length * c`. -/
 theorem readFin_exists_path_charge {ι : Type} {spec : OracleSpec.{0, 0} ι} {W : ℕ}
@@ -213,8 +215,10 @@ theorem readFin_exists_path_charge {ι : Type} {spec : OracleSpec.{0, 0} ι} {W 
     (k : (Fin W → F) → β) :
     ∀ (js : List (Fin W)) (acc : Fin W → F),
       ∃ p : PFunctor.FreeM.Path
-        (readFin (fun j => (PFunctor.FreeM.liftBind (idx j) (fun r => .pure (cast (hRange j) r)) : OracleComp spec F)) js acc
-          >>= fun f => pure (k f)),
+        (readFin
+          (fun j => (PFunctor.FreeM.liftBind (idx j)
+            (fun r => .pure (cast (hRange j) r)) : OracleComp spec F))
+          js acc >>= fun f => pure (k f)),
         PFunctor.FreeM.Path.charge cm _ p = js.length * c
   | [], acc => by
     simp only [readFin, List.length_nil, zero_mul]
@@ -225,13 +229,15 @@ theorem readFin_exists_path_charge {ι : Type} {spec : OracleSpec.{0, 0} ι} {W 
       (Function.update acc j (cast (hRange j) v₀))
     refine ⟨⟨v₀, tail⟩, ?_⟩
     change cm (idx j) + PFunctor.FreeM.Path.charge cm
-      (readFin (fun i => (PFunctor.FreeM.liftBind (idx i) (fun r' => .pure (cast (hRange i) r')) : OracleComp spec F))
+      (readFin
+        (fun i => (PFunctor.FreeM.liftBind (idx i)
+          (fun r' => .pure (cast (hRange i) r')) : OracleComp spec F))
         rest (Function.update acc j (cast (hRange j) v₀)) >>= fun f => pure (k f)) tail =
       (j :: rest).length * c
     rw [hcm j, ht, List.length_cons, Nat.succ_mul]
     omega
 
-omit [Field F] in
+omit [Field F] [DecidableEq F] in
 /-- Reading through a fixed list updates every listed coordinate to the oracle answer. -/
 theorem simulateQ_readFin_apply {ι : Type} {spec : OracleSpec.{0, 0} ι} {W : ℕ}
     (ans : QueryImpl spec Id) (read1 : Fin W → OracleComp spec F) :
@@ -251,6 +257,7 @@ theorem simulateQ_readFin_apply {ι : Type} {spec : OracleSpec.{0, 0} ι} {W : �
       · subst hij; simp [hmem]
       · simp [hmem, hij]
 
+omit [DecidableEq F] in
 /-- Reading all coordinates `0 .. W - 1` recovers the oracle function identically. -/
 theorem simulateQ_readAll {ι : Type} {spec : OracleSpec.{0, 0} ι} {W : ℕ}
     (ans : QueryImpl spec Id) (read1 : Fin W → OracleComp spec F) :
@@ -291,7 +298,8 @@ abbrev proofFieldCost {ι₁ ι₂ : Type} {s₁ : OracleSpec.{0, 0} ι₁} {s�
 
 /-- Suffix protocol specification for rounds `rs` following head row `r`.
 Follows Construction 5.2 challenge order:
-`oracle gᵢ → challenge r_out → message βᵢ → challenge r_comb → challenge r_shift → message ans → challenge r_fold`. -/
+`oracle gᵢ → challenge r_out → message βᵢ → challenge r_comb → challenge r_shift → message ans`
+`→ challenge r_fold`. -/
 def stirTailSpec (s : ℕ) : Row F → List (Row F) → OracleProtocolSpec
   | r, [] =>
     .message (Fin (2 ^ (r.e - r.k)) → F) fun _ =>
@@ -353,9 +361,15 @@ theorem scanFibers_worstCaseCostBound {ι : Type} {spec : OracleSpec.{0, 0} ι}
         (readFin (fun t => read1 (fiber r (z j) t)) (List.finRange (2 ^ r.k)) (fun _ => 0))
         cm (2 ^ r.k * c) := by
       simpa [List.length_finRange] using
-        readFin_worstCaseCostBound (fun t => h1 (fiber r (z j) t)) (List.finRange (2 ^ r.k)) (fun _ => 0)
+        readFin_worstCaseCostBound (fun t => h1 (fiber r (z j) t))
+          (List.finRange (2 ^ r.k)) (fun _ => 0)
     exact hfib.bind fun u =>
-      scanFibers_worstCaseCostBound r h1 v α z ans rest (ok && decide (foldValue r (z j) v α u = ans j))
+      scanFibers_worstCaseCostBound r h1 v α z ans rest
+        (ok && decide (foldValue r (z j) v α u = ans j))
+
+/-- Noncomputable Boolean decision helper avoiding file-wide `open scoped Classical`. -/
+noncomputable def propDecide (P : Prop) : Bool :=
+  @decide P (Classical.propDecidable P)
 
 /-- Recursive verifier decision over `stirTailSpec` parameterized by ambient query routes
 `qCur` (current row's oracle) and `qMsgs` (all subsequent prover message oracles). -/
@@ -363,18 +377,23 @@ def verifyTail {ι : Type} {ambient : OracleSpec.{0, 0} ι}
     (s : ℕ) : (r : Row F) → (rs : List (Row F)) →
     (view : ViewTranscript (stirTailSpec s r rs)) →
     (qCur : Fin (2 ^ r.n) → OracleComp ambient F) →
-    (qMsgs : QueryImpl (oracleMessageSpec (stirTailSpec s r rs) (Generic.Transcript.path view)) (OracleComp ambient)) →
+    (qMsgs : QueryImpl
+      (oracleMessageSpec (stirTailSpec s r rs) (Generic.Transcript.path view))
+      (OracleComp ambient)) →
     (v : F → F → F) → (α : F) → (ok : Bool) →
     OracleComp ambient (Option Unit)
   | r, [], ⟨p, ⟨z, ⟨⟩⟩⟩, qCur, _, v, α, ok => do
-    let ok' ← scanFibers r qCur v α z (fun j => evalVec p (subpoint r (z j))) (List.finRange r.t) ok
+    let ok' ← scanFibers r qCur v α z
+      (fun j => evalVec p (subpoint r (z j))) (List.finRange r.t) ok
     pure (if ok' then some () else none)
   | r, b :: bs, ⟨(), ⟨o, ⟨β, ⟨c, ⟨z, ⟨ans, ⟨α', rest⟩⟩⟩⟩⟩⟩⟩, qCur, qMsgs, v, α, ok => do
     let R := constraints r b o β z ans
-    let ok1 := ok && decide (consistent R)
+    let ok1 := ok && propDecide (consistent R)
     let ok2 ← scanFibers r qCur v α z ans (List.finRange r.t) ok1
     let qNext : Fin (2 ^ b.n) → OracleComp ambient F := fun i => qMsgs (.inl i)
-    let qRest : QueryImpl (oracleMessageSpec (stirTailSpec s b bs) (Generic.Transcript.path rest)) (OracleComp ambient) :=
+    let qRest : QueryImpl
+        (oracleMessageSpec (stirTailSpec s b bs) (Generic.Transcript.path rest))
+        (OracleComp ambient) :=
       ⟨fun q => qMsgs (.inr q)⟩
     verifyTail s b bs rest qNext qRest (virtualWord R c) α' ok2
 
@@ -384,7 +403,9 @@ theorem verifyTail_worstCaseCostBound {ι : Type} {ambient : OracleSpec.{0, 0} �
     ∀ (r : Row F) (rs : List (Row F))
       (view : ViewTranscript (stirTailSpec s r rs))
       (qCur : Fin (2 ^ r.n) → OracleComp ambient F)
-      (qMsgs : QueryImpl (oracleMessageSpec (stirTailSpec s r rs) (Generic.Transcript.path view)) (OracleComp ambient))
+      (qMsgs : QueryImpl
+        (oracleMessageSpec (stirTailSpec s r rs) (Generic.Transcript.path view))
+        (OracleComp ambient))
       (_ : ∀ i, WorstCaseCostBound (qCur i) cm wCur)
       (_ : ∀ q, WorstCaseCostBound (qMsgs q) cm wProof)
       (v : F → F → F) (α : F) (ok : Bool),
@@ -395,36 +416,43 @@ theorem verifyTail_worstCaseCostBound {ι : Type} {ambient : OracleSpec.{0, 0} �
     have hscan := scanFibers_worstCaseCostBound r hCur v α z
       (fun j => evalVec p (subpoint r (z j))) (List.finRange r.t) ok
     have hpure : ∀ b : Bool,
-        WorstCaseCostBound (pure (if b then some () else none) : OracleComp ambient (Option Unit)) cm 0 :=
+        WorstCaseCostBound
+          (pure (if b then some () else none) : OracleComp ambient (Option Unit)) cm 0 :=
       fun b => worstCaseCostBound_pure_zero cm _
     simpa [List.length_finRange] using hscan.bind hpure
-  | r, b :: bs, ⟨(), ⟨o, ⟨β, ⟨c, ⟨z, ⟨ans, ⟨α', rest⟩⟩⟩⟩⟩⟩⟩, qCur, qMsgs, hCur, hMsgs, v, α, ok => by
+  | r, b :: bs, ⟨(), ⟨o, ⟨β, ⟨c, ⟨z, ⟨ans, ⟨α', rest⟩⟩⟩⟩⟩⟩⟩, qCur, qMsgs, hCur, hMsgs, v, α, ok =>
+    by
     simp only [verifyTail, suffixFieldBudget]
+    let R := constraints r b o β z ans
     have hscan : WorstCaseCostBound
-        (scanFibers r qCur v α z ans (List.finRange r.t) (ok && decide (consistent (constraints r b o β z ans))))
+        (scanFibers r qCur v α z ans (List.finRange r.t) (ok && propDecide (consistent R)))
         cm (r.t * (2 ^ r.k * wCur)) := by
       simpa [List.length_finRange] using scanFibers_worstCaseCostBound r hCur v α z ans
-        (List.finRange r.t) (ok && decide (consistent (constraints r b o β z ans)))
+        (List.finRange r.t) (ok && propDecide (consistent R))
     have ih := verifyTail_worstCaseCostBound s b bs rest
       (fun i => qMsgs (.inl i)) ⟨fun q => qMsgs (.inr q)⟩
       (fun i => hMsgs (.inl i)) (fun q => hMsgs (.inr q))
-      (virtualWord (constraints r b o β z ans) c) α'
+      (virtualWord R c) α'
     have hbd := hscan.bind ih
-    have heq : r.t * (2 ^ r.k * wCur) + (b.t * (2 ^ b.k * wProof) + suffixFieldBudget bs * wProof) =
+    have heq :
+        r.t * (2 ^ r.k * wCur) + (b.t * (2 ^ b.k * wProof) + suffixFieldBudget bs * wProof) =
         r.t * (2 ^ r.k * wCur) + (b.t * 2 ^ b.k + suffixFieldBudget bs) * wProof := by
       ring
     rwa [heq] at hbd
 
-/-- Concrete native `OracleVerifier` for STIR Construction 5.2 (arbitrary `M`, including `M = 0`). -/
+/-- Concrete native `OracleVerifier` for STIR Construction 5.2 (arbitrary `M`, including `0`). -/
 def stirVerifier (s : ℕ) (r₀ : Row F) (rs : List (Row F)) :
     OracleVerifier (stirSpec s r₀ rs) Unit Unit (wordBundle r₀) OracleBundle.empty where
   verify _ view :=
     match view with
     | ⟨α₀, rest⟩ =>
+      let P := ((wordBundle r₀).spec +
+        (oracleMessageBundle (stirTailSpec s r₀ rs)
+          (Generic.Transcript.path rest)).spec).toPFunctor
       OptionT.mk <|
         verifyTail s r₀ rs rest
-          (fun i => PFunctor.FreeM.lift (P := ((wordBundle r₀).spec + (oracleMessageBundle (stirTailSpec s r₀ rs) (Generic.Transcript.path rest)).spec).toPFunctor) (Sum.inl i))
-          ⟨fun q => PFunctor.FreeM.lift (P := ((wordBundle r₀).spec + (oracleMessageBundle (stirTailSpec s r₀ rs) (Generic.Transcript.path rest)).spec).toPFunctor) (Sum.inr q)⟩
+          (fun i => PFunctor.FreeM.lift (P := P) (Sum.inl i))
+          ⟨fun q => PFunctor.FreeM.lift (P := P) (Sum.inr q)⟩
           (fun _ y => y) α₀ true
   outputMap _ _ := OracleMap.toEmpty _
 
@@ -437,10 +465,13 @@ theorem stirVerifier_input_cost (s : ℕ) (r₀ : Row F) (rs : List (Row F))
       inputFieldCost (r₀.t * 2 ^ r₀.k) := by
   rcases view with ⟨α₀, rest⟩
   simp only [stirVerifier, OptionT.run_mk]
+  let P := ((wordBundle r₀).spec +
+    (oracleMessageBundle (stirTailSpec s r₀ rs)
+      (Generic.Transcript.path rest)).spec).toPFunctor
   have h := verifyTail_worstCaseCostBound (wCur := 1) (wProof := 0) (cm := inputFieldCost)
     s r₀ rs rest
-    (fun i => PFunctor.FreeM.lift (P := ((wordBundle r₀).spec + (oracleMessageBundle (stirTailSpec s r₀ rs) (Generic.Transcript.path rest)).spec).toPFunctor) (Sum.inl i))
-    ⟨fun q => PFunctor.FreeM.lift (P := ((wordBundle r₀).spec + (oracleMessageBundle (stirTailSpec s r₀ rs) (Generic.Transcript.path rest)).spec).toPFunctor) (Sum.inr q)⟩
+    (fun i => PFunctor.FreeM.lift (P := P) (Sum.inl i))
+    ⟨fun q => PFunctor.FreeM.lift (P := P) (Sum.inr q)⟩
     (fun i => by
       intro p
       obtain ⟨r, tail⟩ := p
@@ -465,10 +496,13 @@ theorem stirVerifier_proof_cost (s : ℕ) (r₀ : Row F) (rs : List (Row F))
       proofFieldCost (suffixFieldBudget rs) := by
   rcases view with ⟨α₀, rest⟩
   simp only [stirVerifier, OptionT.run_mk]
+  let P := ((wordBundle r₀).spec +
+    (oracleMessageBundle (stirTailSpec s r₀ rs)
+      (Generic.Transcript.path rest)).spec).toPFunctor
   have h := verifyTail_worstCaseCostBound (wCur := 0) (wProof := 1) (cm := proofFieldCost)
     s r₀ rs rest
-    (fun i => PFunctor.FreeM.lift (P := ((wordBundle r₀).spec + (oracleMessageBundle (stirTailSpec s r₀ rs) (Generic.Transcript.path rest)).spec).toPFunctor) (Sum.inl i))
-    ⟨fun q => PFunctor.FreeM.lift (P := ((wordBundle r₀).spec + (oracleMessageBundle (stirTailSpec s r₀ rs) (Generic.Transcript.path rest)).spec).toPFunctor) (Sum.inr q)⟩
+    (fun i => PFunctor.FreeM.lift (P := P) (Sum.inl i))
+    ⟨fun q => PFunctor.FreeM.lift (P := P) (Sum.inr q)⟩
     (fun i => by
       intro p
       obtain ⟨r, tail⟩ := p
@@ -495,7 +529,7 @@ def exhaustiveVerifier0 (s : ℕ) (r₀ : Row F) :
     let specAll := (pathBundle (wordBundle r₀) (stirSpec0 s r₀) view.path).spec
     OptionT.mk do
       let f ← readFin (fun i => specAll.query (.inl i)) (List.finRange (2 ^ r₀.n)) (fun _ => 0)
-      pure (if decide (isCode r₀ f) then some () else none)
+      pure (if propDecide (isCode r₀ f) then some () else none)
   outputMap _ _ := OracleMap.toEmpty _
 
 /-- `exhaustiveVerifier0` achieves exact completeness and zero-error soundness on `isCode`. -/
@@ -505,15 +539,16 @@ theorem exhaustiveVerifier0_verifyWith_iff (s : ℕ) (r₀ : Row F)
     (exhaustiveVerifier0 s r₀).verifyWith () view (f₀, ()) = some () ↔ isCode r₀ f₀ := by
   simp only [OracleVerifier.verifyWith, exhaustiveVerifier0, OptionT.run_mk,
     simulateQ_bind, simulateQ_pure]
+  let b := pathBundle (wordBundle r₀) (stirSpec0 s r₀) (Generic.Transcript.path view)
   have hread :
-      simulateQ ((pathBundle (wordBundle r₀) (stirSpec0 s r₀) (Generic.Transcript.path view)).answer (f₀, ()))
-        (readFin (fun i => liftM ((pathBundle (wordBundle r₀) (stirSpec0 s r₀) (Generic.Transcript.path view)).spec.query (.inl i)))
+      simulateQ (b.answer (f₀, ()))
+        (readFin (fun i => liftM (b.spec.query (.inl i)))
           (List.finRange (2 ^ r₀.n)) (fun _ => 0)) = f₀ := by
     rw [simulateQ_readAll]
     funext i
     rfl
   rw [hread]
-  by_cases hc : isCode r₀ f₀ <;> simp [hc, pure, bind]
+  by_cases hc : isCode r₀ f₀ <;> simp [propDecide, hc, pure, bind]
 
 /-- **Regression Separation (Issue #1292 "Done when"):**
 whenever `r₀.t * 2 ^ r₀.k < 2 ^ r₀.n`, `exhaustiveVerifier0` VIOLATES the STIR input
@@ -528,7 +563,7 @@ theorem exhaustiveVerifier0_violates_query_bound (s : ℕ) (r₀ : Row F)
     (spec := (pathBundle (wordBundle r₀) (stirSpec0 s r₀) (Generic.Transcript.path view)).spec)
     (cm := inputFieldCost) (c := 1)
     (fun i => (.inl i)) (fun _ => rfl) (fun _ => rfl)
-    (fun f => if decide (isCode r₀ f) then some () else none)
+    (fun f => if propDecide (isCode r₀ f) then some () else none)
     (List.finRange (2 ^ r₀.n)) (fun _ => 0)
   have hle := hbound p
   have heq_len : (List.finRange (2 ^ r₀.n)).length * 1 = 2 ^ r₀.n := by simp
