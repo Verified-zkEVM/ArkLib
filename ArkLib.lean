@@ -6,6 +6,11 @@ public import ArkLib.Commitments.Functional.BitZ.BitifiedClaim
 public import ArkLib.Commitments.Functional.BitZ.CrtVariant
 public import ArkLib.Commitments.Functional.BitZ.ExponentLift
 public import ArkLib.Commitments.Functional.BitZ.FixedWitnessError
+public import ArkLib.Commitments.Functional.BitZ.GrandProduct.FinalLinear
+public import ArkLib.Commitments.Functional.BitZ.GrandProduct.HonestTranscript
+public import ArkLib.Commitments.Functional.BitZ.GrandProduct.Identities
+public import ArkLib.Commitments.Functional.BitZ.GrandProduct.LayerTree
+public import ArkLib.Commitments.Functional.BitZ.GrandProduct.Soundness
 public import ArkLib.Commitments.Functional.BitZ.HonestMessages
 public import ArkLib.Commitments.Functional.BitZ.OutOfDomain
 public import ArkLib.Commitments.Functional.BitZ.Round1
