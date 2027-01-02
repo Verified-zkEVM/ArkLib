@@ -90,6 +90,8 @@ public import ArkLib.Commitments.FunctionalCommitment.Merkle
 public import ArkLib.Commitments.FunctionalCommitment.MerkleBinding
 public import ArkLib.Commitments.FunctionalCommitment.OneMessage
 public import ArkLib.Commitments.FunctionalCommitment.Security
+public import ArkLib.Commitments.InteractiveCommitment.Basefold
+public import ArkLib.Commitments.InteractiveCommitment.Whir
 public import ArkLib.Commitments.Ordinary.Ajtai.Simple
 public import ArkLib.Commitments.Ordinary.Ajtai.Simple.Correctness
 public import ArkLib.Commitments.Ordinary.Ajtai.Simple.Scheme
@@ -871,6 +873,8 @@ public import ArkLib.Interactive.BCS.Completeness
 public import ArkLib.Interactive.BCS.Execution
 public import ArkLib.Interactive.BCS.General.AndThen
 public import ArkLib.Interactive.BCS.General.BindingRegion
+public import ArkLib.Interactive.BCS.General.ClaimByClaimOpening
+public import ArkLib.Interactive.BCS.General.CommitFirstOracle
 public import ArkLib.Interactive.BCS.General.CommitPlan
 public import ArkLib.Interactive.BCS.General.CommitTranscript
 public import ArkLib.Interactive.BCS.General.CommitmentCorrectness
@@ -879,6 +883,7 @@ public import ArkLib.Interactive.BCS.General.CommitmentSecurityInstances
 public import ArkLib.Interactive.BCS.General.Compiler
 public import ArkLib.Interactive.BCS.General.Completeness
 public import ArkLib.Interactive.BCS.General.Correctness
+public import ArkLib.Interactive.BCS.General.EncodingCommitment
 public import ArkLib.Interactive.BCS.General.Execution
 public import ArkLib.Interactive.BCS.General.InteractiveCommitment
 public import ArkLib.Interactive.BCS.General.KnowledgeTreeSteps
