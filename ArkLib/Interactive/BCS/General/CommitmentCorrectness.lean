@@ -21,6 +21,8 @@ commitment has the error of its honest batch openings.
   correct with error zero.
 * `InteractiveCommitment.ofFunctionalCommitment_correct`: a functional commitment whose honest batch
   openings fail with probability at most `δ` is correct with error `δ`.
+* `runWithDraws_message`, `runWithDraws_oracle`: a run of a protocol with a single public or oracle
+  message is the run of the prover's computation.
 
 ## Implementation notes
 
@@ -78,8 +80,10 @@ theorem simulateQ_checkClaims {κ ι' : Type} {spec : OracleSpec κ} {spec' : Or
     erw [accept, LawfulMonad.pure_bind]
     exact tail
 
-/-- A run of a protocol with a single public message. -/
-private theorem runWithDraws_message {Out β : Type} (P : OracleComp (unifSpec + ambient) (X × Out))
+/-- **A run of a protocol with a single public message.** Let the prover compute the message and
+its output with `P`. The run, followed by `g`, is `P` followed by `g` on the transcript that holds
+the message, the prover's output and the verifier's unit output. The run draws no challenge. -/
+theorem runWithDraws_message {Out β : Type} (P : OracleComp (unifSpec + ambient) (X × Out))
     (draw : ChallengeDraw (.message X fun _ => .done))
     (g : (_ : OracleTranscript (.message X fun _ => .done)) × Out × Unit →
       OracleComp (unifSpec + ambient) β) :
@@ -93,8 +97,10 @@ private theorem runWithDraws_message {Out β : Type} (P : OracleComp (unifSpec +
   erw [LawfulMonad.pure_bind, run_done (l := oracleRoles) (OutP := fun _ => Out)
     (OutC := fun _ => Unit) (pure z.2) (pure ()), LawfulMonad.pure_bind]
 
-/-- A run of a protocol with a single oracle message. -/
-private theorem runWithDraws_oracle {Out β : Type} (P : OracleComp (unifSpec + ambient) (X × Out))
+/-- **A run of a protocol with a single oracle message.** Let the prover compute the message and
+its output with `P`. The run, followed by `g`, is `P` followed by `g` on the transcript that holds
+the message, the prover's output and the verifier's unit output. The run draws no challenge. -/
+theorem runWithDraws_oracle {Out β : Type} (P : OracleComp (unifSpec + ambient) (X × Out))
     (draw : ChallengeDraw (.oracle X I .done))
     (g : (_ : OracleTranscript (.oracle X I .done)) × Out × Unit →
       OracleComp (unifSpec + ambient) β) :
