@@ -4,6 +4,10 @@
 **Implemented by:** #1737 (scripts, the whole protocol as one block, completeness, soundness and
 batched FRI), the round-by-round knowledge soundness PR (section 8), and the batched FRI
 knowledge soundness PR (section 9.4).
+**Legacy deletion:** On 2027-01-01 ArkLib deleted the legacy specifications
+`ArkLib/ProofSystem/Fri/Spec/` and `ArkLib/ProofSystem/BatchedFri/`. References to them below
+describe that deleted code. The same change added completeness on close inputs (section 5) and
+the generator instances of batched FRI soundness (section 9.3).
 **Scope:** FRI written in the `protocol` notation (D15), with its completeness, its soundness and
 its round-by-round knowledge soundness.
 The whole protocol is one `protocol` block that calls its rounds. The files are in the folder
@@ -299,8 +303,22 @@ the legacy oracle slot to the public statement. They differ in four ways:
 4. **Domain size.** The theorem assumes `∑ j, s j ≤ n`, weaker than the legacy
    `2 ^ (∑ j, s j) * d ≤ 2 ^ n`.
 
-No theorem relates the two presentations in either direction. The roadmap
-(`docs/design/05-roadmap.md`) requires a two-way correspondence before legacy FRI is deleted.
+No theorem related the two presentations in either direction. ArkLib deleted legacy FRI
+without one, since the [roadmap](../../../ROADMAP.md) requires no proof of correspondence for a
+deletion.
+
+**Completeness on close inputs.** `fri_closeCompleteness` (`CloseCompleteness.lean`) replaces the
+legacy noisy-input completeness. Its input relation `closeFoldRel ω s d δ 0` holds when the input
+word is `δ`-close to the evaluation of a polynomial of degree less than `2 ^ (∑ j, s j) * d`, and
+its error is `completenessError s δ l = 1 - (1 - min 1 (2 ^ s 0 * δ)) ^ l`. The honest prover folds
+the polynomial, not the word, so every later word is a codeword and only the first fold can fail
+a check. A query position fails only if its first-fold block contains a corrupted position, and
+`QueryCompleteness.lean` bounds the fraction of such positions by `min 1 (2 ^ s 0 * δ)`. The proof
+reuses the bad-event composition of section 7: the fold rounds have no bad event. The query
+round's bad event (`closeQueryBadEvents`) is that the statement is in the close final relation
+`closeFinalRel` and some fold check fails at some query. A failed check needs an unclean query
+position, so the event has probability at most that of an unclean query. At radius zero the relations and the
+error reduce to those of `fri_completeness`.
 
 ## 6. Reused mathematics
 
@@ -314,8 +332,8 @@ Both the module paths and the namespaces change. The statements and the short na
 
 For example, `Fri.Spec.foldingPrefix` is now `Fri.foldingPrefix`. The moved `Agreement` imports
 `ArkLib.ToMathlib.Finset.Basic` instead of the legacy `ArkLib.ProofSystem.Fri.Spec.SingleRound`.
-The legacy files `Fri/Spec/Execution.lean` and `Fri/Spec/LocalCompleteness.lean` import the new
-modules. Inside `namespace Fri.Spec` the short names still resolve.
+The legacy files `Fri/Spec/Execution.lean` and `Fri/Spec/LocalCompleteness.lean` imported the
+new modules until their deletion.
 
 The scripts and proofs also use these existing modules:
 
@@ -399,9 +417,8 @@ commits next. `prob_foldBad_le` bounds it by `foldingError i` through
 `foldingAgreementFailure_prob_le_powers`.
 
 `foldingError` is now in the framework-free module `ArkLib/ProofSystem/Fri/ErrorBounds.lean`,
-in namespace `Fri`. The legacy `Fri/Spec/RoundSoundness.lean` imports it from there, and inside
-`namespace Fri.Spec` the short name still resolves. The legacy `soundnessError` stays where it is,
-since the new proof does not use it.
+in namespace `Fri`. The legacy `Fri/Spec/RoundSoundness.lean` imported it from there until its
+deletion.
 
 **Query event.** The event `QueryChecksPass` at the query vector is a conjunction. Its conjuncts
 are the degree check of the final fold, `q.natDegree < d`, and every sampled consistency check,
@@ -1012,9 +1029,15 @@ bounds hold below the Johnson radius `1 - ReedSolomon.sqrtRate deg domain`:
 [`caError_powers_le`](../../../ArkLib/Data/CodingTheory/ProximityGap/BCIKS20/GeneratorBounds.lean)
 for the powers generator `univariatePowersGenerator F m`, and
 [`caError_affineSpace_le`](../../../ArkLib/Data/CodingTheory/ProximityGap/BCIKS20/GeneratorBounds.lean)
-for the affine-space generator `AffineSpaceGenerator F m`. No theorem in the batched folder
-specializes `batchedFri_nonAdaptiveSoundness` to these generators, and no theorem certifies a numerical
-instance.
+for the affine-space generator `AffineSpaceGenerator F m`.
+[`Generators.lean`](../../../ArkLib/ProofSystem/Fri/Batched/Generators.lean) restates the batching
+round and whole-protocol soundness theorems for any `ε ≥ caError G C δ δ`
+(`batchedFri_nonAdaptiveSoundness_of_caError_le`) and specializes them to these two generators
+and to the multilinear generator `multilinearBatchGenerator F t`. The multilinear instances use
+`caError_multilinearBatch_le`, with error `t * 2 ^ n / |F|` up to the relative unique-decoding
+radius, and `caError_multilinearBatch_le_johnson`, with error
+`t * affineLineMcaJohnsonError (2 ^ n) |F| δ_min η` below the 1.5-Johnson radius. No theorem
+certifies a numerical instance.
 
 ### 9.4 Knowledge soundness
 
@@ -1099,11 +1122,8 @@ the honest polynomials, and it instantiates `batchedFri_rbrKnowledgeSoundness` o
 ## 10. Open items
 
 - The fold rounds make no checks. All consistency checks are in the query round, as in the paper.
-- No theorem relates `fri` to legacy FRI. The roadmap requires a two-way correspondence before
-  legacy FRI is deleted (section 5).
 - The query program rereads the point shared by adjacent levels (section 3.2).
 - Batched FRI's knowledge extractor decodes the input words with `Classical.epsilon`. A
   computable decoder is intended, not existing (section 9.4).
-- Batched FRI has no specialization of `batchedFri_nonAdaptiveSoundness` to the generators of
-  `caError_powers_le` and `caError_affineSpace_le`, and no certified numerical instance (intended,
-  not existing).
+- Batched FRI has no certified numerical instance at production parameters (intended, not
+  existing). Section 9.3 gives the generator instances, whose errors stay symbolic.

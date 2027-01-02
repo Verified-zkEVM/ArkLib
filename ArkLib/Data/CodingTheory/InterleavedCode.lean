@@ -76,6 +76,8 @@ Interleaved codes for generic codes over a semiring, with **unified global APIs*
   (equivalent to `jointProximity`)
 - **`jointAgreement.relDistFromCode_le`** - every word of a jointly agreeing stack is `δ`-close
   to `C`
+- **`relHammingDist_sum_smul_le_interleave`** - a combination of the rows of two word stacks is
+  at most as far apart as the interleaved stacks
 
 ## References
 
@@ -1069,6 +1071,24 @@ def relHammingBallInterleavedCode (u : WordStack A κ ι) (δ : ℝ≥0) : Set (
 notation "Λᵢ(" u "," C "," δ ")" => relHammingBallInterleavedCode C u δ
 
 end JointProximityDefinitions
+
+/-- **A combination of the rows of two word stacks is at most as far apart as the interleaved
+stacks.** For word stacks `U` and `V` with rows indexed by a finite type `κ` and coefficients `a`,
+the combinations `∑ i, a i • U i` and `∑ i, a i • V i` agree at every position where all rows of
+`U` and `V` agree, so their relative distance is at most that of `⋈|U` and `⋈|V`. -/
+theorem relHammingDist_sum_smul_le_interleave {R κ ι : Type*} [Semiring R] [DecidableEq R]
+    [Fintype κ] [Fintype ι] (a : κ → R) (U V : WordStack R κ ι) :
+    δᵣ(∑ i, a i • U i, ∑ i, a i • V i) ≤ δᵣ(⋈|U, ⋈|V) := by
+  have hcomb : ∀ W : WordStack R κ ι,
+      ∑ i, a i • W i = fun z => (fun col : κ → R => ∑ i, a i * col i) ((⋈|W) z) := by
+    intro W
+    funext z
+    simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
+    rfl
+  unfold relHammingDist
+  rw [hcomb U, hcomb V]
+  gcongr
+  exact hammingDist_comp_le_hammingDist (fun _ => fun col : κ → R => ∑ i, a i * col i)
 
 end Code
 end InterleavedCodeDefinitions

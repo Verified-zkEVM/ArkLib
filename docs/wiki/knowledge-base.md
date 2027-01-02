@@ -59,7 +59,7 @@ To prepare a comment body locally, use:
 
 ```bash
 uv run --no-project --python 3.12 python ./scripts/kb/review_context.py \
-  --files ArkLib/ProofSystem/Fri/Spec/SingleRound.lean \
+  --files ArkLib/ProofSystem/Fri/Rounds.lean \
   --format review
 ```
 
