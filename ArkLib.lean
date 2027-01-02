@@ -1093,6 +1093,7 @@ public import ArkLib.Interactive.Security.RoundByRound.ToPlain
 public import ArkLib.Interactive.Security.RoundByRound.Tree
 public import ArkLib.Interactive.Security.Soundness
 public import ArkLib.Interactive.Security.SpecialSoundness.Basic
+public import ArkLib.Interactive.Security.SpecialSoundness.CommittedScalar
 public import ArkLib.Interactive.Security.SpecialSoundness.Composition
 public import ArkLib.Interactive.Security.StateRestoration.Completion
 public import ArkLib.Interactive.Security.StateRestoration.Game

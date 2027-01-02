@@ -71,8 +71,12 @@ For an Ajtai-style commitment an element of this set is a Module-SIS solution fo
 ([NOZ26] Lemma 7), so it is the hardness target a committed scalar phase's escape event points at.
 Taking `Short` from the structure's own index keeps an event from being stated at a mismatched
 shortness regime. Note this set is nonempty for every commitment that is compressing on the
-`Short` domain (more `Short` openings than commitment values), which is exactly why exhibiting a
-member has to be an *event on the transcript tree* rather than an extractor output. -/
+`Short` domain (more `Short` openings than commitment values), so a certificate in which some
+unnamed extractor exhibits a member says nothing: a constant extractor can return one. The legacy
+committed scalar phase therefore states the collision as an *event on the transcript tree*. The
+native committed round (`ArkLib/Interactive/Security/SpecialSoundness/CommittedScalar.lean`)
+returns the collision as the output of a named, computable extractor, under the break rules of
+`ArkLib/Interactive/Security/SpecialSoundness/Composition.lean`. -/
 def Collision (K : BindingCommitment W Short) : Set (W × W) :=
   {p | p.1 ≠ p.2 ∧ K.com p.1 = K.com p.2 ∧ Short p.1 ∧ Short p.2}
 
