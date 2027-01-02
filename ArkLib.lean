@@ -88,6 +88,7 @@ public import ArkLib.Commitments.FunctionalCommitment.Extraction
 public import ArkLib.Commitments.FunctionalCommitment.JointBinding
 public import ArkLib.Commitments.FunctionalCommitment.Merkle
 public import ArkLib.Commitments.FunctionalCommitment.MerkleBinding
+public import ArkLib.Commitments.FunctionalCommitment.MerkleKeyed
 public import ArkLib.Commitments.FunctionalCommitment.OneMessage
 public import ArkLib.Commitments.FunctionalCommitment.Security
 public import ArkLib.Commitments.Ordinary.Ajtai.Simple
