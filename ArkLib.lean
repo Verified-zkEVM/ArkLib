@@ -1256,6 +1256,14 @@ public import ArkLib.ProofSystem.Binius.Binius64.Encoding.InterleavedWitness
 public import ArkLib.ProofSystem.Binius.Binius64.Encoding.LaneFolding
 public import ArkLib.ProofSystem.Binius.Binius64.Encoding.Trace
 public import ArkLib.ProofSystem.Binius.Binius64.Encoding.WitnessRecovery
+public import ArkLib.ProofSystem.Binius.Binius64.Opening.ArrayBridge
+public import ArkLib.ProofSystem.Binius.Binius64.Opening.ArrayEquiv
+public import ArkLib.ProofSystem.Binius.Binius64.Opening.ArrayQueryEquiv
+public import ArkLib.ProofSystem.Binius.Binius64.Opening.Completeness
+public import ArkLib.ProofSystem.Binius.Binius64.Opening.Protocol
+public import ArkLib.ProofSystem.Binius.Binius64.Opening.Soundness
+public import ArkLib.ProofSystem.Binius.Binius64.Opening.Spec
+public import ArkLib.ProofSystem.Binius.Binius64.Opening.SpecCorrectness
 public import ArkLib.ProofSystem.Binius.FRIBinius.Conformance
 public import ArkLib.ProofSystem.Binius.FRIBinius.Prelude
 public import ArkLib.ProofSystem.Binius.FRIBinius.Protocol
