@@ -370,10 +370,14 @@ public import ArkLib.Data.CodingTheory.ProximityGap.Folding.Multilinear
 public import ArkLib.Data.CodingTheory.ProximityGap.GrandChallenges
 public import ArkLib.Data.CodingTheory.ProximityGap.GrandChallenges.CapacityBounds
 public import ArkLib.Data.CodingTheory.ProximityGap.GrandChallenges.CertificateWitnesses
+public import ArkLib.Data.CodingTheory.ProximityGap.GrandChallenges.GridExistence
 public import ArkLib.Data.CodingTheory.ProximityGap.GrandChallenges.ListDecoding
+public import ArkLib.Data.CodingTheory.ProximityGap.GrandChallenges.PrizeRates
+public import ArkLib.Data.CodingTheory.ProximityGap.GrandChallenges.SingleWordBudget
 public import ArkLib.Data.CodingTheory.ProximityGap.GrandChallenges.SlotArithmetic
 public import ArkLib.Data.CodingTheory.ProximityGap.GrandChallenges.SlotClosedForm
 public import ArkLib.Data.CodingTheory.ProximityGap.GrandChallenges.UniqueDecoding
+public import ArkLib.Data.CodingTheory.ProximityGap.GrandChallenges.UpperWitnesses
 public import ArkLib.Data.CodingTheory.ProximityGap.InformationSetLowerBound
 public import ArkLib.Data.CodingTheory.ProximityGap.LineDecoding
 public import ArkLib.Data.CodingTheory.ProximityGap.Separation
