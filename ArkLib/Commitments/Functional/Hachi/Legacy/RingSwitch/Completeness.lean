@@ -5,7 +5,7 @@ Authors: Pablo Martín Vinuelas
 -/
 module
 
-public import ArkLib.Commitments.Functional.Hachi.RingSwitch.Reduction
+public import ArkLib.Commitments.Functional.Hachi.Legacy.RingSwitch.Reduction
 public import ArkLib.Commitments.Functional.Hachi.RingSwitch.ComputableWitness
 public import ArkLib.Commitments.Functional.Hachi.RingSwitch.QuotientNorms
 

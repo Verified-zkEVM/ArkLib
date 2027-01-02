@@ -5,7 +5,7 @@ Authors: Pablo Martín Vinuelas
 -/
 module
 
-public import ArkLib.Commitments.Functional.Hachi.HonestChain
+public import ArkLib.Commitments.Functional.Hachi.Legacy.HonestChain
 public import ArkLib.Commitments.Functional.Hachi.CommitInput
 public import ArkLib.Commitments.Functional.Basic
 public import ArkLib.Commitments.Functional.Hachi.EndPiece.Basic

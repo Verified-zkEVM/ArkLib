@@ -881,11 +881,11 @@ home_page/            site assets and assembled website root
   `OptionT.prEvent_mk_simulateQ_run'_eq_one_of_support`, which handles the sampled initial state and
   the oracle implementation uniformly). It applies to any reduction, of any length, over any
   `oSpec` — no determinism or single-round hypotheses. The worked example is Hachi's zero-check
-  (`Commitments/Functional/Hachi/ZeroCheck/Completeness.lean`), where the per-link work reduces to
+  (`Commitments/Functional/Hachi/Legacy/ZeroCheck/Completeness.lean`), where the per-link work reduces to
   a prover-state induction, an output lemma, a run-support lemma, and the relation lemma. Before
   hand-peeling `OptionT`/`liftM`/`simulateQ` layers for a new protocol, check whether this covers
   it.
-  The second worked example is `QuadEval` (`.../Hachi/QuadEval/Completeness.lean`), which adds the
+  The second worked example is `QuadEval` (`.../Hachi/Legacy/QuadEval/Completeness.lean`), which adds the
   message-round case: there the run-support half is a closed-form computation of `Prover.run`
   (`prover_runToRound_last` / `prover_run_eq`) rather than an induction.
 - **For a zero-round `ReduceClaim` link, do not use `perfectCompleteness_of_run_support` at all.**

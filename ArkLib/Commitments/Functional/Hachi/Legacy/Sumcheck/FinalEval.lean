@@ -5,7 +5,7 @@ Authors: Pablo Martín Vinuelas, Tobias Rothmann
 -/
 module
 
-public import ArkLib.Commitments.Functional.Hachi.Sumcheck.Rounds
+public import ArkLib.Commitments.Functional.Hachi.Legacy.Sumcheck.Rounds
 
 /-!
   # Final evaluation

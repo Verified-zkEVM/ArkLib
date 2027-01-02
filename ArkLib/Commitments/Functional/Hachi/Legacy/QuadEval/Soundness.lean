@@ -5,7 +5,7 @@ Authors: Tobias Rothmann
 -/
 module
 
-public import ArkLib.Commitments.Functional.Hachi.QuadEval.Reduction
+public import ArkLib.Commitments.Functional.Hachi.Legacy.QuadEval.Reduction
 public import ArkLib.Commitments.Functional.Hachi.Gadget.Norms
 public import ArkLib.Data.Lattices.CyclotomicRing.Inverse
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Escape

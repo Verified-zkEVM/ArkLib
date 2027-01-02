@@ -8,7 +8,7 @@ Records why ArkLib's Hachi development stops at one iteration closed by an end p
 
 ## Where the recursion starts
 
-One iteration of the opening (`Hachi/Composition.lean`, `iteration`) ends in the claim
+One iteration of the opening (`Hachi/Legacy/Composition.lean`, `iteration`) ends in the claim
 `relWEvalClaim`: the lifted table `w̃`, with entries in `Z_q`, is committed by `t`, is short, and its
 multilinear extension evaluates to `y′` at `a`. The point `a` has coordinates in the extension field
 `F = F_{q^k}` with `k = 2^κ`. The recursion turns this claim into the input of the next

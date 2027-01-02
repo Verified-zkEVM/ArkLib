@@ -5,7 +5,7 @@ Authors: Tobias Rothmann, Pablo Martin
 -/
 module
 
-public import ArkLib.Commitments.Functional.Hachi.Sumcheck.FinalEval
+public import ArkLib.Commitments.Functional.Hachi.Legacy.Sumcheck.FinalEval
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Guarded
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.NoChallenge
 

@@ -5,8 +5,8 @@ Authors: Pablo Martín Vinuelas
 -/
 module
 
-public import ArkLib.Commitments.Functional.Hachi.Concrete
-public import ArkLib.Commitments.Functional.Hachi.QuadEval.Soundness
+public import ArkLib.Commitments.Functional.Hachi.Legacy.Concrete
+public import ArkLib.Commitments.Functional.Hachi.Legacy.QuadEval.Soundness
 public import Mathlib.NumberTheory.LucasPrimality
 public import Mathlib.Tactic.NormNum.Prime
 public import Mathlib.Tactic.ReduceModChar

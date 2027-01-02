@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Alexander Hicks
 -/
 
-import ArkLibTest.Commitments.Functional.Hachi.TraceHead.Protocol
+import ArkLibTest.Commitments.Functional.Hachi.Legacy.TraceHead.Protocol
 
 /-!
 # Finite observation in the Hachi trace head

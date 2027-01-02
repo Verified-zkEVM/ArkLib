@@ -7,7 +7,7 @@ module
 
 public import ArkLib.Commitments.Functional.Hachi.QuadEval.Basic
 public import ArkLib.Commitments.Functional.Hachi.EndPiece.Basic
-public import ArkLib.Commitments.Functional.Hachi.Sumcheck.FinalEval
+public import ArkLib.Commitments.Functional.Hachi.Legacy.Sumcheck.FinalEval
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Composition
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.NoChallenge
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Package

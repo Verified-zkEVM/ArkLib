@@ -5,8 +5,8 @@ Authors: Tobias Rothmann, Pablo Martín Vinuelas
 -/
 module
 
-public import ArkLib.Commitments.Functional.Hachi.ZeroCheck.Completeness
-public import ArkLib.Commitments.Functional.Hachi.ZeroCheck.Reduction
+public import ArkLib.Commitments.Functional.Hachi.Legacy.ZeroCheck.Completeness
+public import ArkLib.Commitments.Functional.Hachi.Legacy.ZeroCheck.Reduction
 
 /-!
 # Hachi Zero-Check (Figure 5 / Lemma 10)

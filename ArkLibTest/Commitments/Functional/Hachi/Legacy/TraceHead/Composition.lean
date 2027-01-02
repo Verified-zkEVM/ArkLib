@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Alexander Hicks
 -/
 import ArkLib.Commitments.Functional.Hachi.TraceHead.Basic
-import ArkLib.Commitments.Functional.Hachi.Composition
+import ArkLib.Commitments.Functional.Hachi.Legacy.Composition
 
 /-!
 # The trace head composes in front of Hachi's evaluation step

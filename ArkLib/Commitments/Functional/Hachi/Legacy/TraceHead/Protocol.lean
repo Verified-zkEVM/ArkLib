@@ -6,7 +6,7 @@ Authors: Alexander Hicks
 module
 
 public import ArkLib.Commitments.Functional.Hachi.TraceHead.Relations
-public import ArkLib.Commitments.Functional.Hachi.QuadEval.Bridge
+public import ArkLib.Commitments.Functional.Hachi.Legacy.QuadEval.Bridge
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Guarded
 public import ArkLib.OracleReduction.Composition.Sequential.Append.OneMessage
 

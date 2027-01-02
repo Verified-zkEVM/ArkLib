@@ -6,7 +6,7 @@ Authors: Tobias Rothmann
 module
 
 public import ArkLib.Commitments.Functional.Hachi.RingSwitch.LiftRelations
-public import ArkLib.Commitments.Functional.Hachi.RingSwitch.Rlin
+public import ArkLib.Commitments.Functional.Hachi.Legacy.RingSwitch.Rlin
 public import ArkLib.Commitments.Functional.Hachi.RingSwitch.RhoDigits
 public import ArkLib.Data.Lattices.CyclotomicRing.QuotientLift
 public import ArkLib.ProofSystem.RingSwitching.Lift.Reduction

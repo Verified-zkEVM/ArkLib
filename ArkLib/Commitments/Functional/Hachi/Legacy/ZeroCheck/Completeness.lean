@@ -5,7 +5,7 @@ Authors: Pablo Martín Vinuelas
 -/
 module
 
-public import ArkLib.Commitments.Functional.Hachi.ZeroCheck.Reduction
+public import ArkLib.Commitments.Functional.Hachi.Legacy.ZeroCheck.Reduction
 public import ArkLib.ToCompPoly.Multilinear.Basic
 import Std.WP.Tactic
 import VCVio.ProgramLogic.Unary.WP.NecessarySpecs
