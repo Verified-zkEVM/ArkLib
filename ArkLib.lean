@@ -1215,6 +1215,12 @@ public import ArkLib.ProofSystem.Binius.BinaryBasefold.QueryPhase.Soundness
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.ReductionLogic
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Relations
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Relations.Initial
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Scheduled.Completeness
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Scheduled.LaneSoundness
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Scheduled.Protocol
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Scheduled.QuerySoundness
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Scheduled.Schedule
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Scheduled.Soundness
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Soundness
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Soundness.BadBlocks
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Soundness.FoldBadEvent
