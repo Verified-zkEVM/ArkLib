@@ -97,6 +97,8 @@ prover. Its probability increases by at most `(Q + L)² / |U|^C + Q * bias.max +
 when passing to DSFS, where `L = sc.verifierQueryCount δ`. -/
 theorem prEvent_extractionProgram_duplexSpongeFiatShamir_le
     (sc : StaticCodec U schedule)
+    (sampler : ChallengeSampler schedule.toProtocol (StaticCodec.toCodec schedule sc))
+    (hsampler : SamplesUniformPreimages (StaticCodec.toCodec schedule sc) sampler)
     (haligned : sc.ChallengesAligned)
     (hpos : ∀ node, 0 < (StaticCodec.toCodec schedule sc).challengeSize node)
     (bias : Codec.PositionBias schedule (StaticCodec.toCodec schedule sc))
@@ -122,7 +124,7 @@ theorem prEvent_extractionProgram_duplexSpongeFiatShamir_le
       Pr{let z ← (world.prod (.cached _)).experiment
           (NARG.extractionProgram (prependSaltVerifier (U := U) V δ).fiatShamir
             (fun stmt => (saltedDecoder (D stmt)).witness) E
-            (d2sProver (StaticCodec.toCodec schedule sc) adv))}[
+            (d2sProver (StaticCodec.toCodec schedule sc) sampler adv))}[
           event ⟨z.1, proofOutcome z.2.1, z.2.2⟩] +
         ((Q + sc.verifierQueryCount δ : ℕ) : ℝ≥0∞) ^ 2 /
           (Fintype.card U : ℝ≥0∞) ^ SpongeSize.C U +
@@ -138,7 +140,8 @@ theorem prEvent_extractionProgram_duplexSpongeFiatShamir_le
     (nativeDirectLoggedPrefix V codec adv) (nativeDirectExtractionPost D E world codec)
     (isChargeBound_nativeDirectLoggedPrefix bias V adv Q hQ) event
   have hfiatShamir :=
-    (nativeWordGameThen_challenge_eq_fiatShamirExtraction D E world codec V adv).prEvent_eq event
+    (nativeWordGameThen_challenge_eq_fiatShamirExtraction D E world codec sampler hsampler V
+      adv).prEvent_eq event
   simp only [prEvent_map] at hfiatShamir
   rw [hfiatShamir] at hbias
   simp only [ENNReal.coe_add, ENNReal.coe_mul, ENNReal.coe_natCast] at hbias
@@ -202,20 +205,30 @@ theorem Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWithExtractor
       (d2sExtractor (StaticCodec.toCodec schedule sc) E)
       (ε + ((Q + sc.verifierQueryCount δ : ℕ) : ℝ≥0∞) ^ 2 /
           (Fintype.card U : ℝ≥0∞) ^ SpongeSize.C U + Q * bias.max + bias.total) := by
+  classical
+  let codec := StaticCodec.toCodec schedule sc
+  let sampler : ChallengeSampler schedule.toProtocol codec :=
+    ⟨fun node challenge => by
+      let := UniformPreimage.preimage_nonempty _ (codec.decode_surjective node) challenge
+      let : SampleableType {encoded // codec.decode node encoded = challenge} :=
+        SampleableType.ofFintype _
+      exact uniformSample _⟩
+  have hsampler : SamplesUniformPreimages codec sampler := fun _ _ => EvalDistEq.rfl
   intro adv
   refine ⟨NARG.Verifier.experiment_adaptiveExtractionGame_marginal (StmtOut := StmtOut)
     (WitIn := WitIn) _ _ _ _ adv.val, le_rfl, ?_⟩
-  obtain ⟨_, _, bound⟩ := hKS ⟨d2sProver (StaticCodec.toCodec schedule sc)
-    adv.val, d2sProver_isQueryBound_withAmbient ambientCounts _ adv.val adv.property⟩
+  obtain ⟨_, _, bound⟩ := hKS ⟨d2sProver (StaticCodec.toCodec schedule sc) sampler
+    adv.val, d2sProver_isQueryBound_withAmbient ambientCounts _ sampler adv.val adv.property⟩
   have hbad := (NARG.Verifier.experiment_adaptiveExtractionGame_bad_eq
     (StmtOut := StmtOut) _ _ inputRelation _ _
-    (d2sProver (StaticCodec.toCodec schedule sc) adv.val)
+    (d2sProver (StaticCodec.toCodec schedule sc) sampler adv.val)
     (fun stmt => (saltedDecoder (D stmt)).judgement.valid outputRelation)).symm.trans_le bound
   refine (le_of_eq (NARG.Verifier.experiment_adaptiveExtractionGame_bad_eq
     (StmtOut := StmtOut) _ _ inputRelation _ _ adv.val
     (fun stmt => (D stmt).judgement.valid outputRelation))).trans ?_
-  refine (prEvent_extractionProgram_duplexSpongeFiatShamir_le sc haligned hpos bias V world D E
-    adv.val Q (adv.property.of_imp fun _ => publicQueryCounts_of_withAmbient) _).trans ?_
+  refine (prEvent_extractionProgram_duplexSpongeFiatShamir_le sc sampler hsampler haligned hpos
+    bias V world D E adv.val Q (adv.property.of_imp fun _ => publicQueryCounts_of_withAmbient)
+    _).trans ?_
   gcongr
   exact hbad
 

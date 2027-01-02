@@ -118,14 +118,15 @@ private theorem codecSource_withQueryLog {α : Type} (p : OracleComp Source α) 
     simp only [map_eq_pure_bind, bind_assoc, LawfulMonad.pure_bind]
     rfl
 
-private theorem codecBridge_log_step (codec : Codec protocol U) (key : Key) (memo : Memo codec) :
+omit [Fintype U] in
+private theorem codecBridge_log_step (codec : Codec protocol U)
+    (sampler : ChallengeSampler protocol codec) (key : Key) (memo : Memo codec) :
     (fun z => ((z.1.1, sourcePublicLog (ambient := ambient) z.2), z.1.2)) <$>
-      ((by classical exact (codecBridge codec key).run memo) :
+      (((codecBridge codec sampler key).run memo) :
         OracleComp Source ((WSpec codec).Range key × Memo codec)).withQueryLog =
       (fun z => ((z.1, ([⟨.inr key, z.1.1⟩] : QueryLog Public)), z.2)) <$>
-        ((by classical exact (codecBridge codec key).run memo) :
+        (((codecBridge codec sampler key).run memo) :
           OracleComp Source ((WSpec codec).Range key × Memo codec)) := by
-  classical
   simp only [codecBridge, StateT.run_bind, StateT.run_lift, StateT.run_get,
     LawfulMonad.pure_bind, bind_assoc]
   rw [withQueryLog_bind]
@@ -139,10 +140,10 @@ private theorem codecBridge_log_step (codec : Codec protocol U) (key : Key) (mem
   | none =>
     simp only [StateT.run_bind, StateT.run_lift, StateT.run_set,
       LawfulMonad.pure_bind, bind_assoc, Functor.map_map]
-    let p := UniformPreimage.sampleUniformPreimage (codec.decode key.2.2) answer
-      (UniformPreimage.preimage_nonempty _ (codec.decode_surjective _) answer)
-    let K : Vector U (codec.challengeSize key.2.2) → (WSpec codec).Range key × Memo codec :=
-      fun word => ((answer, word), memo ++ [⟨key, word⟩])
+    let p := sampler.sample key.2.2 answer
+    let K : {encoded : Vector U (codec.challengeSize key.2.2) //
+        codec.decode key.2.2 encoded = answer} → (WSpec codec).Range key × Memo codec :=
+      fun word => ((answer, word.val), memo ++ [⟨key, word.val⟩])
     change (fun z => ((z.1.1, sourcePublicLog
       (⟨.inl key, answer⟩ :: z.2)), z.1.2)) <$>
       ((liftComp p Source >>= fun w => pure (K w))).withQueryLog =
@@ -151,7 +152,8 @@ private theorem codecBridge_log_step (codec : Codec protocol U) (key : Key) (mem
     rw [withQueryLog_bind]
     simp only [withQueryLog_pure, LawfulApplicative.map_pure,
       _root_.map_bind, Prod.map, id_eq, List.append_nil]
-    have h := congrArg (Functor.map (fun z : Vector U (codec.challengeSize key.2.2) ×
+    have h := congrArg (Functor.map (fun z : {encoded : Vector U (codec.challengeSize key.2.2) //
+          codec.decode key.2.2 encoded = answer} ×
         QueryLog (TraceTransform.targetSpec StmtIn U δ protocol) =>
       (((K z.1).1, (⟨.inr key, answer⟩ :: z.2.map
         (fun e => ⟨.inr e.1, e.2⟩) : QueryLog Public)), (K z.1).2)))
@@ -162,15 +164,16 @@ private theorem codecBridge_log_step (codec : Codec protocol U) (key : Key) (mem
       K] using h
 
 
+omit [Fintype U] in
 private theorem nativeCodecImpl_log_step (codec : Codec protocol U)
+    (sampler : ChallengeSampler protocol codec)
     (q : (FullSpec codec).Domain) (memo : Memo codec) :
     (fun z => ((z.1.1, z.2.publicQueries), z.1.2)) <$>
-      (((nativeCodecImpl codec) q).run memo).withQueryLog =
+      (((nativeCodecImpl codec sampler) q).run memo).withQueryLog =
       (fun z => ((z.1, decodedWordLog codec [⟨q, z.1⟩]), z.2)) <$>
-        (((nativeCodecImpl codec) q).run memo) := by
-  classical
+        (((nativeCodecImpl codec sampler) q).run memo) := by
   rcases q with n | q | key
-  · have h : (((nativeCodecImpl codec) (.inl n)).run memo) =
+  · have h : (((nativeCodecImpl codec sampler) (.inl n)).run memo) =
         (fun x => (x, memo)) <$> (query (spec := UnSalted) (.inl n) : OracleComp UnSalted _) := by
       change ((StateT.lift (query (spec := UnSalted) (.inl n)) :
         StateT (Memo codec) (OracleComp UnSalted) _).run memo) = _
@@ -180,7 +183,7 @@ private theorem nativeCodecImpl_log_step (codec : Codec protocol U)
     rw [← LawfulMonad.bind_pure_comp]
     simp only [Functor.map_map]
     rfl
-  · have h : (((nativeCodecImpl codec) (.inr (.inl q))).run memo) =
+  · have h : (((nativeCodecImpl codec sampler) (.inr (.inl q))).run memo) =
         (fun x => (x, memo)) <$>
           (query (spec := UnSalted) (.inr (.inl q)) : OracleComp UnSalted _) := by
       change ((StateT.lift (query (spec := UnSalted) (.inr (.inl q))) :
@@ -191,7 +194,7 @@ private theorem nativeCodecImpl_log_step (codec : Codec protocol U)
     rw [← LawfulMonad.bind_pure_comp]
     simp only [Functor.map_map]
     rfl
-  · let p := (codecBridge codec key).run memo
+  · let p := (codecBridge codec sampler key).run memo
     change (fun z => ((z.1.1, z.2.publicQueries), z.1.2)) <$>
       (simulateQ codecSource p).withQueryLog =
       (fun z => ((z.1, decodedWordLog codec [⟨.inr (.inr key), z.1⟩]), z.2)) <$>
@@ -202,7 +205,7 @@ private theorem nativeCodecImpl_log_step (codec : Codec protocol U)
     simp only [simulateQ_map, Functor.map_map] at hr ⊢
     refine hr.trans ?_
     rw [← simulateQ_map]
-    have hs := codecBridge_log_step (ambient := ambient) codec key memo
+    have hs := codecBridge_log_step (ambient := ambient) codec sampler key memo
     rw [hs, simulateQ_map]
     rfl
 
@@ -375,34 +378,37 @@ variable
   [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ protocol) q)]
 
 /-- Run a phase through the codec bridge, keeping its memo and actual public FS log. -/
-noncomputable def canonicalLoggedPhase (codec : Codec protocol U) {α : Type}
-    (program : OracleComp (FullSpec codec) α) (memo : Memo codec) :
+def canonicalLoggedPhase (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
+    {α : Type} (program : OracleComp (FullSpec codec) α) (memo : Memo codec) :
     OracleComp FS ((α × QueryLog SaltedPublic) × Memo codec) :=
   (fun z => ((z.1.1, z.2.publicQueries), z.1.2)) <$>
-    (simulateQ saltedSource ((simulateQ (nativeCodecImpl codec) program).run memo)).withQueryLog
+    (simulateQ saltedSource
+      ((simulateQ (nativeCodecImpl codec sampler) program).run memo)).withQueryLog
 
 omit [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ protocol))]
+  [Fintype U]
   [∀ node : ChallengeNode plainRoles protocol,
     SampleableType (Move plainRoles (node.val.position protocol))]
   [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ protocol) q)] in
-private theorem canonicalLoggedPhase_eq (codec : Codec protocol U) {α : Type}
+private theorem canonicalLoggedPhase_eq (codec : Codec protocol U)
+    (sampler : ChallengeSampler protocol codec) {α : Type}
     (program : OracleComp (FullSpec codec) α) (memo : Memo codec) :
-    canonicalLoggedPhase codec program memo =
+    canonicalLoggedPhase codec sampler program memo =
       (fun z => ((z.1.1, saltedLog (decodedWordLog codec z.1.2)), z.2)) <$>
-        simulateQ saltedSource ((simulateQ (nativeCodecImpl codec) program.withQueryLog).run
+        simulateQ saltedSource ((simulateQ (nativeCodecImpl codec sampler) program.withQueryLog).run
           memo) := by
-  have hs := saltedSource_log ((simulateQ (nativeCodecImpl codec) program).run memo)
+  have hs := saltedSource_log ((simulateQ (nativeCodecImpl codec sampler) program).run memo)
   have hs' := congrArg (Functor.map (fun z : (α × Memo codec) ×
       QueryLog SaltedPublic => ((z.1.1, z.2), z.1.2))) hs
   simp only [canonicalLoggedPhase, simulateQ_map, Functor.map_map] at hs' ⊢
   refine hs'.trans ?_
   rw [← simulateQ_map, ← simulateQ_map]
   congr 1
-  have h := withQueryLog_simulateQ_stateful_project (nativeCodecImpl codec)
+  have h := withQueryLog_simulateQ_stateful_project (nativeCodecImpl codec sampler)
     (decodedWordLog codec) QueryLog.publicQueries rfl rfl
     (by intros; simp only [decodedWordLog, QueryLog.publicQueries,
       QueryLog.snd_append, List.map_append])
-    (by intros; exact QueryLog.snd_append _ _) (nativeCodecImpl_log_step codec) program memo
+    (by intros; exact QueryLog.snd_append _ _) (nativeCodecImpl_log_step codec sampler) program memo
   have h' := congrArg (Functor.map (fun z : (α × QueryLog Public) × Memo codec =>
     ((z.1.1, saltedLog z.1.2), z.2))) h
   simpa only [Functor.map_map] using h'
@@ -410,10 +416,11 @@ private theorem canonicalLoggedPhase_eq (codec : Codec protocol U) {α : Type}
 /-- A phase preserves the public chronological log, including repeated word keys. The
 canonical keyed cache at the end of the phase agrees with the final encoded-word memo. -/
 theorem canonicalLoggedPhase_evalDistEq (codec : Codec protocol U)
+    (sampler : ChallengeSampler protocol codec) (hsampler : SamplesUniformPreimages codec sampler)
     (world : StatefulOracle unifSpec ambient) {α : Type}
     (program : OracleComp (FullSpec codec) α) (memo : Memo codec) (a : world.State) :
     (fun z => (z.1.1, (z.2.1, memoWordCache codec z.1.2, z.2.2))) <$>
-      (simulateQ (fsGameImpl world) (canonicalLoggedPhase codec program memo)).run
+      (simulateQ (fsGameImpl world) (canonicalLoggedPhase codec sampler program memo)).run
         (a, keyedCacheOf (memoWordCache codec memo)) =ᵈ
       (fun z => ((z.1.1, saltedLog (decodedWordLog codec z.1.2)),
         (z.2.1, z.2.2, keyedCacheOf z.2.2))) <$>
@@ -421,24 +428,25 @@ theorem canonicalLoggedPhase_evalDistEq (codec : Codec protocol U)
           program.withQueryLog).run (a, memoWordCache codec memo) := by
   rw [canonicalLoggedPhase_eq, simulateQ_map, StateT.run_map, Functor.map_map,
     ← QueryImpl.simulateQ_compose]
-  have h := (nativeCodecImpl_saltedSource_run_evalDistEq codec world
+  have h := (nativeCodecImpl_saltedSource_run_evalDistEq codec sampler hsampler world
     program.withQueryLog memo a).map
       (fun z => ((z.1.1, saltedLog (decodedWordLog codec z.1.2)), z.2))
   simpa only [Functor.map_map] using h
 
 
 private theorem canonicalLoggedPhase_cache (codec : Codec protocol U)
+    (sampler : ChallengeSampler protocol codec) (hsampler : SamplesUniformPreimages codec sampler)
     (world : StatefulOracle unifSpec ambient) {α : Type}
     (program : OracleComp (FullSpec codec) α) (memo : Memo codec) (a : world.State)
     {z : ((α × QueryLog SaltedPublic) × Memo codec) × (world.State × KC)}
     (hz : z ∈ support ((simulateQ (fsGameImpl world)
-      (canonicalLoggedPhase codec program memo)).run
+      (canonicalLoggedPhase codec sampler program memo)).run
         (a, keyedCacheOf (memoWordCache codec memo)))) :
     z.2.2 = keyedCacheOf (memoWordCache codec z.1.2) := by
-  have h := canonicalLoggedPhase_evalDistEq codec world program memo a
+  have h := canonicalLoggedPhase_evalDistEq codec sampler hsampler world program memo a
   have hr : (z.1.1, (z.2.1, memoWordCache codec z.1.2, z.2.2)) ∈ support
       ((fun y => (y.1.1, (y.2.1, memoWordCache codec y.1.2, y.2.2))) <$>
-        (simulateQ (fsGameImpl world) (canonicalLoggedPhase codec program memo)).run
+        (simulateQ (fsGameImpl world) (canonicalLoggedPhase codec sampler program memo)).run
           (a, keyedCacheOf (memoWordCache codec memo))) := by
     rw [_root_.support_map]
     exact ⟨z, hz, rfl⟩
@@ -449,13 +457,14 @@ private theorem canonicalLoggedPhase_cache (codec : Codec protocol U)
   exact hkey.symm.trans (congrArg keyedCacheOf hword)
 
 /-- Run the two phases with one canonical codec memo and separate actual public logs. -/
-noncomputable def canonicalLoggedPhases (codec : Codec protocol U) {α β : Type}
+def canonicalLoggedPhases (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
+    {α β : Type}
     (first : OracleComp (FullSpec codec) α) (second : α → OracleComp (FullSpec codec) β)
     (memo : Memo codec) :
     OracleComp FS (((α × QueryLog SaltedPublic) ×
       (β × QueryLog SaltedPublic)) × Memo codec) := do
-  let p ← canonicalLoggedPhase codec first memo
-  let v ← canonicalLoggedPhase codec (second p.1.1) p.2
+  let p ← canonicalLoggedPhase codec sampler first memo
+  let v ← canonicalLoggedPhase codec sampler (second p.1.1) p.2
   pure ((p.1, v.1), v.2)
 
 /-- Run both phases in one cached word source. Read the canonical log after each phase so that
@@ -475,11 +484,12 @@ def wordLoggedPhases (codec : Codec protocol U) (world : StatefulOracle unifSpec
 /-- Changing from the decoded word oracle to canonical salted keys keeps both logs and states.
 A phase can return an explicit abort, including queries made before that abort. -/
 theorem canonicalLoggedPhases_evalDistEq (codec : Codec protocol U)
+    (sampler : ChallengeSampler protocol codec) (hsampler : SamplesUniformPreimages codec sampler)
     (world : StatefulOracle unifSpec ambient) {α β : Type}
     (first : OracleComp (FullSpec codec) α) (second : α → OracleComp (FullSpec codec) β)
     (memo : Memo codec) (a : world.State) :
     (fun z => (z.1.1, (z.2.1, memoWordCache codec z.1.2, z.2.2))) <$>
-      (simulateQ (fsGameImpl world) (canonicalLoggedPhases codec first second memo)).run
+      (simulateQ (fsGameImpl world) (canonicalLoggedPhases codec sampler first second memo)).run
         (a, keyedCacheOf (memoWordCache codec memo)) =ᵈ
       (fun z => (z.1, (z.2.1, z.2.2, keyedCacheOf z.2.2))) <$>
         wordLoggedPhases codec world (challengeSampler codec) first second
@@ -493,24 +503,23 @@ theorem canonicalLoggedPhases_evalDistEq (codec : Codec protocol U)
     simulateQ_pure, StateT.run_pure, _root_.map_bind, LawfulApplicative.map_pure]
   refine (EvalDistEq.bind_congr_of_support _ (g := fun z =>
     finish (z.1.1, (z.2.1, memoWordCache codec z.1.2, z.2.2))) (fun z hz => ?_)).trans ?_
-  · have h := canonicalLoggedPhase_cache codec world first memo a hz
+  · have h := canonicalLoggedPhase_cache codec sampler hsampler world first memo a hz
     have he : z.2 = (z.2.1, keyedCacheOf (memoWordCache codec z.1.2)) := Prod.ext rfl h
-    have hv := (canonicalLoggedPhase_evalDistEq codec world (second z.1.1.1)
+    have hv := (canonicalLoggedPhase_evalDistEq codec sampler hsampler world (second z.1.1.1)
       z.1.2 z.2.1).map (fun v => ((z.1.1, v.1), v.2))
     rw [← he] at hv
     simpa only [finish, Functor.map_map, LawfulMonad.bind_pure_comp] using hv
-  · have h := canonicalLoggedPhase_evalDistEq codec world first memo a
+  · have h := canonicalLoggedPhase_evalDistEq codec sampler hsampler world first memo a
     simpa only [finish, bind_map_left, LawfulMonad.bind_pure_comp] using h.bind_left finish
 
 /-- Run the native codec bridge in the salted FS game and retain its actual public query log.
 The cache side preserves the chronological word log and includes every memo-hit query. -/
 theorem codecTransform_saltedSource_logged_evalDistEq (codec : Codec protocol U)
+    (sampler : ChallengeSampler protocol codec) (hsampler : SamplesUniformPreimages codec sampler)
     (world : StatefulOracle unifSpec ambient) {α : Type}
     (p : OracleComp (FullSpec codec) α) (a : world.State) :
     (simulateQ (fsGameImpl world) ((fun z => (z.1, z.2.publicQueries)) <$>
-      (simulateQ (saltedSource (δ := δ)) (by
-        classical
-        exact codecTransform codec p)).withQueryLog)).run
+      (simulateQ (saltedSource (δ := δ)) (codecTransform codec sampler p)).withQueryLog)).run
         (a, ∅) =ᵈ
       (fun z => ((z.1.1, saltedLog (decodedWordLog codec z.1.2)),
         (z.2.1, keyedCacheOf z.2.2))) <$>
@@ -519,7 +528,7 @@ theorem codecTransform_saltedSource_logged_evalDistEq (codec : Codec protocol U)
   have hempty : memoWordCache codec ([] : Memo codec) = ∅ := by
     ext key
     rfl
-  have h := (canonicalLoggedPhase_evalDistEq codec world p [] a).map
+  have h := (canonicalLoggedPhase_evalDistEq codec sampler hsampler world p [] a).map
     (fun z => (z.1, (z.2.1, z.2.2.2)))
   simp only [codecTransform_eq_nativeCodecImpl, simulateQ_map, withQueryLog_map,
     StateT.run_map, Functor.map_map]
@@ -531,31 +540,32 @@ variable [SpongeSize U] [SpongeUnit U] [∀ n, SampleableType (Vector U n)]
 /-- Public logging of `d2sProgram` retains precisely the ambient and decoded source replies,
 including repeated FS keys, and the final state of both the ambient world and FS oracle. -/
 theorem d2sProgram_logged_evalDistEq (codec : Codec protocol U)
+    (sampler : ChallengeSampler protocol codec) (hsampler : SamplesUniformPreimages codec sampler)
     (world : StatefulOracle unifSpec ambient) {α : Type}
     (p : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α)
     (a : world.State) :
     (simulateQ (fsGameImpl world) ((fun z => (z.1, z.2.publicQueries)) <$>
-      (d2sProgram (δ := δ) codec p).withQueryLog)).run (a, ∅) =ᵈ
+      (d2sProgram (δ := δ) codec sampler p).withQueryLog)).run (a, ∅) =ᵈ
       (fun z => ((z.1.1, saltedLog (decodedWordLog codec z.1.2)),
         (z.2.1, keyedCacheOf z.2.2))) <$>
         (simulateQ (cachedWordSourceImpl codec world (challengeSampler codec))
           (D2SQuery.transformTotal codec p).withQueryLog).run (a, ∅) := by
-  exact codecTransform_saltedSource_logged_evalDistEq codec world _ a
+  exact codecTransform_saltedSource_logged_evalDistEq codec sampler hsampler world _ a
 
 
 /-- The FS public log of the partial wrapper records queries up to an abort, if it aborts. -/
 theorem d2sAlgo_logged_evalDistEq (codec : Codec protocol U)
+    (sampler : ChallengeSampler protocol codec) (hsampler : SamplesUniformPreimages codec sampler)
     (world : StatefulOracle unifSpec ambient) {α : Type}
     (p : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α)
     (a : world.State) :
     (simulateQ (fsGameImpl world) ((fun z => (z.1, z.2.publicQueries)) <$>
-      (simulateQ (saltedSource (δ := δ)) (by
-        classical
-        exact (d2sAlgo (δ := δ) codec p).run)).withQueryLog)).run (a, ∅) =ᵈ
+      (simulateQ (saltedSource (δ := δ))
+        (d2sAlgo (δ := δ) codec sampler p).run).withQueryLog)).run (a, ∅) =ᵈ
       (fun z => ((z.1.1, saltedLog (decodedWordLog codec z.1.2)),
         (z.2.1, keyedCacheOf z.2.2))) <$>
         (simulateQ (cachedWordSourceImpl codec world (challengeSampler codec))
           (D2SQuery.transform codec p).run.withQueryLog).run (a, ∅) := by
-  exact codecTransform_saltedSource_logged_evalDistEq codec world _ a
+  exact codecTransform_saltedSource_logged_evalDistEq codec sampler hsampler world _ a
 
 end Interactive.DuplexSponge

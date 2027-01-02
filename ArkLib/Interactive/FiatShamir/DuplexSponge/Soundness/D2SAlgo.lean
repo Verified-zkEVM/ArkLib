@@ -5,21 +5,22 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù, Quang Dao
 -/
 module
 
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.ChallengeSampler
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.TraceTransform
-public import VCVio.OracleComp.Constructions.UniformPreimage
 
 /-!
 # The concrete duplex-to-standard prover transformation
 
 `d2sAlgo` runs an oracle program through `D2SQuery`, then interprets each
-recovered verifier-message key by querying the canonical FS oracle and sampling a uniform encoded
-preimage. The source word memo retains that preimage on repeated keys. The FS query is still
-issued on a memo hit, preserving the query occurrences used by the trace theorem.
+recovered verifier-message key by querying the canonical FS oracle and invoking the caller's
+`ChallengeSampler` on a memo miss. The source word memo retains that preimage on repeated keys.
+The FS query is still issued on a memo hit, preserving the query occurrences used by the trace
+theorem.
 
-The implementation uses VCVio's finite-fiber sampler `UniformPreimage.sampleUniformPreimage`.
-That sampler enumerates a finite decoder fiber and samples an index; it is noncomputable in Lean
-because `SampleableType.ofFintype` chooses an enumeration. No transcript, extractor or witness is
-selected by an unbounded existence test.
+All six definitions (`codecBridge`, `codecTransform`, `d2sAlgo`, `d2sAlgoTotal`, and downstream
+`d2sProgram` / `d2sProver`) are computable: they accept an executable `ChallengeSampler` and
+require neither `[Fintype U]` nor decidable equality on challenge values. No transcript, extractor
+or witness is selected by an unbounded existence test.
 
 ## Main definitions
 
@@ -50,13 +51,12 @@ section Construction
 
 variable {ι StmtIn U : Type} {ambient : OracleSpec ι} [SpongeSize U] [SpongeUnit U]
   [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : ProtocolSpec}
-  [DecidableEq (ChallengeNode plainRoles protocol)] [Fintype U]
-  [∀ node : ChallengeNode plainRoles protocol,
-    DecidableEq (Move plainRoles (node.val.position protocol))]
+  [DecidableEq (ChallengeNode plainRoles protocol)]
 
-/-- Query the FS oracle at every occurrence, sampling an encoded preimage only on a memo miss.
-The ideal FS oracle must answer repeated keys consistently; the memo never resamples its word. -/
-noncomputable def codecBridge (codec : Codec protocol U) :
+/-- Query the FS oracle at every occurrence, sampling an encoded preimage with `sampler` only on
+a memo miss. The ideal FS oracle must answer repeated keys consistently; the memo never resamples
+its word. -/
+def codecBridge (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec) :
     QueryImpl (challengeWordSpec StmtIn U δ codec)
       (StateT (TraceTransform.Memo StmtIn U δ codec)
         (OracleComp (TraceTransform.targetSpec StmtIn U δ protocol + unifSpec))) :=
@@ -67,15 +67,14 @@ noncomputable def codecBridge (codec : Codec protocol U) :
     match memo.dlookup key with
     | some word => pure (answer, word)
     | none =>
-      let word ← StateT.lift <| liftComp
-        (UniformPreimage.sampleUniformPreimage (codec.decode key.2.2) answer
-          (UniformPreimage.preimage_nonempty _ (codec.decode_surjective _) answer)) _
-      set (memo ++ [⟨key, word⟩])
-      pure (answer, word)⟩
+      let word ← StateT.lift <| liftComp (sampler.sample key.2.2 answer) _
+      set (memo ++ [⟨key, word.val⟩])
+      pure (answer, word.val)⟩
 
 /-- Interpret encoded verifier-message queries through the memoized FS codec bridge. Coins and
 ambient queries pass through unchanged. -/
-noncomputable def codecTransform (codec : Codec protocol U) {α : Type}
+def codecTransform (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
+    {α : Type}
     (program : OracleComp (unifSpec + (ambient + challengeWordSpec StmtIn U δ codec)) α) :
     OracleComp (unifSpec + (ambient + TraceTransform.targetSpec StmtIn U δ protocol)) α := do
   let source : QueryImpl (TraceTransform.targetSpec StmtIn U δ protocol + unifSpec)
@@ -94,25 +93,25 @@ noncomputable def codecTransform (codec : Codec protocol U) {α : Type}
       | .inr (.inl q) => StateT.lift (query (spec := unifSpec +
           (ambient + TraceTransform.targetSpec StmtIn U δ protocol)) (.inr (.inl q)))
       | .inr (.inr key) => StateT.mk fun memo =>
-        simulateQ source ((codecBridge codec key).run memo)⟩
+        simulateQ source ((codecBridge codec sampler key).run memo)⟩
   Prod.fst <$> (simulateQ handler program).run []
 
 /-- Run an adversarial oracle program through the concrete query wrapper and
 memoized codec bridge. The result and ambient queries are preserved; wrapper aborts propagate. -/
-noncomputable def d2sAlgo [∀ n, SampleableType (Vector U n)]
-    (codec : Codec protocol U) {α : Type}
+def d2sAlgo [∀ n, SampleableType (Vector U n)]
+    (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec) {α : Type}
     (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α) :
     OptionT (OracleComp (unifSpec + (ambient + TraceTransform.targetSpec StmtIn U δ protocol)))
       α :=
-  OptionT.mk (codecTransform codec (D2SQuery.transform codec program).run)
+  OptionT.mk (codecTransform codec sampler (D2SQuery.transform codec program).run)
 
 /-- The concrete total version of `d2sAlgo` for an `AdaptiveProver`. After a wrapper abort,
 private random replies allow the original adversary to finish; no fallback proof is chosen. -/
-noncomputable def d2sAlgoTotal [∀ n, SampleableType (Vector U n)]
-    (codec : Codec protocol U) {α : Type}
+def d2sAlgoTotal [∀ n, SampleableType (Vector U n)]
+    (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec) {α : Type}
     (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α) :
     OracleComp (unifSpec + (ambient + TraceTransform.targetSpec StmtIn U δ protocol)) α :=
-  codecTransform codec (D2SQuery.transformTotal codec program)
+  codecTransform codec sampler (D2SQuery.transformTotal codec program)
 
 end Construction
 
@@ -133,16 +132,14 @@ private theorem rightCoinsBound {κ α : Type} {spec : OracleSpec κ} (program :
 
 variable {ι StmtIn U : Type} {ambient : OracleSpec ι} {δ : Nat} {protocol : ProtocolSpec}
   {codec : Codec protocol U} [DecidableEq StmtIn] [DecidableEq U]
-  [DecidableEq (ChallengeNode plainRoles protocol)] [Fintype U]
-  [∀ node : ChallengeNode plainRoles protocol,
-    DecidableEq (Move plainRoles (node.val.position protocol))]
+  [DecidableEq (ChallengeNode plainRoles protocol)]
 
 /-- The codec bridge makes one FS query per call, including memo hits; decoder-fiber sampling
 uses only private coins. -/
-theorem codecBridge_isQueryBound
+theorem codecBridge_isQueryBound (sampler : ChallengeSampler protocol codec)
     (key : (challengeWordSpec StmtIn U δ codec).Domain)
     (memo : TraceTransform.Memo StmtIn U δ codec) :
-    IsQueryBoundP ((codecBridge codec key).run memo) (fun q => q.isLeft = true) 1 := by
+    IsQueryBoundP ((codecBridge codec sampler key).run memo) (fun q => q.isLeft = true) 1 := by
   simp only [codecBridge, StateT.run_bind, StateT.run_lift, StateT.run_get,
     LawfulMonad.pure_bind, bind_assoc]
   refine isQueryBoundP_bind (n := 1) (m := 0)
@@ -154,11 +151,12 @@ theorem codecBridge_isQueryBound
     exact isQueryBoundP_bind_zero _ _ (rightCoinsBound _) fun _ => isQueryBoundP_pure _ _ _
 
 /-- The memoized codec bridge preserves the budget counting source and selected ambient queries. -/
-theorem codecTransform_isQueryBound_withAmbient {α : Type}
+theorem codecTransform_isQueryBound_withAmbient (sampler : ChallengeSampler protocol codec)
+    {α : Type}
     (ambientCounts : ι → Prop) [DecidablePred ambientCounts]
     (program : OracleComp (unifSpec + (ambient + challengeWordSpec StmtIn U δ codec)) α)
     {n : Nat} (h : IsQueryBoundP program (D2SQuery.queryCountsWith ambientCounts) n) :
-    IsQueryBoundP (codecTransform codec program)
+    IsQueryBoundP (codecTransform codec sampler program)
       (D2SQuery.queryCountsWith ambientCounts) n := by
   unfold codecTransform
   refine (isQueryBoundP_map_iff _ _ _).mpr ?_
@@ -168,8 +166,8 @@ theorem codecTransform_isQueryBound_withAmbient {α : Type}
   · simp [D2SQuery.queryCountsWith, StateT.run_lift]
   · by_cases hc : ambientCounts ambientQuery <;>
       simp [D2SQuery.queryCountsWith, hc, StateT.run_lift]
-  · change IsQueryBoundP (simulateQ _ ((codecBridge codec key).run memo)) _ 1
-    simpa only [Nat.mul_one] using (codecBridge_isQueryBound key memo).simulateQ_of_step_le
+  · change IsQueryBoundP (simulateQ _ ((codecBridge codec sampler key).run memo)) _ 1
+    simpa only [Nat.mul_one] using (codecBridge_isQueryBound sampler key memo).simulateQ_of_step_le
       (cost := 1)
       (fun t ht => by
         cases t with
@@ -181,10 +179,10 @@ theorem codecTransform_isQueryBound_withAmbient {α : Type}
         | inr coin => simp [D2SQuery.queryCountsWith])
 
 /-- The memoized codec bridge preserves the source-query budget. -/
-theorem codecTransform_isQueryBound {α : Type}
+theorem codecTransform_isQueryBound (sampler : ChallengeSampler protocol codec) {α : Type}
     (program : OracleComp (unifSpec + (ambient + challengeWordSpec StmtIn U δ codec)) α)
     {n : Nat} (h : IsQueryBoundP program D2SQuery.queryCounts n) :
-    IsQueryBoundP (codecTransform codec program) D2SQuery.queryCounts n := by
+    IsQueryBoundP (codecTransform codec sampler program) D2SQuery.queryCounts n := by
   unfold codecTransform
   refine (isQueryBoundP_map_iff _ _ _).mpr ?_
   refine h.simulateQ_run_StateT_of_step
@@ -192,8 +190,8 @@ theorem codecTransform_isQueryBound {α : Type}
   rcases t with coin | ambientQuery | key
   · simp [D2SQuery.queryCounts, StateT.run_lift]
   · simp [D2SQuery.queryCounts, StateT.run_lift]
-  · change IsQueryBoundP (simulateQ _ ((codecBridge codec key).run memo)) _ 1
-    simpa only [Nat.mul_one] using (codecBridge_isQueryBound key memo).simulateQ_of_step_le
+  · change IsQueryBoundP (simulateQ _ ((codecBridge codec sampler key).run memo)) _ 1
+    simpa only [Nat.mul_one] using (codecBridge_isQueryBound sampler key memo).simulateQ_of_step_le
       (cost := 1)
       (fun t ht => by
         cases t with
@@ -208,28 +206,29 @@ variable [SpongeSize U] [SpongeUnit U] [∀ n, SampleableType (Vector U n)]
 
 /-- `D2SAlgo` makes at most as many FS queries as the source program makes
 sponge queries. This bound holds on every branch, including branches that abort. -/
-theorem d2sAlgo_isQueryBound {α : Type}
+theorem d2sAlgo_isQueryBound (sampler : ChallengeSampler protocol codec) {α : Type}
     (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α)
     {n : Nat} (h : IsQueryBoundP program D2SQuery.queryCounts n) :
-    IsQueryBoundP (d2sAlgo (δ := δ) codec program).run D2SQuery.queryCounts n :=
-  codecTransform_isQueryBound _ (D2SQuery.transform_isQueryBound program h)
+    IsQueryBoundP (d2sAlgo (δ := δ) codec sampler program).run D2SQuery.queryCounts n :=
+  codecTransform_isQueryBound sampler _ (D2SQuery.transform_isQueryBound program h)
 
 /-- The total adversary adapter has the same FS query budget, also after a wrapper abort. -/
-theorem d2sAlgoTotal_isQueryBound {α : Type}
+theorem d2sAlgoTotal_isQueryBound (sampler : ChallengeSampler protocol codec) {α : Type}
     (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α)
     {n : Nat} (h : IsQueryBoundP program D2SQuery.queryCounts n) :
-    IsQueryBoundP (d2sAlgoTotal (δ := δ) codec program) D2SQuery.queryCounts n :=
-  codecTransform_isQueryBound _ (D2SQuery.transformTotal_isQueryBound codec program h)
+    IsQueryBoundP (d2sAlgoTotal (δ := δ) codec sampler program) D2SQuery.queryCounts n :=
+  codecTransform_isQueryBound sampler _ (D2SQuery.transformTotal_isQueryBound codec program h)
 
 /-- The total adversary adapter preserves the budget counting source and selected ambient
 queries, also after a wrapper abort. -/
-theorem d2sAlgoTotal_isQueryBound_withAmbient {α : Type}
+theorem d2sAlgoTotal_isQueryBound_withAmbient (sampler : ChallengeSampler protocol codec)
+    {α : Type}
     (ambientCounts : ι → Prop) [DecidablePred ambientCounts]
     (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α)
     {n : Nat} (h : IsQueryBoundP program (D2SQuery.queryCountsWith ambientCounts) n) :
-    IsQueryBoundP (d2sAlgoTotal (δ := δ) codec program)
+    IsQueryBoundP (d2sAlgoTotal (δ := δ) codec sampler program)
       (D2SQuery.queryCountsWith ambientCounts) n :=
-  codecTransform_isQueryBound_withAmbient ambientCounts _
+  codecTransform_isQueryBound_withAmbient sampler ambientCounts _
     (D2SQuery.transformTotal_isQueryBound_withAmbient ambientCounts codec program h)
 
 end QueryBudget
@@ -436,27 +435,25 @@ section TotalAdversary
 
 variable {ι StmtIn U : Type} {ambient : OracleSpec ι} [SpongeSize U] [SpongeUnit U]
   [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : ProtocolSpec}
-  [DecidableEq (ChallengeNode plainRoles protocol)] [Fintype U]
-  [∀ node : ChallengeNode plainRoles protocol,
-    DecidableEq (Move plainRoles (node.val.position protocol))]
+  [DecidableEq (ChallengeNode plainRoles protocol)]
   [∀ n, SampleableType (Vector U n)]
 
 /-- Successful partial `D2SAlgo` executions are dominated by its total adapter, after the
 actual memoized codec bridge and any stateful source handler. The event may include an arbitrary
 random continuation from the final source state. -/
 theorem d2sAlgoTotal_domination {υ α : Type}
-    (codec : Codec protocol U)
+    (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
     (source : QueryImpl (unifSpec + (ambient + TraceTransform.targetSpec StmtIn U δ protocol))
       (StateT υ ProbComp))
     (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α)
     (external : υ) (event : α → υ → ProbComp Prop) :
     prEvent (do
-      let (answer, ext) ← (simulateQ source (d2sAlgo codec program).run).run external
+      let (answer, ext) ← (simulateQ source (d2sAlgo codec sampler program).run).run external
       match answer with
       | none => pure False
       | some a => event a ext) ≤
     prEvent (do
-      let (a, ext) ← (simulateQ source (d2sAlgoTotal codec program)).run external
+      let (a, ext) ← (simulateQ source (d2sAlgoTotal codec sampler program)).run external
       event a ext) := by
   unfold d2sAlgo d2sAlgoTotal codecTransform
   simp only [OptionT.run_mk, simulateQ_map, StateT.run_map,

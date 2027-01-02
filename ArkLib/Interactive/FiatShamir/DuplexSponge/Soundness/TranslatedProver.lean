@@ -24,9 +24,9 @@ queries. Each sponge query of the adversary causes at most one keyed query.
 
 The simulator recovers verifier-message keys by a finite BackTrack scan and cursor replay,
 using `Codec.parse` to decode prover messages. `fsKeyedCountsWith` allows ambient oracle queries
-to be included alongside keyed Fiat–Shamir queries in the prover budget. The prover uses
-classical equality on challenge values and samples from finite decoder fibers. These operations
-remain `noncomputable`. Key recovery does not rely on an existence test.
+to be included alongside keyed Fiat–Shamir queries in the prover budget. `d2sProgram` and
+`d2sProver` are computable for any executable `ChallengeSampler`; key recovery does not rely on an
+existence test.
 -/
 
 @[expose] public section
@@ -153,41 +153,40 @@ def saltedSource : QueryImpl
     let answer ← query (spec := FSSpec) (.inr (.inr (key.1, saltedNode key.2.1 key.2.2)))
     pure (challengeOfKeyed key answer)
 
-variable [SpongeSize U] [SpongeUnit U] [Fintype U] [DecidableEq StmtIn] [DecidableEq U]
+variable [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
   [DecidableEq (ChallengeNode plainRoles protocol)] [∀ n, SampleableType (Vector U n)]
 
-/-- Run the original adversary through the concrete D2S query wrapper and finite-fiber codec
-bridge, then route recovered keys to salted canonical FS. -/
-noncomputable def d2sProgram (codec : Codec protocol U)
+/-- Run the original adversary through the concrete D2S query wrapper and caller-supplied
+challenge-preimage codec bridge, then route recovered keys to salted canonical FS. -/
+def d2sProgram (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
     {α : Type} (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α) :
-    OracleComp FSSpec α := by
-  classical
-  exact simulateQ saltedSource (d2sAlgoTotal (δ := δ) codec program)
+    OracleComp FSSpec α :=
+  simulateQ saltedSource (d2sAlgoTotal (δ := δ) codec sampler program)
 
 /-- The concrete D2S adaptive prover, including the original adversary output. Its chooser
 runs `D2SAlgo`; after an abort, private random replies let that same adversary finish. -/
-noncomputable def d2sProver
+def d2sProver
     {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
-    (codec : Codec protocol U)
+    (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
       (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     AdaptiveProver (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol)) StmtIn
       (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) (saltedFamily ProverOut) where
   State := (proof : Proof U δ protocol) × ProverOut ⟨proof, ()⟩
-  choose := d2sProgram codec adv.nargProgram
+  choose := d2sProgram codec sampler adv.nargProgram
   prover _ state := pure ⟨saltedPath state.1, pure state.2⟩
 
 /-- The concrete D2S program makes at most `Q` canonical FS queries when the original
 program makes at most `Q` sponge queries, including branches after an abort. -/
 theorem d2sProgram_isQueryBound (codec : Codec protocol U)
+    (sampler : ChallengeSampler protocol codec)
     {α : Type} (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α)
     {Q : Nat} (h : IsQueryBoundP program publicQueryCounts Q) :
-    IsQueryBoundP (d2sProgram (δ := δ) codec program) fsKeyedCounts Q := by
-  classical
+    IsQueryBoundP (d2sProgram (δ := δ) codec sampler program) fsKeyedCounts Q := by
   unfold d2sProgram
   have h' : IsQueryBoundP program D2SQuery.queryCounts Q := by
     exact (isQueryBoundP_congr_pred (by rintro (coin | ambientQuery | spongeQuery) <;> rfl)).mp h
-  simpa only [Nat.mul_one] using (d2sAlgoTotal_isQueryBound program h').simulateQ_of_step_le
+  simpa only [Nat.mul_one] using (d2sAlgoTotal_isQueryBound sampler program h').simulateQ_of_step_le
     (cost := 1)
     (fun q hq => by
       rcases q with coin | ambientQuery | key
@@ -207,13 +206,13 @@ theorem d2sProgram_isQueryBound (codec : Codec protocol U)
 /-- Packaging the D2S program as an adaptive prover preserves its query budget. -/
 theorem d2sProver_isQueryBound
     {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
-    (codec : Codec protocol U)
+    (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
       (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) {Q : Nat}
     (hQ : IsQueryBoundP adv.nargProgram publicQueryCounts Q) :
-    IsQueryBoundP (d2sProver codec adv).nargProgram fsKeyedCounts Q := by
+    IsQueryBoundP (d2sProver codec sampler adv).nargProgram fsKeyedCounts Q := by
   unfold AdaptiveProver.nargProgram d2sProver
-  refine isQueryBoundP_bind (m := 0) (d2sProgram_isQueryBound codec _ hQ) fun _ _ => ?_
+  refine isQueryBoundP_bind (m := 0) (d2sProgram_isQueryBound codec sampler _ hQ) fun _ _ => ?_
   simp only [owner_plain_message, LawfulMonad.bind_pure_comp, LawfulMonad.pure_bind,
     isQueryBoundP_map_iff]
   exact isQueryBoundP_pure _ _ _
@@ -222,15 +221,16 @@ theorem d2sProver_isQueryBound
 including branches after an abort. -/
 theorem d2sProgram_isQueryBound_withAmbient
     (ambientCounts : ι → Prop) [DecidablePred ambientCounts] (codec : Codec protocol U)
+    (sampler : ChallengeSampler protocol codec)
     {α : Type} (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α)
     {Q : Nat} (h : IsQueryBoundP program (publicQueryCountsWith ambientCounts) Q) :
-    IsQueryBoundP (d2sProgram (δ := δ) codec program) (fsKeyedCountsWith ambientCounts) Q := by
-  classical
+    IsQueryBoundP (d2sProgram (δ := δ) codec sampler program)
+      (fsKeyedCountsWith ambientCounts) Q := by
   unfold d2sProgram
   have h' : IsQueryBoundP program (D2SQuery.queryCountsWith ambientCounts) Q :=
     (isQueryBoundP_congr_pred (by rintro (coin | ambientQuery | spongeQuery) <;> rfl)).mp h
   simpa only [Nat.mul_one] using
-    (d2sAlgoTotal_isQueryBound_withAmbient ambientCounts program h').simulateQ_of_step_le
+    (d2sAlgoTotal_isQueryBound_withAmbient sampler ambientCounts program h').simulateQ_of_step_le
     (cost := 1)
     (fun q hq => by
       rcases q with coin | ambientQuery | key
@@ -254,34 +254,26 @@ selected ambient queries. -/
 theorem d2sProver_isQueryBound_withAmbient
     (ambientCounts : ι → Prop) [DecidablePred ambientCounts]
     {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
-    (codec : Codec protocol U)
+    (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
       (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) {Q : Nat}
     (hQ : IsQueryBoundP adv.nargProgram (publicQueryCountsWith ambientCounts) Q) :
-    IsQueryBoundP (d2sProver codec adv).nargProgram (fsKeyedCountsWith ambientCounts) Q := by
+    IsQueryBoundP (d2sProver codec sampler adv).nargProgram
+      (fsKeyedCountsWith ambientCounts) Q := by
   unfold AdaptiveProver.nargProgram d2sProver
   refine isQueryBoundP_bind (m := 0)
-    (d2sProgram_isQueryBound_withAmbient ambientCounts codec _ hQ) fun _ _ => ?_
+    (d2sProgram_isQueryBound_withAmbient ambientCounts codec sampler _ hQ) fun _ _ => ?_
   simp only [owner_plain_message, LawfulMonad.bind_pure_comp, LawfulMonad.pure_bind,
     isQueryBoundP_map_iff]
   exact isQueryBoundP_pure _ _ _
 
 end D2SAdversary
 
-/-! ## Sampling a preimage of a challenge -/
+/-! ## The challenge sampler law -/
 
 section Preimage
 
 variable [Fintype U]
-
-open scoped Classical in
-/-- A uniform encoded preimage of a challenge. -/
-noncomputable def preimageSample (codec : Codec protocol U)
-    (node : ChallengeNode plainRoles protocol)
-    (challenge : Move plainRoles (node.val.position protocol)) :
-    ProbComp {word // codec.decode node word = challenge} :=
-  @uniformElement {word // codec.decode node word = challenge} _
-    ((codec.decode_surjective node challenge).elim fun word h => ⟨⟨word, h⟩⟩)
 
 /-- The challenge sampler draws a uniform challenge and then a uniform preimage. -/
 private theorem challengeSampler_apply [∀ n, SampleableType (Vector U n)] (codec : Codec protocol U)
@@ -290,8 +282,13 @@ private theorem challengeSampler_apply [∀ n, SampleableType (Vector U n)] (cod
     (key : StmtIn × Vector U δ × ChallengeNode plainRoles protocol) :
     challengeSampler codec key = (do
       let challenge ← $ᵗ (Move plainRoles (key.2.2.val.position protocol))
-      let word ← preimageSample codec key.2.2 challenge
-      pure (challengeWordAnswer codec key challenge word.val)) := rfl
+      let word ← preimageSampler codec key.2.2 challenge
+      pure (challengeWordAnswer codec key challenge word)) := by
+  classical
+  unfold challengeSampler preimageSampler UniformPreimage.sampleUniformPreimage
+  refine bind_congr fun challenge => ?_
+  rw [bind_map_left]
+  rfl
 
 end Preimage
 

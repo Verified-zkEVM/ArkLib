@@ -73,26 +73,30 @@ salted canonical Fiat–Shamir. With `N = Q + sc.verifierQueryCount δ`, the fir
 steps each cost `N² / |U|^C`. Resampling the wrapper's word replies costs at most
 `N * bias.max`. Moving to salted Fiat–Shamir keys preserves the distribution exactly. -/
 theorem hyb0_hyb4_tv_le
+    (sampler : ChallengeSampler schedule.toProtocol C)
+    (hsampler : SamplesUniformPreimages C sampler)
     (haligned : sc.ChallengesAligned) (hpos : ∀ node, 0 < (C).challengeSize node)
     (bias : Codec.PositionBias schedule C)
     (world : StatefulOracle unifSpec ambient) (V : SourceVerifier) (adv : Adversary)
     (Q : ℕ) (hQ : adv.nargProgram.IsQueryBoundP
       (publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U)) Q) :
-    ENNReal.ofReal (discreteTVDist (hyb0 world V C adv) (hyb4 C world V adv)) ≤
+    ENNReal.ofReal (discreteTVDist (hyb0 world V C adv) (hyb4 C sampler world V adv)) ≤
       2 * capLoss Q + ENNReal.ofReal
         (((Q + sc.verifierQueryCount δ : ℕ) : ℝ) * (bias.max : ℝ)) := by
   have h01 := hyb0_hyb1_tv_le sc haligned world V adv Q hQ
   have h12 := ENNReal.ofReal_le_ofReal (hyb1_hyb2_tv_le sc bias world V adv hQ)
-  have h23 := discreteTVDist.eq_zero_of_evalDistEq (hyb2_hyb3_evalDistEq world V C adv)
-  have h34 := ofReal_discreteTVDist_hyb3_hyb4_le sc haligned hpos world V adv hQ
+  have h23 := discreteTVDist.eq_zero_of_evalDistEq
+    (hyb2_hyb3_evalDistEq world V C sampler hsampler adv)
+  have h34 := ofReal_discreteTVDist_hyb3_hyb4_le sc haligned hpos sampler hsampler world V adv hQ
   calc
     _ ≤ ENNReal.ofReal (discreteTVDist (hyb0 world V C adv) (hyb1 world V C adv)) +
-        ENNReal.ofReal (discreteTVDist (hyb1 world V C adv) (hyb4 C world V adv)) :=
+        ENNReal.ofReal (discreteTVDist (hyb1 world V C adv) (hyb4 C sampler world V adv)) :=
       ofReal_triangle _ _ _
     _ ≤ capLoss Q +
         (ENNReal.ofReal (discreteTVDist (hyb1 world V C adv) (hyb2 world V C adv)) +
-          (ENNReal.ofReal (discreteTVDist (hyb2 world V C adv) (hyb3 world V C adv)) +
-            ENNReal.ofReal (discreteTVDist (hyb3 world V C adv) (hyb4 C world V adv)))) :=
+          (ENNReal.ofReal (discreteTVDist (hyb2 world V C adv) (hyb3 world V C sampler adv)) +
+            ENNReal.ofReal (discreteTVDist (hyb3 world V C sampler adv)
+              (hyb4 C sampler world V adv)))) :=
       add_le_add h01 (ofReal_triangle _ _ _ |>.trans
         (add_le_add le_rfl (ofReal_triangle _ _ _)))
     _ ≤ capLoss Q + (ENNReal.ofReal
@@ -105,12 +109,14 @@ theorem hyb0_hyb4_tv_le
 verification before changing the sampler, so verification charges each position once
 and the adaptive prover charges at most `Q * bias.max`. -/
 theorem dsfs_canonicalFS_tv_le
+    (sampler : ChallengeSampler schedule.toProtocol C)
+    (hsampler : SamplesUniformPreimages C sampler)
     (haligned : sc.ChallengesAligned) (hpos : ∀ node, 0 < (C).challengeSize node)
     (bias : Codec.PositionBias schedule C)
     (world : StatefulOracle unifSpec ambient) (V : SourceVerifier) (adv : Adversary)
     (Q : ℕ) (hQ : adv.nargProgram.IsQueryBoundP
       (publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U)) Q) :
-    ENNReal.ofReal (discreteTVDist (hyb0 world V C adv) (hyb4 C world V adv)) ≤
+    ENNReal.ofReal (discreteTVDist (hyb0 world V C adv) (hyb4 C sampler world V adv)) ≤
       2 * capLoss Q + ENNReal.ofReal ((Q : ℝ) * (bias.max : ℝ) + (bias.total : ℝ)) := by
   let direct := nativeWordGameThen C world (wordSampler C) (directWordProgram C V adv)
     (fun x _ _ => pure x)
@@ -118,15 +124,15 @@ theorem dsfs_canonicalFS_tv_le
   have h1d : ENNReal.ofReal (discreteTVDist (hyb1 world V C adv) direct) ≤ capLoss Q :=
     ofReal_discreteTVDist_wordHybrid_directWordGameThen_le sc haligned hpos world
       (wordSampler C) (fun _ => le_rfl) V adv hQ
-  have hd4 : discreteTVDist direct (hyb4 C world V adv) ≤
+  have hd4 : discreteTVDist direct (hyb4 C sampler world V adv) ≤
       (Q : ℝ) * (bias.max : ℝ) + (bias.total : ℝ) := by
-    have heq := hyb4_evalDistEq_directWord C world V adv
+    have heq := hyb4_evalDistEq_directWord C sampler hsampler world V adv
     exact (discreteTVDist.triangle _ _ _).trans
       (by rw [discreteTVDist.eq_zero_of_evalDistEq heq.symm, add_zero]
           exact directWordGame_word_challenge_tv_le sc bias world V adv hQ)
   calc
     _ ≤ ENNReal.ofReal (discreteTVDist (hyb0 world V C adv) (hyb1 world V C adv)) +
-        ENNReal.ofReal (discreteTVDist (hyb1 world V C adv) (hyb4 C world V adv)) :=
+        ENNReal.ofReal (discreteTVDist (hyb1 world V C adv) (hyb4 C sampler world V adv)) :=
       ofReal_triangle _ _ _
     _ ≤ capLoss Q + (capLoss Q +
         ENNReal.ofReal ((Q : ℝ) * (bias.max : ℝ) + (bias.total : ℝ))) :=

@@ -249,43 +249,6 @@ variable {U : Type} [SpongeUnit U] [SpongeSize U] [VCVCompatible U] [FinEnum U] 
 
 noncomputable local instance : SampleableType U := SampleableType.ofFintype _
 
-/-- A uniformly sampled preimage of a challenge under the decoder. Noncomputable through
-`UniformPreimage.sampleUniformPreimage`; the simulator uses the executable
-`ChallengeSampler.uniform` instead. -/
-noncomputable def preimageSampler {protocol : ProtocolSpec} (codec : Codec protocol U)
-    (node : ChallengeNode plainRoles protocol)
-    (challenge : Move plainRoles (node.val.position protocol)) :
-    ProbComp (Vector U (codec.challengeSize node)) := by
-  classical
-  exact UniformPreimage.sampleUniformPreimage (codec.decode node) challenge
-    (UniformPreimage.preimage_nonempty _ (codec.decode_surjective node) challenge)
-
-/-- The challenge sampler draws a uniform encoded preimage of each challenge. -/
-def SamplesUniformPreimages {protocol : ProtocolSpec} (codec : Codec protocol U)
-    (sampler : ChallengeSampler protocol codec) : Prop :=
-  ∀ node challenge, Subtype.val <$> sampler.sample node challenge =ᵈ
-    preimageSampler codec node challenge
-
-omit [SpongeUnit U] [SpongeSize U] [FinEnum U] [Nonempty U] in
-/-- The uniform challenge sampler draws uniform decoder preimages. -/
-theorem samplesUniformPreimages_uniform {protocol : ProtocolSpec} (codec : Codec protocol U)
-    [∀ node : ChallengeNode plainRoles protocol,
-      DecidableEq (Move plainRoles (node.val.position protocol))]
-    [∀ node : ChallengeNode plainRoles protocol,
-      FinEnum (Vector U (codec.challengeSize node))] :
-    SamplesUniformPreimages codec (ChallengeSampler.uniform codec) := by
-  intro node challenge
-  unfold ChallengeSampler.uniform preimageSampler UniformPreimage.sampleUniformPreimage
-  dsimp only
-  refine EvalDistEq.map ?_ Subtype.val
-  have key : ∀ (α : Type) (i₁ i₂ : SampleableType α),
-      @uniformSample α i₁ =ᵈ @uniformSample α i₂ := fun α i₁ i₂ => by
-    have h :=
-      @SampleableType.map_uniformSample_evalDistEq_of_bijective α α i₁ i₂ id Function.bijective_id
-    rw [LawfulFunctor.id_map] at h
-    exact h
-  exact key _ _ _
-
 omit [SpongeUnit U] [SpongeSize U] [FinEnum U] in
 /-- Drawing a challenge and then a uniform preimage, rather than a uniform encoded word, costs
 the distance between the drawn challenge and the decoded uniform word. -/

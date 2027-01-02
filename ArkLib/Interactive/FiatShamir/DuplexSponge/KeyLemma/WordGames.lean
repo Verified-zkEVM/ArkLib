@@ -145,33 +145,34 @@ noncomputable def hyb2 (world : StatefulOracle unifSpec ambient)
 
 /-- The same partial wrapper now queries the salted canonical oracle. The verifier still uses
 the duplex-sponge completion and the same codec memo as the prover. -/
-noncomputable def hyb3 (world : StatefulOracle unifSpec ambient)
+def hyb3 (world : StatefulOracle unifSpec ambient)
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
-    (codec : Codec protocol U)
+    (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
       (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     ProbComp (Option Observed) := do
   let a ← world.init
   (fun z => outputOfLoggedPhases z.1.1.1 z.1.1.2) <$>
     (simulateQ (fsGameImpl world)
-      (canonicalLoggedPhases codec (proverWordPhase codec adv) (verifierWordPhase V codec)
+      (canonicalLoggedPhases codec sampler (proverWordPhase codec adv) (verifierWordPhase V codec)
         [])).run (a, ∅)
 
 /-- Reindexing the word oracle preserves the joint observation of the
 two phases, including abort, proof, verdict, and ordered logs. -/
 theorem hyb2_hyb3_evalDistEq (world : StatefulOracle unifSpec ambient)
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
-    (codec : Codec protocol U)
+    (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
+    (hsampler : SamplesUniformPreimages codec sampler)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
       (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
-    hyb2 world V codec adv =ᵈ hyb3 world V codec adv := by
+    hyb2 world V codec adv =ᵈ hyb3 world V codec sampler adv := by
   unfold hyb2 wordHybrid hyb3
   refine EvalDistEq.bind_right _ fun a => ?_
   have hempty : memoWordCache codec ([] : TraceTransform.Memo StmtIn U δ codec) = ∅ := by
     ext key
     rfl
-  have h := (canonicalLoggedPhases_evalDistEq codec world (proverWordPhase codec adv)
-    (verifierWordPhase V codec) [] a).symm.map
+  have h := (canonicalLoggedPhases_evalDistEq codec sampler hsampler world
+    (proverWordPhase codec adv) (verifierWordPhase V codec) [] a).symm.map
       (fun z => outputOfLoggedPhases z.1.1 z.1.2)
   simpa only [hempty, keyedCacheOf_empty, Functor.map_map] using h
 

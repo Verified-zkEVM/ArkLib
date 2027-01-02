@@ -382,21 +382,22 @@ theorem nativeDirectDecide_challenge_evalDistEq {StmtOut : Type}
   exact evalDistEq_map_run_simulateQ_eq_of_query_evalDistEq_map_eq _ _ _
     (nativeDirectRoute_evalDistEq codec world) _ _
 
-/-- With the challenge sampler, the native direct game has the salted canonical FS soundness
+/-- With a lawful challenge sampler, the native direct game has the salted canonical FS soundness
 outcome against the concrete D2S adversary. -/
 theorem playNativeWordGame_challenge_eq_fiatShamir {StmtOut : Type}
     {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
-    (codec : Codec protocol U)
+    (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
+    (hsampler : SamplesUniformPreimages codec sampler)
     (world : StatefulOracle unifSpec ambient)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
       (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     playNativeWordGame codec world (challengeSampler codec) (nativeWordDirectProgram V codec adv)
       =ᵈ
       NARG.Verifier.soundnessProgram (prependSaltVerifier (U := U) V δ).fiatShamir
-        (world.prod (.cached _)) (d2sProver codec adv) := by
-  have hnarg : (d2sProver codec adv).nargProgram = (do
-      let (stmt, ⟨proof, out⟩) ← d2sProgram codec adv.nargProgram
+        (world.prod (.cached _)) (d2sProver codec sampler adv) := by
+  have hnarg : (d2sProver codec sampler adv).nargProgram = (do
+      let (stmt, ⟨proof, out⟩) ← d2sProgram codec sampler adv.nargProgram
       pure (stmt, ⟨saltedPath proof, out⟩)) := by
     simp only [AdaptiveProver.nargProgram, d2sProver, LawfulMonad.bind_pure_comp]
     rw [map_eq_pure_bind]
@@ -414,7 +415,8 @@ theorem playNativeWordGame_challenge_eq_fiatShamir {StmtOut : Type}
   simp only [nativeWordDirectProgram, hnarg, simulateQ_bind, simulateQ_pure, StateT.run_bind,
     StateT.run_pure, bind_assoc, LawfulMonad.pure_bind, _root_.map_bind]
   refine EvalDistEq.trans ?_
-    ((d2sProgram_saltedSource_evalDistEq codec world adv.nargProgram a).bind_left _).symm
+    ((d2sProgram_saltedSource_evalDistEq codec sampler hsampler world adv.nargProgram a).bind_left
+      _).symm
   rw [bind_map_left]
   refine EvalDistEq.bind_right _ fun z => ?_
   dsimp only
