@@ -41,7 +41,9 @@ open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 variable {ι : Type} {ambient : OracleSpec.{0, 0} ι} {p : OracleProtocolSpec}
   {A D Z : Type}
 
-/-- Every challenge uses a uniform sampler for its own type. The enumerations may differ. -/
+/-- Every challenge uses a uniform sampler for its own type. The enumerations may differ.
+`Interactive.ChallengeDraw.IsUniform` is the same condition for a draw of an oracle protocol spec,
+with the roles `oracleRoles` instead of `plainRoles`. -/
 def IsUniformDraw {q : ProtocolSpec} (draw : Draw q) : Prop :=
   ∀ i, ∃ inst : SampleableType (challengeSpec plainRoles q i), draw i = @uniformSample _ inst
 

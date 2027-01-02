@@ -31,6 +31,8 @@ given oracle data, and a proof that every statement the decision of `V` accepts 
 * `OracleVerifier.Accepts.claim`: the accepted statement and the output data on a full
   transcript.
 * `OracleVerifier.Accepts.lift`: transfer along `OracleVerifier.liftContext`.
+* `OracleVerifier.acceptsOfPUnit`: a verifier whose output statement is `PUnit` accepts at most
+  the statement `PUnit.unit`. A verifier that always rejects satisfies it too.
 * `OracleMap.bind`: run a query program, then the oracle map that its value selects.
 * `OracleVerifier.OutputCompatibility.ofQueried`: an `OutputCompatibility` of two appended
   verifiers, built from a query program for the prefix's accepted statement. Its output map
@@ -195,6 +197,19 @@ def lift {Si : Type} {Ti : Type} {Bi : OracleBundle} {outsI : OracleBundle}
     rw [accI.accepted _ _ _ _ hm]
 
 end Accepts
+
+section PUnit
+
+variable {protocol : OracleProtocolSpec} {S : Type} {In Out : OracleBundle}
+
+/-- A verifier whose output statement is `PUnit` accepts at most the statement `PUnit.unit`. -/
+def acceptsOfPUnit (V : OracleVerifier protocol S PUnit In Out) : V.Accepts where
+  out _ _ _ := ⟨⟩
+  outQ _ _ := pure ⟨⟩
+  simulateQ_outQ _ _ _ := rfl
+  accepted _ _ _ _ _ := rfl
+
+end PUnit
 
 /-- **The `OutputCompatibility` given by what the prefix accepts.** For any prefix verifier `V₁`
 with an acceptance certificate `acc`, and any suffix verifiers `V₂`, this is

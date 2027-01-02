@@ -57,7 +57,8 @@ the sum of the `ε_i` (`Implications/RoundByRound.lean`).
   uniform (its Section 5.1). `rbrSoundness` is the notion of the paper: each challenge is a fresh
   uniform sample (`challengeQueryImpl`). `rbrSoundnessUsing` holds relative to any challenge draw
   `draw` per challenge node, and `rbrSoundness_iff_using` shows that the headline is this form
-  with the uniform draw.
+  with the uniform draw. `rbrSoundnessUsing_of_evalDistEq` shows that `rbrSoundnessUsing` depends
+  only on the distribution of the draw at each node.
 * **Acceptance.** `accepts stmt tr` is the leaf event. `Verifier.rbrSoundness`,
   `OracleVerifier.rbrSoundness` and their `Using` forms take it to be `validAcceptance`
   (`Security/Soundness.lean`) with the output language, so condition 3 says the verifier cannot
@@ -317,6 +318,19 @@ theorem OracleProtocolSpec.rbrSoundnessUsing_toPlain_iff {StmtIn : Type}
         exact and_congr (back _ _ _).not ((Iff.of_eq step).symm.trans (back _ _ _))
       | message X => cases e; cases hreceiver
       | oracle X I => cases e; cases hreceiver
+
+/-- Round-by-round soundness depends only on the distribution of the challenge at each node. -/
+theorem rbrSoundnessUsing_of_evalDistEq {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
+    {StmtIn : Type} {protocol : FreeM P Unit} {language : Set StmtIn}
+    {accepts : StmtIn → Generic.Transcript roles protocol → Prop}
+    {draw draw' : QueryImpl (challengeSpec roles protocol) ProbComp}
+    {ε : ChallengeNode roles protocol → ℝ≥0∞} (hdraw : ∀ c, draw c =ᵈ draw' c)
+    (h : rbrSoundnessUsing roles protocol language accepts draw ε) :
+    rbrSoundnessUsing roles protocol language accepts draw' ε := by
+  obtain ⟨F, hF⟩ := h
+  refine ⟨F, fun stmt hstmt a next pathPrefix hrec history => ?_⟩
+  rw [← prEvent_eq_of_evalDistEq (sampleAt_evalDistEq hdraw pathPrefix hrec)]
+  exact hF stmt hstmt a next pathPrefix hrec history
 
 namespace OracleVerifier
 variable {StmtIn : Type} {protocol : OracleProtocolSpec}

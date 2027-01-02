@@ -7,6 +7,7 @@ module
 
 public import ArkLib.Interactive.BCS.General.Prover
 public import ArkLib.Interactive.BCS.OpeningCorrectness
+public import ArkLib.Interactive.Security.RoundByRound.ChallengeDraw
 
 /-!
 # Correctness of interactive commitments and opening phases
@@ -24,8 +25,6 @@ oracle.
 
 ## Main definitions
 
-* `ChallengeDraw q`, `ChallengeDraw.IsUniform`: a way to draw every challenge of the protocol `q`,
-  and the condition that every draw is uniform.
 * `runWithDraws q P draw`: the run of an honest prover on challenges drawn by `draw`.
 * `runOpening`: the run of an opening protocol, with the verdict of its verifier.
 * `InteractiveCommitment.commitThenOpen`, `OpeningPhase.commitThenOpen`: an honest commit phase, or
@@ -42,15 +41,15 @@ oracle.
 
 * `runWithDraws_evalDistEq`: the distribution of a run does not depend on how the uniform challenges
   are drawn.
-* `ChallengeDraw.rootDraw_evalDistEq`: two uniform draws give the first challenge the same
-  distribution.
-* `ChallengeDraw.combine_first_second`: a draw for an appended protocol combines its restrictions
-  to the two parts.
 * `sequentialOpeningPhase_correct`: if every commitment of the plan is correct, the sequential
   opening phase is correct, and the errors add up along the source path.
 
 `ArkLib.Interactive.BCS.General.CommitmentCorrectness` proves that the basic interactive commitments
 are correct.
+
+The challenge draws `ChallengeDraw q` and their uniformity `ChallengeDraw.IsUniform` are defined in
+`ArkLib.Interactive.Security.Model`. Their restrictions and distributions are in
+`ArkLib.Interactive.Security.RoundByRound.ChallengeDraw`.
 
 ## Implementation notes
 
@@ -87,90 +86,6 @@ variable {ι : Type} {ambient : OracleSpec.{0, 0} ι} {X : Type} {I : OracleInte
 /-- Equal computations have equal distributions. -/
 theorem evalDistEq_of_eq {α : Type} {program program' : ProbComp α} (h : program = program') :
     program =ᵈ program' := h ▸ .refl _
-
-/-! ### Uniform challenges -/
-
-/-- A way to draw every challenge of the protocol `q` from private coins. -/
-abbrev ChallengeDraw (q : OracleProtocolSpec) := QueryImpl (challengeSpec oracleRoles q) ProbComp
-
-namespace ChallengeDraw
-
-/-- Every challenge is drawn uniformly. -/
-def IsUniform {q : OracleProtocolSpec} (draw : ChallengeDraw q) : Prop :=
-  ∀ c, ∃ inst : SampleableType (challengeSpec oracleRoles q c), draw c = @uniformSample _ inst
-
-/-- The draws for the first protocol of an appended protocol. -/
-def first {q : OracleProtocolSpec} {k : Path q → OracleProtocolSpec}
-    (draw : ChallengeDraw (q.append k)) : ChallengeDraw q :=
-  ⟨prefixDraw oracleRoles q k draw⟩
-
-/-- The draws for the second protocol of an appended protocol, at a path of the first. -/
-def second {q : OracleProtocolSpec} {k : Path q → OracleProtocolSpec}
-    (draw : ChallengeDraw (q.append k)) (r : Path q) : ChallengeDraw (k r) :=
-  ⟨suffixDraw oracleRoles q k draw r⟩
-
-/-- The draws for the protocol after the first move. -/
-def child {a : OraclePos} {next : OraclePoly.B a → OracleProtocolSpec}
-    (draw : ChallengeDraw (.liftBind a next)) (b : OraclePoly.B a) : ChallengeDraw (next b) :=
-  ⟨childDraw oracleRoles a next draw b⟩
-
-/-- Uniform draws stay uniform in the protocol after the first move. -/
-theorem IsUniform.child {a : OraclePos} {next : OraclePoly.B a → OracleProtocolSpec}
-    {draw : ChallengeDraw (.liftBind a next)} (h : draw.IsUniform) (b : OraclePoly.B a) :
-    (draw.child b).IsUniform :=
-  fun c => h ⟨.inr ⟨b, c.val⟩, c.property⟩
-
-/-- Uniform draws for an appended protocol are uniform draws for its first protocol. -/
-theorem IsUniform.first : {q : OracleProtocolSpec} → {k : Path q → OracleProtocolSpec} →
-    {draw : ChallengeDraw (q.append k)} → draw.IsUniform → draw.first.IsUniform
-  | .pure _, _, _, _ => fun c => c.val.elim
-  | .liftBind a next, k, draw, h => by
-    rintro ⟨x | ⟨b, c⟩, hc⟩
-    · exact h ⟨.inl x, hc⟩
-    · exact IsUniform.first (q := next b) (k := fun r => k ⟨b, r⟩)
-        (draw := ⟨fun c => draw ⟨.inr ⟨b, c.val⟩, c.property⟩⟩)
-        (fun c => h ⟨.inr ⟨b, c.val⟩, c.property⟩) ⟨c, hc⟩
-
-/-- Uniform draws for an appended protocol are uniform draws for its second protocol, at every path
-of the first. -/
-theorem IsUniform.second : {q : OracleProtocolSpec} → {k : Path q → OracleProtocolSpec} →
-    {draw : ChallengeDraw (q.append k)} → draw.IsUniform → (r : Path q) →
-      (draw.second r).IsUniform
-  | .pure _, _, _, h, ⟨⟩ => h
-  | .liftBind _ next, k, draw, h, ⟨b, r⟩ =>
-    IsUniform.second (q := next b) (k := fun r => k ⟨b, r⟩)
-      (draw := ⟨fun c => draw ⟨.inr ⟨b, c.val⟩, c.property⟩⟩)
-      (fun c => h ⟨.inr ⟨b, c.val⟩, c.property⟩) r
-
-/-- Two uniform draws of the same challenge have the same distribution. -/
-theorem IsUniform.evalDistEq {q : OracleProtocolSpec} {draw draw' : ChallengeDraw q}
-    (h : draw.IsUniform) (h' : draw'.IsUniform) (c : ChallengeNode oracleRoles q) :
-    draw c =ᵈ draw' c := by
-  obtain ⟨a, ha⟩ := h c
-  obtain ⟨b, hb⟩ := h' c
-  rw [ha, hb]
-  exact SampleableType.uniformSample_eq_dist a b
-
-/-- Two uniform draws give the challenge at the root the same distribution, also when the protocols
-differ after the root. -/
-theorem rootDraw_evalDistEq {a : OraclePos} {next next' : OraclePoly.B a → OracleProtocolSpec}
-    {draw : ChallengeDraw (.liftBind a next)} {draw' : ChallengeDraw (.liftBind a next')}
-    (hdraw : draw.IsUniform) (hdraw' : draw'.IsUniform) (h : owner oracleRoles a = .receiver) :
-    rootDraw oracleRoles a next draw h =ᵈ rootDraw oracleRoles a next' draw' h := by
-  obtain ⟨i, hi⟩ := hdraw ⟨.inl ⟨⟩, h⟩
-  obtain ⟨j, hj⟩ := hdraw' ⟨.inl ⟨⟩, h⟩
-  unfold rootDraw
-  rw [hi, hj]
-  exact SampleableType.uniformSample_eq_dist i j
-
-/-- A draw for an appended protocol combines its restrictions to the two parts. -/
-theorem combine_first_second {q : OracleProtocolSpec}
-    {k : Path q → OracleProtocolSpec} (draw : ChallengeDraw (q.append k)) :
-    (⟨combineDraw oracleRoles q k draw.first fun r => draw.second r⟩ :
-      ChallengeDraw (q.append k)) = draw :=
-  congrArg QueryImpl.mk (combineDraw_prefixDraw_suffixDraw oracleRoles q k draw)
-
-end ChallengeDraw
 
 /-- The run of the honest prover `P` of the protocol `q` on challenges drawn by `draw`. It returns
 the full transcript and the output of `P`. -/

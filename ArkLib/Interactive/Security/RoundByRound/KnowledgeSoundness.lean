@@ -89,6 +89,9 @@ Each plain challenge node uses the draw and error of its corresponding oracle no
 `OracleVerifier.rbrKnowledgeSoundness` fixes the uniform draw.
 `OracleVerifier.rbrKnowledgeSoundnessUsing_iff` states the same bound on the oracle protocol.
 The knowledge state function and its extraction maps can use the full partial transcript.
+The property depends only on the decision and the output map of the verifier
+(`OracleVerifier.rbrKnowledgeSoundnessUsing_congr`) and on the distribution of the draw at each
+node (`OracleVerifier.rbrKnowledgeSoundnessUsing_of_evalDistEq`).
 
 ## Differences from the papers
 
@@ -788,5 +791,50 @@ theorem rbrKnowledgeSoundnessUsing_iff {WitIn WitOut : Type}
     Verifier.validAcceptance, toPlain_validAcceptance_ofPlainTranscript]
 
 end OracleVerifier
+
+/-! ### Changing the verifier and the draw -/
+
+namespace OracleVerifier
+
+variable {protocol : OracleProtocolSpec} {S T : Type} {In Out : OracleBundle}
+
+/-- Round-by-round knowledge soundness depends only on the decision, the output map and the draw:
+it transfers to a verifier with the same decision on all data and the same output map, and to an
+equal draw. -/
+theorem rbrKnowledgeSoundnessUsing_congr {WitIn WitOut : Type}
+    {V V' : OracleVerifier protocol S T In Out}
+    (hverify : ∀ stmt v data, V.verifyWith stmt v data = V'.verifyWith stmt v data)
+    (houtput : ∀ stmt v, V.outputMap stmt v = V'.outputMap stmt v)
+    {draw draw' : QueryImpl (challengeSpec oracleRoles protocol) ProbComp} (hdraw : draw = draw')
+    {relIn : Set ((S × In.Data) × WitIn)} {relOut : Set (OracleVerifier.Output T Out × WitOut)}
+    {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞}
+    (h : V.rbrKnowledgeSoundnessUsing draw relIn relOut ε) :
+    V'.rbrKnowledgeSoundnessUsing draw' relIn relOut ε := by
+  subst hdraw
+  have hvalid : V.validAcceptance = V'.validAcceptance := by
+    funext stmt tr L
+    unfold validAcceptance decisionOn
+    rw [hverify, houtput]
+  rw [rbrKnowledgeSoundnessUsing_iff] at h ⊢
+  rwa [← hvalid]
+
+end OracleVerifier
+
+/-- Round-by-round knowledge soundness of an oracle verifier depends only on the distribution of
+the challenge at each node. -/
+theorem OracleVerifier.rbrKnowledgeSoundnessUsing_of_evalDistEq {protocol : OracleProtocolSpec}
+    {StmtIn StmtOut : Type} {In Out : OracleBundle} {WitIn WitOut : Type}
+    {V : OracleVerifier protocol StmtIn StmtOut In Out}
+    {inputRelation : Set ((StmtIn × In.Data) × WitIn)}
+    {outputRelation : Set (OracleVerifier.Output StmtOut Out × WitOut)}
+    {draw draw' : QueryImpl (challengeSpec oracleRoles protocol) ProbComp}
+    {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞} (hdraw : ∀ c, draw c =ᵈ draw' c)
+    (h : V.rbrKnowledgeSoundnessUsing draw inputRelation outputRelation ε) :
+    V.rbrKnowledgeSoundnessUsing draw' inputRelation outputRelation ε := by
+  rw [OracleVerifier.rbrKnowledgeSoundnessUsing_iff] at h ⊢
+  obtain ⟨F, hF⟩ := h
+  refine ⟨F, fun stmt a next pathPrefix hrec history => ?_⟩
+  rw [← prEvent_eq_of_evalDistEq (sampleAt_evalDistEq hdraw pathPrefix hrec)]
+  exact hF stmt a next pathPrefix hrec history
 
 end Interactive

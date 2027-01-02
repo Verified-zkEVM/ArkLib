@@ -68,6 +68,12 @@ each input statement, adds the root extraction into the input relation and gives
   `Verifier.rbrKnowledgeSoundnessUsing`.
 * `RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing`: the same for an oracle verifier,
   `OracleVerifier.rbrKnowledgeSoundnessUsing`.
+* `OracleVerifier.rbrKnowledgeSoundnessUsing_of_done`: every verifier of the empty protocol is
+  round-by-round knowledge sound if one witness works for every statement.
+* `OracleVerifier.rbrKnowledgeSoundnessUsing_of_done_of_accepts`: on the empty protocol, let every
+  acceptance of a verifier prove a fact `good` about the input oracle data, and let `good data`
+  make `wit data` a witness of the statement (the hypothesis `hrel`). Then the verifier is
+  round-by-round knowledge sound to the trivial output relation.
 
 ## Implementation notes
 
@@ -597,5 +603,52 @@ theorem oracleVerifier_rbrKnowledgeSoundnessUsing {protocol : OracleProtocolSpec
     draw ε build
 
 end RBRKnowledgeCert
+
+/-! ### Oracle verifiers of the empty protocol -/
+
+namespace OracleVerifier
+
+variable {S T : Type} {In Out : OracleBundle}
+
+/-- A verifier of the empty protocol is round-by-round knowledge sound if the single witness `w₀`
+satisfies the input relation at every statement. There is no challenge, so the error does not
+matter. -/
+theorem rbrKnowledgeSoundnessUsing_of_done {WitIn WitOut : Type}
+    (V : OracleVerifier OracleProtocolSpec.done S T In Out)
+    {relIn : Set ((S × In.Data) × WitIn)} (relOut : Set (OracleVerifier.Output T Out × WitOut))
+    (draw : QueryImpl (challengeSpec oracleRoles OracleProtocolSpec.done) ProbComp)
+    (ε : ChallengeNode oracleRoles OracleProtocolSpec.done → ℝ≥0∞)
+    (w₀ : WitIn) (h : ∀ stmt, (stmt, w₀) ∈ relIn) :
+    V.rbrKnowledgeSoundnessUsing draw relIn relOut ε :=
+  RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _ fun stmt =>
+    { WitRoot := PUnit
+      goodRoot := fun _ => True
+      extractRoot := fun _ => some w₀
+      extractRoot_valid := fun _ _ => ⟨w₀, rfl, h stmt⟩
+      tree := .done (fun _ => ⟨⟩) fun _ _ => trivial }
+
+/-- **Knowledge soundness on the empty protocol from acceptance.** Let every acceptance of `V` show
+the fact `good` about the input oracle data, and let `good data` make `wit data` a witness of the
+statement with the input oracle data `data`. Then `V` is round-by-round knowledge sound from
+`relIn` to the trivial relation, with any errors. The extractor returns `wit data`. -/
+theorem rbrKnowledgeSoundnessUsing_of_done_of_accepts {WitIn WitOut : Type}
+    (V : OracleVerifier OracleProtocolSpec.done S T In Out)
+    {relIn : Set ((S × In.Data) × WitIn)} (wit : In.Data → WitIn) (good : In.Data → Prop)
+    (haccept : ∀ stmt v data t, V.verifyWith stmt v data = some t → good data.1)
+    (hrel : ∀ stmt, good stmt.2 → (stmt, wit stmt.2) ∈ relIn)
+    (draw : QueryImpl (challengeSpec oracleRoles OracleProtocolSpec.done) ProbComp)
+    (ε : ChallengeNode oracleRoles OracleProtocolSpec.done → ℝ≥0∞) :
+    V.rbrKnowledgeSoundnessUsing draw relIn (Set.univ : Set (OracleVerifier.Output T Out × WitOut))
+      ε :=
+  RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _ fun stmt =>
+    { WitRoot := PUnit
+      goodRoot := fun _ => good stmt.2
+      extractRoot := fun _ => some (wit stmt.2)
+      extractRoot_valid := fun _ h => ⟨wit stmt.2, rfl, hrel stmt h⟩
+      tree := .done (fun _ => ⟨⟩) fun _ hw => by
+        obtain ⟨t, hv, -⟩ := (validAcceptance_iff_verifyWith _ _ _ _).mp hw
+        exact haccept _ _ _ t hv }
+
+end OracleVerifier
 
 end Interactive

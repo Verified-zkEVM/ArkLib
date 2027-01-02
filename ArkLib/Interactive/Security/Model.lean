@@ -49,6 +49,12 @@ holds of the result. Here each part has its own definition.
   output witness from an outcome. `OutputJudgement.honest` is the completeness event, and
   `OutputJudgement.valid` is the acceptance event that knowledge soundness asks the extractor to
   explain.
+* `challengeQueryImpl` draws every challenge with the uniform sampler of its `SampleableType`
+  instance. A `ChallengeDraw q` is any way to draw the challenges of the oracle protocol `q`, and
+  `ChallengeDraw.IsUniform` says that each challenge is drawn uniformly, possibly with its own
+  instance (`challengeQueryImpl_isUniform`).
+  `ArkLib.Interactive.Security.RoundByRound.ChallengeDraw` restricts a draw to the parts of a
+  protocol and compares the distributions of uniform draws.
 
 -/
 
@@ -185,6 +191,30 @@ def challengeQueryImpl {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
     (protocol : FreeM P PUnit) [∀ c, SampleableType (challengeSpec roles protocol c)] :
     QueryImpl (challengeSpec roles protocol) ProbComp :=
   uniformSampleImpl
+
+/-! ### Challenge draws of oracle protocols -/
+
+/-- A way to draw every challenge of the oracle protocol `q` from private coins. It is the
+challenge draw of an oracle protocol spec, with the roles `oracleRoles`. `BCS.Draw` is the same
+kind of object for a plain protocol spec, with the roles `plainRoles`. The two types differ
+because the challenge nodes of `q` and of a plain protocol spec are indexed by different role
+maps. -/
+abbrev ChallengeDraw (q : OracleProtocolSpec) := QueryImpl (challengeSpec oracleRoles q) ProbComp
+
+namespace ChallengeDraw
+
+/-- Every challenge is drawn uniformly. Each challenge may use its own `SampleableType`
+instance. `BCS.IsUniformDraw` is the same condition for a draw of a plain protocol spec. -/
+def IsUniform {q : OracleProtocolSpec} (draw : ChallengeDraw q) : Prop :=
+  ∀ c, ∃ inst : SampleableType (challengeSpec oracleRoles q c), draw c = @uniformSample _ inst
+
+end ChallengeDraw
+
+/-- The draw `challengeQueryImpl` of the `SampleableType` instances draws uniform challenges. -/
+theorem challengeQueryImpl_isUniform {q : OracleProtocolSpec}
+    [inst : ∀ c, SampleableType (challengeSpec oracleRoles q c)] :
+    ChallengeDraw.IsUniform (challengeQueryImpl oracleRoles q) :=
+  fun c => ⟨inst c, rfl⟩
 
 /-- Reassociating a prover and sampler run routes their queries to coins, world and challenges. -/
 theorem reassocRight_run {ι : Type} {ambient : OracleSpec ι} {P : PFunctor.{uA, 0}}

@@ -44,7 +44,10 @@ open scoped ENNReal
 variable {ι : Type} {ambient : OracleSpec.{0, 0} ι} {p : OracleProtocolSpec}
   {X S T W U : Type} {I : OracleInterface X} {B : OracleBundle}
 
-/-- Draws for a plain protocol, made using private coins. -/
+/-- Draws for a plain protocol, made using private coins. This is the challenge draw of a plain
+protocol spec, with the roles `plainRoles`. `Interactive.ChallengeDraw` is the same kind of object
+for an oracle protocol spec, with the roles `oracleRoles`. The two types differ because their
+challenge nodes are indexed by different role maps. -/
 abbrev Draw (q : ProtocolSpec) := QueryImpl (challengeSpec plainRoles q) ProbComp
 
 /-- An opening prover with private coins, ambient queries and a unit output. -/

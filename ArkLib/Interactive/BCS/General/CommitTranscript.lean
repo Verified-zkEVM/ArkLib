@@ -5,7 +5,8 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.BCS.General.KnowledgeTreeSteps
+public import ArkLib.Interactive.BCS.General.CommitmentRelation
+public import ArkLib.Interactive.Security.RoundByRound.KnowledgeTreeSteps
 
 /-!
 # Transcripts of the commit phases

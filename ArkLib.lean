@@ -886,7 +886,6 @@ public import ArkLib.Interactive.BCS.General.Correctness
 public import ArkLib.Interactive.BCS.General.EncodingCommitment
 public import ArkLib.Interactive.BCS.General.Execution
 public import ArkLib.Interactive.BCS.General.InteractiveCommitment
-public import ArkLib.Interactive.BCS.General.KnowledgeTreeSteps
 public import ArkLib.Interactive.BCS.General.Legacy
 public import ArkLib.Interactive.BCS.General.OpeningPhase
 public import ArkLib.Interactive.BCS.General.Prover
@@ -1097,8 +1096,10 @@ public import ArkLib.Interactive.Security.MeasuredKnowledgeSoundness
 public import ArkLib.Interactive.Security.Model
 public import ArkLib.Interactive.Security.OutcomeCache
 public import ArkLib.Interactive.Security.ProgrammableOracle
+public import ArkLib.Interactive.Security.RoundByRound.AmbientVerifier
 public import ArkLib.Interactive.Security.RoundByRound.BadEvents
 public import ArkLib.Interactive.Security.RoundByRound.ChallengeBounds
+public import ArkLib.Interactive.Security.RoundByRound.ChallengeDraw
 public import ArkLib.Interactive.Security.RoundByRound.Extraction
 public import ArkLib.Interactive.Security.RoundByRound.Grind
 public import ArkLib.Interactive.Security.RoundByRound.Insert
@@ -1106,6 +1107,7 @@ public import ArkLib.Interactive.Security.RoundByRound.KnowledgeBadEvents
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeOfSoundness
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeTree
+public import ArkLib.Interactive.Security.RoundByRound.KnowledgeTreeSteps
 public import ArkLib.Interactive.Security.RoundByRound.MeasuredExtraction
 public import ArkLib.Interactive.Security.RoundByRound.Prefix
 public import ArkLib.Interactive.Security.RoundByRound.PrependMessage
