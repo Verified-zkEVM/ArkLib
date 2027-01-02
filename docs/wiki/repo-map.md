@@ -184,7 +184,8 @@ home_page/            site assets and assembled website root
   `ArkLib/Commitments/Functional/Basic.lean` and the concrete schemes).
 - Using functional commitments from the interaction layer: start in
   `ArkLib/Commitments/FunctionalCommitment/` (`Basic` for the interface, `Security` for the
-  correctness and binding games, `OneMessage` for one-message openings). The instances are
+  correctness and binding games, `OneMessage` for one-message openings, `PlainScript` for
+  openings written as plain Choreo scripts). The instances are
   `FunctionalCommitment/Merkle` and `Functional/KZG/FunctionalCommitment`, with the KZG group
   model bounds in `Functional/KZG/FunctionalCommitmentBounds`.
 - Working on legacy functional commitments, such as Hachi: start in
@@ -397,7 +398,8 @@ home_page/            site assets and assembled website root
     the interface `FunctionalCommitment`, whose openings are interaction-layer protocols over a
     shared oracle. `Security` defines adaptive correctness and fixed-claim binding as executable
     games. `OneMessage` builds a scheme with a single-proof opening and reduces its binding game to
-    a plain game. `Merkle` presents VCVio's inductive Merkle tree as an instance in the random
+    a plain game. `PlainScript` builds a scheme whose openings are plain Choreo scripts and derives
+    its correctness from the scripts' perfect completeness. `Merkle` presents VCVio's inductive Merkle tree as an instance in the random
     oracle model, and `MerkleBinding` bounds its fixed-claim binding advantage by a birthday bound
     on the hash queries of the game. The KZG instance lives in `Functional/KZG/`. New clients of the
     interaction layer use this interface. `Commitment.Scheme` remains for legacy clients such as
@@ -463,7 +465,9 @@ home_page/            site assets and assembled website root
     identifies the packing, through `CMlPolynomial.equivMvPolynomialDeg1`, with the shared
     `PackingData.packedMLE` of a monomial-coefficient `ClaimLayout`
     (`traceHeadLayout`, one opening coordinate); `Coordinates` indexes `psi` by the monomials
-    and turns the trace check into a coefficient inner product, `Protocol` is the aborting verifier
+    and turns the trace check into a coefficient inner product, `Relations` holds the statement,
+    the trace check and the relations (no legacy-layer dependency), `Protocol` is the aborting
+    verifier
     with its `CheckedObservation` read-back and coordinate-wise special soundness into
     `relPolyEval`, `Completeness` proves perfect completeness (also at the message-bounded
     relations), and `Commitment` covers the honest committer. The fixed subring is used as a ring;
@@ -493,7 +497,12 @@ home_page/            site assets and assembled website root
     its types, plain `relOut` (Eq. (20) + range balls), plain `relIn` (eval-consistent weak
     opening), and the `QuadEvalSISBreak`/`quadEvalSISSet` **break vocabulary** for MSIS(B/D)
     outcomes — key-tied: breaks are validated against the fixed key parameter `pp`, which (like
-    the relations' key) is never statement data.
+    the relations' key) is never statement data. The types, relations, break vocabulary and
+    honest computations themselves live in `QuadEval/Relations`, the honest-response lemmas
+    (`honestRows_of_relIn`, `relInBox`, `mem_paperRelOut_of_relIn`) in `QuadEval/HonestResponse`,
+    and the polynomial-level `PolyEvalStatement`, `toQuadEvalStatement` and `relPolyEval` in
+    `QuadEval/PolyEval`. These three files do not depend on the legacy oracle-reduction layer;
+    `Reduction`, `Completeness` and `Bridge` import them and add the protocol objects.
     `QuadEval/Soundness` is the subtract-and-divide extraction `buildWitness`, split into the plain
     assembler `quadEvalMkWitness` and the **escape event** `quadEvalEscLocal`, and **Lemma 8**
     (coordinate-wise special soundness) as the single
@@ -506,7 +515,8 @@ home_page/            site assets and assembled website root
     the extraction divides by is `Data/Lattices/CyclotomicRing/Inverse`). `QuadEval/Bridge` is the
     **polynomial-level bridge**: a zero-round `ReduceClaim` head (`bridgeVerifier`) reinterpreting a
     `CMlPolynomial`-level `PolyEvalStatement` as a `QuadEvalStatement` via the monomial tensor bases
-    (`toQuadEvalStatement`), the pulled-back input relation `relPolyEval`, and its CWSS
+    (`toQuadEvalStatement`, from `QuadEval/PolyEval`), the pulled-back input relation
+    `relPolyEval`, and its CWSS
     `bridge_coordinateWiseSpecialSoundWith`. That link is proved in **both** directions too: the
     computable protocol object `bridgeReduction` (verifier `= bridgeVerifier` by
     `bridgeReduction_verifier`), the converse relation step `mem_relIn_of_relPolyEval` — which makes
@@ -545,7 +555,11 @@ home_page/            site assets and assembled website root
     generic `checkAt`, and the generic interpolation/descent engine, assembled through the
     committed-scalar shell (`k = 2d`, abstract `w̃`-commitment `LiftCom` with its short-collision
     set `LiftCom.Collision`; the weak-binding escape event is `CommittedScalar.escEvent`, so this
-    link is an `EscapeCWSSPackage`; **proven** Lemma 9 CWSS). `RingSwitch/Completeness` is the
+    link is an `EscapeCWSSPackage`; **proven** Lemma 9 CWSS). The layer-free halves of these two
+    files are `RingSwitch/RlinRelations` (`RlinStatement`, `relRlin`, `rlinStmt`, the block-row
+    equivalence and `relRlinImage`) and `RingSwitch/LiftRelations` (the presentation, the
+    shortness predicates, `LiftCom`, `hachiLiftCom`, `liftCheckAt` and `relLift`); `Rlin` and
+    `Reduction` keep only the packages. `RingSwitch/Completeness` is the
     honest direction of **both** links, proven and axiom-clean and now **unconditional**:
     `rlinReduction_perfectCompleteness_image` lands in the *image* seam `relRlinImage` (the pairs
     that came from the adapter: `p = (rlinStmt X, stack w)` with `(X, w) ∈ relOut`), and
@@ -645,7 +659,8 @@ home_page/            site assets and assembled website root
     is `iteration ▷ endPiece` — the complete opening argument, with no sorried factor left.
     Escape events compose along the chain by `ChallengeTree.EscapeEvent.append`, so only relation
     seams have to match.
-  - `Commitment.lean` — **Hachi as a `Commitment.Scheme`**: the eval `OracleInterface`, honest
+  - `Commitment.lean` — **the commitment side of Hachi**, with no legacy-layer dependency: the
+    eval `OracleInterface`, honest
     `keygen`/`commit` (the paper's **balanced** base-`b` gadget decomposition at width
     `δ = ⌈log_b q⌉`, digits in Eq. (20)'s box `S_b` — `[-8, 7]` at `b = 16`), used by
     `hachiNonrecursive`; the unsigned `zmodDigitDecomposition` survives only
@@ -681,8 +696,8 @@ home_page/            site assets and assembled website root
     `relWEvalClaim` predicate on it by returning `endPieceCheck` — the very check the guarded
     `EndPiece/` verifier guards on, with reflection lemma `endPieceCheck_eq_true_iff`, both
     axiom-clean — as its Boolean verdict (`terminalVerifier_verify_eq_endPieceCheck`). A zero-round
-    **input adapter** (`commitInputReduction`, honest lemma
-    `mem_relPolyEvalMsgShort_of_relCommitInput`, with `mem_relPolyEval_of_relCommitInput` as its
+    **input adapter** (`commitInputReduction`; its maps, `relCommitInput` and the honest lemma
+    `mem_relPolyEvalMsgShort_of_relCommitInput` are in the layer-free `CommitInput.lean`, with `mem_relPolyEval_of_relCommitInput` as its
     forgetful corollary) converts the commitment API's claim into `relPolyEvalMsgShort` for the
     balanced committer — `relPolyEval` plus the `ℓ∞` bound `⌊b/2⌋` on the committer's message
     decomposition, the one extra invariant the honest-`z` shortness bound consumes. Adapter ▷
@@ -854,11 +869,11 @@ home_page/            site assets and assembled website root
   `OptionT.prEvent_mk_simulateQ_run'_eq_one_of_support`, which handles the sampled initial state and
   the oracle implementation uniformly). It applies to any reduction, of any length, over any
   `oSpec` — no determinism or single-round hypotheses. The worked example is Hachi's zero-check
-  (`Commitments/Functional/Hachi/ZeroCheck/Completeness.lean`), where the per-link work reduces to
+  (`Commitments/Functional/Hachi/Legacy/ZeroCheck/Completeness.lean`), where the per-link work reduces to
   a prover-state induction, an output lemma, a run-support lemma, and the relation lemma. Before
   hand-peeling `OptionT`/`liftM`/`simulateQ` layers for a new protocol, check whether this covers
   it.
-  The second worked example is `QuadEval` (`.../Hachi/QuadEval/Completeness.lean`), which adds the
+  The second worked example is `QuadEval` (`.../Hachi/Legacy/QuadEval/Completeness.lean`), which adds the
   message-round case: there the run-support half is a closed-form computation of `Prover.run`
   (`prover_runToRound_last` / `prover_run_eq`) rather than an induction.
 - **For a zero-round `ReduceClaim` link, do not use `perfectCompleteness_of_run_support` at all.**
@@ -996,6 +1011,9 @@ home_page/            site assets and assembled website root
   [sr-resources]: ../design/03a-extractor-efficiency.md#state-restoration-resource-contract
 - `ArkLib/Security/CoordinateWise/Combinatorics.lean` defines the `SS(S, ℓ, k)` combinatorics
   (`CoordEq`, `IsSpecialSoundFamily`) for coordinate-wise special soundness ([FMN24]/[NOZ26]).
+  `Star.lean` finds star centers and siblings of special-sound families, and
+  `BindingCommitment.lean` defines the norm-conditioned `BindingCommitment` and the committed-scalar
+  statement and relation; both are protocol-free.
   In `Security/CoordinateWiseSpecialSoundness/`, `Homogeneous` defines `CWSSStructure` and
   `CWSSStructure.toShape`, and `Basic` defines both forms of the soundness notion, stated for
   `BlockCWSSStructure` (a layout per round; a homogeneous structure enters as
@@ -1019,7 +1037,8 @@ home_page/            site assets and assembled website root
   exposes an actual end-to-end extractor (`chain.extractor`). `BlockCWSSStructure.ofIsEmpty`, in
   `BlockStructure`, is the concrete challenge-free structure used as the left factor when appending a zero-round `ReduceClaim` head
   (e.g. Hachi's `bridgeVerifier`). `SingleRound` is the generic single-challenge-round navigation
-  layer (tree shape recovery `tree_shape`, the star-center machinery, the tree extractor
+  layer (tree shape recovery `tree_shape`, the star-center machinery from
+  `Security/CoordinateWise/Star.lean`, the tree extractor
   `treeExtractor`, and the assemblies `coordinateWiseSpecialSoundWith_of_mkWitness` and its escape
   twin at the induced event `escEvent`) used by Hachi's polynomial-evaluation reduction `QuadEval`
   (Lemma 8). `ScalarRound` is its **proven** `(ℓ = 1, k)` scalar-challenge twin (`pSpecScalar`,
@@ -1028,8 +1047,9 @@ home_page/            site assets and assembled website root
   `coordinateWiseSpecialSoundWith(Escape)_of_mkWitness_scalar`) for Hachi's Lemmas 9/11-shaped
   rounds and the DP24 batching wire format. `CommittedScalar` is the **proven** commit-then-
   scalar-challenge shell on top of `ScalarRound`: `BindingCommitment` (a commitment indexed by the
-  shortness regime its binding is restricted to, with its short-collision set `Collision`), the
-  anchored relation/verifier/prover, the plain assembler `mkWitness`, the binding-break escape
+  shortness regime its binding is restricted to, with its short-collision set `Collision`) and
+  the anchored statement and relation, both from `Security/CoordinateWise/BindingCommitment.lean`,
+  the verifier/prover, the plain assembler `mkWitness`, the binding-break escape
   event `escEvent`, the named `treeExtractor`, and its generic certificate + `EscapeCWSSPackage`;
   instantiated by the generic HMZ25 lift (`ProofSystem/RingSwitching/Lift/`) and through it by
   Hachi's ring switch. `Escape` is the **package lattice**: the escape-aware packages
@@ -1213,7 +1233,9 @@ home_page/            site assets and assembled website root
   `Lift/` is the **generic HMZ25 lift** (large quotient ring →
   field, CWSS at `k = 2d`): `Presentation.lean` is its data layer (proof-free
   `Presentation R S` + `IsPresentation` laws over any monic modulus — not cyclotomic-specific
-  — with the full lift algebra and interpolation engine proven over the laws), and
+  — with the full lift algebra and interpolation engine proven over the laws), `Relations.lean`
+  holds the lifted witness, `relLin`, `checkAt`, `relOut`, `honestWitness` and the generic
+  recovery theorem `recover` with no legacy-layer dependency, and
   `Reduction.lean` is the protocol layer over the committed-scalar shell
   (`OracleReduction/Security/CoordinateWiseSpecialSoundness/CommittedScalar.lean`), with the
   recovery obligation proven generically. Hachi's `Commitments/Functional/Hachi/RingSwitch/`

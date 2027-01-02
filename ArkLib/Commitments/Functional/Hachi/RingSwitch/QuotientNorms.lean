@@ -5,7 +5,7 @@ Authors: Pablo Martín Vinuelas
 -/
 module
 
-public import ArkLib.Commitments.Functional.Hachi.RingSwitch.Reduction
+public import ArkLib.Commitments.Functional.Hachi.RingSwitch.LiftRelations
 public import ArkLib.ToMathlib.Polynomial.DivByXPowAddOne
 
 /-!

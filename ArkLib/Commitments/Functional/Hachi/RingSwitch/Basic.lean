@@ -5,7 +5,7 @@ Authors: Tobias Rothmann
 -/
 module
 
-public import ArkLib.Commitments.Functional.Hachi.RingSwitch.Completeness
+public import ArkLib.Commitments.Functional.Hachi.Legacy.RingSwitch.Completeness
 
 /-!
 # Hachi's `Lift` instance (Figure 4 / Lemma 9)
@@ -29,6 +29,10 @@ By contrast, **Packing** groups a basis-sized block of small-field coefficients 
 
 ## Folder structure
 
+* `RingSwitch/RlinRelations.lean` and `RingSwitch/LiftRelations.lean` hold the statements,
+  relations, witnesses and commitment interface described below for `Rlin` and `Reduction`. They
+  do not depend on the oracle-reduction layer; `Rlin` and `Reduction` import them and add the
+  legacy packages.
 * `RingSwitch/Rlin.lean` — the zero-round **entry adapter**: reinterprets `QuadEval`'s Eq. (20)
   output (`relOut`) as the unstructured linear relation `R^lin` (`relRlin`), the input the lift
   addresses. Statement reshaping only (`ReduceClaim`), so it is CWSS for any structure; the
@@ -76,8 +80,8 @@ By contrast, **Packing** groups a basis-sized block of small-field coefficients 
   `reduction_perfectCompleteness_of_relIn`, over
   `CoordinateWise.CommittedScalar.reduction_perfectCompleteness`).
 
-This umbrella re-exports the folder (`Completeness` imports `ComputableWitness` and
-`QuotientNorms`, both of which import `Reduction`, which imports `Rlin`). The plain `relLift` is
+This umbrella re-exports the folder (`Completeness` imports `Reduction`, `ComputableWitness` and
+`QuotientNorms`; `Reduction` imports `Rlin`). The plain `relLift` is
 the input of the batching bridge in `ZeroCheck/`; the chain is composed in `Composition.lean`, and
 the honest side's parameter bookkeeping in `HonestChain.lean`.
 

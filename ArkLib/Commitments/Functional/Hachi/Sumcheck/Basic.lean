@@ -5,7 +5,7 @@ Authors: Pablo Martín Vinuelas, Tobias Rothmann
 -/
 module
 
-public import ArkLib.Commitments.Functional.Hachi.Sumcheck.Completeness
+public import ArkLib.Commitments.Functional.Hachi.Legacy.Sumcheck.Completeness
 
 /-!
 # Hachi Sumcheck Loop

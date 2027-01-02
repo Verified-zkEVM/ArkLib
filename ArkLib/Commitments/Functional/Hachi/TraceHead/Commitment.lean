@@ -5,8 +5,8 @@ Authors: Alexander Hicks
 -/
 module
 
-public import ArkLib.Commitments.Functional.Hachi.TraceHead.Completeness
-public import ArkLib.Commitments.Functional.Hachi.Correctness
+public import ArkLib.Commitments.Functional.Hachi.TraceHead.Relations
+public import ArkLib.Commitments.Functional.Hachi.CommitInput
 
 /-!
 # Honest commitment coverage for the Hachi scalar trace head
