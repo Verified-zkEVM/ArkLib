@@ -79,10 +79,9 @@ def evalVec {d : ℕ} (p : Fin d → F) (x : F) : F :=
 def interp (S : Finset F) (f : F → F) (x : F) : F :=
   ∑ z ∈ S, f z * ∏ y ∈ S.erase z, (x - y) / (z - y)
 
-def value (R : Finset (F × F)) (x : F) : F :=
-  by
-    classical
-    exact if h : ∃ y : F, (x, y) ∈ R then Classical.choose h else 0
+def value (R : Finset (F × F)) (x : F) : F := by
+  classical
+  exact if h : ∃ y : F, (x, y) ∈ R then Classical.choose h else 0
 
 def consistent (R : Finset (F × F)) : Prop :=
   ∀ p ∈ R, value R p.1 = p.2
@@ -422,8 +421,8 @@ theorem verifyTail_worstCaseCostBound {ι : Type} {ambient : OracleSpec.{0, 0} �
           (pure (if b then some () else none) : OracleComp ambient (Option Unit)) cm 0 :=
       fun b => worstCaseCostBound_pure_zero cm _
     simpa [List.length_finRange] using hscan.bind hpure
-  | r, b :: bs, ⟨(), ⟨o, ⟨β, ⟨c, ⟨z, ⟨ans, ⟨α', rest⟩⟩⟩⟩⟩⟩⟩, qCur, qMsgs, hCur, hMsgs, v, α, ok =>
-    by
+  | r, b :: bs, ⟨(), ⟨o, ⟨β, ⟨c, ⟨z, ⟨ans, ⟨α', rest⟩⟩⟩⟩⟩⟩⟩,
+      qCur, qMsgs, hCur, hMsgs, v, α, ok => by
     simp only [verifyTail, suffixFieldBudget]
     let R := constraints r b o β z ans
     have hscan : WorstCaseCostBound
