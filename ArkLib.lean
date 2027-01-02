@@ -1,5 +1,8 @@
 module
 
+public import ArkLib.Commitments.Functional.Akita.TraceFold
+public import ArkLib.Commitments.Functional.Akita.TraceLift
+public import ArkLib.Commitments.Functional.Akita.TraceWitness
 public import ArkLib.Commitments.Functional.Basic
 public import ArkLib.Commitments.Functional.BitZ.Bitification
 public import ArkLib.Commitments.Functional.BitZ.BitifiedClaim
