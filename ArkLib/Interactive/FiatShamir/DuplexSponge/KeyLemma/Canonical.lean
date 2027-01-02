@@ -117,16 +117,14 @@ variable [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
 /-- Run the partial `d2sAlgo` prover, then the salted
 Fiat–Shamir verifier on its proof using the same keyed cache. A prover abort skips the
 verifier. A completed run retains the verdict and the actual public queries of both phases. -/
-noncomputable def hyb4
-    (codec : Codec protocol U)
+def hyb4
+    (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
     (world : StatefulOracle unifSpec ambient)
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut) (adv : Adversary) :
     ProbComp (Option Observed) := do
   let a ← world.init
   let prover : OracleComp FS (Option ProverReply) :=
-    simulateQ (saltedSource (δ := δ)) (by
-      classical
-      exact (d2sAlgo (δ := δ) codec adv.nargProgram).run)
+    simulateQ (saltedSource (δ := δ)) (d2sAlgo (δ := δ) codec sampler adv.nargProgram).run
   let p ← (simulateQ (fsGameImpl world)
     ((fun z => (z.1, z.2.publicQueries)) <$> prover.withQueryLog)).run (a, ∅)
   match p.1.1 with
@@ -136,10 +134,11 @@ noncomputable def hyb4
     pure (some ⟨x.1, x.2.1, x.2.2, d.1.1, p.1.2, d.1.2⟩)
 
 private theorem hyb4_evalDistEq_cachedProver
-    (codec : Codec protocol U)
+    (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
+    (hsampler : SamplesUniformPreimages codec sampler)
     (world : StatefulOracle unifSpec ambient)
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut) (adv : Adversary) :
-    hyb4 codec world V adv =ᵈ (do
+    hyb4 codec sampler world V adv =ᵈ (do
       let a ← world.init
       let p ← (simulateQ (cachedWordSourceImpl codec world (challengeSampler codec))
         (D2SQuery.transform (δ := δ) codec adv.nargProgram).run.withQueryLog).run (a, ∅)
@@ -158,8 +157,8 @@ private theorem hyb4_evalDistEq_cachedProver
     | some x => do
       let d ← (simulateQ (fsGameImpl world) (canonicalLoggedDecision V x.1 x.2.1)).run p.2
       pure (some ⟨x.1, x.2.1, x.2.2, d.1.1, p.1.2, d.1.2⟩)
-  exact (d2sAlgo_logged_evalDistEq codec world adv.nargProgram a).bind_left tail |>.trans
-    (by rw [bind_map_left])
+  exact (d2sAlgo_logged_evalDistEq codec sampler hsampler world adv.nargProgram a).bind_left
+    tail |>.trans (by rw [bind_map_left])
 
 private theorem canonicalLoggedDecision_run_evalDistEq_words
     (codec : Codec protocol U)
@@ -188,10 +187,11 @@ private theorem canonicalLoggedDecision_run_evalDistEq_words
 cached challenge-word source. The verifier log contains the path-completion queries and the
 ambient decision queries. Repeated source queries keep their place in the prover log. -/
 theorem hyb4_evalDistEq_words
-    (codec : Codec protocol U)
+    (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
+    (hsampler : SamplesUniformPreimages codec sampler)
     (world : StatefulOracle unifSpec ambient)
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut) (adv : Adversary) :
-    hyb4 codec world V adv =ᵈ (do
+    hyb4 codec sampler world V adv =ᵈ (do
       let a ← world.init
       let p ← (simulateQ (cachedWordSourceImpl codec world (challengeSampler codec))
         (D2SQuery.transform (δ := δ) codec adv.nargProgram).run.withQueryLog).run (a, ∅)
@@ -205,7 +205,7 @@ theorem hyb4_evalDistEq_words
           x.2.1.1 v.1
         pure (some ⟨x.1, x.2.1, x.2.2, d.1.1, saltedLog (decodedWordLog codec p.1.2),
           FiatShamir.verifierLog x.1 view d.1.2⟩)) := by
-  refine (hyb4_evalDistEq_cachedProver codec world V adv).trans ?_
+  refine (hyb4_evalDistEq_cachedProver codec sampler hsampler world V adv).trans ?_
   refine EvalDistEq.bind_right _ fun a => EvalDistEq.bind_right _ fun p => ?_
   cases p.1.1 with
   | none => exact EvalDistEq.rfl
@@ -301,12 +301,14 @@ variable [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
 
 /-- Uniform decoded replies in the direct word program give the canonical hybrid. -/
 theorem hyb4_evalDistEq_directWord
-    (codec : Codec protocol U) (world : StatefulOracle unifSpec ambient)
+    (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
+    (hsampler : SamplesUniformPreimages codec sampler)
+    (world : StatefulOracle unifSpec ambient)
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut) (adv : Adversary) :
-    hyb4 codec world V adv =ᵈ nativeWordGameThen codec world (challengeSampler codec)
+    hyb4 codec sampler world V adv =ᵈ nativeWordGameThen codec world (challengeSampler codec)
       (directWordProgram codec V adv) (fun x _ _ => pure x) := by
   rw [directWordGameThen_eq_run]
-  exact hyb4_evalDistEq_words codec world V adv
+  exact hyb4_evalDistEq_words codec sampler hsampler world V adv
 
 end CanonicalWords
 

@@ -319,14 +319,16 @@ private theorem nativeDirectDecision_evalDistEq (world : StatefulOracle unifSpec
   rfl
 
 omit [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ protocol))]
+  [Fintype U]
   [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ protocol) q)]
   [∀ node : ChallengeNode plainRoles protocol,
     SampleableType (Move plainRoles (node.val.position protocol))] in
 private theorem d2sProver_nargProgram_map (codec : Codec protocol U)
+    (sampler : ChallengeSampler protocol codec)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
       (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
-    (d2sProver codec adv).nargProgram =
-      (fun z => (z.1, ⟨saltedPath z.2.1, z.2.2⟩)) <$> d2sProgram codec adv.nargProgram := by
+    (d2sProver codec sampler adv).nargProgram =
+      (fun z => (z.1, ⟨saltedPath z.2.1, z.2.2⟩)) <$> d2sProgram codec sampler adv.nargProgram := by
   simp only [AdaptiveProver.nargProgram, d2sProver, map_eq_bind_pure_comp, Function.comp_def]
   rfl
 
@@ -381,7 +383,8 @@ theorem nativeWordGameThen_nativeDirectExtractionPost_evalDistEq
 hybrid has the law of adaptive extraction for the canonical Fiat–Shamir argument. -/
 theorem nativeWordGameThen_challenge_eq_fiatShamirExtraction
     (world : StatefulOracle unifSpec ambient)
-    (codec : Codec protocol U)
+    (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
+    (hsampler : SamplesUniformPreimages codec sampler)
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
       (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
@@ -391,7 +394,7 @@ theorem nativeWordGameThen_challenge_eq_fiatShamirExtraction
         (world.prod (.cached _)).experiment
           (NARG.extractionProgram (prependSaltVerifier (U := U) V δ).fiatShamir
             (fun stmt => (saltedDecoder (D stmt)).witness) E
-            (d2sProver codec adv)) := by
+            (d2sProver codec sampler adv)) := by
   simp only [nativeWordGameThen, nativeDirectLoggedPrefix, StatefulOracle.experiment,
     StatefulOracle.runGame, StatefulOracle.prod, simulateQ_bind, StateT.run_bind,
     simulateQ_pure, StateT.run_pure,
@@ -408,7 +411,8 @@ theorem nativeWordGameThen_challenge_eq_fiatShamirExtraction
         ((prependSaltVerifier (U := U) V δ).verify x.1 view.val).run.withQueryLog
       pure (view, z))).run p.2
     keyedExtractionTail D E world x p.1.2 d.1.2 d.2
-  have hProve := (d2sProgram_logged_evalDistEq codec world adv.nargProgram a).symm.bind_left next
+  have hProve := (d2sProgram_logged_evalDistEq codec sampler hsampler world adv.nargProgram
+    a).symm.bind_left next
   refine EvalDistEq.trans ?_ (EvalDistEq.trans hProve ?_)
   · rw [bind_map_left]
     refine EvalDistEq.bind_right _ fun p => ?_

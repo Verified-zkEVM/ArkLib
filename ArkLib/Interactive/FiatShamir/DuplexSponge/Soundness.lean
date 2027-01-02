@@ -107,6 +107,8 @@ Its probability increases by at most `(Q + L)² / |U|^C + Q * bias.max + bias.to
 passing from salted Fiat–Shamir to DSFS, where `L = sc.verifierQueryCount δ`. -/
 theorem prEvent_soundnessProgram_duplexSpongeFiatShamir_le
     (sc : StaticCodec U schedule)
+    (sampler : ChallengeSampler schedule.toProtocol (StaticCodec.toCodec schedule sc))
+    (hsampler : SamplesUniformPreimages (StaticCodec.toCodec schedule sc) sampler)
     (haligned : sc.ChallengesAligned)
     (bias : Codec.PositionBias schedule (StaticCodec.toCodec schedule sc))
     (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
@@ -123,7 +125,7 @@ theorem prEvent_soundnessProgram_duplexSpongeFiatShamir_le
         event z] ≤
       Pr{let z ← NARG.Verifier.soundnessProgram (prependSaltVerifier (U := U) V δ).fiatShamir
                   (world.prod (.cached _))
-                  (d2sProver (StaticCodec.toCodec schedule sc) adv)}[event z] +
+                  (d2sProver (StaticCodec.toCodec schedule sc) sampler adv)}[event z] +
         ((Q + sc.verifierQueryCount δ : ℕ) : ℝ≥0∞) ^ 2 /
           (Fintype.card U : ℝ≥0∞) ^ SpongeSize.C U +
         Q * (bias.max : ℝ≥0∞) + (bias.total : ℝ≥0∞) := by
@@ -140,7 +142,8 @@ theorem prEvent_soundnessProgram_duplexSpongeFiatShamir_le
     (isQueryBoundP_liftPublic_dsfsSoundnessCore schedule sc V adv hQ) event
   have hword := prEvent_historySoundness_le_nativeWordDirect schedule sc haligned world V adv event
   have hbias := prEvent_nativeWordDirect_word_le_challenge bias world V adv Q hQ event
-  have hFS := (playNativeWordGame_challenge_eq_fiatShamir V codec world adv).prEvent_eq event
+  have hFS := (playNativeWordGame_challenge_eq_fiatShamir V codec sampler hsampler world
+    adv).prEvent_eq event
   refine hhistory.trans ((add_le_add (hword.trans hbias) le_rfl).trans (le_of_eq ?_))
   rw [hFS]
   ring
@@ -179,20 +182,28 @@ theorem Verifier.duplexSpongeFiatShamir_soundness
       (ε + ((Q + sc.verifierQueryCount δ : ℕ) : ℝ≥0∞) ^ 2 / (Fintype.card U : ℝ≥0∞) ^ SpongeSize.C U
          + Q * bias.max + bias.total) := by
   classical
+  let codec := StaticCodec.toCodec schedule sc
+  let sampler : ChallengeSampler schedule.toProtocol codec :=
+    ⟨fun node challenge => by
+      let := UniformPreimage.preimage_nonempty _ (codec.decode_surjective node) challenge
+      let : SampleableType {encoded // codec.decode node encoded = challenge} :=
+        SampleableType.ofFintype _
+      exact uniformSample _⟩
+  have hsampler : SamplesUniformPreimages codec sampler := fun _ _ => EvalDistEq.rfl
   have hFS := ((prependSaltVerifier (U := U) V δ).fiatShamir_soundness_iff_sr
     (fsKeyedCountsWith ambientCounts) Q world inputLanguage outputLanguage ε).2 hSR
   unfold NARG.Verifier.soundness AdversaryModel.soundness
   intro Out adv
-  have hEvent := prEvent_soundnessProgram_duplexSpongeFiatShamir_le sc haligned bias V world
-    adv.val Q (adv.property.of_imp fun _ => publicQueryCounts_of_withAmbient)
+  have hEvent := prEvent_soundnessProgram_duplexSpongeFiatShamir_le sc sampler hsampler haligned
+    bias V world adv.val Q (adv.property.of_imp fun _ => publicQueryCounts_of_withAmbient)
     (NARG.soundnessFailure inputLanguage outputLanguage)
   have hCanon : Pr{let z ← NARG.Verifier.soundnessProgram
                       (prependSaltVerifier (U := U) V δ).fiatShamir (world.prod (.cached _))
-                      (d2sProver (StaticCodec.toCodec schedule sc) adv.val)}[
+                      (d2sProver (StaticCodec.toCodec schedule sc) sampler adv.val)}[
       NARG.soundnessFailure inputLanguage outputLanguage z] ≤ ε := by
     rw [← NARG.Verifier.soundnessProgram_failureMass]
-    exact hFS _ ⟨d2sProver _ adv.val,
-      d2sProver_isQueryBound_withAmbient ambientCounts _ adv.val adv.property⟩
+    exact hFS _ ⟨d2sProver _ sampler adv.val,
+      d2sProver_isQueryBound_withAmbient ambientCounts _ sampler adv.val adv.property⟩
   have hDSFS := hEvent.trans
     (add_le_add_left (add_le_add_left (add_le_add_left hCanon _) _) _)
   rw [← NARG.Verifier.soundnessProgram_failureMass] at hDSFS

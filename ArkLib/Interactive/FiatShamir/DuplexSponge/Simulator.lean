@@ -5,6 +5,7 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.ChallengeSampler
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Programming
 public import ArkLib.Interactive.Security.ZeroKnowledge
 
@@ -25,39 +26,6 @@ edges, and returns the salted proof path. The program installs into the NARG zer
 namespace Interactive.DuplexSponge
 
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
-
-/-- Executable conditional samplers for the decoder fibers at challenge nodes. -/
-structure ChallengeSampler {U : Type} (protocol : ProtocolSpec) (codec : Codec protocol U) where
-  sample : (node : ChallengeNode plainRoles protocol) →
-    (challenge : Move plainRoles (node.val.position protocol)) →
-    ProbComp {encoded : Vector U (codec.challengeSize node) //
-      codec.decode node encoded = challenge}
-
-/-- Restrict the challenge sampler to the selected subtree. -/
-def ChallengeSampler.child {U : Type} {a : PlainPos} {next : PlainPoly.B a → ProtocolSpec}
-    {codec : Codec (.liftBind a next) U} (sampler : ChallengeSampler (.liftBind a next) codec)
-    (branch : PlainPoly.B a) : ChallengeSampler (next branch) (codec.child branch) where
-  sample node challenge := sampler.sample ⟨.inr ⟨branch, node.val⟩, node.property⟩ challenge
-
-/-- Uniformly choose an encoded preimage at each challenge node using concrete enumerations. -/
-def ChallengeSampler.uniform {U : Type} {protocol : ProtocolSpec} (codec : Codec protocol U)
-    [∀ node : ChallengeNode plainRoles protocol,
-      DecidableEq (Move plainRoles (node.val.position protocol))]
-    [∀ node : ChallengeNode plainRoles protocol,
-      FinEnum (Vector U (codec.challengeSize node))] :
-    ChallengeSampler protocol codec where
-  sample node challenge := by
-    letI : Nonempty {encoded : Vector U (codec.challengeSize node) //
-        codec.decode node encoded = challenge} := by
-      obtain ⟨encoded, h⟩ := codec.decode_surjective node challenge
-      exact ⟨⟨encoded, h⟩⟩
-    letI : DecidablePred (fun encoded : Vector U (codec.challengeSize node) =>
-        codec.decode node encoded = challenge) := fun _ => inferInstance
-    letI : FinEnum {encoded : Vector U (codec.challengeSize node) //
-        codec.decode node encoded = challenge} := inferInstance
-    letI : SampleableType {encoded : Vector U (codec.challengeSize node) //
-        codec.decode node encoded = challenge} := FinEnum.SampleableType _
-    exact uniformSample _
 
 variable {ι StmtIn U : Type} {ambient : OracleSpec ι}
   [SpongeUnit U] [SpongeSize U] [FinEnum U] [Nonempty U]

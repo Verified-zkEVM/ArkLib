@@ -78,7 +78,8 @@ section Samplers
 variable {δ : Nat} {protocol : ProtocolSpec} [Fintype U]
 
 open scoped Classical in
-/-- A uniform challenge, together with a uniform preimage of it. -/
+/-- Mathematical reference law for a uniform challenge together with a uniform preimage of it.
+Executable prover adapters take a `ChallengeSampler` instead. -/
 noncomputable def challengeSampler (codec : Codec protocol U)
     [∀ node : ChallengeNode plainRoles protocol,
       SampleableType (Move plainRoles (node.val.position protocol))] :

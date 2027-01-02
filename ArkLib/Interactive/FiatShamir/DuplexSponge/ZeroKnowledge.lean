@@ -102,7 +102,7 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator_of_chooserBo
     (hvzk : R.hvzkWithSimulator (StatefulOracle.ofStateless ambImpl) inputRelation viewSimulator
       (fun _ => (hvzkError : ℝ≥0∞)))
     [SampleableType U] (bias : Codec.PathBias protocol codec)
-    (hsampler : ProgrammedHonestSponge.SamplesUniformPreimages codec sampler)
+    (hsampler : SamplesUniformPreimages codec sampler)
     (hrounds : NondegenerateRounds protocol codec)
     (H : Nat) (hBudget : Codec.HasHonestBudget protocol codec H) (Q : Nat)
     (adv : NARG.ZKDistinguisher (ambient + duplexSpongeOracle StmtIn U) inputRelation
@@ -151,7 +151,7 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator {δ : Nat}
     (hvzk : R.hvzkWithSimulator (StatefulOracle.ofStateless ambImpl) inputRelation viewSimulator
       (fun _ => (hvzkError : ℝ≥0∞)))
     [SampleableType U] (bias : Codec.PathBias protocol codec)
-    (hsampler : ProgrammedHonestSponge.SamplesUniformPreimages codec sampler)
+    (hsampler : SamplesUniformPreimages codec sampler)
     (hrounds : NondegenerateRounds protocol codec)
     (H : Nat) (hBudget : Codec.HasHonestBudget protocol codec H) (Q : Nat) :
     NARG.zeroKnowledgeWithSimulator
@@ -181,7 +181,7 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledge {δ : Nat} (protocol : Pr
     (hvzk : R.hvzkWithSimulator (StatefulOracle.ofStateless ambImpl) inputRelation viewSimulator
       (fun _ => (hvzkError : ℝ≥0∞)))
     [SampleableType U] (bias : Codec.PathBias protocol codec)
-    (hsampler : ProgrammedHonestSponge.SamplesUniformPreimages codec sampler)
+    (hsampler : SamplesUniformPreimages codec sampler)
     (hrounds : NondegenerateRounds protocol codec)
     (H : Nat) (hBudget : Codec.HasHonestBudget protocol codec H) :
     NARG.zeroKnowledge
@@ -224,7 +224,7 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator_firstMessage
     (hvzk : R.hvzkWithSimulator (StatefulOracle.ofStateless ambImpl) inputRelation viewSimulator
       (fun _ => (hvzkError : ℝ≥0∞)))
     [SampleableType U] (bias : Codec.PathBias protocol codec)
-    (hsampler : ProgrammedHonestSponge.SamplesUniformPreimages codec sampler)
+    (hsampler : SamplesUniformPreimages codec sampler)
     (hrounds : NondegenerateRounds protocol codec)
     (H : Nat) (hBudget : Codec.HasHonestBudget protocol codec H)
     (Q : Nat) (μ : ℝ≥0)
@@ -268,7 +268,7 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledge_firstMessageBound
     (hvzk : R.hvzkWithSimulator (StatefulOracle.ofStateless ambImpl) inputRelation viewSimulator
       (fun _ => (hvzkError : ℝ≥0∞)))
     [SampleableType U] (bias : Codec.PathBias protocol codec)
-    (hsampler : ProgrammedHonestSponge.SamplesUniformPreimages codec sampler)
+    (hsampler : SamplesUniformPreimages codec sampler)
     (hrounds : NondegenerateRounds protocol codec)
     (H : Nat) (hBudget : Codec.HasHonestBudget protocol codec H)
     (μ : ℝ≥0) (hμ : FirstMessageProbabilityBound R inputRelation ambImpl μ) :
@@ -311,7 +311,7 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator_fullSalt
     (hvzk : R.hvzkWithSimulator (StatefulOracle.ofStateless ambImpl) inputRelation viewSimulator
       (fun _ => (hvzkError : ℝ≥0∞)))
     [SampleableType U] (bias : Codec.PathBias protocol codec)
-    (hsampler : ProgrammedHonestSponge.SamplesUniformPreimages codec sampler)
+    (hsampler : SamplesUniformPreimages codec sampler)
     (hrounds : NondegenerateRounds protocol codec)
     (H : Nat) (hBudget : Codec.HasHonestBudget protocol codec H) (Q : Nat) :
     NARG.zeroKnowledgeWithSimulator
@@ -353,7 +353,7 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledge_fullSalt
     (hvzk : R.hvzkWithSimulator (StatefulOracle.ofStateless ambImpl) inputRelation viewSimulator
       (fun _ => (hvzkError : ℝ≥0∞)))
     [SampleableType U] (bias : Codec.PathBias protocol codec)
-    (hsampler : ProgrammedHonestSponge.SamplesUniformPreimages codec sampler)
+    (hsampler : SamplesUniformPreimages codec sampler)
     (hrounds : NondegenerateRounds protocol codec)
     (H : Nat) (hBudget : Codec.HasHonestBudget protocol codec H) :
     NARG.zeroKnowledge

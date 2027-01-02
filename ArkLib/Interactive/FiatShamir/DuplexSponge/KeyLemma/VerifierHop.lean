@@ -923,15 +923,17 @@ theorem ofReal_discreteTVDist_hyb3_hyb4_le [Fintype U]
     [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ schedule.toProtocol))]
     (haligned : sc.ChallengesAligned) (hpos : ∀ q, 0 < (C).challengeSize q)
       [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ schedule.toProtocol) q)]
+    (sampler : ChallengeSampler schedule.toProtocol C)
+    (hsampler : SamplesUniformPreimages C sampler)
     (world : StatefulOracle unifSpec ambient)
     (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
     (adv : Adversary) {Q : ℕ}
     (hQ : adv.nargProgram.IsQueryBoundP publicQueryCounts Q) :
-    ENNReal.ofReal (discreteTVDist (hyb3 world V C adv) (hyb4 C world V adv)) ≤
+    ENNReal.ofReal (discreteTVDist (hyb3 world V C sampler adv) (hyb4 C sampler world V adv)) ≤
       ((Q + sc.verifierQueryCount δ : ℕ) : ENNReal) ^ 2 / (Fintype.card U : ENNReal) ^
         SpongeSize.C U := by
-  rw [discreteTVDist.congr_evalDistEq (hyb2_hyb3_evalDistEq world V C adv).symm
-    (hyb4_evalDistEq_directWord C world V adv)]
+  rw [discreteTVDist.congr_evalDistEq (hyb2_hyb3_evalDistEq world V C sampler hsampler adv).symm
+    (hyb4_evalDistEq_directWord C sampler hsampler world V adv)]
   exact ofReal_discreteTVDist_wordHybrid_directWordGameThen_le sc haligned hpos world
     (challengeSampler C) (challengeSampler_support_subset_wordSampler C) V adv hQ
 

@@ -714,7 +714,7 @@ private theorem zeroKnowledge_bound (Q : Nat) :
   have h := Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator (δ := 2) protocol codec
     (ChallengeSampler.uniform codec) maskedSource input ambientImpl
     maskedViewSimulator 0 (by simpa using maskedSource_hvzk) bias
-    (ProgrammedHonestSponge.samplesUniformPreimages_uniform codec)
+    (samplesUniformPreimages_uniform codec)
     nondegenerate 3 hasBudget Q
   have hH : rateBlocks UInt8 2 + 3 = 5 := rfl
   have hb : bias.total = 0 := by simp [Codec.PathBias.total, bias]
@@ -747,7 +747,7 @@ private theorem zeroKnowledge_fullSalt_bound (Q : Nat) :
   have h := Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator_fullSalt (δ := 2) protocol
     codec (ChallengeSampler.uniform codec) maskedSource input ambientImpl
     maskedViewSimulator 0 (by simpa using maskedSource_hvzk) bias
-    (ProgrammedHonestSponge.samplesUniformPreimages_uniform codec)
+    (samplesUniformPreimages_uniform codec)
     nondegenerate 3 hasBudget Q
   have hH : rateBlocks UInt8 2 + 3 = 5 := rfl
   have hb : bias.total = 0 := by simp [Codec.PathBias.total, bias]
@@ -803,7 +803,7 @@ private theorem zeroKnowledge_firstMessage_bound (Q : Nat) :
     (U := UInt8) codec (ChallengeSampler.uniform codec) maskedSource input ambientImpl
     maskedViewSimulator 0 (by simpa only [protocol, echoProtocol, ENNReal.coe_zero] using
       maskedSource_hvzk) bias
-    (ProgrammedHonestSponge.samplesUniformPreimages_uniform codec)
+    (samplesUniformPreimages_uniform codec)
     nondegenerate 3 hasBudget Q (1 / 256) maskedSource_firstMessageBound
   have hb : bias.total = 0 := by simp [Codec.PathBias.total, bias]
   erw [hb] at h
@@ -1030,7 +1030,7 @@ private theorem zeroKnowledge_nonzeroBias_bound (Q : Nat) :
   have h := Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator (δ := 1) biasedProtocol
     biasedCodec (ChallengeSampler.uniform biasedCodec) biasedSource input ambientImpl
     biasedViewSimulator 0 (by simpa using biasedSource_hvzk) biasedPathBias
-    (ProgrammedHonestSponge.samplesUniformPreimages_uniform biasedCodec)
+    (samplesUniformPreimages_uniform biasedCodec)
     biasedNonDegenerate 2 biasedBudget Q
   have hH : rateBlocks UInt8 1 + 2 = 3 := rfl
   have hb : biasedPathBias.total = 127 / 256 := by simp [Codec.PathBias.total, biasedPathBias]
@@ -1149,7 +1149,7 @@ private theorem zeroKnowledge_twoBiased_sum :
   have h := Reduction.duplexSpongeFiatShamir_zeroKnowledge (δ := 1) twoBiasedProtocol
     twoBiasedCodec (ChallengeSampler.uniform twoBiasedCodec) twoBiasedSource input ambientImpl
     twoBiasedViewSimulator 0 (by simpa using twoBiasedSource_hvzk) twoBiasedPathBias
-    (ProgrammedHonestSponge.samplesUniformPreimages_uniform twoBiasedCodec)
+    (samplesUniformPreimages_uniform twoBiasedCodec)
     twoBiasedNonDegenerate 4 twoBiasedBudget
   have hH : rateBlocks UInt8 1 + 4 = 5 := rfl
   have hb : twoBiasedPathBias.total = 127 / 128 := by
@@ -1412,7 +1412,7 @@ private theorem zeroKnowledge_largeCapacity_fullSalt :
   have h := Reduction.duplexSpongeFiatShamir_zeroKnowledge_fullSalt (δ := 2) protocol codec
     (ChallengeSampler.uniform codec) maskedSource input ambientImpl
     maskedViewSimulator 0 (by simpa using maskedSource_hvzk) bias
-    (ProgrammedHonestSponge.samplesUniformPreimages_uniform codec)
+    (samplesUniformPreimages_uniform codec)
     nondegenerate 3 largeCapHasBudget
   have hH : rateBlocks UInt8 2 + 3 = 5 := rfl
   have hb : bias.total = 0 := by simp [Codec.PathBias.total, bias]
@@ -1438,7 +1438,7 @@ private theorem zeroKnowledge_chooserOnly_example {Output : Type}
   have h := Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator_of_chooserBound (δ := 2)
     protocol codec (ChallengeSampler.uniform codec) maskedSource input ambientImpl
     maskedViewSimulator 0 (by simpa using maskedSource_hvzk) bias
-    (ProgrammedHonestSponge.samplesUniformPreimages_uniform codec)
+    (samplesUniformPreimages_uniform codec)
     nondegenerate 3 largeCapHasBudget 3 adv hchoose
   have hH : rateBlocks UInt8 2 + 3 = 5 := rfl
   have hb : bias.total = 0 := by simp [Codec.PathBias.total, bias]
