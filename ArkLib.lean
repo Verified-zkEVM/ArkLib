@@ -1372,6 +1372,10 @@ public import ArkLib.ProofSystem.RingSwitching.Packing.Relations
 public import ArkLib.ProofSystem.RingSwitching.Packing.RingSwitch
 public import ArkLib.ProofSystem.RingSwitching.Packing.TensorPrefix
 public import ArkLib.ProofSystem.RingSwitching.Packing.TensorPrefix.Table
+public import ArkLib.ProofSystem.RingSwitching.PrefixHead
+public import ArkLib.ProofSystem.RingSwitching.PrefixHead.Basic
+public import ArkLib.ProofSystem.RingSwitching.PrefixHead.Protocol
+public import ArkLib.ProofSystem.RingSwitching.PrefixHead.Soundness
 public import ArkLib.ProofSystem.RingSwitching.Residue.Kernel
 public import ArkLib.ProofSystem.RingSwitching.Residue.Recurrence
 public import ArkLib.ProofSystem.RingSwitching.Residue.Soundness

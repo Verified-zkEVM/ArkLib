@@ -8,6 +8,7 @@ module
 public import ArkLib.ProofSystem.RingSwitching.Transport
 public import ArkLib.ProofSystem.RingSwitching.RoundVerifiers
 public import ArkLib.ProofSystem.RingSwitching.Packing
+public import ArkLib.ProofSystem.RingSwitching.PrefixHead
 public import ArkLib.ProofSystem.RingSwitching.Lift
 
 /-!
@@ -105,6 +106,8 @@ structure would carry a lemma either side's proofs consume.
   degree-bounded coefficient transport (`Coeffs.lean`, multivariate).
 * `Packing/` — independent coordinate algebra, the generic scalar head and the DP24 construction
   (see `Packing.lean`).
+* `PrefixHead/` — the computable `ArkLib.Interactive` prefix-and-surplus ring-switching head
+  sitting alongside the legacy `Packing/` (see `PrefixHead.lean`).
 * `Lift/` — the generic quotient-ring lift to field evaluations (see `Lift.lean`).
 
 ## References
