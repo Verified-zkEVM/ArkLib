@@ -1134,7 +1134,9 @@ public import ArkLib.Interactive.StageChain
 public import ArkLib.Interactive.StageChain.Composed
 public import ArkLib.Interactive.Transcript
 public import ArkLib.Interactive.TranscriptTree
+public import ArkLib.Interactive.TranscriptTree.Layout
 public import ArkLib.Interactive.TranscriptTree.NodeShape
+public import ArkLib.Interactive.TranscriptTree.Star
 public import ArkLib.Interactive.TranscriptTree.TreeShape
 public import ArkLib.Interactive.Verifier
 public import ArkLib.NonInteractiveArgument.NARG

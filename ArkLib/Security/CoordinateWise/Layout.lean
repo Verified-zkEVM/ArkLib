@@ -82,7 +82,8 @@ instance [∀ u, DecidableEq (B.Alphabet u)] (c : Fin B.arity → B.Point) : Dec
 sum its meaning: it samples a uniform centre and draws the siblings of each coordinate `u` without
 replacement from the values of `X u` other than the centre's, so no two children collide, and
 `OracleComp.isFinder_blockFinder` (VCVio) proves its bound `ε ≤ κ + (1 - κ) p` at `κ` equal to this
-sum (`Block.coe_error` in `LayoutBlockFinder.lean`). This file only defines it. -/
+sum (`Block.coe_error` in `LayoutBlockFinder.lean`). This file only defines it. This sum also
+bounds the error of the block's star shape under the uniform draw (`Block.nodeShape_error_le`). -/
 def error [∀ u, Fintype (B.Alphabet u)] : ℚ≥0 :=
   ∑ u, ((B.threshold u - 1 : ℕ) : ℚ≥0) / Fintype.card (B.Alphabet u)
 
@@ -123,7 +124,8 @@ def arity : ℕ := ∏ b, (L.block b).arity
 /-- The leaves of a tree of the layout, as paths and as positions. -/
 def pathEquiv : L.Path ≃ Fin L.arity := finPiFinEquiv
 
-/-- The sum of the errors of the blocks. -/
+/-- The sum of the errors of the blocks. This sum also bounds the error of the layout's nested
+node shape under the uniform draw (`Layout.nodeShape_error_le`). -/
 def error [∀ b u, Fintype ((L.block b).Alphabet u)] : ℚ≥0 := ∑ b, (L.block b).error
 
 /-- Every block is admissible. -/
