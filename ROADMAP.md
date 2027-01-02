@@ -150,6 +150,11 @@ batched FRI and Binary Basefold remain in the tree pending removal.
 - **STIR components** ([`ProofSystem/Stir/`](ArkLib/ProofSystem/Stir/)): the proximity gap
   (`STIR.proximity_gap`, Theorem 4.1 of [ACFY24stir]), out-of-domain sampling, quotienting and
   combination. The STIR protocol and its round-by-round soundness theorem are not yet formalized.
+- **ZOOK** ([`ProofSystem/Zook/`](ArkLib/ProofSystem/Zook/)): the IOPP for constrained interleaved
+  codes of [CFW26], in the interaction layer, over a ring that need not be commutative. The script
+  `Zook.zook` is computable. Round-by-round soundness (`Zook.zook_rbrSoundness`), round-by-round
+  knowledge soundness without extraction times (`Zook.zook_rbrKnowledgeSoundness`) and perfect
+  completeness (`Zook.zook_perfectlyComplete`) are proved. Zero knowledge is not formalized.
 
 ### Framework
 

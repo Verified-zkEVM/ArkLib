@@ -370,6 +370,15 @@ home_page/            site assets and assembled website root
   `OutOfDomSmpl`, `ProximityBound` and `ProximityGap`. `MainThm.lean` records the Section 5
   parameters and relations; its module docstring states the construction and soundness targets
   that are not yet formalized.
+- `ProofSystem/Zook/` holds ZOOK [CFW26], the IOPP for constrained interleaved codes over a ring
+  that need not be commutative. `Defs.lean` and `SoundnessRelations.lean` have the definitions and
+  the relations. `Interaction/` has the protocol as `Choreo` scripts (`Sumcheck`, `CodeSwitch`,
+  `Base`, `Stage`, `Protocol`), with round-by-round soundness (`*Soundness.lean`,
+  `Protocol.lean`), knowledge soundness (`*Knowledge.lean`) and perfect completeness
+  (`Completeness.lean`). `Instances.lean` and `Interaction/ErrorBound.lean` bound the error terms
+  over a field below the distance `1 / |ι|`. The other files at the top level hold the algebra that the scripts and
+  the proofs share: folds, the mask polynomial and its round polynomials, and the probability
+  bounds of the rounds. See the [paper page](../kb/papers/CFW26.md).
 
 - `ArkLib.lean` is a generated umbrella import file, not a hand-maintained module index.
 - `ArkLib/Security/DuplexSponge/QueryBounds.lean` and `CapacityBounds.lean` provide shared
