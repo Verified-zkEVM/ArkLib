@@ -417,6 +417,7 @@ public import ArkLib.Data.CodingTheory.ReedSolomon.Interleaved.AnchoredAgreement
 public import ArkLib.Data.CodingTheory.ReedSolomon.Interleaved.AnchoredReconstruction
 public import ArkLib.Data.CodingTheory.ReedSolomon.Interleaved.PowerAgreement
 public import ArkLib.Data.CodingTheory.ReedSolomon.Interleaved.TensorFoldAgreement
+public import ArkLib.Data.CodingTheory.ReedSolomon.Lift
 public import ArkLib.Data.CodingTheory.ReedSolomon.ListDecodability
 public import ArkLib.Data.CodingTheory.ReedSolomon.ListDecodability.Capacity.Basic
 public import ArkLib.Data.CodingTheory.ReedSolomon.ListDecodability.Capacity.CodewordBound
@@ -1200,6 +1201,14 @@ public import ArkLib.ProofSystem.Binius.BinaryBasefold.Knowledge.FinalValue
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Knowledge.Query
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Knowledge.Relations
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Knowledge.SumcheckRound
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.LiftedMultiOpening.Completeness
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.LiftedMultiOpening.Encoding
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.LiftedMultiOpening.Extraction
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.LiftedMultiOpening.Layout
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.LiftedMultiOpening.Pairing
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.LiftedMultiOpening.Protocol
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.LiftedMultiOpening.Soundness
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.LiftedMultiOpening.VirtualLifting
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Opening
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Prelude
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Prelude.Fibers
