@@ -8,6 +8,8 @@ module
 public import ArkLib.Commitments.Functional.Hachi.QuadEval.Soundness
 public import ArkLib.Commitments.Functional.Hachi.QuadEval.Completeness
 public import ArkLib.Commitments.Functional.Hachi.QuadEval.Bridge
+public import ArkLib.Commitments.Functional.Hachi.QuadEval.HonestResponse
+public import ArkLib.Commitments.Functional.Hachi.QuadEval.PolyEval
 
 /-!
 # Hachi Polynomial-Evaluation Reduction `QuadEval`
@@ -26,6 +28,10 @@ inner-outer lift of Greyhound's [NS24, §3.1] folding protocol.
   carrier `w`/`ŵ` with its short commitment `v = D ŵ`, the `J`-decomposition of the response
   `z`, and the `tensorG` / `tensorG1` challenge combinations with the coordinate-isolation
   lemmas at the heart of the Lemma 8 extraction.
+* `QuadEval/Relations.lean`, `QuadEval/HonestResponse.lean` and `QuadEval/PolyEval.lean` hold
+  the types, relations, honest computations and honest-response lemmas described below for
+  `Reduction`, `Completeness` and `Bridge`. They do not depend on the oracle-reduction layer; the
+  three protocol files import them and add the legacy protocol objects and security theorems.
 * `QuadEval/Reduction.lean` — the two-round protocol data: the statement/response/witness types,
   the challenge space `ShortChallenge`, the ordinary relations `relIn` (an eval-consistent weak
   opening) and `relOut` (Eq. (20) + the range checks) over the fixed commitment key `pp`, the

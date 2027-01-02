@@ -6,6 +6,7 @@ Authors: Tobias Rothmann
 module
 
 public import ArkLib.ProofSystem.RingSwitching.Lift.Presentation
+public import ArkLib.ProofSystem.RingSwitching.Lift.Relations
 public import ArkLib.ProofSystem.RingSwitching.Lift.Reduction
 public import ArkLib.ProofSystem.RingSwitching.Lift.MixedDegree
 
@@ -55,17 +56,21 @@ collision of the committed value"), and relations and extractor stay ordinary.
   engine `mulVec_eq_of_evalAt_rowSum`. The `evalAt` evaluation leg and the interpolation
   kernel `eq_of_evalAt_eq` it consumes live one level up, in the family-shared
   `../Transport/Eval.lean`.
-* `Reduction.lean` — the protocol layer over the committed-scalar shell: the lifted witness
-  `LiftedWitness`, the input relation `relLin`, the challenge-local predicate `checkAt`, the
-  generic recovery theorem `recover`, and the escape-threaded CWSS theorem +
+* `Relations.lean` — the layer-free definitions: the lifted witness `LiftedWitness`, the input
+  relation `relLin`, the challenge-local predicate `checkAt`, the output relation `relOut`, the
+  honest lifted witness `honestWitness`, and the generic recovery theorem `recover`. It does not
+  depend on the legacy oracle-reduction layer.
+* `Reduction.lean` — the protocol layer over the committed-scalar shell: the verifier, prover and
+  reduction, the escape-threaded CWSS theorem, the completeness theorems, and the
   `EscapeCWSSPackage` assembly.
 * `MixedDegree.lean` proves the counting, probability and recovery statements for rows
-  with different modulus degrees at a shared point. The protocol in `Reduction.lean`
-  uses a single presentation.
+  with different modulus degrees at a shared point. The relations in `Relations.lean` and the
+  protocol in `Reduction.lean` use a single presentation.
 
 ## Instances
 
-* **Cyclotomic rings** (`Commitments/Functional/Hachi/RingSwitch/Reduction.lean`) —
+* **Cyclotomic rings** (`Commitments/Functional/Hachi/RingSwitch/LiftRelations.lean` and
+  `RingSwitch/Reduction.lean`) —
   `S := Rq Φ`, representatives `(·.1.toPoly)`, modulus `Φ.φ.toPoly`
   (`cyclotomicPresentation`); the `IsPresentation` laws are discharged from the `Rq`
   quotient bridge (`Data/Lattices/CyclotomicRing/QuotientLift.lean`). This is [NOZ26]

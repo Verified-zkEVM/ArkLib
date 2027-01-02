@@ -5,13 +5,14 @@ Authors: Tobias Rothmann
 -/
 module
 
-public import ArkLib.Commitments.Functional.Hachi.QuadEval.Basic
-public import ArkLib.Commitments.Functional.Basic
+public import ArkLib.Commitments.Functional.Hachi.QuadEval.HonestResponse
+public import ArkLib.Relation.OracleInterface
+public import ArkLib.Commitments.Functional.Hachi.EvalSplit
 
 /-!
 # Hachi as a Functional Commitment
 
-Hachi [NOZ26] as a `Commitment.Scheme` (`ArkLib.Commitments.Functional.Basic`) over the multilinear
+The commitment side of Hachi [NOZ26] as a functional commitment over the multilinear
 data `CMlPolynomial (Rq 𝓜(q,α)) (r + m)` — an `(r + m)`-variable multilinear polynomial with
 coefficients in the power-of-two cyclotomic ring `Rq 𝓜(q,α) = (ZMod q)[X] / (X^{2^α} + 1)`. This
 file supplies what the generic interface asks of a functional commitment: the multilinear
@@ -21,7 +22,9 @@ eval-oracle interface (`multilinearEvalOracleInterface`), honest key generation 
 [NOZ26] §2.1/§4.1).
 
 The scheme itself is `hachiNonrecursive` (`Correctness.lean`), which packages these pieces with
-the composed opening and proves perfect correctness.
+the composed opening as a `Commitment.Scheme` (`ArkLib.Commitments.Functional.Basic`) and proves
+perfect correctness. This file does not import the oracle-reduction layer: it only needs the
+`OracleInterface` class and the `QuadEval` relations.
 
 ## Main definitions
 
@@ -52,7 +55,7 @@ namespace ArkLib.Lattices.Ajtai.InnerOuter
 
 open CompPoly ArkLib.Lattices.CyclotomicModulus
 open WeakBinding
-open OracleComp OracleSpec ProtocolSpec CoordinateWise CoordinateWise.SingleRound
+open OracleComp OracleSpec
 
 section FunctionalCommitment
 

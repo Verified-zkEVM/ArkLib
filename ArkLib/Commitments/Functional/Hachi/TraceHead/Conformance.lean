@@ -6,7 +6,7 @@ Authors: Alexander Hicks
 
 module
 
-public import ArkLib.Commitments.Functional.Hachi.TraceHead.Protocol
+public import ArkLib.Commitments.Functional.Hachi.TraceHead.Relations
 public import ArkLib.ProofSystem.RingSwitching.Packing.Relations
 
 /-!

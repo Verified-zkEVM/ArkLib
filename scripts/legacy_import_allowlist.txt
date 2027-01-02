@@ -7,7 +7,6 @@ ArkLib/Commitments/Functional/Hachi/Correctness.lean
 ArkLib/Commitments/Functional/Hachi/EndPiece/Reduction.lean
 ArkLib/Commitments/Functional/Hachi/HonestChain.lean
 ArkLib/Commitments/Functional/Hachi/QuadEval/Bridge.lean
-ArkLib/Commitments/Functional/Hachi/QuadEval/Gadgets.lean
 ArkLib/Commitments/Functional/Hachi/QuadEval/Reduction.lean
 ArkLib/Commitments/Functional/Hachi/QuadEval/Soundness.lean
 ArkLib/Commitments/Functional/Hachi/RingSwitch/Rlin.lean

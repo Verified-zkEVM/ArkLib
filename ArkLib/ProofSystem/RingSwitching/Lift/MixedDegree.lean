@@ -5,7 +5,7 @@ Authors: Nico Arqueros
 -/
 module
 
-public import ArkLib.ProofSystem.RingSwitching.Lift.Reduction
+public import ArkLib.ProofSystem.RingSwitching.Lift.Relations
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 
 /-!

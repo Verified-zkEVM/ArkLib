@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Alexander Hicks
 -/
 import ArkLib.Commitments.Functional.Hachi.TraceHead.Commitment
+import ArkLib.Commitments.Functional.Hachi.TraceHead.Completeness
 import ArkLibTest.Commitments.Functional.Hachi.TraceHead.Coordinates
 
 /-! # Hachi committer and one-message trace-head acceptance -/

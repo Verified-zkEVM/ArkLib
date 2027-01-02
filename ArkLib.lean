@@ -11,6 +11,7 @@ public import ArkLib.Commitments.Functional.BitZ.OutOfDomain
 public import ArkLib.Commitments.Functional.BitZ.Round1
 public import ArkLib.Commitments.Functional.BitZ.Round2
 public import ArkLib.Commitments.Functional.Hachi.Basic
+public import ArkLib.Commitments.Functional.Hachi.CommitInput
 public import ArkLib.Commitments.Functional.Hachi.Commitment
 public import ArkLib.Commitments.Functional.Hachi.Composition
 public import ArkLib.Commitments.Functional.Hachi.Concrete
@@ -32,15 +33,20 @@ public import ArkLib.Commitments.Functional.Hachi.QuadEval.Basic
 public import ArkLib.Commitments.Functional.Hachi.QuadEval.Bridge
 public import ArkLib.Commitments.Functional.Hachi.QuadEval.Completeness
 public import ArkLib.Commitments.Functional.Hachi.QuadEval.Gadgets
+public import ArkLib.Commitments.Functional.Hachi.QuadEval.HonestResponse
+public import ArkLib.Commitments.Functional.Hachi.QuadEval.PolyEval
 public import ArkLib.Commitments.Functional.Hachi.QuadEval.Reduction
+public import ArkLib.Commitments.Functional.Hachi.QuadEval.Relations
 public import ArkLib.Commitments.Functional.Hachi.QuadEval.Soundness
 public import ArkLib.Commitments.Functional.Hachi.RingSwitch.Basic
 public import ArkLib.Commitments.Functional.Hachi.RingSwitch.Completeness
 public import ArkLib.Commitments.Functional.Hachi.RingSwitch.ComputableWitness
+public import ArkLib.Commitments.Functional.Hachi.RingSwitch.LiftRelations
 public import ArkLib.Commitments.Functional.Hachi.RingSwitch.QuotientNorms
 public import ArkLib.Commitments.Functional.Hachi.RingSwitch.Reduction
 public import ArkLib.Commitments.Functional.Hachi.RingSwitch.RhoDigits
 public import ArkLib.Commitments.Functional.Hachi.RingSwitch.Rlin
+public import ArkLib.Commitments.Functional.Hachi.RingSwitch.RlinRelations
 public import ArkLib.Commitments.Functional.Hachi.Sumcheck.Basic
 public import ArkLib.Commitments.Functional.Hachi.Sumcheck.Bridge
 public import ArkLib.Commitments.Functional.Hachi.Sumcheck.Completeness
@@ -54,6 +60,7 @@ public import ArkLib.Commitments.Functional.Hachi.TraceHead.Completeness
 public import ArkLib.Commitments.Functional.Hachi.TraceHead.Conformance
 public import ArkLib.Commitments.Functional.Hachi.TraceHead.Coordinates
 public import ArkLib.Commitments.Functional.Hachi.TraceHead.Protocol
+public import ArkLib.Commitments.Functional.Hachi.TraceHead.Relations
 public import ArkLib.Commitments.Functional.Hachi.ZeroCheck.Basic
 public import ArkLib.Commitments.Functional.Hachi.ZeroCheck.Batch
 public import ArkLib.Commitments.Functional.Hachi.ZeroCheck.Completeness
@@ -89,6 +96,7 @@ public import ArkLib.Commitments.FunctionalCommitment.JointBinding
 public import ArkLib.Commitments.FunctionalCommitment.Merkle
 public import ArkLib.Commitments.FunctionalCommitment.MerkleBinding
 public import ArkLib.Commitments.FunctionalCommitment.OneMessage
+public import ArkLib.Commitments.FunctionalCommitment.PlainScript
 public import ArkLib.Commitments.FunctionalCommitment.Security
 public import ArkLib.Commitments.Ordinary.Ajtai.Simple
 public import ArkLib.Commitments.Ordinary.Ajtai.Simple.Correctness
@@ -1334,6 +1342,7 @@ public import ArkLib.ProofSystem.RingSwitching.Lift
 public import ArkLib.ProofSystem.RingSwitching.Lift.MixedDegree
 public import ArkLib.ProofSystem.RingSwitching.Lift.Presentation
 public import ArkLib.ProofSystem.RingSwitching.Lift.Reduction
+public import ArkLib.ProofSystem.RingSwitching.Lift.Relations
 public import ArkLib.ProofSystem.RingSwitching.Packing
 public import ArkLib.ProofSystem.RingSwitching.Packing.Algebra
 public import ArkLib.ProofSystem.RingSwitching.Packing.Batching
@@ -1499,11 +1508,13 @@ public import ArkLib.Relation.OracleBundle
 public import ArkLib.Relation.OracleInterface
 public import ArkLib.Relation.OracleInterface.CPolynomial
 public import ArkLib.Relation.Prelude
+public import ArkLib.Security.CoordinateWise.BindingCommitment
 public import ArkLib.Security.CoordinateWise.Combinatorics
 public import ArkLib.Security.CoordinateWise.Layout
 public import ArkLib.Security.CoordinateWise.LayoutBlockFinder
 public import ArkLib.Security.CoordinateWise.LayoutTreeFinder
 public import ArkLib.Security.CoordinateWise.LayoutVecTree
+public import ArkLib.Security.CoordinateWise.Star
 public import ArkLib.Security.DuplexSponge.Backtrack
 public import ArkLib.Security.DuplexSponge.CapacityBounds
 public import ArkLib.Security.DuplexSponge.Lookahead
