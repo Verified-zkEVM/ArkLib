@@ -635,7 +635,7 @@ security proofs do not use a legacy fold-to-sequential bridge.
 
 | Rows | Disposition |
 |---|---|
-| Virtual V1 (legacy output simulation as an oracle map) | Already covered on this base: `OracleMap.ofLegacySimulation` and `Legacy.simulateQ_ofLegacySimulation_impl`, instantiated at `ToyProblem.SimplifiedIOR.outputSimulation` in `ArkLibTest/Interactive/Legacy/OracleReduction.lean`. No duplicate lemma or fixture is added. |
+| Virtual V1 (legacy output simulation as an oracle map) | Already covered on this base: `OracleMap.ofLegacySimulation` and `Legacy.simulateQ_ofLegacySimulation_impl`, instantiated at `ToyProblem.SimplifiedIOR.outputSimulation` in `ArkLibTest/Interactive/Legacy/OracleReduction.lean`. No duplicate lemma or fixture is added. The toy instance has since moved to the interaction layer: `ArkLibTest/Interactive/Oracle/DerivedOracles.lean` tests the native oracle map `ToyProblem.SimplifiedIOR.combinedWord`. |
 | LegacyVerifier #1, #2 | Keep the legacy tests `input_relation_false`, `message_sum_passes`. |
 | LegacyVerifier #3, #4 (bridge versions through `verifyWith_legacyVerifier`) | `LegacyVerifierBridgeTest.answered_pair` and `sent_target` check both core and embedded decisions; the next target is the message's evaluation one. |
 | LegacyVerifier #5 (bridge version) | `LegacyVerifierBridgeTest.run_false_relation` checks the false output relation on each run's returned verdict, retaining input zero. |

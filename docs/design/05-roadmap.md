@@ -45,9 +45,9 @@ Spartan and Plonk exist only on the interaction layer.
 
 Follow the [removal order](../../ROADMAP.md#priority-replace-the-legacy-layer).
 
-1. Port the toy problem and the remaining parts of Binius (generic Basefold components, ring
-   switching and FRI-Binius). Implement native transcript trees and coordinate-wise special
-   soundness (#1410) before porting Hachi.
+1. Port the remaining parts of Binius (generic Basefold components, ring switching and
+   FRI-Binius). Implement native transcript trees and coordinate-wise special soundness (#1410)
+   before porting Hachi.
 2. Delete `ArkLib/OracleReduction/`.
 
 The [public roadmap](../../ROADMAP.md#priority-replace-the-legacy-layer) lists the native
@@ -274,7 +274,7 @@ dependency upgrades separate.
 | Profile valuation/pricing, when a concrete consumer needs it | Preserve raw finite `Kind → ℕ` counts while deriving a chosen scalar/weighted statistic through existing APIs where sufficient | Finite kinds/support or summability for sums; monotone additive valuation or a separately proved bound; maximum/saturation labelled as derived statistics, not raw counts |
 | Actual Horner operation profile | Instrument CompPoly's actual Horner fold through existing `Array.foldrM`, following the current adapter placement or a demonstrated shared API need | Output equality on all inputs and a profile for that fold; do not relabel the measured power-sum program's counts |
 | E5-count: Toy terminal decoding certificate | Measure an eager Toy decoder and terminal certificate; may ship before E3 | Finite witness tables with projection equality to the named extractor on all inputs, measured agreement, interpolation on the full retained set, re-encoding and materialization, with unchanged `certifiedExtractorError` |
-| E6-count: Toy round-by-round certificate | First add a legacy stage-resource contract or port Toy to the native games. Then measure and compose its actual backward maps | Explicit legacy/native prerequisite, per-stage and depth-bounded composed budgets, exact extractor identities and existing errors, with E2 exclusions stated |
+| E6-count: Toy round-by-round certificate | Measure and compose the actual backward maps of Toy's native knowledge-state functions | Per-stage and depth-bounded composed budgets, exact extractor identities and existing errors, with E2 exclusions stated |
 | Legacy tree/CWSS and escape-resource contracts | Fix structured-input/leaf-witness representations and tree-size bounds | Name tree-processing and escape-producing algorithms, separate obtaining the tree, and state costs without a terminal-collapse or efficient-knowledge implication |
 | Algebraic execution backend (E3a) | Proposed route, replaceable: build a generic algebraic execution backend for the PolyFun/VCVio quantitative layer | Executable code type with semantics for field operations, indices, control and storage; gate on realizing one real FRI fold-consistency check with proved output agreement and execution bound |
 | Complete execution bounds (E3) | Required later: add `knowledgeSoundnessWithin` in a declared execution model | Named backend code with semantic agreement and its execution bound, fixed executable generator, bounded encoded code/constants/setup, statement/prefix uniformity, bounded primitive operands/results, charged pure work, termination/access, and reviewed adequacy; no standard-machine claim |
@@ -289,8 +289,8 @@ extractors that need rewinding, not a prerequisite for the strict deterministic 
 Complete execution bounds are required later before ArkLib claims efficient extraction without
 qualification. No probability theorem waits for them. The operation-count Toy certificate can
 ship independently before E3, with the same qualified instruction-count description as FRI; its
-round-by-round operation certificate additionally needs the legacy resource contract or native
-port described above.
+round-by-round operation certificate measures the backward maps of the native knowledge-state
+functions.
 The algebraic backend is the proposed route for complete execution; another execution model with
 a reviewed adequacy argument can replace it. Complete FRI and complete Toy execution certificates
 consume E3 and can be developed independently. The backend's real FRI check gates scaling to the

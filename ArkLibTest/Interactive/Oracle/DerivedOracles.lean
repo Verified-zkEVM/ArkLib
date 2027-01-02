@@ -6,7 +6,7 @@ Authors: Quang Dao
 
 import ArkLib.Interactive.Oracle.Verifier
 import ArkLib.Relation.OracleBundle
-import ArkLib.ProofSystem.ToyProblem.Spec.SimplifiedIOR
+import ArkLib.ProofSystem.ToyProblem.Protocol
 
 /-!
 # Derived oracles as oracle maps
@@ -22,26 +22,43 @@ namespace Interactive.DerivedOraclesTests
 
 section ToyProblem
 
-variable {ι F A : Type} [Fintype ι] [Field F] [AddCommGroup A] [Module F A]
-    [DecidableEq ι] [Fintype A] [DecidableEq A]
+variable {ι F A : Type} [Field F] [AddCommGroup A] [Module F A]
 
-/-- Reuse the toy protocol's simulation for every pure handler of its input specification. -/
-def toyMap (challenges : (ToyProblem.SimplifiedIOR.pSpec (F := F)).Challenges) :=
-  OracleMap.ofImpl
-    (OracleBundle.ofSpec ([]ₒ + ([ToyProblem.Spec.OracleStatement ι A]ₒ +
-      [(ToyProblem.SimplifiedIOR.pSpec (F := F)).Message]ₒ)))
-    ([ToyProblem.SimplifiedIOR.OutputOracleStatement ι A]ₒ)
-    (ToyProblem.SimplifiedIOR.outputSimulation.simulateOutputQuery challenges)
+/-- The derived output oracle of the toy protocol's Construction 6.9: the combined word
+`f₀ + γ • f₁`, an oracle map over the two input words. -/
+abbrev toyMap (γ : F) :
+    OracleMap (ToyProblem.Spec.codewordPairSlot ι A).bundle
+      (ToyProblem.SimplifiedIOR.combinedSlot ι A).bundle :=
+  ToyProblem.SimplifiedIOR.combinedWord γ
 
--- Virtual V1: arbitrary pure handlers remain arbitrary; no materialized input data is assumed.
-/-- The output behavior agrees with the original toy simulation on every query and handler. -/
-example (challenges : (ToyProblem.SimplifiedIOR.pSpec (F := F)).Challenges)
-    (impl : QueryImpl
-      ([]ₒ + ([ToyProblem.Spec.OracleStatement ι A]ₒ +
-        [(ToyProblem.SimplifiedIOR.pSpec (F := F)).Message]ₒ)) Id)
-    (q : [ToyProblem.SimplifiedIOR.OutputOracleStatement ι A]ₒ.Domain) :
-    QueryImpl.toFun ((toyMap (ι := ι) (A := A) challenges).f impl) q =
-      simulateQ impl (ToyProblem.SimplifiedIOR.outputSimulation.simulateOutputQuery challenges q) :=
+-- Virtual V1, restated: the old-layer `outputSimulation` becomes the native oracle map
+-- `combinedWord`. Arbitrary pure handlers remain arbitrary, and no materialized input data is
+-- assumed: a query at `x` reads both input words at `x` through the handler.
+/-- Under every pure handler of the input words, the query at `x` returns
+`impl (0, x) + γ • impl (1, x)`. -/
+example (γ : F)
+    (impl : QueryImpl (ToyProblem.Spec.codewordPairSlot ι A).bundle.spec Id) (x : ι) :
+    (simulateQ impl ((toyMap (ι := ι) (A := A) γ).impl x) : A) =
+      (show A from impl (0, x)) + γ • (show A from impl (1, x)) :=
+  rfl
+
+/-- Answering the input queries from the data `w` agrees with the materialized combined word:
+both give `w 0 x + γ • w 1 x`. -/
+example (γ : F) (w : ∀ i, ToyProblem.Spec.OracleStatement ι A i) (x : ι) :
+    simulateQ ((ToyProblem.Spec.codewordPairSlot ι A).bundle.answer w)
+        ((toyMap (ι := ι) (A := A) γ).impl x) = w 0 x + γ • w 1 x :=
+  (toyMap γ).law w x
+
+/-- Wrapping the query program of `combinedWord` with `OracleMap.ofImpl` over arbitrary pure
+handlers gives a map whose output handler answers `x` with `impl (0, x) + γ • impl (1, x)`. -/
+example (γ : F)
+    (impl : QueryImpl (ToyProblem.Spec.codewordPairSlot ι A).bundle.spec Id) (x : ι) :
+    ((OracleBundle.ofSpec (ToyProblem.SimplifiedIOR.combinedSlot ι A).bundle.spec).answer
+        ((OracleMap.ofImpl
+          (OracleBundle.ofSpec (ToyProblem.Spec.codewordPairSlot ι A).bundle.spec)
+          (ToyProblem.SimplifiedIOR.combinedSlot ι A).bundle.spec
+          (toyMap (ι := ι) (A := A) γ).impl).f impl) x : A) =
+      (show A from impl (0, x)) + γ • (show A from impl (1, x)) :=
   rfl
 
 end ToyProblem

@@ -1,14 +1,13 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Alexander Hicks
+Authors: Alexander Hicks, Quang Dao
 -/
 module
 
 public import ArkLib.Data.CodingTheory.ReedSolomon.Interleaved
-public import ArkLib.ProofSystem.ToyProblem.Spec.ErasureDecoder
-public import ArkLib.ProofSystem.ToyProblem.Spec.KnowledgeSoundness
-public import ArkLib.ProofSystem.ToyProblem.Spec.SimplifiedIOR
+public import ArkLib.ProofSystem.ToyProblem.ErasureDecoder
+public import ArkLib.ProofSystem.ToyProblem.KnowledgeSoundness
 public import ArkLib.ProofSystem.ToyProblem.SoundnessBounds
 
 /-!
@@ -30,8 +29,9 @@ transition extractor.
 
 Everything proven below is parametric: the shipped error keeps `ε_mca(C,δ)` and
 `Λ(C^{≡2},δ)` symbolic, so no numeral is asserted at any parameter shape (see the
-"Verified reduction and numeric bounds" section of `Spec/General.lean`). For this interleaved-RS
-profile, the remaining work is to compose the proved bounds and their real-arithmetic bridges:
+"Verified reduction and numeric bounds" section of `KnowledgeSoundness.lean`). For this
+interleaved-RS profile, the remaining work is to compose the proved bounds and their
+real-arithmetic bridges:
 
 * **MCA term.** `ProximityGap.mcaError_interleaved_eq` (`ProximityGap/Errors.lean`)
   collapses the interleaved MCA error to the scalar one, so at radius `δ ∈ (0,1)` the
@@ -61,7 +61,9 @@ interleaving and list-size bounds above, while preserving that axiom closure.
 * [DKT26] (proof of the Johnson-range MCA bound).
 * [Arnon, G., Boneh, D., and Fenzi, G., *Open Problems in List Decoding and
   Correlated Agreement*][ABF26], §6 (the interleaved-RS instantiation and the
-  Appendix A.1 erasure-decoding extractor realized executably here).
+  Appendix A.1 erasure-decoding extractor realized executably here); Lemma 6.6 is the
+  knowledge soundness of Construction 6.2 that
+  `oracleVerifier_knowledgeSoundnessWith_straightlineExtractor` instantiates.
 -/
 
 @[expose] public section
@@ -253,137 +255,87 @@ def transitionExtractor [Fintype ι] (k s : ℕ) (hdvd : s ∣ k)
 
 section Protocol
 
-open OracleSpec ProtocolSpec
+open Interactive Interactive.Choreo OracleSpec
 
 variable [Fintype ι] [Fintype F]
 
-/-- The honest toy-problem reduction instantiated with the executable interleaved-RS
-encoder. -/
-def reduction (k s t : ℕ) (hdvd : s ∣ k) (domain : ι ↪ F) :
-    Reduction []ₒ
-      (Spec.Statement (F := F) k ×
-        (∀ i, Spec.OracleStatement ι (Fin s → F) i))
-      (Spec.Witness (F := F) k)
-      Spec.OutputStatement Spec.OutputWitness
-      (Spec.pSpec (ι := ι) (F := F) k t) :=
-  Spec.reduction (k := k) (t := t) (encoder k s hdvd domain)
+/-- **The toy protocol over interleaved Reed–Solomon codes**: Construction 6.2
+(`Spec.combineAndSpotCheck`) with the executable interleaved-RS encoder. The prover and verifier
+are its projections. -/
+def reduction (k s t : ℕ) (hdvd : s ∣ k) (domain : ι ↪ F) :=
+  Spec.combineAndSpotCheck (ι := ι) (F := F) (A := Fin s → F) k t (encoder k s hdvd domain)
 
-/-- Oracle-flavoured honest toy-problem reduction instantiated with the executable
-interleaved-RS encoder. -/
-def oracleReduction (k s t : ℕ) (hdvd : s ∣ k) (domain : ι ↪ F) :
-    OracleReduction []ₒ
-      (Spec.Statement (F := F) k)
-      (Spec.OracleStatement ι (Fin s → F))
-      (Spec.Witness (F := F) k)
-      Spec.OutputStatement Spec.OutputOracleStatement Spec.OutputWitness
-      (Spec.pSpec (ι := ι) (F := F) k t) :=
-  Spec.oracleReduction (k := k) (t := t) (encoder k s hdvd domain)
+/-- The oracle reduction of Construction 6.2 over interleaved Reed–Solomon codes: the projection
+`Spec.oracleReduction` of `reduction`. -/
+def oracleReduction (k s t : ℕ) (hdvd : s ∣ k) (domain : ι ↪ F) :=
+  Spec.oracleReduction (ι := ι) (F := F) (A := Fin s → F) k t (encoder k s hdvd domain)
 
-/-- The simplified IOR instantiated over the executable interleaved-RS
-alphabet.  Its output is a virtual oracle answered by querying both input
-codewords and taking their challenge-linear combination. -/
-def simplifiedOracleReduction (k s : ℕ) :
-    OracleReduction emptySpec0
-      (Spec.Statement (F := F) k)
-      (Spec.OracleStatement ι (Fin s → F))
-      (Spec.Witness (F := F) k)
-      (SimplifiedIOR.OutputStatement (F := F) k)
-      (SimplifiedIOR.OutputOracleStatement ι (Fin s → F))
-      (SimplifiedIOR.OutputWitness (F := F) k)
-      (SimplifiedIOR.pSpec (F := F)) :=
-  SimplifiedIOR.oracleReduction
-    (ι := ι) (F := F) (A := Fin s → F) (k := k)
+/-- The oracle reduction of Construction 6.9 over the interleaved alphabet `Fin s → F`: the
+projection `SimplifiedIOR.oracleReduction` of `simplifiedReduction`. Its output oracle is the
+combined word, answered by querying both input words. -/
+def simplifiedOracleReduction (k s : ℕ) :=
+  SimplifiedIOR.oracleReduction (ι := ι) (F := F) (A := Fin s → F) k
 
-/-- Compatibility name for the bundled execution view of the executable
-interleaved-RS C6.9 reduction.  The composable protocol object is
-`simplifiedOracleReduction`. -/
-def simplifiedReduction (k s : ℕ) :
-    Reduction []ₒ
-      (Spec.Statement (F := F) k ×
-        (∀ i, Spec.OracleStatement ι (Fin s → F) i))
-      (Spec.Witness (F := F) k)
-      (SimplifiedIOR.OutputStatement (F := F) k ×
-        (∀ i, SimplifiedIOR.OutputOracleStatement ι (Fin s → F) i))
-      (SimplifiedIOR.OutputWitness (F := F) k)
-      (SimplifiedIOR.pSpec (F := F)) :=
-  SimplifiedIOR.reduction
-    (ι := ι) (F := F) (A := Fin s → F) (k := k)
+/-- **The combination round over the interleaved alphabet**: Construction 6.9
+(`SimplifiedIOR.combinationRound`) with `A = Fin s → F`. -/
+def simplifiedReduction (k s : ℕ) :=
+  SimplifiedIOR.combinationRound (ι := ι) (F := F) (A := Fin s → F) k
 
-/-- Intermediate witness types for the executable C6.9 round-by-round
-extractor: a two-row input witness before `γ`, and the combined message after
-`γ`. -/
+/-- Intermediate witness types of the round-by-round extractor of Construction 6.9, indexed by
+the two prefixes of the transcript: the two-row input witness before `γ`, and the combined message
+after `γ`. It is kept for downstream compatibility. The native knowledge-state function
+`simplifiedRbrKnowledgeStateFunction` has a witness at every prefix too: it keeps the input witness
+`Spec.Witness k` at each prefix, and extraction happens at the leaf (`simplifiedRbrExtractor`). -/
 def simplifiedRbrWitMid (k : ℕ) : Fin 2 → Type
   | ⟨0, _⟩ => Spec.Witness (F := F) k
   | ⟨1, _⟩ => SimplifiedIOR.OutputWitness (F := F) k
 
-/-- Named executable round-by-round extractor for C6.9 over interleaved RS.
-It erasure-decodes both input rows on the maximal agreement set selected by
-the exact combined output witness. -/
-def simplifiedRbrExtractor (k s : ℕ) (hdvd : s ∣ k)
-    (domain : ι ↪ F) :
-    Extractor.RoundByRound []ₒ
-      (Spec.Statement (F := F) k ×
-        (∀ i, Spec.OracleStatement ι (Fin s → F) i))
-      (Spec.Witness (F := F) k)
-      (SimplifiedIOR.OutputWitness (F := F) k)
-      (SimplifiedIOR.pSpec (F := F))
-      (simplifiedRbrWitMid (F := F) k) where
-  extractIn := fun _ w => w
-  extractMid
-  | ⟨0, _⟩ => fun stmtIn tr g ↦
-      transitionExtractor k s hdvd domain stmtIn
-        (SimplifiedIOR.transcriptGamma (F := F) tr) g
-  extractOut := fun _ _ g ↦ g
+/-- **The executable round-by-round extractor of Construction 6.9.** On the input `x`, the
+challenge `γ` and the output witness `g`, it erasure-decodes both input words on the agreement set
+selected by `g` (`transitionExtractor`). It is the leaf map of
+`simplifiedRbrKnowledgeStateFunction`. -/
+def simplifiedRbrExtractor (k s : ℕ) (hdvd : s ∣ k) (domain : ι ↪ F)
+    (x : Spec.Statement (F := F) k × (∀ i, Spec.OracleStatement ι (Fin s → F) i))
+    (tr : OracleTranscript (SimplifiedIOR.combinationProtocolSpec F))
+    (g : SimplifiedIOR.OutputWitness (F := F) k) : Spec.Witness (F := F) k :=
+  transitionExtractor k s hdvd domain x tr.1 g
 
-/-- Named executable straightline extractor for C6.9 over interleaved RS. -/
-def simplifiedStraightlineExtractor (k s : ℕ) (hdvd : s ∣ k)
-    (domain : ι ↪ F) :
-    Extractor.Straightline []ₒ
-      (Spec.Statement (F := F) k ×
-        (∀ i, Spec.OracleStatement ι (Fin s → F) i))
-      (Spec.Witness (F := F) k)
-      (SimplifiedIOR.OutputWitness (F := F) k)
-      (SimplifiedIOR.pSpec (F := F)) :=
-  SimplifiedIOR.transitionStraightlineExtractor k
-    (transitionExtractor k s hdvd domain)
+/-- **The executable straight-line extractor of Construction 6.9** over interleaved Reed–Solomon
+codes: `SimplifiedIOR.transitionStraightlineExtractor` of `transitionExtractor`. -/
+def simplifiedStraightlineExtractor (k s : ℕ) (hdvd : s ∣ k) (domain : ι ↪ F) :
+    Extractor.OracleStraightLine (SimplifiedIOR.combinationProtocolSpec F)
+      (Spec.Statement (F := F) k × (∀ i, Spec.OracleStatement ι (Fin s → F) i))
+      (Spec.Witness (F := F) k) (SimplifiedIOR.OutputWitness (F := F) k) :=
+  SimplifiedIOR.transitionStraightlineExtractor k (transitionExtractor k s hdvd domain)
 
-/-- Intermediate witness types for the executable round-by-round extractor. -/
+/-- Intermediate witness types of the round-by-round extractor of Construction 6.2, indexed by
+the four prefixes of the transcript `(γ, g, xs)`. It is kept for downstream compatibility. The
+native knowledge-state function `rbrKnowledgeStateFunction` has a witness at every prefix too: it
+keeps the input witness `Spec.Witness k` at each prefix, and extraction happens at the leaf
+(`rbrExtractor`). -/
 def rbrWitMid (k : ℕ) : Fin 4 → Type
   | ⟨0, _⟩ => Spec.Witness (F := F) k
   | ⟨1, _⟩ => Fin k → F
   | ⟨2, _⟩ => Fin k → F
   | ⟨3, _⟩ => PUnit
 
-/-- Named executable round-by-round extractor for interleaved RS. -/
-def rbrExtractor (k s t : ℕ) (hdvd : s ∣ k) (domain : ι ↪ F) :
-    Extractor.RoundByRound []ₒ
-      (Spec.Statement (F := F) k ×
-        (∀ i, Spec.OracleStatement ι (Fin s → F) i))
-      (Spec.Witness (F := F) k) Spec.OutputWitness
-      (Spec.pSpec (ι := ι) (F := F) k t) (rbrWitMid (F := F) k) where
-  extractIn := fun _ w => w
-  extractMid
-  | ⟨0, _⟩ => fun stmtIn tr g ↦
-      transitionExtractor k s hdvd domain stmtIn
-        (tr ⟨0, Nat.zero_lt_succ _⟩) g
-  | ⟨1, _⟩ => fun _ _ g ↦ g
-  | ⟨2, _⟩ => fun _ tr _ ↦
-      tr ⟨1, Nat.succ_lt_succ (Nat.zero_lt_succ _)⟩
-  extractOut := fun _ _ _ ↦ PUnit.unit
+/-- **The executable round-by-round extractor of Construction 6.2.** On the input `x` and the
+transcript `(γ, g, xs)`, it erasure-decodes both input words on the agreement set selected by the
+prover's message `g` (`transitionExtractor`). It is the leaf map of `rbrKnowledgeStateFunction`. -/
+def rbrExtractor (k s t : ℕ) (hdvd : s ∣ k) (domain : ι ↪ F)
+    (x : Spec.Statement (F := F) k × (∀ i, Spec.OracleStatement ι (Fin s → F) i))
+    (tr : OracleTranscript (Spec.toyProtocolSpec ι F k t)) (_ : Spec.OutputWitness) :
+    Spec.Witness (F := F) k :=
+  transitionExtractor k s hdvd domain x tr.1 tr.2.1
 
-/-- Named executable straightline extractor used by the public exact-extractor game
-theorem.  Query logs are ignored because the toy reduction has an empty ambient oracle
-specification; all extraction data is in the public transcript and input words. -/
+/-- **The executable straight-line extractor of Construction 6.2** over interleaved Reed–Solomon
+codes: `Spec.transitionStraightlineExtractor` of `transitionExtractor`. It reads the challenge
+`γ` and the prover's message `g` from the transcript and draws no coins. -/
 def straightlineExtractor (k s t : ℕ) (hdvd : s ∣ k) (domain : ι ↪ F) :
-    Extractor.Straightline []ₒ
-      (Spec.Statement (F := F) k ×
-        (∀ i, Spec.OracleStatement ι (Fin s → F) i))
-      (Spec.Witness (F := F) k) Spec.OutputWitness
-      (Spec.pSpec (ι := ι) (F := F) k t) :=
-  fun stmtIn _ tr _ _ ↦ pure <|
-    transitionExtractor k s hdvd domain stmtIn
-      (tr ⟨0, Nat.zero_lt_succ _⟩)
-      (tr ⟨1, Nat.succ_lt_succ (Nat.zero_lt_succ _)⟩)
+    Extractor.OracleStraightLine (Spec.toyProtocolSpec ι F k t)
+      (Spec.Statement (F := F) k × (∀ i, Spec.OracleStatement ι (Fin s → F) i))
+      (Spec.Witness (F := F) k) Spec.OutputWitness :=
+  Spec.transitionStraightlineExtractor (transitionExtractor k s hdvd domain)
 
 omit [DecidableEq ι] [Field F] [BEq F] [LawfulBEq F] [Fintype F] in
 private lemma nonempty_of_lt_minRelHammingDistCode
@@ -708,325 +660,216 @@ theorem exactGammaFailure_sample_le [SampleableType F] [Nonempty ι]
   rw [coe_certifiedGammaError]
   exact exactGammaFailure_prob_le k s hdvd domain hfull δ hδ stmtIn
 
-/-- Public exact-extractor game theorem for C6.9 over executable interleaved
-RS.  The proposition names `simplifiedStraightlineExtractor`, whose
-algorithm erasure-decodes both input rows from the challenge and the claimed
-combined message. -/
+/-- **Knowledge soundness of Construction 6.9 with the executable extractor**, over interleaved
+Reed–Solomon codes with uniform challenges. For every output decoder, the extractor
+`simplifiedStraightlineExtractor`, which erasure-decodes both input words from the challenge and
+the output witness, has error `certifiedGammaError k s domain δ`. -/
 theorem simplifiedOracleVerifier_knowledgeSoundnessWith_straightlineExtractor
     [SampleableType F] [Nonempty ι]
     (k s : ℕ) (hdvd : s ∣ k) (domain : ι ↪ F)
     (hfull : k / s ≤ Fintype.card ι) (δ : ℝ≥0)
     (hδ : δ < (minRelHammingDistCode
       (ReedSolomon.code domain (k / s) : Set (ι → F)) : ℝ≥0))
-    {σ : Type} (init : ProbComp σ)
-    (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
-    (SimplifiedIOR.oracleVerifier
-      (ι := ι) (F := F) (A := Fin s → F) (k := k)).knowledgeSoundnessWith
-        (WitOut := SimplifiedIOR.OutputWitness (F := F) k)
-        init impl (Spec.outputRelationFor k (encoder k s hdvd domain) δ)
-        (SimplifiedIOR.outputRelationFor k (encoder k s hdvd domain) δ)
+    {ProverOut : OracleTranscript (SimplifiedIOR.combinationProtocolSpec F) → Type}
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+      (OracleVerifier.Output (SimplifiedIOR.OutputStatement (F := F) k)
+        (SimplifiedIOR.combinedSlot ι (Fin s → F)).bundle)
+      (SimplifiedIOR.OutputWitness (F := F) k)) :
+    (SimplifiedIOR.oracleVerifier (ι := ι) (F := F) (A := Fin s → F)
+      k).nonAdaptiveKnowledgeSoundnessWithExtractor
+        (Spec.outputRelationFor k (encoder k s hdvd domain) δ)
+        (SimplifiedIOR.outputRelationFor k (encoder k s hdvd domain) δ) D
         (simplifiedStraightlineExtractor k s hdvd domain)
-        (certifiedGammaError k s domain δ) := by
-  apply SimplifiedIOR.knowledgeSoundnessWith_of_transition_failure_prob_le
-    (k := k) init impl δ (certifiedGammaError k s domain δ)
-      (encoder k s hdvd domain)
-      (transitionExtractor k s hdvd domain)
-  intro stmtIn
-  exact exactGammaFailure_sample_le
-    k s hdvd domain hfull δ hδ stmtIn
+        (certifiedGammaError k s domain δ) :=
+  SimplifiedIOR.knowledgeSoundnessWith_of_transition_failure_prob_le δ _ _ _
+    (exactGammaFailure_sample_le k s hdvd domain hfull δ hδ) D
 
 omit [DecidableEq ι] in
-/-- Existential C6.9 knowledge soundness, retained as a corollary of the
-public exact straightline-extractor theorem. The existential statement forgets
-the executable extractor. -/
+/-- **Knowledge soundness of Construction 6.9** over interleaved Reed–Solomon codes: some
+straight-line extractor has error `certifiedGammaError k s domain δ`, for every output decoder.
+It is `simplifiedOracleVerifier_knowledgeSoundnessWith_straightlineExtractor` with the extractor
+forgotten. -/
 theorem simplifiedOracleVerifier_knowledgeSoundness
     [SampleableType F]
     (k s : ℕ) (hdvd : s ∣ k) (domain : ι ↪ F)
     (hfull : k / s ≤ Fintype.card ι) (δ : ℝ≥0)
     (hδ : δ < (minRelHammingDistCode
       (ReedSolomon.code domain (k / s) : Set (ι → F)) : ℝ≥0))
-    {σ : Type} (init : ProbComp σ)
-    (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
-    (SimplifiedIOR.oracleVerifier
-      (ι := ι) (F := F) (A := Fin s → F) (k := k)).knowledgeSoundness
-        (WitOut := SimplifiedIOR.OutputWitness (F := F) k)
-        init impl (Spec.outputRelationFor k (encoder k s hdvd domain) δ)
-        (SimplifiedIOR.outputRelationFor k (encoder k s hdvd domain) δ)
+    {ProverOut : OracleTranscript (SimplifiedIOR.combinationProtocolSpec F) → Type}
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+      (OracleVerifier.Output (SimplifiedIOR.OutputStatement (F := F) k)
+        (SimplifiedIOR.combinedSlot ι (Fin s → F)).bundle)
+      (SimplifiedIOR.OutputWitness (F := F) k)) :
+    (SimplifiedIOR.oracleVerifier (ι := ι) (F := F) (A := Fin s → F)
+      k).nonAdaptiveKnowledgeSoundness
+        (Spec.outputRelationFor k (encoder k s hdvd domain) δ)
+        (SimplifiedIOR.outputRelationFor k (encoder k s hdvd domain) δ) D
         (certifiedGammaError k s domain δ) := by
   classical
   have : Nonempty ι := nonempty_of_lt_minRelHammingDistCode _ hδ
-  exact OracleVerifier.knowledgeSoundness_of_with init impl
-    (simplifiedOracleVerifier_knowledgeSoundnessWith_straightlineExtractor
-      k s hdvd domain hfull δ hδ init impl)
+  exact (OracleVerifier.nonAdaptiveKnowledgeSoundness_iff _ _ _ _ D _).mpr
+    ⟨_, (OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff _ _ _ _ D _ _).mp
+      (simplifiedOracleVerifier_knowledgeSoundnessWith_straightlineExtractor
+        k s hdvd domain hfull δ hδ D)⟩
 
-/-- Knowledge-state function paired with the exact executable C6.9 extractor.
-The final state is the combined-message relation, expressed as the same
-`GammaState` used by the exact IRS failure event. -/
-noncomputable def simplifiedRbrKnowledgeStateFunction (k s : ℕ) (hdvd : s ∣ k)
-    (domain : ι ↪ F) (δ : ℝ≥0)
-    {σ : Type} (init : ProbComp σ)
-    (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
-    ((SimplifiedIOR.oracleVerifier
-      (ι := ι) (F := F) (A := Fin s → F) (k := k)).toVerifier).KnowledgeStateFunction
-      init impl (Spec.outputRelationFor k (encoder k s hdvd domain) δ)
-      (SimplifiedIOR.outputRelationFor k (encoder k s hdvd domain) δ)
-      (simplifiedRbrExtractor k s hdvd domain) where
-  toFun
-  | ⟨0, _⟩ => fun stmtIn _ w ↦
-      (stmtIn, w) ∈ Spec.outputRelationFor k (encoder k s hdvd domain) δ
-  | ⟨1, _⟩ => fun stmtIn tr g ↦
-      Spec.GammaState k (encoder k s hdvd domain) δ
-        stmtIn.1.1 stmtIn.1.2.1 stmtIn.1.2.2
-        (stmtIn.2 0) (stmtIn.2 1)
-        (SimplifiedIOR.transcriptGamma (F := F) tr) g
-  toFun_empty := fun _ _ h ↦ h
-  toFun_next := fun m ↦ match m with
-    | ⟨0, _⟩ => fun hDir ↦ absurd hDir (fun h ↦ Direction.noConfusion h)
-  toFun_full := fun stmtIn tr witOut h ↦
-    SimplifiedIOR.mem_outputRelationFor_of_probEvent_pos_oracleVerifier_run
-      (k := k) init impl (encoder k s hdvd domain) δ stmtIn tr witOut h
+/-- **The knowledge state function of Construction 6.9 with the executable extractor**: the
+state function `SimplifiedIOR.rbrKnowledgeStateFunction` whose transition is
+`transitionExtractor`. Its leaf map is `simplifiedRbrExtractor`
+(`simplifiedOracleVerifier_rbrKnowledgeSoundnessWith_rbrExtractor`). -/
+def simplifiedRbrKnowledgeStateFunction (k s : ℕ) (hdvd : s ∣ k) (domain : ι ↪ F)
+    (δ : ℝ≥0) :
+    (SimplifiedIOR.oracleVerifier (ι := ι) (F := F) (A := Fin s → F) k).KnowledgeStateFunction
+      (Spec.outputRelationFor k (encoder k s hdvd domain) δ)
+      (SimplifiedIOR.outputRelationFor k (encoder k s hdvd domain) δ) :=
+  SimplifiedIOR.rbrKnowledgeStateFunction (encoder k s hdvd domain) δ
+    (transitionExtractor k s hdvd domain)
 
-/-- Round-by-round knowledge soundness for C6.9, naming the exact
-executable IRS extractor and its knowledge-state function in the public
-theorem type.  This is the deterministic Definition A.5 contract used by
-the combination-round argument. -/
+/-- **Round-by-round knowledge soundness of Construction 6.9 with the executable extractor**, over
+interleaved Reed–Solomon codes with uniform challenges. The state function
+`simplifiedRbrKnowledgeStateFunction` is locally bounded by `certifiedGammaError k s domain δ` at
+`γ`, and it extracts with `simplifiedRbrExtractor`. -/
 theorem simplifiedOracleVerifier_rbrKnowledgeSoundnessWith_rbrExtractor
     [SampleableType F] [Nonempty ι]
     (k s : ℕ) (hdvd : s ∣ k) (domain : ι ↪ F)
     (hfull : k / s ≤ Fintype.card ι) (δ : ℝ≥0)
     (hδ : δ < (minRelHammingDistCode
-      (ReedSolomon.code domain (k / s) : Set (ι → F)) : ℝ≥0))
-    {σ : Type} (init : ProbComp σ)
-    (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
-    ((SimplifiedIOR.oracleVerifier
-      (ι := ι) (F := F) (A := Fin s → F)
-      (k := k)).toVerifier).rbrKnowledgeSoundnessWith
-        (WitIn := Spec.Witness (F := F) k)
-        (WitOut := SimplifiedIOR.OutputWitness (F := F) k)
-        init impl (Spec.outputRelationFor k (encoder k s hdvd domain) δ)
-        (SimplifiedIOR.outputRelationFor k (encoder k s hdvd domain) δ)
-        (simplifiedRbrWitMid (F := F) k)
-        (simplifiedRbrExtractor k s hdvd domain)
-        (simplifiedRbrKnowledgeStateFunction k s hdvd domain δ init impl)
-        (fun _ ↦ certifiedGammaError k s domain δ) := by
-  classical
-  unfold Verifier.rbrKnowledgeSoundnessWith
-  intro stmtIn i transcript
-  obtain ⟨⟨iv, hi⟩, _hdir⟩ := i
-  rcases iv with _ | iv
-  · change Pr{let γ ← $ᵗ F}[ExactGammaFailure k s hdvd domain δ stmtIn γ] ≤
-      (certifiedGammaError k s domain δ : ENNReal)
-    exact exactGammaFailure_sample_le
-      k s hdvd domain hfull δ hδ stmtIn
-  · exact absurd hi (by omega)
+      (ReedSolomon.code domain (k / s) : Set (ι → F)) : ℝ≥0)) :
+    (simplifiedRbrKnowledgeStateFunction k s hdvd domain δ).LocallyBounded
+        (challengeQueryImpl oracleRoles (SimplifiedIOR.combinationProtocolSpec F))
+        (fun _ => certifiedGammaError k s domain δ) ∧
+      ∀ x tr w, (simplifiedRbrKnowledgeStateFunction k s hdvd domain δ).extractAlong x tr w =
+        some (simplifiedRbrExtractor k s hdvd domain x tr w) :=
+  ⟨SimplifiedIOR.locallyBounded_rbrKnowledgeStateFunction _ δ _ _
+      (exactGammaFailure_sample_le k s hdvd domain hfull δ hδ),
+    fun x ⟨γ, ⟨⟩⟩ w => SimplifiedIOR.rbrKnowledgeStateFunction_extractAlong _ δ _ x γ w⟩
 
 omit [DecidableEq ι] in
-/-- Existential C6.9 RBR knowledge soundness, retained only as a
-corollary of the exact-object theorem. -/
+/-- **Round-by-round knowledge soundness of Construction 6.9** over interleaved Reed–Solomon codes,
+with uniform challenges and error `certifiedGammaError k s domain δ` at `γ`. -/
 theorem simplifiedOracleVerifier_rbrKnowledgeSoundness
     [SampleableType F] [Nonempty ι]
     (k s : ℕ) (hdvd : s ∣ k) (domain : ι ↪ F)
     (hfull : k / s ≤ Fintype.card ι) (δ : ℝ≥0)
     (hδ : δ < (minRelHammingDistCode
-      (ReedSolomon.code domain (k / s) : Set (ι → F)) : ℝ≥0))
-    {σ : Type} (init : ProbComp σ)
-    (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
-    ((SimplifiedIOR.oracleVerifier
-      (ι := ι) (F := F) (A := Fin s → F) (k := k)).toVerifier).rbrKnowledgeSoundness
-        (WitIn := Spec.Witness (F := F) k)
-        (WitOut := SimplifiedIOR.OutputWitness (F := F) k)
-        init impl (Spec.outputRelationFor k (encoder k s hdvd domain) δ)
-        (SimplifiedIOR.outputRelationFor k (encoder k s hdvd domain) δ)
-        (fun _ ↦ certifiedGammaError k s domain δ) := by
+      (ReedSolomon.code domain (k / s) : Set (ι → F)) : ℝ≥0)) :
+    (SimplifiedIOR.oracleVerifier (ι := ι) (F := F) (A := Fin s → F) k).rbrKnowledgeSoundness
+      (Spec.outputRelationFor k (encoder k s hdvd domain) δ)
+      (SimplifiedIOR.outputRelationFor k (encoder k s hdvd domain) δ)
+      (fun _ => certifiedGammaError k s domain δ) := by
   classical
-  rw [Verifier.rbrKnowledgeSoundness_iff_exists_with]
-  exact ⟨simplifiedRbrWitMid (F := F) k,
-    simplifiedRbrExtractor k s hdvd domain,
-    simplifiedRbrKnowledgeStateFunction k s hdvd domain δ init impl,
-    simplifiedOracleVerifier_rbrKnowledgeSoundnessWith_rbrExtractor
-      k s hdvd domain hfull δ hδ init impl⟩
+  exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
+    ⟨_, (simplifiedOracleVerifier_rbrKnowledgeSoundnessWith_rbrExtractor
+      k s hdvd domain hfull δ hδ).1⟩
 
-/-- Knowledge-state function paired with the executable interleaved-RS
-round-by-round extractor.  This is proof-side data; the extractor itself remains
-a separate computable declaration. -/
-noncomputable def rbrKnowledgeStateFunction (k s t : ℕ) (hdvd : s ∣ k)
-    (domain : ι ↪ F) (δ : ℝ≥0)
-    {σ : Type} (init : ProbComp σ)
-    (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
-    ((Spec.oracleVerifier (k := k) (t := t)
-      (encoder k s hdvd domain)).toVerifier).KnowledgeStateFunction
-      init impl (Spec.outputRelationFor k (encoder k s hdvd domain) δ)
-      (Set.univ : Set ((Spec.OutputStatement ×
-        ∀ i, Spec.OutputOracleStatement i) × Spec.OutputWitness))
-      (rbrExtractor k s t hdvd domain) where
-  toFun
-  | ⟨0, _⟩ => fun stmtIn _ w ↦
-      (stmtIn, w) ∈ Spec.outputRelationFor k (encoder k s hdvd domain) δ
-  | ⟨1, _⟩ => fun stmtIn tr g ↦
-      Spec.GammaState k (encoder k s hdvd domain) δ
-        stmtIn.1.1 stmtIn.1.2.1 stmtIn.1.2.2
-        (stmtIn.2 0) (stmtIn.2 1) (tr ⟨0, Nat.zero_lt_succ _⟩) g
-  | ⟨2, _⟩ => fun stmtIn tr g ↦
-      Spec.GammaState k (encoder k s hdvd domain) δ
-        stmtIn.1.1 stmtIn.1.2.1 stmtIn.1.2.2
-        (stmtIn.2 0) (stmtIn.2 1) (tr ⟨0, Nat.zero_lt_succ _⟩) g
-  | ⟨3, _⟩ => fun stmtIn tr _ ↦
-      Spec.Accepts (k := k) (t := t) (encoder k s hdvd domain)
-        stmtIn.1 stmtIn.2
-        (tr ⟨0, Nat.zero_lt_succ _⟩)
-        (tr ⟨1, Nat.succ_lt_succ (Nat.zero_lt_succ _)⟩)
-        (tr ⟨2, Nat.succ_lt_succ
-          (Nat.succ_lt_succ (Nat.zero_lt_succ _))⟩)
-  toFun_empty := fun _ _ h ↦ h
-  toFun_next := fun m ↦ match m with
-    | ⟨0, _⟩ => fun hDir ↦ absurd hDir (fun h ↦ Direction.noConfusion h)
-    | ⟨1, _⟩ => fun _ _ _ _ _ h ↦ h
-    | ⟨2, _⟩ => fun hDir ↦ absurd hDir (fun h ↦ Direction.noConfusion h)
-  toFun_full := fun stmtIn tr witOut h ↦
-    Spec.accepts_of_probEvent_pos_verifier_run (k := k) (t := t)
-      init impl (encoder k s hdvd domain) stmtIn tr witOut _ h
+/-- **The knowledge state function of Construction 6.2 with the executable extractor**: the
+state function `Spec.rbrKnowledgeStateFunction` whose transition is `transitionExtractor`. Its
+leaf map is `rbrExtractor` (`oracleVerifier_rbrKnowledgeSoundnessWith_rbrExtractor`). -/
+def rbrKnowledgeStateFunction (k s t : ℕ) (hdvd : s ∣ k) (domain : ι ↪ F) (δ : ℝ≥0) :
+    (Spec.oracleVerifier k t (encoder k s hdvd domain)).KnowledgeStateFunction
+      (Spec.outputRelationFor k (encoder k s hdvd domain) δ)
+      (Set.univ : Set (OracleVerifier.Output Spec.OutputStatement OracleBundle.empty ×
+        Spec.OutputWitness)) :=
+  Spec.rbrKnowledgeStateFunction (encoder k s hdvd domain) δ (transitionExtractor k s hdvd domain)
 
-/-- Round-by-round knowledge soundness for the
-exact named executable interleaved-RS extractor and its knowledge-state
-function.  Both objects occur in the proposition type, rather than being
-hidden behind existential quantifiers. -/
+/-- **Round-by-round knowledge soundness of Construction 6.2 with the executable extractor**, over
+interleaved Reed–Solomon codes with uniform challenges. The state function
+`rbrKnowledgeStateFunction` is locally bounded by `certifiedGammaError k s domain δ` at `γ` and
+`(1 - δ)^t` at `xs`, and it extracts with `rbrExtractor`. -/
 theorem oracleVerifier_rbrKnowledgeSoundnessWith_rbrExtractor
     [SampleableType F] [SampleableType ι]
     (k s t : ℕ) (hdvd : s ∣ k) (domain : ι ↪ F)
     (hfull : k / s ≤ Fintype.card ι) (δ : ℝ≥0)
     (hδ : δ < (minRelHammingDistCode
-      (ReedSolomon.code domain (k / s) : Set (ι → F)) : ℝ≥0))
-    {σ : Type} (init : ProbComp σ)
-    (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
-    ((Spec.oracleVerifier (k := k) (t := t)
-      (encoder k s hdvd domain)).toVerifier).rbrKnowledgeSoundnessWith
-      (WitIn := Spec.Witness (F := F) k) (WitOut := Spec.OutputWitness)
-      init impl (Spec.outputRelationFor k (encoder k s hdvd domain) δ)
-      (Set.univ : Set ((Spec.OutputStatement ×
-        ∀ i, Spec.OutputOracleStatement i) × Spec.OutputWitness))
-      (rbrWitMid (F := F) k)
-      (rbrExtractor k s t hdvd domain)
-      (rbrKnowledgeStateFunction k s t hdvd domain δ init impl)
-      (fun i ↦ if i.val = 0 then certifiedGammaError k s domain δ
-        else (1 - δ) ^ t) := by
-  classical
-  unfold Verifier.rbrKnowledgeSoundnessWith
-  intro stmtIn i transcript
-  obtain ⟨⟨iv, hi⟩, hdir⟩ := i
-  rcases iv with _ | _ | _ | iv
-  · change Pr{let γ ← $ᵗ F}[ExactGammaFailure k s hdvd domain δ stmtIn γ] ≤
-      (certifiedGammaError k s domain δ : ENNReal)
-    exact exactGammaFailure_sample_le
-      k s hdvd domain hfull δ hδ stmtIn
-  · exact absurd hdir (fun h ↦ Direction.noConfusion h)
-  · change Pr{let xs ← $ᵗ (Fin t → ι)}[∃ _w : PUnit,
-        ¬ Spec.GammaState k (encoder k s hdvd domain) δ
-          stmtIn.1.1 stmtIn.1.2.1 stmtIn.1.2.2
-          (stmtIn.2 0) (stmtIn.2 1)
-          (transcript ⟨0, Nat.zero_lt_succ _⟩)
-          (transcript ⟨1, Nat.succ_lt_succ (Nat.zero_lt_succ _)⟩) ∧
-        Spec.Accepts (k := k) (t := t) (encoder k s hdvd domain)
-          stmtIn.1 stmtIn.2
-          (transcript ⟨0, Nat.zero_lt_succ _⟩)
-          (transcript ⟨1, Nat.succ_lt_succ (Nat.zero_lt_succ _)⟩) xs
-      ] ≤ (((1 - δ) ^ t : ℝ≥0) : ENNReal)
-    exact Spec.spotcheck_round_game_bound k t
-      (encode := encoder k s hdvd domain) δ stmtIn
-      (transcript ⟨0, Nat.zero_lt_succ _⟩)
-      (transcript ⟨1, Nat.succ_lt_succ (Nat.zero_lt_succ _)⟩)
-  · exact absurd hi (by omega)
+      (ReedSolomon.code domain (k / s) : Set (ι → F)) : ℝ≥0)) :
+    (rbrKnowledgeStateFunction k s t hdvd domain δ).LocallyBounded
+        (challengeQueryImpl oracleRoles (Spec.toyProtocolSpec ι F k t))
+        (Spec.knowledgeError ι F k t (certifiedGammaError k s domain δ)
+          (((1 - δ) ^ t : ℝ≥0) : ENNReal)) ∧
+      ∀ x tr w, (rbrKnowledgeStateFunction k s t hdvd domain δ).extractAlong x tr w =
+        some (rbrExtractor k s t hdvd domain x tr w) :=
+  ⟨Spec.locallyBounded_rbrKnowledgeStateFunction _ δ _ _
+      (exactGammaFailure_sample_le k s hdvd domain hfull δ hδ),
+    fun x ⟨γ, ⟨g, ⟨xs, ⟨⟩⟩⟩⟩ w => Spec.rbrKnowledgeStateFunction_extractAlong _ δ _ x γ g xs w⟩
 
 omit [DecidableEq ι] in
-/-- Existential RBR knowledge soundness, retained as a compatibility
-corollary of the exact-object theorem. -/
+/-- **Round-by-round knowledge soundness of Construction 6.2** over interleaved Reed–Solomon codes,
+with uniform challenges and error `certifiedGammaError k s domain δ` at `γ` and `(1 - δ)^t` at
+`xs`. -/
 theorem oracleVerifier_rbrKnowledgeSoundness
     [SampleableType F] [SampleableType ι]
     (k s t : ℕ) (hdvd : s ∣ k) (domain : ι ↪ F)
     (hfull : k / s ≤ Fintype.card ι) (δ : ℝ≥0)
     (hδ : δ < (minRelHammingDistCode
-      (ReedSolomon.code domain (k / s) : Set (ι → F)) : ℝ≥0))
-    {σ : Type} (init : ProbComp σ)
-    (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
-    ((Spec.oracleVerifier (k := k) (t := t)
-      (encoder k s hdvd domain)).toVerifier).rbrKnowledgeSoundness
-      (WitIn := Spec.Witness (F := F) k) (WitOut := Spec.OutputWitness)
-      init impl (Spec.outputRelationFor k (encoder k s hdvd domain) δ)
-      (Set.univ : Set ((Spec.OutputStatement ×
-        ∀ i, Spec.OutputOracleStatement i) × Spec.OutputWitness))
-      (fun i ↦ if i.val = 0 then certifiedGammaError k s domain δ
-        else (1 - δ) ^ t) := by
+      (ReedSolomon.code domain (k / s) : Set (ι → F)) : ℝ≥0)) :
+    (Spec.oracleVerifier k t (encoder k s hdvd domain)).rbrKnowledgeSoundness
+      (Spec.outputRelationFor k (encoder k s hdvd domain) δ)
+      (Set.univ : Set (OracleVerifier.Output Spec.OutputStatement OracleBundle.empty ×
+        Spec.OutputWitness))
+      (Spec.knowledgeError ι F k t (certifiedGammaError k s domain δ)
+        (((1 - δ) ^ t : ℝ≥0) : ENNReal)) := by
   classical
-  rw [Verifier.rbrKnowledgeSoundness_iff_exists_with]
-  exact ⟨rbrWitMid (F := F) k, rbrExtractor k s t hdvd domain,
-    rbrKnowledgeStateFunction k s t hdvd domain δ init impl,
-    oracleVerifier_rbrKnowledgeSoundnessWith_rbrExtractor
-      k s t hdvd domain hfull δ hδ init impl⟩
+  exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
+    ⟨_, (oracleVerifier_rbrKnowledgeSoundnessWith_rbrExtractor
+      k s t hdvd domain hfull δ hδ).1⟩
 
-/-- Public exact-extractor theorem for the executable interleaved-RS toy
-protocol.  The theorem type names `straightlineExtractor`, so downstream
-code can inspect and run exactly the algorithm whose game bound is proved. -/
+/-- **Knowledge soundness of Construction 6.2 with the executable extractor**
+over interleaved Reed–Solomon codes, with uniform challenges. For every output decoder, the
+extractor `straightlineExtractor`, which erasure-decodes both input words from the transcript, has
+error `certifiedExtractorError k s t domain δ`, that is
+`(1 - δ)^t + certifiedGammaError k s domain δ * (1 - (1 - δ)^t)`. The theorem names the extractor,
+so downstream code can run exactly the algorithm whose bound is proved. -/
 theorem oracleVerifier_knowledgeSoundnessWith_straightlineExtractor
     [SampleableType F] [SampleableType ι]
     (k s t : ℕ) (hdvd : s ∣ k) (domain : ι ↪ F)
     (hfull : k / s ≤ Fintype.card ι) (δ : ℝ≥0)
     (hδ : δ < (minRelHammingDistCode
       (ReedSolomon.code domain (k / s) : Set (ι → F)) : ℝ≥0))
-    {σ : Type} (init : ProbComp σ)
-    (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
-    (Spec.oracleVerifier (k := k) (t := t)
-      (encoder k s hdvd domain)).knowledgeSoundnessWith
-      (WitOut := Spec.OutputWitness) init impl
-      (Spec.outputRelationFor k (encoder k s hdvd domain) δ)
-      (Set.univ : Set ((Spec.OutputStatement ×
-        ∀ i, Spec.OutputOracleStatement i) × Spec.OutputWitness))
+    {ProverOut : OracleTranscript (Spec.toyProtocolSpec ι F k t) → Type}
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+      (OracleVerifier.Output Spec.OutputStatement OracleBundle.empty) Spec.OutputWitness) :
+    (Spec.oracleVerifier k t (encoder k s hdvd domain)).nonAdaptiveKnowledgeSoundnessWithExtractor
+      (Spec.outputRelationFor k (encoder k s hdvd domain) δ) Set.univ D
       (straightlineExtractor k s t hdvd domain)
-      (certifiedExtractorError k s t domain δ) := by
-  apply Spec.oracleVerifier_knowledgeSoundnessWith_of_transition_failure_prob_le
-    init impl δ (certifiedGammaError k s domain δ)
-      (encoder k s hdvd domain)
-      (transitionExtractor k s hdvd domain)
-      (straightlineExtractor k s t hdvd domain) rfl
-  intro stmtIn
-  exact exactGammaFailure_sample_le
-    k s hdvd domain hfull δ hδ stmtIn
+      (certifiedExtractorError k s t domain δ) :=
+  Spec.oracleVerifier_knowledgeSoundnessWith_of_transition_failure_prob_le δ
+    (certifiedGammaError k s domain δ) _ _
+    (exactGammaFailure_sample_le k s hdvd domain hfull δ hδ) D
 
 omit [DecidableEq ι] in
-/-- Existential knowledge soundness is retained as a corollary of the public
-exact-extractor theorem. The existential statement forgets the executable
-extractor. -/
+/-- **Knowledge soundness of Construction 6.2** over interleaved Reed–Solomon codes: some
+straight-line extractor has error `certifiedExtractorError k s t domain δ`, for every output
+decoder. It is `oracleVerifier_knowledgeSoundnessWith_straightlineExtractor` with the extractor
+forgotten. -/
 theorem oracleVerifier_knowledgeSoundness [SampleableType F]
     [SampleableType ι]
     (k s t : ℕ) (hdvd : s ∣ k) (domain : ι ↪ F)
     (hfull : k / s ≤ Fintype.card ι) (δ : ℝ≥0)
     (hδ : δ < (minRelHammingDistCode
       (ReedSolomon.code domain (k / s) : Set (ι → F)) : ℝ≥0))
-    {σ : Type} (init : ProbComp σ)
-    (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
-    (Spec.oracleVerifier (k := k) (t := t)
-      (encoder k s hdvd domain)).knowledgeSoundness
-      (WitOut := Spec.OutputWitness) init impl
-      (Spec.outputRelationFor k (encoder k s hdvd domain) δ)
-      (Set.univ : Set ((Spec.OutputStatement ×
-        ∀ i, Spec.OutputOracleStatement i) × Spec.OutputWitness))
+    {ProverOut : OracleTranscript (Spec.toyProtocolSpec ι F k t) → Type}
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+      (OracleVerifier.Output Spec.OutputStatement OracleBundle.empty) Spec.OutputWitness) :
+    (Spec.oracleVerifier k t (encoder k s hdvd domain)).nonAdaptiveKnowledgeSoundness
+      (Spec.outputRelationFor k (encoder k s hdvd domain) δ) Set.univ D
       (certifiedExtractorError k s t domain δ) := by
   classical
-  exact OracleVerifier.knowledgeSoundness_of_with init impl
-    (oracleVerifier_knowledgeSoundnessWith_straightlineExtractor
-      k s t hdvd domain hfull δ hδ init impl)
+  exact (OracleVerifier.nonAdaptiveKnowledgeSoundness_iff _ _ _ _ D _).mpr
+    ⟨_, (OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff _ _ _ _ D _ _).mp
+      (oracleVerifier_knowledgeSoundnessWith_straightlineExtractor
+        k s t hdvd domain hfull δ hδ D)⟩
 
 omit [Fintype F] in
+/-- The executable straight-line extractor of Construction 6.2 returns `transitionExtractor` of
+the input, the challenge `γ` and the prover's message `g`. -/
 @[simp]
 theorem straightlineExtractor_apply (k s t : ℕ) (hdvd : s ∣ k)
     (domain : ι ↪ F)
     (stmtIn : Spec.Statement (F := F) k ×
       (∀ i, Spec.OracleStatement ι (Fin s → F) i))
-    (witOut : Spec.OutputWitness)
-    (tr : (Spec.pSpec (ι := ι) (F := F) k t).FullTranscript)
-    (proverLog verifierLog : QueryLog ([]ₒ : OracleSpec PEmpty)) :
-    straightlineExtractor k s t hdvd domain stmtIn witOut tr proverLog verifierLog =
-      pure (transitionExtractor k s hdvd domain stmtIn
-        (tr ⟨0, Nat.zero_lt_succ _⟩)
-        (tr ⟨1, Nat.succ_lt_succ (Nat.zero_lt_succ _)⟩)) := rfl
+    (tr : OracleTranscript (Spec.toyProtocolSpec ι F k t))
+    (witOut : Spec.OutputWitness) :
+    straightlineExtractor k s t hdvd domain stmtIn tr witOut =
+      OptionT.mk (pure (some (transitionExtractor k s hdvd domain stmtIn tr.1 tr.2.1))) := rfl
 
 end Protocol
 

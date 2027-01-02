@@ -624,7 +624,7 @@ agreement-set construction.
 Let `N = Fintype.card ι`, interleaving width be `s`, and scalar row dimension be `L = k/s`.
 The algorithm computes the maximal agreement set for the combined message `g`, then decodes
 both input words, each with `s` scalar rows. The
-[current scalar decoder](../../ArkLib/ProofSystem/ToyProblem/Spec/ErasureDecoder.lean)
+[current scalar decoder](../../ArkLib/ProofSystem/ToyProblem/ErasureDecoder.lean)
 interpolates over the retained node set and performs a re-encoding check. Its cost depends on the
 number of retained nodes, up to `N`, not just `L`.
 
@@ -650,10 +650,12 @@ Cubic interpolation and the existing power-sum evaluation give a conservative po
 derive its actual constants and degree from the measured implementation. Do not assert the paper's
 `O(enc_C + ecor_C)` performance for a different decoder without matching its cost conventions.
 
-The toy problem uses the legacy `Extractor.RoundByRound` interface. To measure that extractor,
-add a legacy stage-resource contract. To use `MeasuredStages.programAlong`, port the toy problem
-to the interaction layer and measure the actual backward maps of its `KnowledgeStateFunction`.
-The generic measured-program core supplies neither the legacy contract nor the native port.
+The toy problem runs on the interaction layer. In `Impl/IRS.lean`, the native knowledge-state
+functions `rbrKnowledgeStateFunction` and `simplifiedRbrKnowledgeStateFunction` keep the input
+witness at every prefix, and the round-by-round extractors `rbrExtractor` and
+`simplifiedRbrExtractor` run at the leaf. To use `MeasuredStages.programAlong`, measure the actual
+backward maps of these knowledge-state functions. No measured extraction bound exists for this
+protocol yet.
 
 Then certify each invoked stage on its actual available prefix and retain the knowledge-state
 function as proof-side data. These certificates give per-round operation counts; extraction time

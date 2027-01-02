@@ -140,7 +140,8 @@ Two differences from the legacy simulation are deliberate.
   oracles: Sumcheck (`ProofSystem/Sumcheck/Spec/SingleRound.lean`), BatchedFri
   (`ProofSystem/BatchedFri/Spec/SingleRound.lean:203`), BinaryBasefold
   (`ProofSystem/Binius/BinaryBasefold/ReductionLogic.lean:220`) and ToyProblem
-  (`ProofSystem/ToyProblem/Spec/SimplifiedIOR.lean:278`). Because `OracleVerifier` has no ambient
+  (`outputSimulation` in the since-deleted `ProofSystem/ToyProblem/Spec/SimplifiedIOR.lean`; the
+  native counterpart is `ToyProblem.SimplifiedIOR.combinedWord`). Because `OracleVerifier` has no ambient
   oracle, the legacy oracle embedding specializes the legacy spec `oSpec` to `[]ₒ`; narrowing
   `simulateOutputQuery` (`dropAmbient`, `OracleMap.ofLegacySimulation`) therefore needs no
   `Inhabited` instance on `oSpec.Range`.

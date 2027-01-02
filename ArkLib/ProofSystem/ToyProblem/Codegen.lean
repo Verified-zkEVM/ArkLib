@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Alexander Hicks
+Authors: Alexander Hicks, Quang Dao
 -/
 module
 
@@ -14,7 +14,9 @@ public import Lean.Compiler.IR
 
 This module makes the executable launch cone a checked API. Each probe is outside any
 `noncomputable section`, and each source declaration must have a compiler IR declaration.
-The companion `toyproblem-runtime` executable exercises the concrete algorithms.
+The protocol objects are the interaction-layer scripts of Constructions 6.2 and 6.9
+(`Spec.combineAndSpotCheck`, `SimplifiedIOR.combinationRound`) and their prover, verifier and
+reduction projections. The companion `toyproblem-runtime` executable runs them.
 -/
 
 @[expose] public section
@@ -58,18 +60,29 @@ def rbrExtractorProbe := @Impl.IRS.rbrExtractor
 /-- Out-of-section probe for the exact straightline extractor. -/
 def straightlineExtractorProbe := @Impl.IRS.straightlineExtractor
 
+/-- Out-of-section probe for the interaction-layer script of Construction 6.2. -/
+def scriptProbe := @Spec.combineAndSpotCheck
+
 /-- Out-of-section probes for the executable C6.2 protocol objects. -/
-def proverProbe := @Spec.prover
+def proverProbe := @Spec.oracleProver
+/-- Out-of-section probe for the C6.2 oracle verifier. -/
 def oracleVerifierProbe := @Spec.oracleVerifier
+/-- Out-of-section probe for the C6.2 oracle reduction. -/
 def oracleReductionProbe := @Spec.oracleReduction
 
+/-- Out-of-section probe for the interaction-layer script of Construction 6.9. -/
+def simplifiedScriptProbe := @SimplifiedIOR.combinationRound
+
 /-- Out-of-section probes for the executable C6.9 protocol objects. -/
-def simplifiedProverProbe := @SimplifiedIOR.prover
+def simplifiedProverProbe := @SimplifiedIOR.oracleProver
+/-- Out-of-section probe for the C6.9 oracle verifier. -/
 def simplifiedOracleVerifierProbe := @SimplifiedIOR.oracleVerifier
+/-- Out-of-section probe for the C6.9 oracle reduction. -/
 def simplifiedOracleReductionProbe := @SimplifiedIOR.oracleReduction
 
-/-- Out-of-section probe for the C6.9 virtual output-oracle implementation. -/
-def simplifiedOutputSimulationProbe := @SimplifiedIOR.outputSimulation
+/-- Out-of-section probe for the C6.9 output oracle: the oracle map that answers a query to the
+combined word `f₁ + γ f₂` by one query to each input word. -/
+def simplifiedOutputSimulationProbe := @SimplifiedIOR.combinedWord
 
 /-- Out-of-section probe for the C6.9 round-by-round extractor. -/
 def simplifiedRbrExtractorProbe := @Impl.IRS.simplifiedRbrExtractor
@@ -88,13 +101,15 @@ assert_toy_ir Impl.IRS.erasureDecodeOrZero
 assert_toy_ir Impl.IRS.transitionExtractor
 assert_toy_ir Impl.IRS.rbrExtractor
 assert_toy_ir Impl.IRS.straightlineExtractor
-assert_toy_ir Spec.prover
+assert_toy_ir Spec.combineAndSpotCheck
+assert_toy_ir Spec.oracleProver
 assert_toy_ir Spec.oracleVerifier
 assert_toy_ir Spec.oracleReduction
-assert_toy_ir SimplifiedIOR.prover
+assert_toy_ir SimplifiedIOR.combinationRound
+assert_toy_ir SimplifiedIOR.oracleProver
 assert_toy_ir SimplifiedIOR.oracleVerifier
 assert_toy_ir SimplifiedIOR.oracleReduction
-assert_toy_ir SimplifiedIOR.outputSimulation
+assert_toy_ir SimplifiedIOR.combinedWord
 assert_toy_ir Impl.IRS.simplifiedRbrExtractor
 assert_toy_ir Impl.IRS.simplifiedStraightlineExtractor
 
