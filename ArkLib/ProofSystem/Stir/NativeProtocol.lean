@@ -114,12 +114,13 @@ def isCode (r : Row F) (f : Fin (2 ^ r.n) → F) : Prop :=
 /-! ### Double-counting bound for separate `r_comb` and `r_shift` challenges (double-counting) -/
 
 /-- Incidence counting with a common exceptional set of columns `A`. -/
-theorem incidence_bound {X Y : Type} [Fintype X] [Fintype Y] [DecidableEq Y]
+theorem incidence_bound {X Y : Type} [Fintype X] [Fintype Y]
     (R : X → Y → Prop) [∀ x y, Decidable (R x y)]
     (U : Finset X) (A : Finset Y) (L b : ℕ)
     (hrow : ∀ x ∈ U, L + 1 ≤ (univ.filter (R x)).card)
     (hcol : ∀ y ∉ A, (univ.filter (fun x => R x y)).card ≤ b) :
     U.card * (L + 1 - A.card) ≤ (Fintype.card Y - A.card) * b := by
+  classical
   have smul_eq_mul (m n : ℕ) : m • n = m * n := by
     rw [nsmul_eq_mul, Nat.cast_id]
   let B : Finset Y := univ \ A
@@ -166,12 +167,13 @@ theorem incidence_bound {X Y : Type} [Fintype X] [Fintype Y] [DecidableEq Y]
       rw [sum_const, smul_eq_mul, hb]
 
 /-- Separate `r_comb` and `r_shift` failure count bound via `incidence_bound`. -/
-theorem separate_draws_card {C Y : Type} [Fintype C] [Fintype Y] [DecidableEq Y]
+theorem separate_draws_card {C Y : Type} [Fintype C] [Fintype Y]
     (bad : C → Y → Prop) [∀ c y, Decidable (bad c y)] (A : Finset Y) (L b : ℕ)
     (ha : A.card ≤ L)
     (hc : ∀ y ∉ A, (univ.filter (fun c => bad c y)).card ≤ b) :
     (univ.filter (fun c : C => L < (univ.filter (fun y : Y => bad c y)).card)).card ≤
       ((Fintype.card Y - A.card) * b) / (L + 1 - A.card) := by
+  classical
   let U : Finset C := univ.filter (fun c => L < (univ.filter (fun y => bad c y)).card)
   have hr (c : C) (h : c ∈ U) : L + 1 ≤ (univ.filter (fun y => bad c y)).card := by
     have hh := (mem_filter.mp h).2
