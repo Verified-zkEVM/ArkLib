@@ -333,7 +333,16 @@ each block, summed over the blocks as in the first step of the proof of Proposit
 query term comes from Proposition 4.24, whose proof bounds each repetition by
 `1/2 + 1/(2 · 2^R)`. The legacy `concreteBinaryBasefoldKnowledgeError` bounds the folding sum by
 the closed form `ϑ / (2^ϑ - 1) · 2 ^ (ℓ + R) / #L`, the geometric series in the proof of
-Proposition 4.23. The new theorem keeps the sum and does not state the closed form.
+Proposition 4.23. `sum_challengeNodesOn_basefoldKnowledgeError_le` keeps the sum.
+`sum_challengeNodesOn_basefoldKnowledgeError_le_closedForm` (in `KnowledgeSoundness.lean`) bounds
+it by the closed form `closedFormKnowledgeError`,
+
+    2ℓ / #L + ϑ / (2^ϑ - 1) · 2 ^ (ℓ + R) / #L + (1/2 + 1/(2 · 2^R)) ^ γ,
+
+the legacy bound at `ℓ = ϑ(k + 1)`. `basefold_nonAdaptiveKnowledgeSoundness` proves knowledge
+soundness of `basefold` with this error, for every output decoder, from
+`basefold_rbrKnowledgeSoundness` through
+`OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness_le`.
 
 ### 7.2 The relations between the pieces
 
@@ -683,9 +692,10 @@ These do not exist:
 2. **Bad events for knowledge trees.** `RBRKnowledgeTree.ofBadEvents` (D16, section 7, item 2)
    would build the trees of 7.4 from one bad event per challenge. The plan does not need it.
    Without it each tree is written by hand, as the legacy knowledge state functions are.
-3. **Knowledge soundness from round-by-round knowledge soundness.** I did not find in
-   `ArkLib/Interactive` a theorem that derives plain knowledge soundness of an oracle verifier
-   from `rbrKnowledgeSoundnessUsing`. A corollary `basefold_knowledgeSoundness` needs one.
+
+Knowledge soundness of an oracle verifier follows from round-by-round knowledge soundness by
+`OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness_le`, and
+`basefold_nonAdaptiveKnowledgeSoundness` applies it (7.1).
 
 ### 7.6 Order and sizes
 

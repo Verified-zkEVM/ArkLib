@@ -83,7 +83,9 @@ Binary Basefold remains in the tree pending removal.
 - **Binary Basefold**
   ([`ProofSystem/Binius/BinaryBasefold/`](ArkLib/ProofSystem/Binius/BinaryBasefold/)).
   In the interaction layer, `Binius.BinaryBasefold.basefold_rbrKnowledgeSoundness` proves
-  round-by-round knowledge soundness. The legacy version includes perfect completeness,
+  round-by-round knowledge soundness, and
+  `Binius.BinaryBasefold.basefold_nonAdaptiveKnowledgeSoundness` proves knowledge soundness with
+  the closed-form error of DP24. The legacy version includes perfect completeness,
   round-by-round knowledge soundness and ordinary knowledge soundness of the full protocol.
   Its main theorem is
   `Binius.BinaryBasefold.FullBinaryBasefold.fullOracleReduction_perfectCompleteness_and_knowledgeSoundness`.

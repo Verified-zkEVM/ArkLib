@@ -68,7 +68,9 @@ the whole paper and allows `1 ≤ R` and `ℓ + R ≤ d` for a basis of length `
 * **The folding term is a sum.** The legacy `concreteBinaryBasefoldKnowledgeError` bounds the sum
   over the blocks by the closed form `ϑ / (2^ϑ - 1) · 2 ^ (ℓ + R) / |L|`, the geometric series in
   the proof of [DP24], Proposition 4.23. The bound here keeps the sum, which reads term by term
-  against the errors of the blocks.
+  against the errors of the blocks. `KnowledgeSoundness.lean` bounds the sum by the closed form
+  (`sum_challengeNodesOn_basefoldKnowledgeError_le_closedForm`) and proves knowledge soundness
+  with it (`basefold_nonAdaptiveKnowledgeSoundness`).
 * **The parameter `r`.** The knowledge state function of `basefold` at the input `(s, r)` is the
   one of the fixed-`r` pieces at `s`. Round-by-round knowledge soundness lets the state function
   depend on the statement, and the sampler and the errors do not depend on `r`.

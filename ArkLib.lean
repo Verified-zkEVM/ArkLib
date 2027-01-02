@@ -1197,6 +1197,7 @@ public import ArkLib.ProofSystem.Binius.BinaryBasefold.CoreInteractionPhase.Prot
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.CoreInteractionPhase.Security
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Domain
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Extraction
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.FoldingBlockFactor
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.General
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Knowledge
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Knowledge.Blocks
@@ -1205,6 +1206,7 @@ public import ArkLib.ProofSystem.Binius.BinaryBasefold.Knowledge.FinalValue
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Knowledge.Query
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Knowledge.Relations
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Knowledge.SumcheckRound
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.KnowledgeSoundness
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Opening
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Prelude
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Prelude.Fibers
