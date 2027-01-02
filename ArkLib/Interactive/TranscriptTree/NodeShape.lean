@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Data.FinEnum.Option
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
+import VCVio.EvalDist.Monad.Measure
 
 /-!
 # Node shapes
@@ -67,12 +68,20 @@ rewinding access to the prover. This file states no such theorem.
 
 * `NodeShape.Qualified.mono`: qualified sets are upward closed.
 * `NodeShape.single_qualified_iff`, `NodeShape.threshold_qualified_iff`,
-  `NodeShape.nest_qualified_iff`: the qualified sets of the combinators.
+  `NodeShape.nest_qualified_iff`, `NodeShape.map_qualified_iff`: the qualified sets of the
+  combinators.
 * `NodeShape.error_le_iff`: the error is at most `κ` exactly when every unqualified set has
   probability at most `κ`.
+* `NodeShape.error_congr`: the error reads the draw only through its distribution.
 * `NodeShape.single_error`: the error of `single` is `0`.
 * `NodeShape.threshold_error_le`: under the uniform draw, the error of `threshold C k` is at most
   `(k - 1) / |C|`.
+* `NodeShape.map_error`: transporting a shape and its draw along an equivalence keeps the error.
+* `NodeShape.nest_error_le`: under independent draws, the error of `nest Γ₁ Γ₂` is at most the sum
+  of the errors of `Γ₁` and `Γ₂`.
+
+The errors of the star (`NodeShape.star_error_le`) and of the coordinate-wise layouts are in
+`ArkLib.Interactive.TranscriptTree.Star` and `ArkLib.Interactive.TranscriptTree.Layout`.
 
 ## Implementation notes
 
@@ -197,6 +206,21 @@ theorem nest_qualified_iff {Γ₁ : NodeShape C₁} {Γ₂ : NodeShape C₂} {S 
     choose c₂ h₂ hS using h
     exact ⟨fun p => (c₁ p.1, c₂ p.1 p.2), ⟨c₁, h₁, fun _ _ => rfl, h₂⟩, fun p => hS p.1 p.2⟩
 
+/-- **A set is qualified for a transported shape** exactly when its preimage is qualified for the
+original shape. -/
+theorem map_qualified_iff (e : C₁ ≃ C₂) (Γ : NodeShape C₁) (S : Set C₂) :
+    (map e Γ).Qualified S ↔ Γ.Qualified (e ⁻¹' S) := by
+  constructor
+  · rintro ⟨c, hc, hS⟩
+    exact ⟨e.symm ∘ c, hc, fun i => by
+      change e (e.symm (c i)) ∈ S
+      rw [Equiv.apply_symm_apply]
+      exact hS i⟩
+  · rintro ⟨c, hc, hS⟩
+    refine ⟨e ∘ c, ?_, fun i => hS i⟩
+    change Γ.good (e.symm ∘ e ∘ c)
+    rwa [← Function.comp_assoc, Equiv.symm_comp_self, Function.id_comp]
+
 /-! ### The error of a shape -/
 
 /-- **The error of a shape** under the challenge distribution `draw`: the supremum, over the sets
@@ -216,6 +240,13 @@ theorem error_le_iff (Γ : NodeShape C) (draw : ProbComp C) (κ : ℝ≥0∞) :
       letI : MeasurableSpace C := ⊤
       ∀ S : Set C, ¬ Γ.Qualified S → 𝒟[draw] S ≤ κ := by
   simp only [error, iSup_le_iff]
+
+/-- **The error reads the draw only through its distribution**: two draws with the same output
+measure, on the discrete measurable space, give the same error. -/
+theorem error_congr (Γ : NodeShape C) {d₁ d₂ : ProbComp C}
+    (h : letI : MeasurableSpace C := ⊤; 𝒟[d₁] = 𝒟[d₂]) : Γ.error d₁ = Γ.error d₂ := by
+  let : MeasurableSpace C := ⊤
+  exact congrArg (fun μ : MeasureTheory.Measure C => ⨆ (S : Set C) (_ : ¬ Γ.Qualified S), μ S) h
 
 /-- The probability of an unqualified set is at most the error. -/
 theorem le_error (Γ : NodeShape C) (draw : ProbComp C) {S : Set C} (hS : ¬ Γ.Qualified S) :
@@ -251,6 +282,50 @@ theorem threshold_error_le [SampleableType C] [Fintype C] (k : ℕ) :
     ⟨(hfin.toFinset.equivFinOfCardEq hcard).symm.toEmbedding.trans (Function.Embedding.subtype _),
       fun i => hTS ?_⟩)
   exact hfin.mem_toFinset.mp ((hfin.toFinset.equivFinOfCardEq hcard).symm i).property
+
+/-- **Transport keeps the error.** Transporting a shape along an equivalence `e` and drawing the
+challenge by applying `e` to a draw gives the same error: `e` maps the unqualified sets of one shape
+onto those of the other. -/
+theorem map_error (e : C₁ ≃ C₂) (Γ : NodeShape C₁) (draw : ProbComp C₁) :
+    (map e Γ).error (e <$> draw) = Γ.error draw := by
+  let : MeasurableSpace C₁ := ⊤
+  let : MeasurableSpace C₂ := ⊤
+  have hpre (S : Set C₂) : 𝒟[e <$> draw] S = 𝒟[draw] (e ⁻¹' S) :=
+    evalDist_map_apply_of_discrete draw e MeasurableSet.of_discrete
+  refine le_antisymm ((error_le_iff _ _ _).mpr fun S hS => ?_)
+    ((error_le_iff _ _ _).mpr fun S hS => ?_)
+  · exact (hpre S).trans_le (le_error Γ draw ((map_qualified_iff e Γ S).not.mp hS))
+  · have hS' : e ⁻¹' (e.symm ⁻¹' S) = S := by
+      ext x
+      simp
+    have hmap : ¬ (map e Γ).Qualified (e.symm ⁻¹' S) := by
+      rwa [map_qualified_iff, hS']
+    calc 𝒟[draw] S = 𝒟[e <$> draw] (e.symm ⁻¹' S) := by rw [hpre, hS']
+      _ ≤ (map e Γ).error (e <$> draw) := le_error _ _ hmap
+
+/-- **The error of a nested shape is at most the sum of the errors** when the two challenges are
+drawn independently. If a set `S` of pairs is not qualified for `nest Γ₁ Γ₂`, the first
+components whose fibre is qualified for `Γ₂` form a set that is not qualified for `Γ₁`
+(`nest_qualified_iff`). The first draw lands in that set with probability at most `Γ₁.error d₁`.
+Outside it, the fibre is not qualified for `Γ₂`, and the second draw lands in it with probability
+at most `Γ₂.error d₂`. -/
+theorem nest_error_le (Γ₁ : NodeShape C₁) (Γ₂ : NodeShape C₂) (d₁ : ProbComp C₁)
+    (d₂ : ProbComp C₂) :
+    (nest Γ₁ Γ₂).error (do let x ← d₁; let y ← d₂; pure (x, y)) ≤
+      Γ₁.error d₁ + Γ₂.error d₂ := by
+  refine (error_le_iff _ _ _).mpr fun S hS => ?_
+  let : MeasurableSpace C₁ := ⊤
+  let : MeasurableSpace C₂ := ⊤
+  let : MeasurableSpace (C₁ × C₂) := ⊤
+  rw [nest_qualified_iff] at hS
+  refine evalDist_bind_apply_le_add_of_bad d₁ (fun x => d₂ >>= fun y => pure (x, y))
+    Measurable.of_discrete (bad := {x | Γ₂.Qualified {y | (x, y) ∈ S}}) MeasurableSet.of_discrete
+    (event := S) MeasurableSet.of_discrete (le_error Γ₁ d₁ hS) fun x hx => ?_
+  have hmap : (d₂ >>= fun y => pure (x, y)) = Prod.mk x <$> d₂ :=
+    (map_eq_bind_pure_comp _ (Prod.mk x) d₂).symm
+  rw [hmap]
+  exact (evalDist_map_apply_of_discrete d₂ (Prod.mk x) (s := S) MeasurableSet.of_discrete).trans_le
+    (le_error Γ₂ d₂ hx)
 
 end NodeShape
 
