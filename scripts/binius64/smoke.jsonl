@@ -1,0 +1,12 @@
+{"event":"friConfig","value":{"logDimension":1,"logInvRate":1,"oracles":[{"logLift":0,"logEarlyBatchSize":0,"logLaterBatchSize":0}],"foldArities":[],"queryCount":1,"nFinalChallenges":1}}
+{"event":"basefoldInput","value":{"claim":"0x1","oracles":[{"message":["0x1","0x0"],"mask":null,"transparent":["0x1","0x1"]}]}}
+{"event":"relationChallenge","value":"0x1"}
+{"event":"openingTarget","value":"0x1"}
+{"event":"sumcheckRound","value":{"coefficients":["0x1","0x1"],"challenge":"0x0"}}
+{"event":"oracle","value":{"leafSize":1,"values":["0x1","0x1","0x1","0x1"]}}
+{"event":"oracle","value":{"leafSize":2,"values":["0x1","0x1","0x1","0x1"]}}
+{"event":"queryIndex","value":2}
+{"event":"queryAnswers","value":{"indices":[2],"answers":[["0x1"]]}}
+{"event":"terminalWord","value":["0x1","0x1","0x1","0x1"]}
+{"event":"finalValue","value":"0x1"}
+{"event":"accepted","value":true}
