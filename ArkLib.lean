@@ -1264,6 +1264,13 @@ public import ArkLib.ProofSystem.Binius.Binius64.Opening.Protocol
 public import ArkLib.ProofSystem.Binius.Binius64.Opening.Soundness
 public import ArkLib.ProofSystem.Binius.Binius64.Opening.Spec
 public import ArkLib.ProofSystem.Binius.Binius64.Opening.SpecCorrectness
+public import ArkLib.ProofSystem.Binius.Binius64.RingSwitch.ArrayEquiv
+public import ArkLib.ProofSystem.Binius.Binius64.RingSwitch.Collision
+public import ArkLib.ProofSystem.Binius.Binius64.RingSwitch.Completeness
+public import ArkLib.ProofSystem.Binius.Binius64.RingSwitch.Protocol
+public import ArkLib.ProofSystem.Binius.Binius64.RingSwitch.Soundness
+public import ArkLib.ProofSystem.Binius.Binius64.RingSwitch.Spec
+public import ArkLib.ProofSystem.Binius.Binius64.RingSwitch.Table
 public import ArkLib.ProofSystem.Binius.FRIBinius.Conformance
 public import ArkLib.ProofSystem.Binius.FRIBinius.Prelude
 public import ArkLib.ProofSystem.Binius.FRIBinius.Protocol
