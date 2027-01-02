@@ -1390,6 +1390,7 @@ public import ArkLib.ProofSystem.Spartan.SecondSumcheck
 public import ArkLib.ProofSystem.Spartan.Security
 public import ArkLib.ProofSystem.Stir.Combine
 public import ArkLib.ProofSystem.Stir.MainThm
+public import ArkLib.ProofSystem.Stir.NativeProtocol
 public import ArkLib.ProofSystem.Stir.OutOfDomSmpl
 public import ArkLib.ProofSystem.Stir.ProximityBound
 public import ArkLib.ProofSystem.Stir.ProximityGap
