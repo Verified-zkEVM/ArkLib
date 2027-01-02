@@ -6,6 +6,7 @@ Authors: Chung Thai Nguyen, Quang Dao
 module
 
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Relations
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Commitment
 public import ArkLib.OracleReduction.ProtocolSpec.SeqCompose
 
 /-!
@@ -13,7 +14,8 @@ public import ArkLib.OracleReduction.ProtocolSpec.SeqCompose
 
 The protocol specifications of the fold, commit, relay and final sum-check steps, of the
 blocks, the core interaction and the query phase, with their oracle-interface and sampling
-instances.
+instances. The oracle interface of the oracle statements, `instOracleStatementBinaryBasefold`, is in
+`BinaryBasefold.Commitment`.
 -/
 
 @[expose] public section
@@ -344,17 +346,6 @@ instance : ∀ i, OracleInterface ((pSpecQuery 𝔽q β γ_repetitions
 
 instance : ∀ j, OracleInterface ((fullPSpec 𝔽q β γ_repetitions (ϑ:=ϑ)
   (h_ℓ_add_R_rate := h_ℓ_add_R_rate)).Message j) := instOracleInterfaceMessageAppend
-
--- Oracle Interface instances for Ostmt
-instance instOracleStatementBinaryBasefold {i : Fin (ℓ + 1)} :
-    ∀ j, OracleInterface (OracleStatement 𝔽q β (ϑ:=ϑ) (h_ℓ_add_R_rate := h_ℓ_add_R_rate) i j) :=
-  fun j => {
-    Query := (sDomain 𝔽q β h_ℓ_add_R_rate) ⟨j.val * ϑ, by
-      calc j.val * ϑ < ℓ := by exact oraclePosition_mul_blockSize_lt_rounds ℓ ϑ i j
-      _ < r := by omega⟩
-    spec := fun _ => L
-    answer := fun f queryPoint => f queryPoint
-  }
 
 /-! ## SampleableType instances -/
 

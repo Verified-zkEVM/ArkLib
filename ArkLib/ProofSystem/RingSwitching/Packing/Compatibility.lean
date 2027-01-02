@@ -5,7 +5,7 @@ Authors: Chung Thai Nguyen
 -/
 module
 
-public import ArkLib.ProofSystem.RingSwitching.Packing.Prelude
+public import ArkLib.ProofSystem.RingSwitching.Packing.EvalStatement
 public import ArkLib.ProofSystem.RingSwitching.Packing.PackedCommitment
 
 /-!

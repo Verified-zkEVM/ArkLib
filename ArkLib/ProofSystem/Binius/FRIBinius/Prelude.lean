@@ -5,10 +5,9 @@ Authors: Chung Thai Nguyen, Quang Dao
 -/
 module
 
-public import ArkLib.ProofSystem.RingSwitching.Packing.Prelude
-public import ArkLib.ProofSystem.Binius.BinaryBasefold.Spec
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Commitment
 public import ArkLib.ProofSystem.RingSwitching.Packing.Compatibility
+public import ArkLib.Data.Probability.Instances
 
 /-!
 # FRI-Binius IOPCS Prelude
@@ -25,7 +24,7 @@ noncomputable section
 
 namespace Binius.FRIBinius
 
-open OracleSpec OracleComp ProtocolSpec Finset AdditiveNTT Polynomial
+open OracleSpec OracleComp Finset AdditiveNTT Polynomial
   MvPolynomial TensorProduct Module Sumcheck.Structured
 open scoped NNReal
 

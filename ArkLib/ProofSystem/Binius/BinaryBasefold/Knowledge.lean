@@ -7,6 +7,7 @@ module
 
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Knowledge.Blocks
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Knowledge.Query
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.ErrorBound
 
 /-!
 # Round-by-round knowledge soundness of Binary Basefold
@@ -62,13 +63,18 @@ the whole paper and allows `1 ≤ R` and `ℓ + R ≤ d` for a basis of length `
   errors `basefoldKnowledgeError`.
 * `sum_challengeNodesOn_basefoldKnowledgeError_le`: along every run, the errors sum to at most
   `ℓ · 2 / |L| + ∑_{b ≤ k} ϑ · 2 ^ (ℓ + R - ϑ(b + 1)) / |L| + (1/2 + 1/(2 · 2^R))^γ`.
+* `sum_challengeNodesOn_basefoldKnowledgeError_le_concrete`: along every run, the errors sum to
+  at most the closed form `concreteBinaryBasefoldKnowledgeError`,
+  `2ℓ / |L| + ϑ / (2^ϑ - 1) · 2 ^ (ℓ + R) / |L| + (1/2 + 1/(2 · 2^R))^γ`. This is [DP24], §5.2,
+  equation (42), without the batching loss `κ/|L|` of ring switching and with `ℓ′` renamed to `ℓ`.
 
 ## Implementation notes
 
-* **The folding term is a sum.** The legacy `concreteBinaryBasefoldKnowledgeError` bounds the sum
-  over the blocks by the closed form `ϑ / (2^ϑ - 1) · 2 ^ (ℓ + R) / |L|`, the geometric series in
-  the proof of [DP24], Proposition 4.23. The bound here keeps the sum, which reads term by term
-  against the errors of the blocks.
+* **The folding term is a sum.** `sum_challengeNodesOn_basefoldKnowledgeError_le` keeps the sum
+  over the blocks, which reads term by term against the errors of the blocks.
+  `sum_challengeNodesOn_basefoldKnowledgeError_le_concrete` bounds it by the closed form
+  `ϑ / (2^ϑ - 1) · 2 ^ (ℓ + R) / |L|` of `concreteBinaryBasefoldKnowledgeError`, the geometric
+  series in the proof of [DP24], Proposition 4.23.
 * **The parameter `r`.** The knowledge state function of `basefold` at the input `(s, r)` is the
   one of the fixed-`r` pieces at `s`. Round-by-round knowledge soundness lets the state function
   depend on the statement, and the sampler and the errors do not depend on `r`.
@@ -91,7 +97,7 @@ open Interactive Interactive.Choreo
 open PFunctor FreeM
 open Sumcheck (Input)
 open Fri (historySlot)
-open scoped ENNReal
+open scoped ENNReal NNReal
 
 variable {L : Type} [Field L] [Fintype L]
 
@@ -173,6 +179,59 @@ theorem sum_challengeNodesOn_basefoldKnowledgeError_le (ϑ k R γ : ℕ)
     Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, closingError]
   push_cast
   ring
+
+omit [Field L] in
+/-- The folding terms of the blocks sum to at most the closed form: with `ℓ = ϑ(k + 1)`,
+`∑_{b ≤ k} ϑ · 2 ^ (ℓ + R - ϑ(b + 1)) / |L| ≤ ϑ / (2^ϑ - 1) · 2 ^ (ℓ + R) / |L|`. -/
+theorem sum_foldingError_le_foldingBlockFactor (ϑ k R : ℕ) [NeZero ϑ] :
+    ∑ b : Fin (k + 1), (ϑ : ℝ≥0) * (2 ^ (ϑ * (k + 1) + R - ϑ * (b + 1)) / Fintype.card L) ≤
+      CoreInteraction.foldingBlockFactor ϑ * (2 ^ (ϑ * (k + 1) + R) / Fintype.card L) := by
+  calc ∑ b : Fin (k + 1), (ϑ : ℝ≥0) * (2 ^ (ϑ * (k + 1) + R - ϑ * (b + 1)) / Fintype.card L)
+      = ϑ / Fintype.card L *
+          ∑ b ∈ Finset.range (k + 1), (2 : ℝ≥0) ^ ((k + 1) * ϑ + R - (b * ϑ + ϑ)) := by
+        rw [Finset.mul_sum, ← Fin.sum_univ_eq_sum_range
+          (fun b => (ϑ / Fintype.card L : ℝ≥0) * 2 ^ ((k + 1) * ϑ + R - (b * ϑ + ϑ))) (k + 1)]
+        refine Finset.sum_congr rfl fun b _ => ?_
+        rw [show ϑ * (k + 1) + R - ϑ * (b + 1) = (k + 1) * ϑ + R - (b * ϑ + ϑ) by
+          congr 1 <;> ring]
+        ring
+    _ ≤ ϑ / Fintype.card L * (2 ^ ((k + 1) * ϑ + R) / (2 ^ ϑ - 1)) :=
+        mul_le_mul_of_nonneg_left (CoreInteraction.sum_two_pow_sub_le (k + 1) ϑ R) zero_le
+    _ = CoreInteraction.foldingBlockFactor ϑ * (2 ^ (ϑ * (k + 1) + R) / Fintype.card L) := by
+        rw [CoreInteraction.foldingBlockFactor, mul_comm (k + 1) ϑ]
+        ring
+
+/-- **The closed-form error of Binary Basefold.** With `ℓ = ϑ(k + 1)`, the errors
+`basefoldKnowledgeError` along every run sum to at most
+`concreteBinaryBasefoldKnowledgeError L ℓ R ϑ γ`, that is
+
+  `2ℓ / |L| + ϑ / (2^ϑ - 1) · 2 ^ (ℓ + R) / |L| + (1/2 + 1/(2 · 2^R))^γ`.
+
+It follows from `sum_challengeNodesOn_basefoldKnowledgeError_le` by the geometric series over the
+blocks (`sum_foldingError_le_foldingBlockFactor`). -/
+theorem sum_challengeNodesOn_basefoldKnowledgeError_le_concrete (ϑ k R γ : ℕ) [NeZero ϑ]
+    (path : Path (basefoldProtocolSpec L ϑ k R γ)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (basefoldProtocolSpec L ϑ k R γ) path,
+        basefoldKnowledgeError L ϑ k R γ c ≤
+      (FullBinaryBasefold.concreteBinaryBasefoldKnowledgeError L (ϑ * (k + 1)) R ϑ γ : ℝ≥0∞) := by
+  have hcard : (Fintype.card L : ℝ≥0) ≠ 0 := Nat.cast_ne_zero.mpr Fintype.card_ne_zero
+  have htwo : (2 : ℝ≥0) ≠ 0 := two_ne_zero
+  have hpow : (2 * 2 ^ R : ℝ≥0) ≠ 0 := by positivity
+  refine (sum_challengeNodesOn_basefoldKnowledgeError_le ϑ k R γ path).trans ?_
+  rw [FullBinaryBasefold.concreteBinaryBasefoldKnowledgeError, ENNReal.coe_add, ENNReal.coe_add]
+  refine add_le_add (add_le_add (le_of_eq ?_) ?_) (le_of_eq ?_)
+  · rw [ENNReal.coe_div hcard, ENNReal.coe_mul, ENNReal.coe_natCast, ENNReal.coe_natCast,
+      ENNReal.coe_ofNat]
+    simp only [div_eq_mul_inv]
+    ring
+  · refine le_trans (le_of_eq ?_) (ENNReal.coe_le_coe.mpr
+      (sum_foldingError_le_foldingBlockFactor (L := L) ϑ k R))
+    rw [ENNReal.ofNNReal_finsetSum]
+    refine Finset.sum_congr rfl fun b _ => ?_
+    rw [ENNReal.coe_mul, ENNReal.coe_div hcard, ENNReal.coe_pow, ENNReal.coe_natCast,
+      ENNReal.coe_natCast, ENNReal.coe_ofNat]
+  · rw [ENNReal.coe_pow, ENNReal.coe_add, ENNReal.coe_div htwo, ENNReal.coe_div hpow,
+      ENNReal.coe_mul, ENNReal.coe_pow, ENNReal.coe_one, ENNReal.coe_ofNat]
 
 end Errors
 

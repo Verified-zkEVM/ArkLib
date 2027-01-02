@@ -8,6 +8,7 @@ module
 public import ArkLib.ProofSystem.RingSwitching.Packing.TensorPrefix
 public import ArkLib.ProofSystem.Binius.FRIBinius.Prelude
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Opening
+public import ArkLib.ProofSystem.Binius.FRIBinius.ErrorBound
 
 /-!
 # Prefix ring switching followed by Binary Basefold
@@ -22,8 +23,8 @@ Completeness uses exact first-codeword encodings. Round-by-round knowledge sound
 uses unique-radius compatibility, whose functionality follows from encoding injectivity and code
 distance. Ordinary knowledge soundness and soundness use the sum of the challenge errors:
 `κ/|L| + 2ℓ'/|L|` for the frontend plus the Binary Basefold opening's sum. The closed-form
-bound `concreteError` retains `ϑ / (2^ϑ - 1)` on the folding term. The knowledge-soundness
-statements impose no running-time bound on extraction.
+bound `concreteError` (in `FRIBinius.ErrorBound`) retains `ϑ / (2^ϑ - 1)` on the folding term.
+The knowledge-soundness statements impose no running-time bound on extraction.
 -/
 
 @[expose] public section
@@ -138,12 +139,6 @@ theorem fullError_sum (γ : ℕ) :
     ((!p[] : ProtocolSpec 0) ++ₚ BinaryBasefold.fullPSpec 𝔽₂ b γ
       (ϑ := ϑ) (h_ℓ_add_R_rate := h_rate))
     (BinaryBasefold.ProductClaim.openingError 𝔽₂ b γ (ϑ := ϑ) (h_rate := h_rate))
-
-/-- The batching loss `κ/|L|`, the separate sum-check loss `2ℓ'/|L|`, and the Binary Basefold
-bound with folding coefficient `ϑ / (2^ϑ - 1)`. -/
-def concreteError (γ : ℕ) : ℝ≥0 :=
-  (κ : ℝ≥0) / Fintype.card L + (ℓ' : ℝ≥0) * (2 / Fintype.card L) +
-    BinaryBasefold.FullBinaryBasefold.concreteBinaryBasefoldKnowledgeError L ℓ' R ϑ γ
 
 omit [DecidableEq 𝔽₂] [Fact (b 0 = 1)] in
 /-- Bound the opening's challenge-error sum, leaving the frontend contribution unchanged. -/

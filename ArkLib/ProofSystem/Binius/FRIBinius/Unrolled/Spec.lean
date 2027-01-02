@@ -9,6 +9,7 @@ public import ArkLib.ProofSystem.Binius.FRIBinius.Prelude
 public import ArkLib.ProofSystem.RingSwitching.Packing.TensorPrefix
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.ProductClaim
 public import ArkLib.ProofSystem.Binius.FRIBinius.RingSwitch
+public import ArkLib.ProofSystem.Binius.FRIBinius.ErrorBound
 
 /-!
 # Unrolled FRI-Binius: communication and error budget
@@ -22,7 +23,7 @@ ring-switching sum-check precedes it.
 their sum by `concreteError`, the bound in [DP24] equation (42). Its folding coefficient
 `ϑ / (2^ϑ - 1)` comes from the proof of Proposition 4.23.
 The modular opening pays an additional `2ℓ'/|L|` for its separate sum-check
-(`concreteError_add_eq`).
+(`concreteError_add_eq`). Both error formulas are in `FRIBinius.ErrorBound`.
 
 ## References
 
@@ -58,34 +59,6 @@ noncomputable def fullError (γ : ℕ) :
   Sum.elim (TensorPrefix.headRbrError (biniusProfile κ L K β))
     (BinaryBasefold.ProductClaim.openingError 𝔽₂ b γ (ϑ := ϑ) (h_rate := h_rate)) ∘
     ChallengeIdx.sumEquiv.symm
-
-/-- The closed-form bound with block-size coefficient `ϑ / (2^ϑ - 1)`. -/
-noncomputable def concreteError (γ : ℕ) : ℝ≥0 :=
-  ((κ : ℝ≥0) + 2 * ℓ') / Fintype.card L +
-    BinaryBasefold.CoreInteraction.foldingBlockFactor ϑ *
-      ((2 ^ (ℓ' + R) : ℝ≥0) / Fintype.card L) +
-    ((1 / 2 : ℝ≥0) + 1 / (2 * 2 ^ R)) ^ γ
-
-omit [Field L] [DecidableEq L] [SampleableType L] [NeZero ℓ'] [NeZero R] [NeZero ϑ]
-  [Fact (ϑ ∣ ℓ')] in
-/-- The closed-form bound is the batching loss plus the Binary Basefold bound. -/
-theorem concreteError_eq (γ : ℕ) :
-    concreteError κ (L := L) (ℓ' := ℓ') (R := R) (ϑ := ϑ) γ =
-      (κ : ℝ≥0) / Fintype.card L +
-        BinaryBasefold.FullBinaryBasefold.concreteBinaryBasefoldKnowledgeError L ℓ' R ϑ γ := by
-  simp only [concreteError,
-    BinaryBasefold.FullBinaryBasefold.concreteBinaryBasefoldKnowledgeError, add_div]
-  ring
-
-omit [Field L] [DecidableEq L] [SampleableType L] [NeZero ℓ'] [NeZero R] [NeZero ϑ]
-  [Fact (ϑ ∣ ℓ')] in
-/-- At the same block size, the modular bound pays for one additional sum-check. -/
-theorem concreteError_add_eq (γ : ℕ) :
-    concreteError κ (L := L) (ℓ' := ℓ') (R := R) (ϑ := ϑ) γ +
-        (ℓ' : ℝ≥0) * (2 / Fintype.card L) =
-      FRIBinius.RingSwitch.concreteError κ (L := L) (ℓ' := ℓ') (R := R) (ϑ := ϑ) γ := by
-  rw [concreteError_eq, FRIBinius.RingSwitch.concreteError]
-  ring
 
 omit [Fact (Fintype.card 𝔽₂ = 2)] [NeZero R] in
 /-- The challenge-error sum is the batching loss plus the opening's sum. -/

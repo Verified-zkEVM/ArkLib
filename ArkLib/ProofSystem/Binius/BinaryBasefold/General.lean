@@ -10,6 +10,7 @@ public import ArkLib.OracleReduction.Composition.Sequential.OracleCompleteness
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.CoreInteractionPhase
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.QueryPhase
 public import ArkLib.OracleReduction.Security.Basic
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.ErrorBound
 
 /-!
 ## Full Binary Basefold Protocol
@@ -219,13 +220,6 @@ theorem fullOracleVerifier_rbrKnowledgeSoundness :
       (⟨0, fun _ => 0, 0⟩, fun _ _ => 0)))
     (CoreInteraction.coreInteractionOracleVerifier_rbrKnowledgeSoundness 𝔽q β multiplier)
     (QueryPhase.queryOracleVerifier_rbrKnowledgeSoundness 𝔽q β γ_repetitions init impl)
-
-/-- Bound on the core-and-query challenge-error sum, excluding ring-switching batching. -/
-noncomputable def concreteBinaryBasefoldKnowledgeError
-    (L : Type) [Fintype L] (ℓ 𝓡 ϑ γ_rep : ℕ) : ℝ≥0 :=
-  2 * (ℓ : ℝ≥0) / (Fintype.card L : ℝ≥0)
-    + foldingBlockFactor ϑ * ((2 ^ (ℓ + 𝓡) : ℝ≥0) / (Fintype.card L : ℝ≥0))
-    + ((1 / 2 : ℝ≥0) + 1 / (2 * 2 ^ 𝓡)) ^ γ_rep
 
 omit [DecidableEq 𝔽q] h_β₀_eq_1 [SampleableType L] in
 /-- The core-and-query challenge-error sum is at most the bound retaining the block size. -/
